@@ -18,7 +18,7 @@ This document is the single source for how CareBridge describes itself. Every ot
 | Area | Today (`v0.6`, .NET 9) | v2 target (in progress, `v2.0.0` planned for 2027) |
 |---|---|---|
 | Product workflow | Intake, care plans and milestones, observations, care-gap alerts, tasks, appointments, notifications, dashboard, case timeline, audit view, all on synthetic data | Same workflow, rebuilt on a cleaner domain model, plus a guided live demo with persona logins |
-| Backend | 9 ASP.NET Core Minimal API services + 1 gateway, EF Core / SQL Server, database per service | 6 bounded-context services + a YARP BFF on .NET 11 / C# 15 and Aspire 13, PostgreSQL per service |
+| Backend | 9 ASP.NET Core Minimal API services + 1 gateway, EF Core / SQL Server, database per service | 6 bounded-context services + a YARP BFF on .NET 11 / C# 15 and Aspire 17, PostgreSQL per service |
 | Messaging | RabbitMQ through a hand-rolled publisher/consumer, best-effort publish | Wolverine with a transactional outbox/inbox, Azure Service Bus (emulator locally), dead-letter handling |
 | Read side | Reporting read models and audit trail (in memory) | Persistent CQRS projections, tamper-evident audit log |
 | Identity | Mock principal in the gateway (no real authentication) | OIDC BFF with cookie session, Keycloak locally, Microsoft Entra External ID in Azure, JWT validation in every service |

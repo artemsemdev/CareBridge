@@ -28,7 +28,7 @@ Adopt a **complete, enforced test pyramid** with explicit quality gates per pipe
    - Backend: **xUnit v3** with **Shouldly** for unit tests, **CsCheck** for property-based tests, and `WebApplicationFactory` with **Testcontainers** PostgreSQL for component and API tests.
    - Messaging and cross-service tests use **Wolverine tracking sessions** and **Aspire.Hosting.Testing** with the Service Bus emulator.
    - Contract snapshots use **Verify**, and architecture rules use **ArchUnitNET**.
-   - Frontend: **Vitest 4** with **React Testing Library** and **MSW**. **Storybook** with Playwright screenshots covers visual regression, and **axe-core** covers accessibility.
+   - Frontend: **Vitest 5** with **React Testing Library** and **MSW**. **Storybook** with Playwright screenshots covers visual regression, and **axe-core** covers accessibility.
    - End-to-end and post-deploy smoke tests use **Playwright** against the Aspire AppHost and the deployed environments.
    - Non-functional suites: **k6** for load, **Polly chaos strategies** for resilience, **Stryker.NET** and **StrykerJS** for mutation, and an **Azure Monitor standard availability test** for synthetic monitoring.
    - Security scanning: **CodeQL**, **dependency review**, **gitleaks**, **Trivy** and an **OWASP ZAP** baseline scan.
