@@ -101,6 +101,9 @@ for project in "${projects[@]}"; do
     exit 1
   fi
 
+  # dotnet ef reads the project's MSBuild metadata before it builds, which needs restored assets on a fresh clone.
+  dotnet restore "$project" ${runtime:+--runtime "$runtime"}
+
   for context in $contexts; do
     bundle="$output_dir/$context.efbundle"
     echo "==> $context ($(basename "$project")) -> ${bundle#"$repo_root"/}${runtime:+ [$runtime]}"
