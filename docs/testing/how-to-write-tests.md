@@ -1,0 +1,336 @@
+# How to Write Tests
+
+**Document type:** Developer guide
+**Last updated:** 2026-12-02
+
+This guide is the practical companion to the [test strategy](test-strategy.md) ([ADR-019](../decisions/019-test-strategy-and-quality-gates.md)).
+It shows how to run the .NET suites, how to use the shared harness in `CareBridge.BuildingBlocks.Testing`, how to
+work with the acceptance-case catalogs, and how to measure coverage. It was introduced by
+[#43](https://github.com/artemsemdev/CareBridge/issues/43).
+
+---
+
+## 1. Running the tests
+
+```bash
+dotnet test CareBridge.slnx                                   # everything: unit, architecture, acceptance, integration
+dotnet test CareBridge.slnx --filter "Category!=Integration"  # everything that does not need Docker
+dotnet test CareBridge.slnx --filter "Category=Integration"   # only the Docker-dependent tests
+dotnet test tests/BuildingBlocks.Testing.Tests                # one project
+scripts/test-coverage.sh                                      # everything, with a coverage report (section 7)
+```
+
+### Test categories
+
+| Category | How a test gets it | Needs | Runs by default |
+|---|---|---|---|
+| (none): unit, property, architecture, acceptance catalogs, component | Plain `[Fact]` / `[Theory]` | Nothing | Always |
+| `Integration` | `[IntegrationFact]` / `[IntegrationTheory]` from `CareBridge.BuildingBlocks.Testing.Categories` | Docker | When Docker answers; reported as **skipped** otherwise |
+
+Contract tests (`tests/Contracts.Tests`, #40) and the API tests use no category: they run in-process and always run.
+
+`[IntegrationFact]` adds the trait `Category=Integration` (so `--filter` can select or exclude it) and skips the test
+when Docker is not available. A plain `dotnet test` therefore works on a laptop without Docker. **CI sets
+`CAREBRIDGE_REQUIRE_DOCKER=true`**: integration tests then always run, and a missing Docker endpoint fails them
+instead of silently skipping them.
+
+A full local run looks like this (2026-12-02, Apple Silicon, Docker Desktop, Rosetta off):
+
+```text
+Passed!  - Failed: 0, Passed: 27, Skipped: 0, Total: 27 - CareBridge.ReportingService.UnitTests.dll
+Passed!  - Failed: 0, Passed: 19, Skipped: 0, Total: 19 - CareBridge.CareGapEngine.UnitTests.dll
+Passed!  - Failed: 0, Passed: 11, Skipped: 0, Total: 11 - CareBridge.AppointmentService.UnitTests.dll
+Passed!  - Failed: 0, Passed: 44, Skipped: 0, Total: 44 - CareBridge.AuditService.UnitTests.dll
+Passed!  - Failed: 0, Passed: 18, Skipped: 0, Total: 18 - CareBridge.Contracts.UnitTests.dll
+Passed!  - Failed: 0, Passed: 18, Skipped: 0, Total: 18 - CareBridge.TaskService.UnitTests.dll
+Passed!  - Failed: 0, Passed:  3, Skipped: 0, Total:  3 - CareBridge.CaseService.UnitTests.dll
+Passed!  - Failed: 0, Passed: 51, Skipped: 0, Total: 51 - AcceptanceCases.Tests.dll
+Passed!  - Failed: 0, Passed: 22, Skipped: 7, Total: 29 - Architecture.Tests.dll
+Passed!  - Failed: 0, Passed: 83, Skipped: 0, Total: 83 - BuildingBlocks.Testing.Tests.dll
+```
+
+The 7 skipped architecture tests are the per-context rules, which have no data until the first context exists (M3).
+With `--filter "Category!=Integration"`, `BuildingBlocks.Testing.Tests` runs 76 tests instead of 83.
+
+### xUnit v3 in VSTest mode
+
+v2 test projects use xUnit v3 through the **`xunit.v3.mtp-off`** package with `xunit.runner.visualstudio` and
+`Microsoft.NET.Test.Sdk`, so they run under the same VSTest-mode `dotnet test` as the legacy xUnit v2 projects in
+`tests/unit`. The default `xunit.v3` 4.x package brings Microsoft Testing Platform v2, which the .NET 11 SDK cannot run
+next to the legacy projects. The switch to Microsoft Testing Platform (the `test` runner in `global.json` and the
+default `xunit.v3` package) happens once the legacy test projects are deleted at the cutovers (#68, #76, #83, #89).
+That decision is recorded on #43.
+
+A new test project therefore references:
+
+```xml
+<PackageReference Include="coverlet.collector" />
+<PackageReference Include="Microsoft.NET.Test.Sdk" />
+<PackageReference Include="Shouldly" />
+<PackageReference Include="xunit.v3.mtp-off" />
+<PackageReference Include="xunit.runner.visualstudio" />
+<ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+```
+
+The `carebridge-context` template already generates `<Name>.Domain.Tests`, `<Name>.Api.Tests` and
+`<Name>.Integration.Tests` set up this way ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)).
+
+## 2. The test harness: `CareBridge.BuildingBlocks.Testing`
+
+A class library that only test projects reference. The architecture tests check it like every building block: it
+must not reference a context or legacy code. Its own tests are in `tests/BuildingBlocks.Testing.Tests`.
+
+| Namespace | What it gives you |
+|---|---|
+| `…Testing.Categories` | `[IntegrationFact]`, `[IntegrationTheory]`, `DockerAvailability`, `TestCategories` |
+| `…Testing.Containers` | `PostgresFixture`, `ServiceBusEmulatorFixture`, `ServiceBusEmulatorConfig`, `GeneratedSecret` |
+| `…Testing.DistributedApplications` | `AspireAppFixture<TAppHost>`, `AspireEmulatorWorkarounds` |
+| `…Testing.Time` | `TestClock` and `FakeTimeProvider` extensions |
+| `…Testing.Data` | `Builder<TSelf, T>`, `SyntheticData`, `APatient` builder, `Patients` Object Mother |
+| `…Testing.Auth` | `Personas` (Cora, Dr. Lee, Omar, Ava), `PersonaPrincipal`, `TestAuthHandler`, `TestTokenIssuer` |
+| `…Testing.Waiting` | `Eventually.UntilAsync` / `Eventually.ReturnsAsync` |
+| `…Testing.AcceptanceCases` | `AcceptanceCaseCatalog`, `AcceptanceCase`, `CatalogCase<T>` |
+
+### PostgreSQL
+
+`PostgresFixture` starts one `postgres:18` container. **Isolation is a fresh database per test class or per test**:
+`CreateDatabaseAsync` runs `CREATE DATABASE` on the shared server, which takes milliseconds, needs no cleanup, and
+works with EF Core migrations. We chose this over a Respawn-style reset because a reset needs a known schema and
+ordering between tests, while a new database is empty by construction and lets tests run in parallel.
+
+```csharp
+[assembly: AssemblyFixture(typeof(PostgresFixture))]   // one container for the whole test assembly
+
+public sealed class CaseRepositoryTests(PostgresFixture postgres)
+{
+    [IntegrationFact]
+    public async Task Save_NewCase_CanBeReadBack()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var database = await postgres.CreateDatabaseAsync(nameof(CaseRepositoryTests), ct);
+        // apply migrations to database.ConnectionString, then arrange, act, assert
+    }
+}
+```
+
+The superuser password is generated per run (`GeneratedSecret`) and never written anywhere.
+
+### Azure Service Bus emulator
+
+`ServiceBusEmulatorFixture` starts the emulator and the SQL store it needs on a private Docker network, and exposes
+`Client` (a shared `ServiceBusClient`) and `ConnectionString`. The emulator cannot create entities at run time, so a
+suite declares its topology by overriding `CreateConfig`:
+
+```csharp
+public sealed class MonitoringBus : ServiceBusEmulatorFixture
+{
+    protected override ServiceBusEmulatorConfig CreateConfig() =>
+        new ServiceBusEmulatorConfig()
+            .WithTopic("observation-recorded", "monitoring", "test-tap")
+            .WithMaxDeliveryCount(3);
+}
+```
+
+**Apple Silicon:** SQL Server images are amd64-only and crash under Docker Desktop when Rosetta is off. On arm64 the
+fixture uses Azure SQL Edge (native arm64) as the emulator's store, as found in the messaging spike (ADR-016,
+`spikes/messaging/README.md`, finding F-1). Set `CAREBRIDGE_EMULATOR_SQL_IMAGE` to force an image. CI runs on x64 and
+uses SQL Server. Start-up takes 10 to 30 seconds, so share one emulator per test assembly and isolate tests by
+unique message or correlation IDs.
+
+### Aspire distributed application
+
+`AspireAppFixture<TAppHost>` builds and starts an AppHost through `DistributedApplicationTestingBuilder`
+(`Aspire.Hosting.Testing`), waits for the resources you name, and stops everything afterwards. `TAppHost` is the
+`Projects.<AppHost>` type Aspire generates when a test project references an AppHost project.
+
+```csharp
+public sealed class CareBridgeApp : AspireAppFixture<Projects.CareBridge_AppHost>
+{
+    protected override IEnumerable<string> ResourcesToWaitFor => ["care-management", "monitoring"];
+}
+```
+
+It applies the arm64 SQL sidecar workaround to the Service Bus emulator by default (`UseArm64SqlSidecar`).
+Its self-test starts `tests/BuildingBlocks.Testing.SampleAppHost`, a one-database AppHost that exists only for that.
+Aspire 17 resolves its orchestrator (DCP) and dashboard from the Aspire CLI bundle in `~/.aspire/bundle`, so the
+Aspire CLI must be installed wherever these tests run.
+
+### Time
+
+Production code takes time only from `TimeProvider`. Tests use `TestClock.Create()`: a `FakeTimeProvider` fixed at
+**2026-01-15 09:30 UTC** that moves only when the test moves it.
+
+```csharp
+var clock = TestClock.Create();
+var task = CareTask.Open("Call patient", dueIn: TimeSpan.FromHours(48), clock);
+
+clock.AdvanceHours(49);          // also AdvanceMinutes, AdvanceDays, AdvanceTo(instant)
+
+task.IsOverdue(clock).ShouldBeTrue();
+```
+
+Advancing the clock fires timers and completes `Task.Delay(…, clock)` immediately, so scheduled behavior is tested
+without waiting.
+
+### Synthetic data: builders and Object Mothers
+
+All test data is synthetic ([ADR-010](../decisions/010-synthetic-data-only.md), [strategy §8](test-strategy.md#8-synthetic-test-data-policy))
+and seeded. `SyntheticData` makes every identity obviously fake: family names start with `Test-`, MRNs look like
+`SYN-000123`, e-mail addresses use `example.com`, phone numbers use the fictional `555-01xx` range.
+
+- **Builders** derive from `Builder<TSelf, T>` and are named `A<Type>` / `An<Type>`. `Build()` draws every default
+  from a Bogus faker seeded with the builder's seed, so the same builder always builds the same object; a test sets
+  only what matters to it:
+
+  ```csharp
+  var patient = APatient.Default().WithMrn("SYN-000123").AgedYears(80).Build();
+  var many = APatient.WithSeedOf(7).BuildMany(5);   // five different patients, the same five on every run
+  ```
+
+  In `Create`, draw all defaults first and apply overrides afterwards, so overriding one value never shifts another.
+- **Object Mothers** hold named scenarios: `Patients.HeartFailureStoryPatient()` (the demo story patient, with a
+  fixed identity) or `Personas.Cora`. They return builders, so a test can still adjust them.
+- Context-specific builders live in a `Builders/` folder of the context's test project; cross-context ones in the
+  harness.
+
+### Personas and authentication
+
+`Personas` holds the four ADR-018 personas with stable synthetic subjects:
+
+| Persona | Key | `sub` | `roles` |
+|---|---|---|---|
+| Cora | `cora` | `synthetic-persona-cora` | `CareCoordinator` |
+| Dr. Lee | `dr-lee` | `synthetic-persona-dr-lee` | `Clinician` |
+| Omar | `omar` | `synthetic-persona-omar` | `OpsManager` |
+| Ava | `ava` | `synthetic-persona-ava` | `Auditor` |
+
+- `persona.ToPrincipal()` gives a `ClaimsPrincipal` with `sub`, `name` and `roles` claims, and `name` / `roles` as
+  the name and role claim types, as the services read them.
+- **`TestTokenIssuer`** mints real signed JWTs with a key generated at test start-up, and `ConfigureJwtBearer` points
+  the real `JwtBearer` handler at it. Use it for the authorization matrix and token tests (#50): ADR-018 requires real
+  token validation there.
+
+  ```csharp
+  services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+      options => issuer.ConfigureJwtBearer(options, "carebridge-monitoring"));
+  client.DefaultRequestHeaders.Authorization =
+      new("Bearer", issuer.CreateToken(Personas.Cora, "carebridge-monitoring"));
+  ```
+
+- **`TestAuthHandler`** (`services.AddTestAuthentication()` plus `client.ActAs(Personas.Omar)`) signs in the persona
+  named in the `X-Test-Persona` header. Use it only in component tests where authentication is not what is being
+  tested. Requests without the header stay anonymous, so the deny-by-default policy still answers 401.
+- `Personas.AllKeysAsTheoryData` feeds persona theories; resolve each key with `Personas.ByKey`.
+
+### Waiting for something asynchronous
+
+Never sleep in a test (`Thread.Sleep`, a fixed `Task.Delay`). In order of preference:
+
+1. Wolverine tracking sessions for messages handled in-process.
+2. Advance a `FakeTimeProvider` for anything time-based.
+3. `Eventually`, for external systems that offer nothing better (a container's state, a read model fed by the
+   emulator):
+
+```csharp
+var alert = await Eventually.ReturnsAsync(
+    ct => alerts.FindByCaseAsync(caseId, ct),
+    found => found is not null,
+    timeout: TimeSpan.FromSeconds(30),
+    because: "an abnormal SpO2 reading raises an alert",
+    cancellationToken: TestContext.Current.CancellationToken);
+```
+
+It polls every 100 ms by default, cancels a probe that hangs at the timeout, retries a probe that throws, and fails
+with an `EventuallyTimeoutException` that names what it waited for, how long, how many attempts, and the last value
+or error.
+
+## 3. Snapshot tests (Verify)
+
+Verify (`Verify.XunitV3`) is used for contracts and large structured outputs ([strategy §5.2](test-strategy.md#52-writing-tests)):
+
+```csharp
+[Fact]
+public Task ToJson_DefaultFixtureTopology_MatchesSnapshot() => VerifyJson(config.ToJson());
+```
+
+The first run writes `<Test>.received.txt` and fails. Review it, then rename it to `<Test>.verified.txt` and commit
+it. `*.received.*` is gitignored; `.gitattributes` keeps `*.verified.*` files in UTF-8 with LF line endings. Verify
+scrubs GUIDs and dates by default; call `DontScrubGuids()` / `DontScrubDateTimes()` only for values that are
+deterministic.
+
+**Version pin:** `Verify.XunitV3` is pinned to **32.0.1**, the last MIT-licensed release. From 33.0 the `Verify`
+package ships under the "Open Source Maintenance Fee" terms and fails the build (SponsorCheck error SC021) unless a
+sponsorship or exemption property is set. Moving past 32.x is a licensing decision for the repository owner.
+
+## 4. Property-based tests (CsCheck)
+
+Use CsCheck for invariants over generated inputs, with a fixed iteration count:
+
+```csharp
+[Fact]
+public void Build_SameSeed_BuildsEqualPatients() =>
+    Gen.Int.Sample(seed => APatient.WithSeedOf(seed).Build() == APatient.WithSeedOf(seed).Build(), iter: 200);
+```
+
+When a property fails, CsCheck prints the seed. Add it as a regression case (`seed: "…"`) next to the property.
+
+## 5. Acceptance-case catalogs
+
+Behaviors from the v0.6 tests that v2 must keep are stored as data in [`tests/AcceptanceCases`](../../tests/AcceptanceCases/README.md):
+
+| Catalog | Cases | Executed against legacy |
+|---|---|---|
+| `caregap/threshold-evaluator` | 19 | Yes (`ThresholdEvaluatorCatalogTests`) |
+| `audit/audit-event-mapper` | 19 | Yes (`AuditEventMapperCatalogTests`) |
+| `audit/in-memory-audit-store` | 18 | No, data only (consumed by #84) |
+| `audit/audit-event-handler` | 7 | No, data only (consumed by #84) |
+
+A v2 test loads a catalog with `AcceptanceCaseCatalog.TheoryData<TCase>("caregap/threshold-evaluator")`. Each case
+becomes its own test, named after its ID and legacy test. Superseded cases (for example `TE-17`, the legacy weight
+rule replaced by the trend rule in #70) are skipped by default. See the catalog README for the file format.
+
+## 6. Conventions checklist
+
+- Names: `Method_State_Expected`; the class is `<Subject>Tests`.
+- Arrange, act, assert, separated by blank lines. No `if`, loops or `try/catch` in a test: use a theory.
+- One assertion concept per test; group the fields of one outcome with `ShouldSatisfyAllConditions`.
+- Use `TestContext.Current.CancellationToken` for every async call.
+- No wall clock, no unseeded randomness, no shared mutable data, no order dependency.
+- Docker-dependent tests use `[IntegrationFact]` / `[IntegrationTheory]` and live in `*.Integration.Tests`.
+
+## 7. Coverage
+
+```bash
+scripts/test-coverage.sh                                   # all suites (integration needs Docker)
+scripts/test-coverage.sh --filter "Category!=Integration"  # extra arguments go to dotnet test
+```
+
+The script restores the local tools (`.config/dotnet-tools.json`: ReportGenerator), runs
+`dotnet test CareBridge.slnx --collect "XPlat Code Coverage" --settings coverage.runsettings`, and writes to
+`artifacts/coverage/` (gitignored):
+
+| Path | Content |
+|---|---|
+| `raw/<run>/coverage.cobertura.xml` | One Cobertura file per test project (coverlet collector) |
+| `report/index.html` | HTML report |
+| `report/Cobertura.xml` | Merged Cobertura report, for CI summaries (#44) |
+| `report/Summary.txt`, `report/SummaryGithub.md` | Text and Markdown summaries |
+
+[`coverage.runsettings`](../../coverage.runsettings) excludes test projects, the test harness, the architecture
+fixtures, the sample AppHost, generated code (`**/Migrations/*.cs`, `*.g.cs`, `obj/`) and `Program.cs` composition
+roots, as the [strategy §4.2](test-strategy.md#42-coverage-and-mutation-targets) requires. The ≥ 80 % gate on
+`*.Domain` projects is enforced in CI (#44) once the first domain exists.
+
+Summary from the first run (2026-12-02; only legacy code is measured until v2 contexts exist):
+
+```text
+Summary - CareBridge
+  Parser: MultiReport (10x Cobertura)
+  Assemblies: 8
+  Classes: 28
+  Line coverage: 45.4%
+  Covered lines: 590
+  Coverable lines: 1299
+  Branch coverage: 55.3% (175 of 316)
+  Method coverage: 55.2% (79 of 143)
+```

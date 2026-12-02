@@ -240,7 +240,7 @@ Per [ADR-010](../decisions/010-synthetic-data-only.md), CareBridge never process
 v0.6 has 140 unit tests in seven `tests/unit/*` projects on xUnit 2, some using the EF Core in-memory provider. Under the strangler-fig plan ([ADR-013](../decisions/013-strangler-fig-rewrite.md)):
 
 - **Legacy suites keep running** in CI until their code is deleted, so the legacy app stays verifiably working. They are **not** retrofitted to the new conventions; effort goes into v2 tests instead.
-- **Valuable rules are ported as behavior, not code.** The cases are extracted into **acceptance-case catalogs**: data files (input → expected outcome, with the legacy test name for traceability) that drive xUnit v3 theories against the new v2 domain. The catalogs are created in #43.
+- **Valuable rules are ported as behavior, not code.** The cases are extracted into **acceptance-case catalogs**: data files (input → expected outcome, with the legacy test name for traceability) that drive xUnit v3 theories against the new v2 domain. The catalogs are created in #43 and live in [`tests/AcceptanceCases`](../../tests/AcceptanceCases/README.md). The threshold and audit-mapper cases also run against the legacy code (`tests/AcceptanceCases.Tests`) until the cutovers, which proves the data matches the legacy behavior.
 
 | Legacy source | Cases | Catalog target | Applied in |
 |---|---|---|---|
@@ -280,12 +280,15 @@ PR templates and CONTRIBUTING.md reference this list. Tick what applies, and say
 
 | Area | Tools |
 |---|---|
-| .NET test framework | xUnit v3 (on Microsoft Testing Platform), Shouldly, NSubstitute (external boundaries only), CsCheck, Verify, `Microsoft.Extensions.TimeProvider.Testing` |
+| .NET test framework | xUnit v3 (in VSTest mode through `xunit.v3.mtp-off` until the legacy suites are deleted, then on Microsoft Testing Platform), Shouldly, NSubstitute (external boundaries only), CsCheck, Verify, `Microsoft.Extensions.TimeProvider.Testing` |
 | .NET infrastructure | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`), Testcontainers for .NET (PostgreSQL), Azure Service Bus emulator, Aspire.Hosting.Testing, Wolverine tracking sessions |
-| .NET quality | ArchUnitNET (`TngTech.ArchUnitNET.xUnitV3`), coverlet + ReportGenerator, Stryker.NET, BannedApiAnalyzers |
+| .NET test harness | `CareBridge.BuildingBlocks.Testing`: PostgreSQL and Service Bus emulator fixtures, `AspireAppFixture<TAppHost>`, `TestClock`, builders and Object Mothers (Bogus, fixed seeds), personas and test tokens, `Eventually`, acceptance-case catalog loader |
+| .NET quality | ArchUnitNET (`TngTech.ArchUnitNET.xUnitV3`), coverlet collector + ReportGenerator (local tool, `scripts/test-coverage.sh`), Stryker.NET, BannedApiAnalyzers |
 | Frontend | Vitest 5 (`@vitest/coverage-v8`), React Testing Library, `@testing-library/user-event`, MSW, `vitest-axe`, Storybook, StrykerJS |
 | End-to-end | Playwright (`@playwright/test`), `@axe-core/playwright`, `eslint-plugin-playwright` |
 | Non-functional | k6, Polly chaos strategies (Polly v8 `Polly.Simmy`), Azure Monitor standard availability tests |
 | Security | CodeQL, GitHub dependency review, gitleaks, Trivy, OWASP ZAP baseline, Dependabot, OpenSSF Scorecard |
 
-Package versions are pinned through central package management (#35) and pnpm's lockfile, and are updated by Dependabot. This document names tools, not versions, except where the major version is a decision (xUnit v3, Vitest 5).
+Package versions are pinned through central package management (#35) and pnpm's lockfile, and are updated by Dependabot. This document names tools, not versions, except where the major version is a decision (xUnit v3, Vitest 5). One exception: `Verify.XunitV3` is held at 32.0.1, the last MIT-licensed release, because later versions change the license terms; Dependabot must not raise it without the owner's decision.
+
+How to use the harness, run the categories and measure coverage: [How to write tests](how-to-write-tests.md).

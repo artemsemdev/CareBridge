@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Code coverage settings for the "XPlat Code Coverage" data collector (coverlet collector, Cobertura output).
+  Used as: dotnet test, with the collect option "XPlat Code Coverage" and the settings option coverage.runsettings. scripts/test-coverage.sh runs it and builds the report with ReportGenerator.
+  The exclusions live here, not in [ExcludeFromCodeCoverage] attributes (test strategy §4.2).
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <!--
+            Not production code: test projects, the test harness building block, the architecture-rule fixtures, the
+            sample AppHost used by the harness self-tests, and the test frameworks themselves.
+          -->
+          <Exclude>[*.Tests]*,[*.UnitTests]*,[CareBridge.BuildingBlocks.Testing]*,[ArchFixture.*]*,[BuildingBlocks.Testing.SampleAppHost]*,[xunit.*]*,[Shouldly]*</Exclude>
+          <!-- Generated code and composition roots: EF Core migrations, source-generated files and Program.cs. -->
+          <ExcludeByFile>**/Migrations/*.cs,**/obj/**/*.cs,**/*.g.cs,**/*.generated.cs,**/Program.cs</ExcludeByFile>
+          <ExcludeByAttribute>Obsolete,GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+          <SkipAutoProps>true</SkipAutoProps>
+          <UseSourceLink>false</UseSourceLink>
+          <DeterministicReport>false</DeterministicReport>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

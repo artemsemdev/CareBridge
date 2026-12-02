@@ -1,0 +1,632 @@
+{
+  "$schema": "../acceptance-catalog.schema.json",
+  "catalog": "audit/audit-event-mapper",
+  "title": "Audit event mapping",
+  "description": "How an integration event becomes an audit record, ported from the legacy AuditService AuditEventMapper tests. 'given.events' lists one or more legacy integration events: 'type' is the event type and 'data' its JSON body (camelCase properties, enum names as strings, synthetic IDs). 'then' lists the fields every resulting audit record must have: exact values (eventType, action, entityType, serviceSource, entityId, caseId, actorId, actorRole, correlationId, timestamp), 'payloadContains' (text the serialized payload must contain), 'eventTypeExcludes' (text the event type must not contain) and 'notEmpty' (fields that must not be empty or an empty GUID). Fields not listed are not checked.",
+  "legacySource": "tests/unit/CareBridge.AuditService.UnitTests/AuditEventMapperTests.cs",
+  "consumedBy": [
+    "#84 Audit context: mapping cases re-keyed to the v2 event types from #40, in tests/Audit.Domain.Tests",
+    "tests/AcceptanceCases.Tests runs every case against the legacy mapper until the #89 cutover"
+  ],
+  "cases": [
+    {
+      "id": "AM-01",
+      "legacyTest": "Map_CaseCreated_MapsCorrectly",
+      "description": "A CaseCreated event maps to a 'Created case' record for the case, by the system actor, with the serialized event as payload.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000000101",
+              "patientId": "SYN-000001",
+              "patientName": "Riley Test-Harper",
+              "diagnosisCode": "I50.9",
+              "diagnosisDescription": "Heart failure, unspecified",
+              "dischargeDate": "2026-01-14T15:00:00+00:00",
+              "status": "Active"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "CaseCreated",
+        "action": "Created case",
+        "entityType": "Case",
+        "serviceSource": "CaseService",
+        "entityId": "00000000-0000-4000-8000-000000000101",
+        "caseId": "00000000-0000-4000-8000-000000000101",
+        "actorId": "system",
+        "actorRole": "System",
+        "payloadContains": [
+          "caseId"
+        ]
+      }
+    },
+    {
+      "id": "AM-02",
+      "legacyTest": "Map_CaseUpdated_MapsCorrectly",
+      "description": "A CaseUpdated event maps to an 'Updated case status' record for the case.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseUpdated",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000000201",
+              "status": "Monitoring",
+              "updatedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "CaseUpdated",
+        "action": "Updated case status",
+        "entityType": "Case",
+        "caseId": "00000000-0000-4000-8000-000000000201"
+      }
+    },
+    {
+      "id": "AM-03",
+      "legacyTest": "Map_AlertRaised_UsesSystemActor",
+      "description": "An AlertRaised event maps to a 'Raised alert' record from the rules engine, by the system actor.",
+      "notes": "v2: the alert is raised by the monitoring context (#70); serviceSource becomes the v2 context name.",
+      "given": {
+        "events": [
+          {
+            "type": "AlertRaised",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000000301",
+              "caseId": "00000000-0000-4000-8000-000000000302",
+              "alertType": "AbnormalReading",
+              "severity": "Critical",
+              "title": "High BP",
+              "description": "Blood pressure above threshold",
+              "createdAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "AlertRaised",
+        "action": "Raised alert",
+        "entityType": "Alert",
+        "serviceSource": "CareGapEngine",
+        "actorId": "system"
+      }
+    },
+    {
+      "id": "AM-04",
+      "legacyTest": "Map_AlertAcknowledged_ExtractsActor",
+      "description": "An AlertAcknowledged event records the acknowledging user as the actor, with the care coordinator role.",
+      "notes": "v2: the actor is the 'sub' of the validated principal carried by the event (ADR-018 §3), and the role comes from the 'roles' claim, not a fixed value.",
+      "given": {
+        "events": [
+          {
+            "type": "AlertAcknowledged",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000000401",
+              "caseId": "00000000-0000-4000-8000-000000000402",
+              "acknowledgedBy": "care-coordinator",
+              "acknowledgedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "AlertAcknowledged",
+        "actorId": "care-coordinator",
+        "actorRole": "CareCoordinator"
+      }
+    },
+    {
+      "id": "AM-05",
+      "legacyTest": "Map_AlertResolved_ExtractsActor",
+      "description": "An AlertResolved event records the resolving user as the actor.",
+      "notes": "Legacy used the actor 'dr-smith'; replaced by an obviously synthetic ID (ADR-010).",
+      "given": {
+        "events": [
+          {
+            "type": "AlertResolved",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000000501",
+              "caseId": "00000000-0000-4000-8000-000000000502",
+              "resolvedBy": "clinician-test-01",
+              "resolvedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "AlertResolved",
+        "actorId": "clinician-test-01"
+      }
+    },
+    {
+      "id": "AM-06",
+      "legacyTest": "Map_TaskCreated_MapsCorrectly",
+      "description": "A TaskCreated event maps to a 'Created task' record for the task and its case.",
+      "given": {
+        "events": [
+          {
+            "type": "TaskCreated",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000000601",
+              "caseId": "00000000-0000-4000-8000-000000000602",
+              "title": "Follow up call",
+              "priority": "High",
+              "createdAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "TaskCreated",
+        "action": "Created task",
+        "entityType": "Task",
+        "entityId": "00000000-0000-4000-8000-000000000601",
+        "caseId": "00000000-0000-4000-8000-000000000602"
+      }
+    },
+    {
+      "id": "AM-07",
+      "legacyTest": "Map_TaskCompleted_ExtractsActor",
+      "description": "A TaskCompleted event records the completing user as the actor.",
+      "notes": "Legacy used the actor 'nurse-jane'; replaced by an obviously synthetic ID (ADR-010).",
+      "given": {
+        "events": [
+          {
+            "type": "TaskCompleted",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000000701",
+              "caseId": "00000000-0000-4000-8000-000000000702",
+              "completedBy": "nurse-test-01",
+              "completedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "TaskCompleted",
+        "actorId": "nurse-test-01"
+      }
+    },
+    {
+      "id": "AM-08",
+      "legacyTest": "Map_CarePlanActivated_UsesSystemActor",
+      "description": "A CarePlanActivated event maps to an 'Activated care plan' record for the care plan, by the system actor.",
+      "given": {
+        "events": [
+          {
+            "type": "CarePlanActivated",
+            "data": {
+              "carePlanId": "00000000-0000-4000-8000-000000000801",
+              "caseId": "00000000-0000-4000-8000-000000000802",
+              "templateName": "CHF Protocol",
+              "milestoneCount": 5,
+              "activatedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "CarePlanActivated",
+        "action": "Activated care plan",
+        "entityType": "CarePlan",
+        "entityId": "00000000-0000-4000-8000-000000000801",
+        "actorId": "system"
+      }
+    },
+    {
+      "id": "AM-09",
+      "legacyTest": "Map_MilestoneCompleted_MapsCorrectly",
+      "description": "A MilestoneCompleted event maps to a record for the milestone.",
+      "given": {
+        "events": [
+          {
+            "type": "MilestoneCompleted",
+            "data": {
+              "milestoneId": "00000000-0000-4000-8000-000000000901",
+              "carePlanId": "00000000-0000-4000-8000-000000000902",
+              "caseId": "00000000-0000-4000-8000-000000000903",
+              "milestoneName": "Initial check-in",
+              "completedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "MilestoneCompleted",
+        "entityType": "Milestone",
+        "entityId": "00000000-0000-4000-8000-000000000901"
+      }
+    },
+    {
+      "id": "AM-10",
+      "legacyTest": "Map_ObservationReceived_MapsCorrectly",
+      "description": "An ObservationReceived event maps to a 'Recorded observation' record for the observation, by the system actor.",
+      "notes": "v2: audit records are PHI-minimized (ADR-018 §4: Ava sees IDs, not clinical values), so the v2 payload may omit the value.",
+      "given": {
+        "events": [
+          {
+            "type": "ObservationReceived",
+            "data": {
+              "observationId": "00000000-0000-4000-8000-000000001001",
+              "caseId": "00000000-0000-4000-8000-000000001002",
+              "type": "BloodPressure",
+              "value": 140,
+              "unit": "mmHg",
+              "recordedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "ObservationReceived",
+        "action": "Recorded observation",
+        "entityType": "Observation",
+        "entityId": "00000000-0000-4000-8000-000000001001",
+        "actorId": "system"
+      }
+    },
+    {
+      "id": "AM-11",
+      "legacyTest": "Map_AppointmentBooked_MapsCorrectly",
+      "description": "An AppointmentBooked event maps to a 'Booked appointment' record for the appointment.",
+      "given": {
+        "events": [
+          {
+            "type": "AppointmentBooked",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000001101",
+              "caseId": "00000000-0000-4000-8000-000000001102",
+              "type": "FollowUp",
+              "scheduledAt": "2026-01-22T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "AppointmentBooked",
+        "action": "Booked appointment",
+        "entityType": "Appointment",
+        "entityId": "00000000-0000-4000-8000-000000001101"
+      }
+    },
+    {
+      "id": "AM-12",
+      "legacyTest": "Map_AppointmentCompleted_MapsCorrectly",
+      "description": "An AppointmentCompleted event maps to a 'Completed appointment' record.",
+      "given": {
+        "events": [
+          {
+            "type": "AppointmentCompleted",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000001201",
+              "caseId": "00000000-0000-4000-8000-000000001202",
+              "completedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "AppointmentCompleted",
+        "action": "Completed appointment"
+      }
+    },
+    {
+      "id": "AM-13",
+      "legacyTest": "Map_AppointmentMissed_UsesSystemActor",
+      "description": "An AppointmentMissed event maps to a 'Missed appointment' record by the system actor.",
+      "given": {
+        "events": [
+          {
+            "type": "AppointmentMissed",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000001301",
+              "caseId": "00000000-0000-4000-8000-000000001302",
+              "scheduledAt": "2026-01-14T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "AppointmentMissed",
+        "action": "Missed appointment",
+        "actorId": "system"
+      }
+    },
+    {
+      "id": "AM-14",
+      "legacyTest": "Map_NotificationSent_MapsCorrectly",
+      "description": "A NotificationSent event maps to a 'Sent notification' record for the notification, by the system actor.",
+      "given": {
+        "events": [
+          {
+            "type": "NotificationSent",
+            "data": {
+              "notificationId": "00000000-0000-4000-8000-000000001401",
+              "caseId": "00000000-0000-4000-8000-000000001402",
+              "channel": "Email",
+              "recipient": "patient@example.com",
+              "subject": "Follow-up reminder",
+              "sentAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "NotificationSent",
+        "action": "Sent notification",
+        "entityType": "Notification",
+        "entityId": "00000000-0000-4000-8000-000000001401",
+        "actorId": "system"
+      }
+    },
+    {
+      "id": "AM-15",
+      "legacyTest": "Map_PreservesCorrelationId",
+      "description": "The record keeps the event's correlation ID.",
+      "notes": "v2: correlation comes from the W3C traceparent of the message (ADR-016); the record keeps the trace ID.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000001501",
+              "patientId": "SYN-000001",
+              "patientName": "Riley Test-Harper",
+              "diagnosisCode": "I50.9",
+              "diagnosisDescription": "Heart failure, unspecified",
+              "dischargeDate": "2026-01-14T15:00:00+00:00",
+              "status": "Active",
+              "correlationId": "test-correlation-123"
+            }
+          }
+        ]
+      },
+      "then": {
+        "correlationId": "test-correlation-123"
+      }
+    },
+    {
+      "id": "AM-16",
+      "legacyTest": "Map_PreservesTimestamp",
+      "description": "The record's timestamp is the time the event occurred, not the time it was audited.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000001601",
+              "patientId": "SYN-000001",
+              "patientName": "Riley Test-Harper",
+              "diagnosisCode": "I50.9",
+              "diagnosisDescription": "Heart failure, unspecified",
+              "dischargeDate": "2026-01-14T15:00:00+00:00",
+              "status": "Active",
+              "occurredAt": "2026-03-15T10:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "timestamp": "2026-03-15T10:30:00+00:00"
+      }
+    },
+    {
+      "id": "AM-17",
+      "legacyTest": "Map_SerializesFullPayload",
+      "description": "The record's payload is the full serialized event.",
+      "notes": "Legacy used the patient name 'Jane Doe' and ID 'P001'; replaced by obviously synthetic values (ADR-010). v2 PHI-minimizes audit payloads, so #84 decides which fields stay.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000001701",
+              "patientId": "SYN-000017",
+              "patientName": "Jordan Test-Doe",
+              "diagnosisCode": "I50.9",
+              "diagnosisDescription": "Heart failure, unspecified",
+              "dischargeDate": "2026-01-14T15:00:00+00:00",
+              "status": "Active"
+            }
+          }
+        ]
+      },
+      "then": {
+        "payloadContains": [
+          "SYN-000017",
+          "Jordan Test-Doe",
+          "I50.9"
+        ]
+      }
+    },
+    {
+      "id": "AM-18",
+      "legacyTest": "Map_EventType_UsesShortForm",
+      "description": "The record's event type is the short event name, not the CLR type name.",
+      "notes": "v2: the event type is the versioned contract name from #40, still without a namespace.",
+      "given": {
+        "events": [
+          {
+            "type": "AlertRaised",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000001801",
+              "caseId": "00000000-0000-4000-8000-000000001802",
+              "alertType": "AbnormalReading",
+              "severity": "High",
+              "title": "Test",
+              "description": "Test",
+              "createdAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "eventType": "AlertRaised",
+        "eventTypeExcludes": [
+          ".",
+          "CareBridge"
+        ]
+      }
+    },
+    {
+      "id": "AM-19",
+      "legacyTest": "Map_All14EventTypes_HaveMappings",
+      "description": "Every one of the 14 legacy integration event types maps to a record with an event type, action, entity type, service source, entity ID and case ID.",
+      "notes": "v2: re-keyed to the v2 integration event types from #40; the audit context must map every published event type.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000001901",
+              "patientId": "SYN-000019",
+              "patientName": "Sam Test-Lane",
+              "diagnosisCode": "C",
+              "diagnosisDescription": "D",
+              "dischargeDate": "2026-01-14T15:00:00+00:00",
+              "status": "Active"
+            }
+          },
+          {
+            "type": "CaseUpdated",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000001902",
+              "status": "Active",
+              "updatedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "CarePlanActivated",
+            "data": {
+              "carePlanId": "00000000-0000-4000-8000-000000001903",
+              "caseId": "00000000-0000-4000-8000-000000001904",
+              "templateName": "T",
+              "milestoneCount": 1,
+              "activatedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "MilestoneCompleted",
+            "data": {
+              "milestoneId": "00000000-0000-4000-8000-000000001905",
+              "carePlanId": "00000000-0000-4000-8000-000000001906",
+              "caseId": "00000000-0000-4000-8000-000000001907",
+              "milestoneName": "M",
+              "completedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "ObservationReceived",
+            "data": {
+              "observationId": "00000000-0000-4000-8000-000000001908",
+              "caseId": "00000000-0000-4000-8000-000000001909",
+              "type": "HeartRate",
+              "value": 72,
+              "unit": "bpm",
+              "recordedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "AlertRaised",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000001910",
+              "caseId": "00000000-0000-4000-8000-000000001911",
+              "alertType": "AbnormalReading",
+              "severity": "High",
+              "title": "T",
+              "description": "D",
+              "createdAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "AlertAcknowledged",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000001912",
+              "caseId": "00000000-0000-4000-8000-000000001913",
+              "acknowledgedBy": "u",
+              "acknowledgedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "AlertResolved",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000001914",
+              "caseId": "00000000-0000-4000-8000-000000001915",
+              "resolvedBy": "u",
+              "resolvedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "TaskCreated",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000001916",
+              "caseId": "00000000-0000-4000-8000-000000001917",
+              "title": "T",
+              "priority": "Medium",
+              "createdAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "TaskCompleted",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000001918",
+              "caseId": "00000000-0000-4000-8000-000000001919",
+              "completedBy": "u",
+              "completedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "AppointmentBooked",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000001920",
+              "caseId": "00000000-0000-4000-8000-000000001921",
+              "type": "FollowUp",
+              "scheduledAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "AppointmentCompleted",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000001922",
+              "caseId": "00000000-0000-4000-8000-000000001923",
+              "completedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "AppointmentMissed",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000001924",
+              "caseId": "00000000-0000-4000-8000-000000001925",
+              "scheduledAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "type": "NotificationSent",
+            "data": {
+              "notificationId": "00000000-0000-4000-8000-000000001926",
+              "caseId": "00000000-0000-4000-8000-000000001927",
+              "channel": "Email",
+              "recipient": "r",
+              "subject": "s",
+              "sentAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "then": {
+        "notEmpty": [
+          "eventType",
+          "action",
+          "entityType",
+          "serviceSource",
+          "entityId",
+          "caseId"
+        ]
+      }
+    }
+  ]
+}

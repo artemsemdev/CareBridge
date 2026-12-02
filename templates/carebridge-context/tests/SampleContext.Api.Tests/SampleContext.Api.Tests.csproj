@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
     <ProjectReference Include="..\..\src\Contexts\SampleContext\SampleContext.Api\SampleContext.Api.csproj" />
   </ItemGroup>
 

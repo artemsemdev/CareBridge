@@ -1,0 +1,183 @@
+{
+  "$schema": "../acceptance-catalog.schema.json",
+  "catalog": "caregap/threshold-evaluator",
+  "title": "Observation threshold rules",
+  "description": "Absolute vital-sign thresholds that raise an alert, ported from the legacy CareGapEngine ThresholdEvaluator. Each case has one or more examples: an observation type and value, and the expected outcome. 'alert: false' means no alert. When an alert is expected, 'severity' is the alert severity (the highest matching threshold wins), 'descriptionContains' lists text the alert description must contain, and 'titleNotBlank' requires a non-empty title. Values use the legacy units: systolic blood pressure in mmHg, heart rate in bpm, SpO2 in %, glucose in mg/dL, temperature in degrees Celsius, weight in kg.",
+  "legacySource": "tests/unit/CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs",
+  "consumedBy": [
+    "#70 Monitoring rules: all active cases must pass in tests/Monitoring.Domain.Tests",
+    "tests/AcceptanceCases.Tests runs every case against the legacy evaluator until the #76 cutover"
+  ],
+  "cases": [
+    {
+      "id": "TE-01",
+      "legacyTest": "BloodPressure_Normal_ReturnsNull",
+      "description": "Systolic blood pressure at or below 140 mmHg raises no alert.",
+      "examples": [
+        { "observationType": "BloodPressure", "value": 120, "expected": { "alert": false } },
+        { "observationType": "BloodPressure", "value": 140, "expected": { "alert": false } }
+      ]
+    },
+    {
+      "id": "TE-02",
+      "legacyTest": "BloodPressure_AboveElevatedThreshold_ReturnsMedium",
+      "description": "Systolic blood pressure above 140 mmHg raises a Medium (elevated) alert.",
+      "examples": [
+        { "observationType": "BloodPressure", "value": 141, "expected": { "alert": true, "severity": "Medium" } }
+      ]
+    },
+    {
+      "id": "TE-03",
+      "legacyTest": "BloodPressure_AboveHighThreshold_ReturnsHigh",
+      "description": "Systolic blood pressure above 160 mmHg raises a High alert.",
+      "examples": [
+        { "observationType": "BloodPressure", "value": 165, "expected": { "alert": true, "severity": "High" } }
+      ]
+    },
+    {
+      "id": "TE-04",
+      "legacyTest": "BloodPressure_AboveCriticalThreshold_ReturnsCritical",
+      "description": "Systolic blood pressure above 180 mmHg raises a Critical alert.",
+      "examples": [
+        { "observationType": "BloodPressure", "value": 185, "expected": { "alert": true, "severity": "Critical" } }
+      ]
+    },
+    {
+      "id": "TE-05",
+      "legacyTest": "BloodPressure_CriticalHasHigherSeverityThanHigh",
+      "description": "A value that crosses several blood pressure thresholds gets the highest severity (highest-severity-wins), not High or Medium.",
+      "examples": [
+        { "observationType": "BloodPressure", "value": 185, "expected": { "alert": true, "severity": "Critical" } }
+      ]
+    },
+    {
+      "id": "TE-06",
+      "legacyTest": "HeartRate_Normal_ReturnsNull",
+      "description": "A heart rate from 50 to 120 bpm, both bounds included, raises no alert.",
+      "examples": [
+        { "observationType": "HeartRate", "value": 70, "expected": { "alert": false } },
+        { "observationType": "HeartRate", "value": 50, "expected": { "alert": false } },
+        { "observationType": "HeartRate", "value": 120, "expected": { "alert": false } }
+      ]
+    },
+    {
+      "id": "TE-07",
+      "legacyTest": "HeartRate_TooHigh_ReturnsHigh",
+      "description": "A heart rate above 120 bpm raises a High alert.",
+      "examples": [
+        { "observationType": "HeartRate", "value": 125, "expected": { "alert": true, "severity": "High" } }
+      ]
+    },
+    {
+      "id": "TE-08",
+      "legacyTest": "HeartRate_TooLow_ReturnsHigh",
+      "description": "A heart rate below 50 bpm raises a High alert.",
+      "examples": [
+        { "observationType": "HeartRate", "value": 45, "expected": { "alert": true, "severity": "High" } }
+      ]
+    },
+    {
+      "id": "TE-09",
+      "legacyTest": "SpO2_Normal_ReturnsNull",
+      "description": "SpO2 at or above 94 % raises no alert.",
+      "examples": [
+        { "observationType": "SpO2", "value": 98, "expected": { "alert": false } },
+        { "observationType": "SpO2", "value": 94, "expected": { "alert": false } }
+      ]
+    },
+    {
+      "id": "TE-10",
+      "legacyTest": "SpO2_BelowHighThreshold_ReturnsHigh",
+      "description": "SpO2 below 94 % (and at or above 90 %) raises a High alert.",
+      "examples": [
+        { "observationType": "SpO2", "value": 92, "expected": { "alert": true, "severity": "High" } }
+      ]
+    },
+    {
+      "id": "TE-11",
+      "legacyTest": "SpO2_BelowCriticalThreshold_ReturnsCritical",
+      "description": "SpO2 below 90 % raises a Critical alert.",
+      "examples": [
+        { "observationType": "SpO2", "value": 88, "expected": { "alert": true, "severity": "Critical" } }
+      ]
+    },
+    {
+      "id": "TE-12",
+      "legacyTest": "Glucose_Normal_ReturnsNull",
+      "description": "Glucose from 70 to 300 mg/dL, both bounds included, raises no alert.",
+      "examples": [
+        { "observationType": "Glucose", "value": 100, "expected": { "alert": false } },
+        { "observationType": "Glucose", "value": 70, "expected": { "alert": false } },
+        { "observationType": "Glucose", "value": 300, "expected": { "alert": false } }
+      ]
+    },
+    {
+      "id": "TE-13",
+      "legacyTest": "Glucose_TooHigh_ReturnsHigh",
+      "description": "Glucose above 300 mg/dL raises a High alert.",
+      "examples": [
+        { "observationType": "Glucose", "value": 310, "expected": { "alert": true, "severity": "High" } }
+      ]
+    },
+    {
+      "id": "TE-14",
+      "legacyTest": "Glucose_TooLow_ReturnsHigh",
+      "description": "Glucose below 70 mg/dL raises a High alert.",
+      "examples": [
+        { "observationType": "Glucose", "value": 60, "expected": { "alert": true, "severity": "High" } }
+      ]
+    },
+    {
+      "id": "TE-15",
+      "legacyTest": "Temperature_Normal_ReturnsNull",
+      "description": "A temperature at or below 38.5 degrees Celsius raises no alert.",
+      "examples": [
+        { "observationType": "Temperature", "value": 37.0, "expected": { "alert": false } },
+        { "observationType": "Temperature", "value": 38.5, "expected": { "alert": false } }
+      ]
+    },
+    {
+      "id": "TE-16",
+      "legacyTest": "Temperature_Elevated_ReturnsMedium",
+      "description": "A temperature above 38.5 degrees Celsius raises a Medium alert.",
+      "examples": [
+        { "observationType": "Temperature", "value": 38.6, "expected": { "alert": true, "severity": "Medium" } }
+      ]
+    },
+    {
+      "id": "TE-17",
+      "legacyTest": "Weight_AlwaysReturnsNull_ChangeRuleDeferred",
+      "description": "An absolute weight value never raises an alert; weight needs a change rule over time, which legacy deferred.",
+      "status": "superseded",
+      "supersededReason": "Replaced in v2 by the weight trend rule (a gain of 3 kg or more within 3 days, evaluated over the 48-hour trend window with history) in #70. Kept so the legacy evaluator stays verified until the #76 cutover; v2 tests skip it.",
+      "examples": [
+        { "observationType": "Weight", "value": 100, "expected": { "alert": false } },
+        { "observationType": "Weight", "value": 200, "expected": { "alert": false } }
+      ]
+    },
+    {
+      "id": "TE-18",
+      "legacyTest": "BloodPressure_Critical_AlertContainsValue",
+      "description": "A critical blood pressure alert has a title and a description that contains the measured value.",
+      "examples": [
+        {
+          "observationType": "BloodPressure",
+          "value": 195,
+          "expected": { "alert": true, "severity": "Critical", "descriptionContains": [ "195" ], "titleNotBlank": true }
+        }
+      ]
+    },
+    {
+      "id": "TE-19",
+      "legacyTest": "SpO2_Critical_AlertContainsValue",
+      "description": "A critical SpO2 alert has a description that contains the measured value.",
+      "examples": [
+        {
+          "observationType": "SpO2",
+          "value": 85,
+          "expected": { "alert": true, "severity": "Critical", "descriptionContains": [ "85" ] }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,539 @@
+{
+  "$schema": "../acceptance-catalog.schema.json",
+  "catalog": "audit/in-memory-audit-store",
+  "title": "Audit log store behavior",
+  "description": "Append, lookup and query behavior of the legacy audit store, ported from the InMemoryAuditStore tests. 'given.records' are records appended before the action; each has a symbolic 'ref' and only the fields that matter to the case (every other field is any valid value, and every record has a distinct ID and event ID unless stated). Symbolic values such as 'caseA', 'e1' or 'entityX' stand for generated GUIDs: equal names mean equal GUIDs. 'when.operation' is the action: append, getById, getByEventId, query, queryPages (follow nextCursor until it is absent), concurrentAppends or concurrentAppendsAndQueries. 'then' lists the expected outcome: 'returns' (a ref, or null for nothing), 'items' (refs, with 'order' exact or any), 'itemCount', 'totalCount', 'hasMore', 'nextCursor' (\"present\" or null), 'pages' and 'error'. Data only: these cases are not executed against the legacy store.",
+  "legacySource": "tests/unit/CareBridge.AuditService.UnitTests/InMemoryAuditStoreTests.cs",
+  "consumedBy": [
+    "#84 Audit context: the cases become behaviors of the append-only PostgreSQL audit store (ordering, filtering, idempotency, immutability) in tests/Audit.Domain.Tests and tests/Audit.Integration.Tests"
+  ],
+  "cases": [
+    {
+      "id": "AS-01",
+      "legacyTest": "AppendAsync_StoresRecord",
+      "description": "An appended record can be read back by its ID.",
+      "given": {
+        "records": []
+      },
+      "when": {
+        "operation": "append",
+        "records": [
+          {
+            "ref": "r1",
+            "eventType": "CaseCreated"
+          }
+        ]
+      },
+      "then": {
+        "getById": [
+          {
+            "id": "r1",
+            "returns": "r1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "AS-02",
+      "legacyTest": "AppendAsync_DuplicateEventId_SkipsSilently",
+      "description": "Appending a second record with an event ID that is already stored is ignored without an error: the first record wins.",
+      "notes": "v2: idempotency by event ID is the inbox de-duplication of the audit consumer (ADR-016) plus a unique index on the event ID.",
+      "given": {
+        "records": []
+      },
+      "when": {
+        "operation": "append",
+        "records": [
+          {
+            "ref": "r1",
+            "eventId": "e1"
+          },
+          {
+            "ref": "r2",
+            "eventId": "e1"
+          }
+        ]
+      },
+      "then": {
+        "error": false,
+        "getByEventId": [
+          {
+            "eventId": "e1",
+            "returns": "r1"
+          }
+        ],
+        "getById": [
+          {
+            "id": "r2",
+            "returns": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "AS-03",
+      "legacyTest": "GetByEventIdAsync_ReturnsNull_WhenNotFound",
+      "description": "Looking up an unknown event ID returns nothing.",
+      "given": {
+        "records": []
+      },
+      "when": {
+        "operation": "getByEventId",
+        "eventId": "unknown"
+      },
+      "then": {
+        "returns": null
+      }
+    },
+    {
+      "id": "AS-04",
+      "legacyTest": "GetByIdAsync_ReturnsNull_WhenNotFound",
+      "description": "Looking up an unknown record ID returns nothing.",
+      "given": {
+        "records": []
+      },
+      "when": {
+        "operation": "getById",
+        "id": "unknown"
+      },
+      "then": {
+        "returns": null
+      }
+    },
+    {
+      "id": "AS-05",
+      "legacyTest": "QueryAsync_EmptyStore_ReturnsEmptyList",
+      "description": "Querying an empty store returns an empty page with no cursor.",
+      "given": {
+        "records": []
+      },
+      "when": {
+        "operation": "query",
+        "filter": {}
+      },
+      "then": {
+        "items": [],
+        "totalCount": 0,
+        "hasMore": false,
+        "nextCursor": null
+      }
+    },
+    {
+      "id": "AS-06",
+      "legacyTest": "QueryAsync_FilterByCaseId",
+      "description": "Filtering by case returns only that case's records, and the total counts only matches.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "caseId": "caseA"
+          },
+          {
+            "ref": "r2",
+            "caseId": "caseA"
+          },
+          {
+            "ref": "r3",
+            "caseId": "caseB"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "caseId": "caseA"
+        }
+      },
+      "then": {
+        "items": [
+          "r1",
+          "r2"
+        ],
+        "order": "any",
+        "totalCount": 2
+      }
+    },
+    {
+      "id": "AS-07",
+      "legacyTest": "QueryAsync_FilterByActorId",
+      "description": "Filtering by actor returns only that actor's records.",
+      "notes": "Legacy compares actor IDs case-insensitively; v2 compares the token 'sub' exactly.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "actorId": "care-coordinator"
+          },
+          {
+            "ref": "r2",
+            "actorId": "system"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "actorId": "care-coordinator"
+        }
+      },
+      "then": {
+        "items": [
+          "r1"
+        ]
+      }
+    },
+    {
+      "id": "AS-08",
+      "legacyTest": "QueryAsync_FilterByEntityType",
+      "description": "Filtering by entity type returns only records about that kind of entity.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "entityType": "Alert"
+          },
+          {
+            "ref": "r2",
+            "entityType": "Case"
+          },
+          {
+            "ref": "r3",
+            "entityType": "Alert"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "entityType": "Alert"
+        }
+      },
+      "then": {
+        "items": [
+          "r1",
+          "r3"
+        ],
+        "order": "any"
+      }
+    },
+    {
+      "id": "AS-09",
+      "legacyTest": "QueryAsync_FilterByEventType",
+      "description": "Filtering by event type returns only records of that event type.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "eventType": "AlertRaised"
+          },
+          {
+            "ref": "r2",
+            "eventType": "CaseCreated"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "eventType": "AlertRaised"
+        }
+      },
+      "then": {
+        "items": [
+          "r1"
+        ]
+      }
+    },
+    {
+      "id": "AS-10",
+      "legacyTest": "QueryAsync_FilterByEntityId",
+      "description": "Filtering by entity ID returns only records about that entity.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "entityId": "entityX"
+          },
+          {
+            "ref": "r2",
+            "entityId": "entityY"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "entityId": "entityX"
+        }
+      },
+      "then": {
+        "items": [
+          "r1"
+        ]
+      }
+    },
+    {
+      "id": "AS-11",
+      "legacyTest": "QueryAsync_FilterByDateRange",
+      "description": "Filtering by a date range returns records whose timestamp falls within it, both bounds included.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "timestamp": "2026-03-01T00:00:00+00:00"
+          },
+          {
+            "ref": "r2",
+            "timestamp": "2026-03-15T00:00:00+00:00"
+          },
+          {
+            "ref": "r3",
+            "timestamp": "2026-04-01T00:00:00+00:00"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "from": "2026-03-01T00:00:00+00:00",
+          "to": "2026-03-31T23:59:59+00:00"
+        }
+      },
+      "then": {
+        "items": [
+          "r1",
+          "r2"
+        ],
+        "order": "any"
+      }
+    },
+    {
+      "id": "AS-12",
+      "legacyTest": "QueryAsync_CombinedFilters",
+      "description": "Several filters combine with AND.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "caseId": "caseA",
+            "eventType": "AlertRaised"
+          },
+          {
+            "ref": "r2",
+            "caseId": "caseA",
+            "eventType": "CaseCreated"
+          },
+          {
+            "ref": "r3",
+            "caseId": "caseB",
+            "eventType": "AlertRaised"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "caseId": "caseA",
+          "eventType": "AlertRaised"
+        }
+      },
+      "then": {
+        "items": [
+          "r1"
+        ]
+      }
+    },
+    {
+      "id": "AS-13",
+      "legacyTest": "QueryAsync_OrderedByTimestampDescending",
+      "description": "Query results are ordered newest first by event timestamp, whatever the append order.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "timestamp": "2026-01-15T09:20:00+00:00"
+          },
+          {
+            "ref": "r2",
+            "timestamp": "2026-01-15T09:30:00+00:00"
+          },
+          {
+            "ref": "r3",
+            "timestamp": "2026-01-15T09:25:00+00:00"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {}
+      },
+      "then": {
+        "items": [
+          "r2",
+          "r3",
+          "r1"
+        ],
+        "order": "exact"
+      }
+    },
+    {
+      "id": "AS-14",
+      "legacyTest": "QueryAsync_CursorPagination",
+      "description": "Pages follow an opaque cursor: each page has at most 'limit' items, 'hasMore' and a cursor while more remain, and the last page has no cursor. The total counts all matches on every page.",
+      "notes": "Cursor pagination per the repository convention: base64 of the last item's ID, fetch limit + 1 to detect hasMore. v2 uses the API building block's cursor (#41).",
+      "given": {
+        "records": [
+          {
+            "ref": "r1",
+            "timestamp": "2026-01-15T09:30:00+00:00"
+          },
+          {
+            "ref": "r2",
+            "timestamp": "2026-01-15T09:29:00+00:00"
+          },
+          {
+            "ref": "r3",
+            "timestamp": "2026-01-15T09:28:00+00:00"
+          },
+          {
+            "ref": "r4",
+            "timestamp": "2026-01-15T09:27:00+00:00"
+          },
+          {
+            "ref": "r5",
+            "timestamp": "2026-01-15T09:26:00+00:00"
+          }
+        ]
+      },
+      "when": {
+        "operation": "queryPages",
+        "filter": {
+          "limit": 2
+        }
+      },
+      "then": {
+        "pages": [
+          {
+            "items": [
+              "r1",
+              "r2"
+            ],
+            "hasMore": true,
+            "nextCursor": "present",
+            "totalCount": 5
+          },
+          {
+            "items": [
+              "r3",
+              "r4"
+            ],
+            "hasMore": true,
+            "nextCursor": "present"
+          },
+          {
+            "items": [
+              "r5"
+            ],
+            "hasMore": false,
+            "nextCursor": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "AS-15",
+      "legacyTest": "QueryAsync_LimitClampedTo200",
+      "description": "A limit above 200 is clamped to 200, so a small result set is returned whole.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1"
+          },
+          {
+            "ref": "r2"
+          },
+          {
+            "ref": "r3"
+          },
+          {
+            "ref": "r4"
+          },
+          {
+            "ref": "r5"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "limit": 999
+        }
+      },
+      "then": {
+        "itemCount": 5
+      }
+    },
+    {
+      "id": "AS-16",
+      "legacyTest": "QueryAsync_LimitClampedToMin1",
+      "description": "A limit below 1 is clamped to 1.",
+      "notes": "v2: the API building block (#41) rejects an out-of-range limit with a validation problem instead of clamping; the store-level clamp may stay as a guard.",
+      "given": {
+        "records": [
+          {
+            "ref": "r1"
+          },
+          {
+            "ref": "r2"
+          }
+        ]
+      },
+      "when": {
+        "operation": "query",
+        "filter": {
+          "limit": 0
+        }
+      },
+      "then": {
+        "itemCount": 1,
+        "hasMore": true
+      }
+    },
+    {
+      "id": "AS-17",
+      "legacyTest": "ConcurrentAppends_AreThreadSafe",
+      "description": "100 concurrent appends of distinct records all succeed and are all stored.",
+      "given": {
+        "records": []
+      },
+      "when": {
+        "operation": "concurrentAppends",
+        "count": 100
+      },
+      "then": {
+        "query": {
+          "filter": {
+            "limit": 200
+          },
+          "totalCount": 100
+        }
+      }
+    },
+    {
+      "id": "AS-18",
+      "legacyTest": "ConcurrentAppendAndQuery_AreThreadSafe",
+      "description": "Appends and queries running at the same time (50 of each) do not fail.",
+      "given": {
+        "records": []
+      },
+      "when": {
+        "operation": "concurrentAppendsAndQueries",
+        "appends": 50,
+        "queries": 50
+      },
+      "then": {
+        "error": false
+      }
+    }
+  ]
+}
