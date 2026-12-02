@@ -1,0 +1,52 @@
+# Checks that the pull request title is a Conventional Commit (#46). Squash merging makes the title the commit subject
+# on master, and release-please builds CHANGELOG.md and the release notes from those subjects
+# (docs/developer/releasing.md).
+#
+# A workflow of its own rather than a ci.yml job: the check must run again when the title is edited, and adding
+# `edited` to ci.yml would rerun, and through its concurrency group cancel, the whole build and test matrix on every
+# title or description edit. This workflow needs a few seconds.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+# Least privilege: the token can only read the repository.
+permissions:
+  contents: read
+
+# The newest title wins: an edit cancels the check of the previous one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the commit message check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/check-commit-msg.sh
+          sparse-checkout-cone-mode: false
+
+      # The same dependency-free check as the commit-msg hook, in its pull request title mode: no pass-through for
+      # merge, revert or fixup titles, and at most 92 characters, so that the squash subject with " (#<number>)" stays
+      # within 100. Dependabot writes its own titles (up to about 96 characters for npm updates) and rewrites edited
+      # ones, so its titles get the commit message limit of 100 instead.
+      # The title reaches the script through an environment variable, never through an expression in the script, so
+      # a crafted title cannot inject shell commands.
+      - name: Check the title (Conventional Commits, at most 92 characters)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title.txt"
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            sh scripts/check-commit-msg.sh "$RUNNER_TEMP/pr-title.txt"
+          else
+            sh scripts/check-commit-msg.sh --pr-title "$RUNNER_TEMP/pr-title.txt"
+          fi

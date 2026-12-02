@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.11.2/schemas/config.json",
+  "bootstrap-sha": "d4c3d6260fa8a3c137d0cc819922d181d042225f",
+  "release-type": "simple",
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "draft": true,
+  "force-tag-creation": true,
+  "pull-request-header": "Release pull request opened by `scripts/release.sh release-pr` (release-please). Merging it publishes nothing by itself: the maintainer then runs `scripts/release.sh github-release`. See [docs/developer/releasing.md](https://github.com/artemsemdev/CareBridge/blob/master/docs/developer/releasing.md).",
+  "pull-request-footer": "The version and the changelog entry are generated from the Conventional Commits since the last release. Do not edit this pull request by hand: run `scripts/release.sh release-pr` again to update it.",
+  "changelog-sections": [
+    { "type": "feat", "section": "Added" },
+    { "type": "perf", "section": "Changed" },
+    { "type": "refactor", "section": "Changed" },
+    { "type": "revert", "section": "Changed" },
+    { "type": "fix", "section": "Fixed" },
+    { "type": "security", "section": "Security" },
+    { "type": "docs", "section": "Documentation" },
+    { "type": "build", "section": "Build, CI and tests" },
+    { "type": "ci", "section": "Build, CI and tests" },
+    { "type": "test", "section": "Build, CI and tests" },
+    { "type": "style", "section": "Style", "hidden": true },
+    { "type": "chore", "section": "Miscellaneous", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "2.0.0-alpha.1",
+      "versioning": "prerelease",
+      "prerelease": true,
+      "prerelease-type": "alpha"
+    }
+  }
+}
