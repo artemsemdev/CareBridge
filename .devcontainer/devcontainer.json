@@ -1,0 +1,74 @@
+// CareBridge dev container: works in GitHub Codespaces and locally with VS Code or the Dev Containers CLI.
+// Everything needed to build, test and `aspire run` the repository is installed; see
+// docs/developer/local-development.md -> "Dev container and GitHub Codespaces".
+{
+  "name": "CareBridge",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    // .NET SDK 11.0 (latest patch), which satisfies global.json (11.0.100, rollForward latestFeature).
+    "ghcr.io/devcontainers/features/dotnet:2": {
+      "version": "11.0"
+    },
+    // Node.js LTS with npm (legacy SPA). pnpm (v2 frontend) is enabled through corepack in post-create.sh.
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "lts",
+      "pnpmVersion": "none"
+    },
+    // Own Docker engine inside the container for the containers that the AppHost and its tests start.
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {},
+    // Aspire CLI (https://aspire.dev) and the Aspire VS Code extension.
+    "ghcr.io/microsoft/aspire-devcontainer-feature/aspire:3": {}
+  },
+  // About a dozen containers (two SQL Server instances, Keycloak, the Service Bus emulator, ...) plus ten .NET
+  // services: pick at least the 4-core / 16 GB Codespaces machine.
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "16gb",
+    "storage": "32gb"
+  },
+  "forwardPorts": [17000, 15000, 5000, 3000],
+  "portsAttributes": {
+    "17000": {
+      "label": "Aspire dashboard (https profile)",
+      "protocol": "https",
+      "onAutoForward": "notify"
+    },
+    "15000": {
+      "label": "Aspire dashboard (http profile)",
+      "onAutoForward": "notify"
+    },
+    "5000": {
+      "label": "Legacy gateway",
+      "onAutoForward": "silent"
+    },
+    "3000": {
+      "label": "Legacy UI",
+      "onAutoForward": "notify"
+    }
+  },
+  "containerEnv": {
+    "DOTNET_NOLOGO": "true",
+    "DOTNET_CLI_TELEMETRY_OPTOUT": "true",
+    "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"
+  },
+  "remoteEnv": {
+    // Lets OpenSSL-based tools trust the ASP.NET Core development certificate that `aspire certs trust` adds.
+    "SSL_CERT_DIR": "/usr/lib/ssl/certs:/home/vscode/.aspnet/dev-certs/trust"
+  },
+  "remoteUser": "vscode",
+  // Once per container: pnpm through corepack, `lefthook install`, package restore.
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  // On every start: create and trust the ASP.NET Core development certificate for the Aspire dashboard.
+  "postStartCommand": "aspire certs trust --non-interactive || echo 'aspire certs trust failed; use: aspire run --launch-profile http'",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "dbaeumer.vscode-eslint",
+        "EditorConfig.EditorConfig"
+      ]
+    }
+  }
+}
