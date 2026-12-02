@@ -64,7 +64,7 @@ For the repository's real audience, it solves a different problem: most portfoli
 
 - **It is honest about its state.** The rewrite started with a written assessment of the v0.6 codebase that lists 23 findings against it, including missing authentication, lost events and a docs-vs-reality gap. The README and repo card are being corrected to match the code.
 - **It is run like a product team's codebase.** PRD, personas, workflows and NFRs come first. Work is tracked as GitHub issues with acceptance criteria, sizes, priorities and milestones. Decisions are ADRs. v2 adds a protected trunk, required CI checks, Conventional Commits and release notes per milestone.
-- **Testing and security are planned per layer, not bolted on.** The v2 test strategy names every test type, its tool and the gate it blocks (PR, nightly, pre-release). Security gates (CodeQL, dependency review, gitleaks, Trivy, SBOM) are part of the CI design.
+- **Testing and security are planned per layer, not bolted on.** The v2 test strategy names every test type, its tool and the gate it blocks (PR, on demand, pre-release). Security gates (CodeQL, dependency review, gitleaks, Trivy, SBOM) are part of the CI design.
 - **It will be deployed and demoable.** The v2 target is a live Azure demo with persona logins and synthetic data, not only a `docker-compose up` (planned for `v2.0.0`).
 - **Before/after evidence.** The v0.6 → v2 journey is documented as a case study, so reviewers can see judgment over time, not just a final snapshot.
 

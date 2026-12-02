@@ -652,7 +652,7 @@ pnpm test:smoke                  # @smoke, the pull request gate; `pnpm test` ru
 - **Data.** A test seeds what it reads through the `seed` fixture: the BFF's API with the persona's session and
   `X-CSRF: 1`. The first seeders arrive with the first context API (M3).
 - **Tags.** `@smoke` for the few tests every pull request runs (at most three minutes in total), `@quarantine` for a
-  quarantined flaky test (test strategy §6). Everything else runs nightly.
+  quarantined flaky test (test strategy §6). Everything else runs in the on-demand full suite (`e2e-full.yml`).
 - **Failures.** The HTML report (`pnpm report`), and per failed test a trace, a video and a screenshot in
   `test-results/`; `results/aspire.log` has every resource's output. CI uploads all three folders as the `e2e-smoke`
-  or `e2e-nightly` artifact.
+  or `e2e-full` artifact.

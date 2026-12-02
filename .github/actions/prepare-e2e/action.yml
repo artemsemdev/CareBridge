@@ -1,4 +1,4 @@
-# Shared set-up for the end-to-end jobs (#56): e2e-smoke in ci.yml and e2e-nightly.yml. Expects the repository to be
+# Shared set-up for the end-to-end jobs (#56): e2e-smoke in ci.yml and e2e-full.yml. Expects the repository to be
 # checked out and the solution to be built (the global setup runs the built AppHost with `dotnet run --no-build`).
 name: Prepare the end-to-end tests
 description: >-

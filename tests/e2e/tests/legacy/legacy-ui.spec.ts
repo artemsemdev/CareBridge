@@ -3,7 +3,7 @@ import { expect, test } from "../../support/fixtures.ts";
 
 // The legacy v0.6 SPA under /legacy/ on the BFF's origin, until the frontend cutover (ADR-013): it loads, and its API
 // calls reach the legacy gateway through the BFF with the persona's session. Runs only where the legacy stack does
-// (E2E_LEGACY=true: the nightly run); the pull request smoke run starts the v2 stack only.
+// (E2E_LEGACY=true: the full-suite run); the pull request smoke run starts the v2 stack only.
 test.describe("the legacy SPA", () => {
   test.skip(
     !environment.legacy,

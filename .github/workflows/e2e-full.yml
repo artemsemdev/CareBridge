@@ -1,24 +1,22 @@
-# The full end-to-end suite (#56, test strategy layer 12, "Nightly" in §4.1): every Playwright test in tests/e2e, not
+# The full end-to-end suite (#56, test strategy layer 12): every Playwright test in tests/e2e, not
 # only the @smoke subset that the e2e-smoke job of ci.yml runs on each pull request. The suite's global setup starts
 # the whole AppHost, the legacy v0.6 stack included (E2E_LEGACY), so the /legacy/ tests run here too.
 #
-# A red nightly run does not block anything by itself: triage it as test strategy §7 describes. Tests that failed and
-# then passed on the retry are listed as flaky in the job summary (§6, flaky-test policy). The report, the traces,
-# videos and screenshots of failed tests and the AppHost logs are uploaded as the e2e-nightly artifact.
+# It runs on demand only (Actions → "E2E full suite" → Run workflow), for example before a release: CareBridge is a
+# portfolio demo, so there are no scheduled runs. Tests that failed and then passed on the retry are listed as flaky in
+# the job summary (§6, flaky-test policy). The report, the traces, videos and screenshots of failed tests and the
+# AppHost logs are uploaded as the e2e-full artifact.
 #
 # Supply chain: every action is pinned to a full commit SHA with its release in a comment, as in ci.yml.
-name: E2E nightly
+name: E2E full suite
 
 on:
-  schedule:
-    # Every day at 03:30 UTC, on master.
-    - cron: "30 3 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One nightly run at a time; a manual run waits for a scheduled one instead of cancelling it.
+# One full run at a time per branch; a second dispatch waits instead of cancelling the first.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -62,13 +60,13 @@ jobs:
       - name: Write the test summary
         if: ${{ !cancelled() }}
         working-directory: tests/e2e
-        run: node scripts/summary.ts "E2E nightly (full suite)" >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/summary.ts "E2E full suite" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the report, the failure artifacts and the AppHost logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-nightly
+          name: e2e-full
           path: |
             tests/e2e/playwright-report
             tests/e2e/test-results

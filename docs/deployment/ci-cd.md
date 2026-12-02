@@ -18,7 +18,7 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 |---|---|---|---|
 | [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; the Playwright E2E smoke tests; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#56](https://github.com/artemsemdev/CareBridge/issues/56), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
 | [`images.yml`](../../.github/workflows/images.yml) | Every pull request, every push to `master`, manual dispatch | Container images with SDK container publishing (chiseled, non-root, linux/amd64): size, user and label gates, a smoke test on a read-only root filesystem, Trivy image scan, SPDX SBOM. On `master`: push to GHCR with build provenance and SBOM attestations ([container images](container-images.md)) | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
-| [`e2e-nightly.yml`](../../.github/workflows/e2e-nightly.yml) | Daily at 03:30 UTC, manual dispatch | `e2e-full`: the whole Playwright suite in `tests/e2e` against the whole AppHost, legacy stack included; flaky tests in the job summary; report and failure artifacts as `e2e-nightly` ([E2E tests](#end-to-end-tests)) | [#56](https://github.com/artemsemdev/CareBridge/issues/56) |
+| [`e2e-full.yml`](../../.github/workflows/e2e-full.yml) | Manual dispatch only (no scheduled runs) | `e2e-full`: the whole Playwright suite in `tests/e2e` against the whole AppHost, legacy stack included; flaky tests in the job summary; report and failure artifacts as `e2e-full` ([E2E tests](#end-to-end-tests)) | [#56](https://github.com/artemsemdev/CareBridge/issues/56) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -106,11 +106,11 @@ The Playwright tests of [`tests/e2e`](../../tests/e2e/README.md) (#56, test stra
   global setup starts the AppHost from the Release build with `AppHost:IncludeLegacy=false`, throwaway containers and
   passwords generated for the run, and stops it afterwards. The 3-minute budget of the test strategy applies to the
   tests; the job also builds the solution and pulls the container images.
-- **`e2e-full`** (`e2e-nightly.yml`, daily and on demand): every test, against the whole AppHost with the legacy stack
+- **`e2e-full`** (`e2e-full.yml`, on demand): every test, against the whole AppHost with the legacy stack
   (`E2E_LEGACY=true`).
 
 Both retry a failed test once (`CI=true`): a test that passes on the retry counts as flaky, never as passed, and the
-job summary lists it. Whatever the outcome, the job uploads one artifact (`e2e-smoke` or `e2e-nightly`, 14 days) with
+job summary lists it. Whatever the outcome, the job uploads one artifact (`e2e-smoke` or `e2e-full`, 14 days) with
 `playwright-report/` (the HTML report), `test-results/` (a trace, a video and a screenshot per failed attempt) and
 `results/` (JUnit and JSON results, the `dotnet run` output and the Aspire log of the run with every resource's output,
 secrets masked). The browser trusts the ASP.NET Core development certificate as a developer's does: `prepare-e2e`

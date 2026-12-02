@@ -6,7 +6,7 @@ import { environment } from "./support/environment.ts";
  * The end-to-end tests (#56, test strategy layer 12) in Chromium against the whole system: the BFF, Keycloak, the SPA
  * and, with E2E_LEGACY, the legacy stack. The global setup starts the AppHost unless E2E_BASE_URL points at a running
  * environment (README.md). `pnpm test:smoke` runs the tests tagged @smoke, the pull request gate; `pnpm test` runs all
- * of them, as the nightly workflow does.
+ * of them, as the full-suite workflow does.
  */
 
 const ciReporters: ReporterDescription[] = [

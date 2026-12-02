@@ -718,7 +718,7 @@ jobs:
   # real Keycloak login page of the running AppHost and checks the shell, the navigation, a forbidden screen, sign-out
   # and a deep link, with an axe scan of every page. The suite's global setup starts the AppHost with the v2 stack only
   # (AppHost:IncludeLegacy=false), generated passwords and throwaway containers, and stops it afterwards
-  # (tests/e2e/README.md). The full suite, legacy stack included, runs nightly (e2e-nightly.yml). The report, the
+  # (tests/e2e/README.md). The full suite, legacy stack included, runs on demand (e2e-full.yml). The report, the
   # traces, videos and screenshots of failed tests and the AppHost logs are uploaded as the e2e-smoke artifact.
   e2e-smoke:
     name: e2e-smoke

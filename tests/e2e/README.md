@@ -8,7 +8,7 @@ persona signs in as a person does, every visited page gets an axe scan, and noth
 | Command             | What it runs                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------------- |
 | `pnpm test:smoke`   | The tests tagged `@smoke`, without the setup project: the pull request gate (`e2e-smoke` in CI) |
-| `pnpm test`         | Everything, the setup project first: what the nightly workflow runs (`e2e-nightly.yml`)         |
+| `pnpm test`         | Everything, the setup project first: what the on-demand full workflow runs (`e2e-full.yml`)         |
 | `pnpm test:ui`      | Playwright's UI mode, to run and step through tests interactively                               |
 | `pnpm report`       | Opens the HTML report of the last run (`playwright-report/`)                                    |
 | `pnpm lint`         | ESLint (type-checked rules and `eslint-plugin-playwright`, which bans sleeps), zero warnings    |
@@ -179,7 +179,7 @@ test.describe("the inbox", () => {
   with every resource's output (BFF, Keycloak, Vite, migrators), secrets masked. While the run is going, the Aspire
   dashboard is on http://localhost:15000 (its login link is in `results/apphost.log`).
 - **CI:** each run uploads `playwright-report/`, `test-results/` and `results/` as the `e2e-smoke` (pull requests) or
-  `e2e-nightly` artifact, whatever the outcome, and the job summary lists the failed and flaky tests.
+  `e2e-full` artifact, whatever the outcome, and the job summary lists the failed and flaky tests.
 
 Traces, videos and screenshots contain what the browser saw and sent, including the persona's password typed into the
 login form. In CI and locally that password is generated for the run and dies with it. Against a deployed environment
@@ -191,7 +191,7 @@ login form. In CI and locally that password is generated for the run and dies wi
   prepares the tests (`.github/actions/prepare-e2e`: pnpm, Node.js, `pnpm install --frozen-lockfile`, Chromium with its
   system dependencies, the development certificate), lints, type-checks and format-checks this project, and runs
   `pnpm test:smoke`.
-- **`e2e-nightly.yml`**, daily at 03:30 UTC and on demand: the whole suite with the legacy stack (`E2E_LEGACY=true`).
+- **`e2e-full.yml`**, on demand only (Actions → Run workflow): the whole suite with the legacy stack (`E2E_LEGACY=true`).
 
 Both run with `CI=true`: one retry (a test that passes on it is reported as flaky, never as passed), `forbidOnly`, and
 the JUnit and JSON results in `results/`. The certificate: `dotnet dev-certs https --trust` puts the development
