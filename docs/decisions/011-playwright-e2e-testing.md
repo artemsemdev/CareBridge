@@ -1,6 +1,6 @@
 # ADR-011: Playwright for End-to-End Testing
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-019](019-test-strategy-and-quality-gates.md)
 **Date:** 2026-04-01
 **Deciders:** Solution architect
 

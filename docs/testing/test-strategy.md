@@ -1,0 +1,291 @@
+# CareBridge v2 Test Strategy
+
+| | |
+|---|---|
+| **Status** | Active. Decision recorded in [ADR-019](../decisions/019-test-strategy-and-quality-gates.md) |
+| **Date** | 2026-12-02 |
+| **Applies to** | All v2 code: services, building blocks, BFF, SPA, infrastructure and tools. Legacy v0.6 code is excluded (see [Legacy test migration](#9-legacy-test-migration)). |
+| **Owner** | Maintainer. Changes to this document go through a PR, like code. |
+
+This document explains how CareBridge v2 is tested: which test types exist, which tools they use, where they live, when they run, and what has to be true for a change to merge, release or deploy. Implementation issues reference it under **"Test requirements"**, and the [Definition of Done](#10-definition-of-done-test-checklist) links back here.
+
+Paths below follow the v2 solution layout from [#36](https://github.com/artemsemdev/CareBridge/issues/36) (`src/Services/<Context>/…`, `src/Web`, `tests/…`). If that layout changes, this document is updated in the same PR.
+
+---
+
+## 1. Principles
+
+1. **Test behavior, not implementation.** Tests use the public surface of the unit under test: aggregate methods, HTTP endpoints, published events and what the user sees. They do not assert on private methods, call counts on internal collaborators or CSS class names. A refactor that keeps behavior the same should not break a test.
+2. **Fast feedback first.** Push every check as low in the pyramid as it can go. A rule is tested in the domain in milliseconds, not through the browser. The PR workflow must finish in **under 12 minutes** (#44).
+3. **Deterministic.** The same commit gives the same result every time. There is no wall-clock time, no sleeps, no random values without a seed, no shared mutable data and no order dependency.
+4. **Independent.** Each test arranges its own data, can run alone or in parallel, and leaves nothing behind that another test depends on.
+5. **Real where it matters.** Persistence and messaging are tested against real PostgreSQL and the Service Bus emulator, never against in-memory substitutes ([ADR-019](../decisions/019-test-strategy-and-quality-gates.md) §4). Only true external boundaries are faked: the identity provider in component tests, email delivery, and the BFF API in SPA component tests through MSW.
+6. **Every claim has a test.** If the docs say "no event loss", "append-only" or "WCAG 2.2 AA", a named suite must fail when that stops being true.
+7. **Synthetic data only.** No real PHI and no real credentials, ever ([§8](#8-synthetic-test-data-policy)).
+
+## 2. Test pyramid
+
+```mermaid
+flowchart TB
+    subgraph P5["Production signals · continuous"]
+        SM["Synthetic monitoring · SLO burn-rate alerts"]
+    end
+    subgraph P4["System · nightly / pre-release / post-deploy"]
+        E2E["E2E journeys (Playwright)"]
+        SMOKE["Post-deploy smoke"]
+        PERF["Performance (k6)"]
+        CHAOS["Resilience / chaos"]
+        DAST["DAST (ZAP)"]
+    end
+    subgraph P3["Integration · PR (Docker)"]
+        MSG["Messaging (Wolverine + Service Bus emulator)"]
+        MIG["Migrations (Testcontainers)"]
+        SYS["Cross-context (Aspire.Hosting.Testing)"]
+    end
+    subgraph P2["Component · PR"]
+        API["API / component (WebApplicationFactory)"]
+        AUTHZ["Authorization matrix"]
+        CONTRACT["Contract snapshots (Verify)"]
+        FE["SPA components (Vitest + RTL + MSW)"]
+        VIS["Visual + a11y (Storybook, axe)"]
+    end
+    subgraph P1["Unit · PR + local, milliseconds"]
+        UNIT["Domain unit (xUnit v3)"]
+        PROP["Property-based (CsCheck)"]
+        ARCH["Architecture (ArchUnitNET)"]
+        FEU["SPA hooks / utils (Vitest)"]
+    end
+    P5 --- P4 --- P3 --- P2 --- P1
+```
+
+From bottom to top, each layer has fewer tests, each test is slower and costs more to maintain, and confidence in the whole system goes up. Mutation testing (weekly) and static security scanning (every PR) run across the layers and measure the quality of the pyramid itself.
+
+A rough target for test counts: unit + property ≫ component/API > integration > E2E. E2E covers **five core journeys** (#90), not every edge case. Edge cases belong in domain and component tests.
+
+## 3. Test-type matrix
+
+Legend for **When**:
+- **pre-commit:** lefthook, locally (#47).
+- **PR:** required check on every pull request and on every push to `master`.
+- **PR (paths):** runs only when matching paths change.
+- **nightly:** scheduled run on `master`.
+- **weekly:** scheduled run on `master`.
+- **pre-release:** runs before a milestone pre-release or `v2.0.0` is cut.
+- **post-deploy:** runs after every deployment to an environment.
+- **continuous:** runs against the live demo.
+
+| # | Test type | Purpose: what it proves | Tooling | Location | When | Gate / pass criteria | Introduced by |
+|---|---|---|---|---|---|---|---|
+| 1 | **Unit (domain)** | Aggregates, state machines, value objects and rules behave correctly. Invalid transitions are rejected. | xUnit v3, Shouldly, builders, `FakeTimeProvider` | `tests/<Context>.Domain.Tests` | PR, local | All green. **≥ 80 % line coverage** per `*.Domain` project. | #43 (harness), #61 (first domain) |
+| 2 | **Property-based** | Invariants hold for generated inputs: severity is monotonic, in-range values never alert, state machines never reach illegal states, cursors round-trip, generator output is valid. | CsCheck (on xUnit v3) | `tests/<Context>.Domain.Tests`, `tests/BuildingBlocks.*.Tests`, `tests/SyntheticData.Tests` | PR | All green, with a fixed iteration count. A failing seed is added as a regression case. | #43, #41 (cursor), #70 (rules), #113 (generator) |
+| 3 | **Component / API** | Endpoints validate input, return RFC 9457 ProblemDetails with `traceId`, return 409 on invalid transitions, paginate, honor `Idempotency-Key` and persist correctly. | `WebApplicationFactory`, Testcontainers PostgreSQL, test JWT issuer, Shouldly, Verify | `tests/<Context>.Api.Tests` | PR | All green. Every endpoint has at least one happy-path and one error-path test. | #41 (harness), #43, #63 (first context API) |
+| 4 | **Messaging integration** | The outbox commits atomically with the aggregate, the inbox de-duplicates, retries end in the DLQ after 3 attempts, scheduled delivery works, `traceparent` propagates, and cross-context flows complete. | Wolverine tracking sessions (`TrackActivity`, `InvokeMessageAndWaitAsync`), Azure Service Bus emulator, Testcontainers, Aspire.Hosting.Testing | `tests/<Context>.Integration.Tests`; cross-context flows in `tests/System.Tests` | PR | All green. No sleeps: completion is awaited through tracking. | #39, #43, #65, #79 |
+| 5 | **Migration** | All migrations apply to an empty database, re-applying them is a no-op, the model snapshot has no pending changes, and least-privilege roles are enforced (for example, the audit role cannot `UPDATE` or `DELETE`). | Testcontainers PostgreSQL, EF Core migrations / migration bundles | `tests/<Context>.Integration.Tests` | PR | All green. A pending model change fails the build. | #38, #84 (append-only role) |
+| 6 | **Contract** | No breaking API or event change ships without a version bump. Snapshots cover OpenAPI documents and JSON Schemas for every integration event (`contracts/events/*.schema.json`). | Verify snapshots, a schema compatibility check in CI | `tests/Contracts.Tests` (events), `tests/<Context>.Api.Tests` (OpenAPI) | PR | Snapshot matches, or the PR includes the accepted `.verified` change. A breaking change without a new version or type name fails. | #40 (events), #41 (OpenAPI) |
+| 7 | **Architecture** | Domain projects do not reference infrastructure or ASP.NET, contexts never reference each other, and only `Contracts` is shared. | ArchUnitNET (`TngTech.ArchUnitNET.xUnitV3`) | `tests/Architecture.Tests` | PR | All rules green. A deliberate violation must fail (#36 AC). | #36 |
+| 8 | **Authorization matrix** | Every endpoint enforces the documented RBAC for every persona, including anonymous. A new endpoint without a matrix entry fails. | xUnit v3 theories over persona × endpoint data, endpoint enumeration via `EndpointDataSource`, `WebApplicationFactory` | `tests/<Context>.Api.Tests/Authorization` | PR | 100 % of endpoints covered. Allowed → 2xx/4xx business result; denied → 401/403. Never quarantined. | #50 |
+| 9 | **Frontend unit / component** | Components, hooks, forms (Zod schemas), error and empty states, ProblemDetails rendering and role-gated UI behave correctly. | Vitest 4, React Testing Library, `@testing-library/user-event`, MSW | `src/Web/src/**/*.test.ts(x)` (co-located) | pre-commit (lint/typecheck only), PR | All green. **≥ 70 % line coverage on `src/features`** (Vitest `coverage.thresholds`). | #55 |
+| 10 | **Visual regression** | Shared design-system components and key screens do not change appearance unintentionally, in light and dark themes. | Storybook stories, Playwright screenshot comparison (`toHaveScreenshot`) | `src/Web` (`*.stories.tsx` next to components, committed baselines) | PR (paths: `src/Web/**`) | No unreviewed pixel diff. Baselines are updated only in the PR that changes the UI. | #52, #55, #112 |
+| 11 | **Accessibility** | WCAG 2.2 AA: automated checks on components, stories and every visited route, plus a manual audit. | `vitest-axe`, axe in Storybook, `@axe-core/playwright`, manual checklist (keyboard, VoiceOver, NVDA, 200 % zoom) | Component tests, stories, `tests/e2e` | PR (automated), pre-release (manual audit) | **Zero** axe violations at `serious` or `critical` impact (target: zero in total). Manual checklist complete before `v2.0.0`. | #55, #56, #94 |
+| 12 | **End-to-end** | The five core demo journeys work for each persona through the real BFF, OIDC and services. | Playwright (`@playwright/test`) against the Aspire AppHost, persona storage-state fixtures, page objects | `tests/e2e` | PR (`@smoke` subset, ≤ 3 min), nightly (full, Aspire), weekly (full, `dev`) | All green. Flake rate **< 2 %** over two weeks (#90). | #56 (harness), #90 (journeys) |
+| 13 | **Post-deploy smoke** | A deployed environment works: health endpoints, login per persona and one read path per context. | Playwright `@smoke` against the environment URL, HTTP health probes (`/health/ready`) | `tests/e2e` (`@smoke`), `.github/workflows/deploy.yml` | post-deploy | Must pass before a revision is promoted. A failure triggers **automatic rollback** (#59). | #59 |
+| 14 | **Performance / load** | Throughput and latency budgets hold under realistic synthetic load. | k6 (thresholds as budgets), OpenTelemetry traces for analysis | `tests/performance` | nightly (Aspire), pre-release (`dev`) | k6 thresholds pass ([§4.3](#43-performance-budgets)). A failed threshold fails the run. Results are kept as artifacts for trends. | #91 |
+| 15 | **Resilience / chaos** | No event loss and graceful degradation during a broker outage, a PostgreSQL restart, a slow downstream behind the BFF circuit breaker and a poison message. DLQ replay works. | Polly chaos strategies (`AddChaosLatency`, `AddChaosFault`, `AddChaosOutcome`) toggled by config, container stop/restart via Aspire.Hosting.Testing / Testcontainers | `tests/Resilience.Tests` | pre-release (plus PR for the broker-kill outbox test from #39) | Zero lost or duplicated business effects in every scenario. The DLQ runbook is verified by following it. | #39, #92 |
+| 16 | **Security: SAST / SCA / secrets / containers / DAST** | No known-vulnerable dependencies, no secrets, no high or critical code or container findings, and no exploitable web misconfiguration. | CodeQL (C#, TypeScript), `actions/dependency-review-action`, gitleaks, Trivy (filesystem + images), OWASP ZAP baseline (authenticated), Dependabot | `.github/workflows/`, `.gitleaks.toml`, `tests/security/zap` | pre-commit (gitleaks), PR (CodeQL, dependency review, gitleaks, Trivy fs), nightly (ZAP, Trivy images, scheduled CodeQL) | **No open high/critical findings.** Dependency review fails on high. Anything risk-accepted is documented with an expiry date. | #45, #47, #58, #93 |
+| 17 | **Mutation** | The tests actually detect behavior changes in the domain and feature logic. | Stryker.NET (`*.Domain`), StrykerJS (`src/features`) | `stryker-config.json` per Domain test project, `src/Web/stryker.config.*` | weekly, pre-release | Domain mutation score **≥ 60 %** (Stryker `thresholds.break`). StrykerJS is reported as a trend. The HTML report is kept as an artifact. | #95 |
+| 18 | **Synthetic monitoring** | The public demo is up and answering from outside Azure. | Azure Monitor (Application Insights) **standard availability test**, SLO burn-rate alerts | `infra/` (Bicep) | continuous | Availability SLO 99.5 % (demo hours). Alerts route to email. | #96 |
+
+Supporting quality checks that are not test types but are part of the gates: `TreatWarningsAsErrors` with analyzers, `dotnet format --verify-no-changes`, ESLint, Prettier, `tsc --noEmit`, commitlint, OpenAPI document generation, SBOM and provenance attestations (#35, #44, #47, #58).
+
+## 4. Quality gates per pipeline stage
+
+### 4.1 Gates
+
+| Stage | Trigger | Must pass (blocking) | Reported (non-blocking) |
+|---|---|---|---|
+| **Pre-commit** (lefthook, #47) | `git commit` | `dotnet format` and ESLint/Prettier on staged files, gitleaks on staged changes, commitlint on the message | — |
+| **PR** (required checks, #33 / #44) | Every PR and push to `master` | Release build with zero warnings. Format and lint, typecheck. Unit + property, component/API, authorization matrix, architecture, contract, migration and messaging integration suites. Frontend tests with coverage thresholds (≥ 70 % `src/features`). Domain coverage ≥ 80 %. Visual regression (UI paths). Component-level axe. Playwright `@smoke` incl. axe. CodeQL, dependency review, gitleaks, Trivy fs. | Coverage summary and TRX results posted to the PR. Quarantined tests (separate job). |
+| **Nightly** | Schedule on `master` | Full E2E suite against Aspire. k6 against Aspire. ZAP baseline. Trivy image scan. Scheduled CodeQL. | Flake report: tests that failed and passed on retry. Performance trend. |
+| **Weekly** | Schedule on `master` | Mutation score ≥ 60 % on `*.Domain`. Full E2E against `dev`. | StrykerJS score trend. |
+| **Pre-release** (before a milestone pre-release or `v2.0.0`) | Manual dispatch / release-please PR (#46) | Everything in **Nightly** is green on the release commit. k6 against `dev`. Resilience/chaos scenarios. Latest mutation run ≥ 60 %. No open high/critical security findings. No test quarantined for more than 7 days. Manual accessibility checklist complete (`v2.0.0`). | Release notes list known limitations. |
+| **Deploy** (#59) | Merge to `master` → `dev`, approval → `demo` | Migration bundle job succeeds. Health probes are ready. Post-deploy Playwright `@smoke` passes. A failure triggers automatic rollback to the previous revision. `demo` promotion requires a green `dev` smoke run. | Deployment duration (< 20 min target). |
+| **Continuous** (#96) | Always | Availability test and SLO burn-rate alerts | Azure Monitor workbook |
+
+A red **blocking** gate means: the PR does not merge, the release is not cut, or the revision is not promoted. Gates are never bypassed by an admin merge. If a gate is wrong, fix the gate in its own PR.
+
+### 4.2 Coverage and mutation targets
+
+| Scope | Metric | Target | Enforced where |
+|---|---|---|---|
+| `*.Domain` projects | Line coverage | **≥ 80 %** | PR (coverlet + ReportGenerator, Cobertura) |
+| SPA `src/features/**` | Line coverage | **≥ 70 %** | PR (Vitest `coverage.thresholds` per glob) |
+| `*.Domain` projects | Mutation score | **≥ 60 %** | Weekly + pre-release (Stryker.NET `thresholds.break: 60`) |
+| SPA `src/features/**` | Mutation score | Reported trend | Weekly (StrykerJS) |
+| Everything else (`*.Api`, BuildingBlocks, BFF, shared UI) | Line and branch coverage | Reported, not gated | PR summary |
+
+**Why these numbers and not 100 %:**
+
+- Coverage measures which lines ran, not what was checked. Past roughly 80 % on domain code, extra coverage tends to come from trivial getters, generated code, or tests with weak assertions written to satisfy the metric.
+- The domain is where the business rules live and where a defect is most expensive, so it gets the highest bar. API and infrastructure code is covered better by component and integration tests, whose value is not measured well by line coverage.
+- The mutation score is the counterweight: it answers "would the tests notice if this rule changed?". 60 % is a realistic starting break threshold for a new codebase. It is reviewed after M4 and raised if the score settles well above it.
+- Generated code (EF migrations, OpenAPI clients) and `Program.cs` composition roots are excluded from coverage, and the exclusions are listed in the coverage configuration, not scattered `[ExcludeFromCodeCoverage]` attributes.
+
+### 4.3 Performance budgets
+
+The canonical budgets live in `docs/architecture/05-quality-attributes.md` (created in #91). The initial k6 thresholds are:
+
+| Scenario | Budget | Source |
+|---|---|---|
+| Observation batch ingestion | 200 observations/s sustained, error rate < 1 % | #91 |
+| Observation ingestion acknowledgment | p95 < 200 ms | [NFRs](../product/non-functional-requirements.md) |
+| Dashboard read (server) | p95 < 300 ms | #91 |
+| Case list | p95 < 200 ms | #91 |
+| Abnormal observation → `AlertRaised` | < 30 s end-to-end | [NFRs](../product/non-functional-requirements.md) |
+| BFF requests | p95 < 500 ms | #96 (SLO) |
+
+## 5. Conventions
+
+### 5.1 Naming and structure
+
+- **C# test names:** `Method_State_Expected`, for example `Acknowledge_AlertAlreadyResolved_ReturnsConflict` or `Evaluate_SpO2BelowCriticalThreshold_RaisesCriticalAlert`. The test class is `<Subject>Tests` in a file of the same name. Files named `UnitTest1.cs` are not allowed.
+- **TypeScript test names:** `describe` names the unit (component, hook, page) and `it` reads as a behavior sentence, for example `describe('CaseIntakeForm')` → `it('shows a validation error when the discharge date is in the future')`.
+- **Playwright:** one spec per journey (`intake-to-plan-activated.spec.ts`). Tags (`@smoke`, `@quarantine`) go in the test title or the `tag` option.
+- **Projects:** `<Context>.Domain.Tests`, `<Context>.Api.Tests` and `<Context>.Integration.Tests`, plus `Architecture.Tests`, `Contracts.Tests`, `System.Tests` and `Resilience.Tests`. CI jobs select suites by project name, so do not mix test types in one project.
+
+### 5.2 Writing tests
+
+- **Arrange-Act-Assert.** Separate the three sections with blank lines. Act is a single call. Do not put `if`, loops or `try/catch` in a test. Use a `[Theory]` or `it.each` instead.
+- **One assertion concept per test.** Several `Should*` calls are fine when they describe the same outcome, for example the fields of one event; use Shouldly's `ShouldSatisfyAllConditions` for those. Two unrelated outcomes means two tests.
+- **Assert on behavior.** Assert on the returned result, the domain events raised, the HTTP response or the visible UI. Avoid verifying calls on mocks. Mocks (NSubstitute) are allowed only at true external boundaries.
+- **Snapshots** (Verify) are used for contracts and large structured outputs, not as a shortcut for asserting on simple values. Scrub non-deterministic values (IDs, timestamps). Reviewers read `.received` → `.verified` diffs like code.
+- **Locators** in SPA and Playwright tests use roles and accessible names (`getByRole`, `getByLabel`). `data-testid` is a last resort. If an element cannot be found by role, that is often an accessibility bug.
+
+### 5.3 Test data: builders and Object Mothers
+
+- **Builders** (`ACase.Discharged().WithDiagnosis(Diagnoses.HeartFailure).Build()`) create valid aggregates and DTOs with sensible defaults. A test sets only the values it cares about, which keeps the reason for the test visible.
+- **Object Mothers** (`Personas.CareCoordinator`, `Patients.HeartFailureStoryPatient`) provide named, reusable scenarios, shared with the demo generator (#99) where useful.
+- Builders and mothers live in `BuildingBlocks.Testing` (cross-cutting) or in a `Builders/` folder of the context's test project. In the SPA, factories live next to the MSW handlers.
+- All values are synthetic and generated ([§8](#8-synthetic-test-data-policy)).
+
+### 5.4 Time, waiting and asynchrony
+
+- Production code gets time only from `TimeProvider`. Tests use `FakeTimeProvider` (`Microsoft.Extensions.TimeProvider.Testing`) and advance it explicitly, for example to test SLA due dates, missed milestones or the 48-hour trend window. In the SPA, use `vi.useFakeTimers()` / `vi.setSystemTime()`.
+- **No sleeps.** `Thread.Sleep` and `Task.Delay` are banned in test projects through `BannedSymbols.txt` (BannedApiAnalyzers), and Playwright's `waitForTimeout` is banned through ESLint (`playwright/no-wait-for-timeout`). Waits use, instead:
+  - Wolverine tracking sessions for messages.
+  - Playwright web-first assertions (`await expect(locator).toBeVisible()`).
+  - `waitFor` / `findBy*` in React Testing Library.
+  - Polling with a timeout helper only for external systems that offer nothing better.
+- Wolverine scheduled messages are tested by advancing time or by invoking the scheduled handler directly, not by waiting.
+
+### 5.5 Isolation
+
+- Every test creates the data it needs with new identifiers and asserts only on that data. Tests never depend on seed data, on another test or on execution order.
+- PostgreSQL and Service Bus containers are shared per test collection (xUnit v3 collection or assembly fixtures) for speed. Isolation comes from unique data per test, and a fresh database per test class where a test needs empty tables.
+- E2E tests seed their own synthetic case through the API at the start of each test, and run in parallel workers with separate persona sessions.
+- Tests run in parallel by default. If a test cannot run in parallel, it has a design problem to fix, not a `DisableParallelization` to add.
+
+## 6. Flaky-test policy
+
+A test is **flaky** if it both passes and fails on the same commit without a code change. The cause could be timing, ordering, shared data or the environment. Flaky tests are defects: they teach people to ignore red builds.
+
+1. **Detect.** The nightly run reports any test that failed and then passed. Playwright runs with `retries: 1` in CI only to capture a trace, and a test that passes on retry is reported as `flaky`, not as passed. .NET and Vitest suites do not retry.
+2. **Quarantine** (same day). Open an issue with the `flaky-test` label, linking the failing run and its artifacts. Mark the test:
+   - .NET: `[Trait("Quarantine", "#<issue>")]`
+   - Vitest / Playwright: a `@quarantine` tag referencing the issue
+
+   Quarantined tests run in a separate, **non-blocking** CI job so their signal is not lost.
+3. **Fix or delete within 1 week.** If the test cannot be made deterministic, delete it and cover the behavior at a lower layer. The pre-release gate fails while any test has been quarantined for more than 7 days.
+4. **Limits.** No more than **3** tests may be quarantined at a time. **Authorization-matrix, contract, migration and security tests are never quarantined**: a flake there is fixed immediately or the change that introduced it is reverted.
+5. **Track.** The E2E flake rate must stay below 2 % over two weeks (#90).
+
+## 7. Test-failure triage
+
+When a gate turns red:
+
+1. **On a PR:** the author fixes it before merging. Do not re-run a failed job hoping it turns green without first reading the failure. If a re-run passes, the test is flaky: follow [§6](#6-flaky-test-policy).
+2. **On `master`, nightly or a deploy:** `master` must stay releasable.
+   - If the cause is not clear within **30 minutes**, revert the offending commit and investigate on a branch.
+   - A failed deploy smoke test has already rolled back automatically (#59). Open a `bug` issue with the run link.
+3. **Classify** the failure on the issue:
+   - **product defect:** fix it and add a regression test at the lowest layer that catches it.
+   - **test defect:** fix the test.
+   - **environment / infrastructure:** fix the pipeline, emulator or container setup.
+   - **flaky:** follow [§6](#6-flaky-test-policy).
+4. **Evidence** used for diagnosis:
+   - TRX results and coverage.
+   - Playwright traces, videos and screenshots (uploaded on failure).
+   - Verify `.received` files.
+   - k6 summaries.
+   - OpenTelemetry traces from the Aspire dashboard or Azure Monitor, correlated by `traceId` from ProblemDetails.
+
+## 8. Synthetic test data policy
+
+Per [ADR-010](../decisions/010-synthetic-data-only.md), CareBridge never processes real Protected Health Information, and that applies to tests as well:
+
+- **No real PHI, ever.** No real names, dates of birth, addresses, phone numbers, MRNs, insurance identifiers or clinical narratives, not even "anonymized" ones. Anything copied from a real record is real data.
+- **Generated identifiers.**
+  - IDs are generated GUIDs or UUIDv7 values.
+  - Human-readable identifiers use an obviously synthetic format, for example MRN `SYN-000123`.
+  - Names come from Bogus with a fixed seed, or are clearly fictional.
+  - Email addresses use reserved domains (`example.com`, `example.org`).
+  - Phone numbers use fictional ranges.
+- **Deterministic.** Random generators (Bogus, CsCheck) are seeded. A failing CsCheck seed is recorded so the case can be replayed.
+- **Clinical values** (vitals, LOINC codes, diagnoses) may be realistic, because realism without identity is the point of synthetic data. Reference ranges come from the documented catalog (#111).
+- **Artifacts are data too.** Snapshots, screenshots, Playwright traces, videos and k6 outputs contain only synthetic data, so they can be uploaded as CI artifacts and used in docs.
+- **No real credentials in fixtures.** Persona passwords for Keycloak, client secrets and connection strings come from environment variables, user secrets or `.env` (gitignored), following the repository's credential rules. Test-only signing keys are generated at test start-up, not committed. gitleaks runs pre-commit and on every PR.
+- **Fixtures are reviewed** like production code. The PR checklist asks reviewers to confirm that new fixtures, snapshots and screenshots contain synthetic data only.
+
+## 9. Legacy test migration
+
+v0.6 has 140 unit tests in seven `tests/unit/*` projects on xUnit 2, some using the EF Core in-memory provider. Under the strangler-fig plan ([ADR-013](../decisions/013-strangler-fig-rewrite.md)):
+
+- **Legacy suites keep running** in CI until their code is deleted, so the legacy app stays verifiably working. They are **not** retrofitted to the new conventions; effort goes into v2 tests instead.
+- **Valuable rules are ported as behavior, not code.** The cases are extracted into **acceptance-case catalogs**: data files (input → expected outcome, with the legacy test name for traceability) that drive xUnit v3 theories against the new v2 domain. The catalogs are created in #43.
+
+| Legacy source | Cases | Catalog target | Applied in |
+|---|---|---|---|
+| `CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs` | **19** threshold cases (blood pressure, heart rate, SpO₂, glucose, temperature, weight, alert payload) | Monitoring rules catalog, in `tests/Monitoring.Domain.Tests` | #70: all 19 must pass. The legacy "weight always returns null, change rule deferred" case is replaced by the new trend rule and is kept in the catalog as superseded, with the reason. |
+| `CareBridge.AuditService.UnitTests` (19 `AuditEventMapper`, 18 `InMemoryAuditStore` and 7 `AuditEventHandler` cases) | **44** audit cases | Audit mapping and audit-log behavior catalog, in `tests/Audit.Domain.Tests` | #84. Mapping cases are re-keyed to the v2 event types from #40. In-memory store cases become behaviors of the append-only store: ordering, filtering, immutability. |
+
+- Other legacy tests (state transitions, alert-to-task mapping, dashboard and timeline handlers) are re-specified as v2 domain tests when the owning context is rewritten (#61, #77, #78, #86). They are not ported one-to-one.
+- **Legacy test projects are deleted at each cutover**, together with the code they test:
+
+| Cutover | Legacy test projects deleted |
+|---|---|
+| #68 (care-management) | `CareBridge.CaseService.UnitTests` |
+| #76 (monitoring) | `CareBridge.CareGapEngine.UnitTests` |
+| #83 (coordination and notifications) | `CareBridge.TaskService.UnitTests`, `CareBridge.AppointmentService.UnitTests` |
+| #89 (audit and insights, shared libraries) | `CareBridge.AuditService.UnitTests`, `CareBridge.ReportingService.UnitTests`, `CareBridge.Contracts.UnitTests` |
+
+After #89, `tests/unit/` no longer exists and every test in the repository follows this strategy.
+
+## 10. Definition of Done: test checklist
+
+PR templates and CONTRIBUTING.md reference this list. Tick what applies, and say why for any item that does not apply.
+
+- [ ] The test types listed under **"Test requirements"** in the issue are implemented and run in CI.
+- [ ] New or changed behavior is tested at the **lowest layer** that can prove it (domain → component → integration → E2E).
+- [ ] Domain changes keep `*.Domain` coverage **≥ 80 %**, and SPA feature changes keep `src/features` **≥ 70 %**.
+- [ ] New endpoints have component tests (happy and error paths, ProblemDetails) and an **authorization-matrix** entry.
+- [ ] API or event changes update the **OpenAPI / JSON Schema snapshots**. Breaking changes carry a version bump.
+- [ ] Schema changes include an EF Core migration, and the **migration test** passes.
+- [ ] UI changes include component tests, updated stories and visual baselines, and pass **axe** with no violations.
+- [ ] User-journey changes update the affected **Playwright** journey or `@smoke` test.
+- [ ] Tests follow the conventions: `Method_State_Expected` / behavior names, Arrange-Act-Assert, one concept per test, builders, `TimeProvider`, no sleeps, isolated data.
+- [ ] No flaky test is added. Any quarantined test has a `flaky-test` issue.
+- [ ] Fixtures, snapshots, screenshots and traces contain **synthetic data only** and no credentials.
+- [ ] CI is green with zero warnings, and security scans show no new high/critical findings.
+
+## 11. Tooling reference
+
+| Area | Tools |
+|---|---|
+| .NET test framework | xUnit v3 (on Microsoft Testing Platform), Shouldly, NSubstitute (external boundaries only), CsCheck, Verify, `Microsoft.Extensions.TimeProvider.Testing` |
+| .NET infrastructure | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`), Testcontainers for .NET (PostgreSQL), Azure Service Bus emulator, Aspire.Hosting.Testing, Wolverine tracking sessions |
+| .NET quality | ArchUnitNET (`TngTech.ArchUnitNET.xUnitV3`), coverlet + ReportGenerator, Stryker.NET, BannedApiAnalyzers |
+| Frontend | Vitest 4 (`@vitest/coverage-v8`), React Testing Library, `@testing-library/user-event`, MSW, `vitest-axe`, Storybook, StrykerJS |
+| End-to-end | Playwright (`@playwright/test`), `@axe-core/playwright`, `eslint-plugin-playwright` |
+| Non-functional | k6, Polly chaos strategies (Polly v8 `Polly.Simmy`), Azure Monitor standard availability tests |
+| Security | CodeQL, GitHub dependency review, gitleaks, Trivy, OWASP ZAP baseline, Dependabot, OpenSSF Scorecard |
+
+Package versions are pinned through central package management (#35) and pnpm's lockfile, and are updated by Dependabot. This document names tools, not versions, except where the major version is a decision (xUnit v3, Vitest 4).
