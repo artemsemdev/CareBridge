@@ -6,7 +6,7 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 
 | ADR | Title | Status |
 |---|---|---|
-| [001](001-microservices-architecture.md) | Microservices Architecture | Accepted (v0.6) |
+| [001](001-microservices-architecture.md) | Microservices Architecture | Superseded by ADR-014 |
 | [002](002-azure-kubernetes-service.md) | Azure Kubernetes Service for Container Orchestration | Accepted (v0.6) |
 | [003](003-azure-health-data-services-fhir.md) | Azure Health Data Services FHIR for Clinical Interoperability | Accepted (v0.6) |
 | [004](004-azure-service-bus.md) | Azure Service Bus for Asynchronous Domain Event Messaging | Accepted (v0.6) |
@@ -19,6 +19,7 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 | [011](011-playwright-e2e-testing.md) | Playwright for End-to-End Testing | Accepted (v0.6) |
 | [012](012-hardening-observability-patterns.md) | Hardening and Observability Patterns | Accepted (v0.6) |
 | [013](013-strangler-fig-rewrite.md) | Incremental Strangler-Fig Rewrite on Trunk | Accepted |
+| [014](014-right-sized-service-decomposition.md) | Right-Size the Service Decomposition | Accepted |
 
 ## Adding an ADR
 

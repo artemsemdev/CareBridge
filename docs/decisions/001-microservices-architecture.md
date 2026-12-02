@@ -1,6 +1,6 @@
 # ADR-001: Microservices Architecture
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-014](014-right-sized-service-decomposition.md)
 **Date:** 2026-03-27
 **Deciders:** Solution architect
 
