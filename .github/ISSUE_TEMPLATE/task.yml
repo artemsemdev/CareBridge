@@ -1,6 +1,7 @@
 name: Task
 description: Plan a scoped unit of work with acceptance criteria and test requirements.
 title: "[Task]: "
+labels: ["type:task"]
 body:
   - type: markdown
     attributes:
