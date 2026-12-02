@@ -35,9 +35,16 @@ Progress is tracked in GitHub Issues: see [ROADMAP.md](ROADMAP.md) and the [v2 R
 
 ## Quickstart
 
-Prerequisites: `.NET 11 SDK` (pinned in `global.json`), `Node.js 20+`, `Docker Desktop`
+Prerequisites: `.NET 11 SDK` (pinned in `global.json`), the [Aspire CLI](https://aspire.dev) 17, `Docker Desktop`, `Node.js 20+`
 
-Full setup, ports, test commands, and troubleshooting: [Local Development Guide](docs/developer/local-development.md).
+```bash
+curl -sSL https://aspire.dev/install.sh | bash   # install the Aspire CLI (once)
+aspire run                                       # from the repository root
+```
+
+`aspire run` starts the whole stack with one command: PostgreSQL, the Service Bus emulator, Keycloak and Mailpit for v2, plus the v0.6 services, SQL Server, RabbitMQ, database migrations and the React UI (http://localhost:3000, gateway on http://localhost:5000). Open the dashboard URL it prints to see every resource, its health, logs and traces. Credentials are generated Aspire parameters; no `.env` file is needed.
+
+Full setup, ports, parameters, the Apple Silicon note, test commands, and troubleshooting: [Local Development Guide](docs/developer/local-development.md).
 
 ## Architecture At a Glance
 
@@ -49,7 +56,7 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 |---|---|
 | Backend | .NET 11, ASP.NET Core Minimal APIs, EF Core |
 | Frontend | React, TypeScript, Tailwind CSS, React Router, React Query |
-| Local runtime | Docker Compose, SQL Server, RabbitMQ, Azurite |
+| Local runtime | Aspire 17 AppHost (`aspire run`): PostgreSQL 18, Service Bus emulator, Keycloak, Mailpit; legacy SQL Server and RabbitMQ |
 | Target cloud | Azure, AKS, Azure SQL, Service Bus, Cosmos DB, Key Vault, Azure Monitor |
 
 ## Documentation Map

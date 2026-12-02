@@ -1,0 +1,98 @@
+using System.Globalization;
+using System.Net;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+
+namespace CareBridge.AppHost.Tests;
+
+/// <summary>
+/// Starts the real AppHost (containers and services) and checks that every resource becomes healthy,
+/// or, for run-to-completion resources such as the legacy database migrator, finishes with exit code 0.
+/// </summary>
+public sealed class AppHostSmokeTests(ITestOutputHelper output)
+{
+    private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(10);
+
+    // Resources that run once and exit instead of staying up.
+    private static readonly HashSet<string> RunToCompletionResources = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "legacy-db-migrator",
+    };
+
+    [Fact]
+    public async Task AppHost_Starts_AllResourcesHealthy_And_LegacyGatewayServesLists()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
+            [
+                // The SPA needs `npm install`; the smoke test covers the .NET services and containers only.
+                "--AppHost:IncludeLegacyUi=false",
+                // Throwaway containers: no Docker volumes, so generated passwords never meet stale data.
+                "--AppHost:PersistData=false",
+            ],
+            cancellationToken);
+
+        await using var app = await appHost.BuildAsync(cancellationToken);
+
+        using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        startup.CancelAfter(StartupTimeout);
+
+        await app.StartAsync(startup.Token);
+
+        var resources = appHost.Resources
+            .Where(resource => resource is not ParameterResource)
+            .Select(resource => resource.Name)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        output.WriteLine($"Waiting for {resources.Count} resources: {string.Join(", ", resources)}");
+
+        await Task.WhenAll(resources.Select(name => WaitUntilReadyAsync(app, name, startup.Token)));
+
+        foreach (var name in resources)
+        {
+            Assert.True(app.ResourceNotifications.TryGetCurrentState(name, out var resourceEvent));
+            var snapshot = resourceEvent.Snapshot;
+            output.WriteLine($"{name,-28} state={snapshot.State?.Text,-10} health={snapshot.HealthStatus?.ToString() ?? "-",-9} exit={snapshot.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "-"}{(snapshot.IsHidden ? " (hidden)" : string.Empty)}");
+        }
+
+        // Legacy UI flows go through the legacy gateway; the list endpoints prove gateway -> service -> SQL works.
+        using var gateway = app.CreateHttpClient("legacy-gateway", "http");
+        foreach (var path in new[] { "/api/cases", "/api/tasks", "/api/alerts" })
+        {
+            using var response = await gateway.GetAsync(new Uri(path, UriKind.Relative), startup.Token);
+            output.WriteLine($"GET {path} -> {(int)response.StatusCode}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+    }
+
+    private static async Task WaitUntilReadyAsync(DistributedApplication app, string name, CancellationToken cancellationToken)
+    {
+        // Stop waiting as soon as the resource is healthy, has stopped (successfully or not) or is an internal,
+        // hidden resource such as Aspire's coordinated .NET build; then assert on the state it reached.
+        var resourceEvent = await app.ResourceNotifications.WaitForResourceAsync(
+            name,
+            e => e.Snapshot.IsHidden
+                || KnownResourceStates.TerminalStates.Contains(e.Snapshot.State?.Text)
+                || (e.Snapshot.State?.Text == KnownResourceStates.Running && e.Snapshot.HealthStatus == HealthStatus.Healthy),
+            cancellationToken);
+
+        var snapshot = resourceEvent.Snapshot;
+        if (snapshot.IsHidden)
+        {
+            return;
+        }
+
+        if (RunToCompletionResources.Contains(name))
+        {
+            Assert.True(
+                snapshot.State?.Text == KnownResourceStates.Finished && snapshot.ExitCode == 0,
+                $"{name} should finish with exit code 0 but is {snapshot.State?.Text} (exit code {snapshot.ExitCode}).");
+            return;
+        }
+
+        Assert.True(
+            snapshot.State?.Text == KnownResourceStates.Running && snapshot.HealthStatus == HealthStatus.Healthy,
+            $"{name} should be running and healthy but is {snapshot.State?.Text} ({snapshot.HealthStatus}).");
+    }
+}

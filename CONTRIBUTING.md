@@ -22,12 +22,19 @@ Even as a mostly solo project, every change follows the same visible workflow: *
 
 ## Development Setup
 
-Backend and infrastructure:
+Prerequisites: .NET 11 SDK, Docker Desktop, Node.js 20+ and the Aspire CLI (`curl -sSL https://aspire.dev/install.sh | bash`).
+
+Run the whole stack (containers, migrations, v0.6 services and UI) with one command from the repository root:
 
 ```bash
-docker-compose up -d
-dotnet run --project tools/db-migrator/CareBridge.DbMigrator
-dotnet test CareBridge.slnx
+aspire run
+```
+
+Build and test:
+
+```bash
+dotnet build CareBridge.slnx
+dotnet test CareBridge.slnx   # includes the AppHost smoke test, which needs Docker
 ```
 
 Frontend:
@@ -45,7 +52,7 @@ For additional setup details, see [docs/developer/local-development.md](docs/dev
 
 - After cloning, install [gitleaks](https://github.com/gitleaks/gitleaks#installing) and [lefthook](https://lefthook.dev), then run `lefthook install` once. The `pre-commit` hook in `lefthook.yml` runs `gitleaks git --pre-commit --staged --redact` and blocks commits that contain secrets.
 - Never commit real values: no passwords, keys, tokens, or connection strings with real credentials, not even local-only development ones. Tracked files (`.env.example`, `appsettings*.json`, Docker Compose files, docs, tests) use placeholders such as `<generate-a-strong-local-password>` or `Password=PLACEHOLDER`.
-- Real local values belong only in your gitignored `.env` (`cp .env.example .env`, then fill in the placeholders). Export them before `dotnet run` with `set -a; . ./.env; set +a`; .NET maps variables such as `ConnectionStrings__CaseDb` over the placeholders in `appsettings.Development.json`.
+- Local credentials are Aspire parameters: the AppHost generates them on first run and stores them outside the repository (`aspire secret list`), then injects them into the services as environment variables over the `Password=PLACEHOLDER` values in `appsettings.Development.json`. The deprecated Docker Compose path still reads a gitignored `.env` (`cp .env.example .env`).
 - Do not bypass the hook with `--no-verify`. If gitleaks reports a false positive or a genuinely public value, add a narrowly scoped entry to `.gitleaks.toml` or `.gitleaksignore` with a comment explaining why, and record it in the latest report under `docs/security/`.
 - If a real secret is committed, treat it as compromised: rotate it first, then follow [SECURITY.md](SECURITY.md).
 

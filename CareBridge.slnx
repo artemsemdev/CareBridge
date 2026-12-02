@@ -7,6 +7,7 @@
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
+    <File Path="aspire.config.json" />
     <File Path="global.json" />
   </Folder>
   <Folder Name="/src/" />
@@ -17,8 +18,14 @@
   <Folder Name="/src/Contexts/">
     <File Path="src/Contexts/README.md" />
   </Folder>
+  <Folder Name="/src/AppHost/">
+    <Project Path="src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj" />
+  </Folder>
   <Folder Name="/src/gateway/">
     <Project Path="src/gateway/CareBridge.Gateway/CareBridge.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/src/ServiceDefaults/">
+    <Project Path="src/ServiceDefaults/CareBridge.ServiceDefaults/CareBridge.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/src/services/">
     <Project Path="src/services/appointment-service/CareBridge.AppointmentService/CareBridge.AppointmentService.csproj" />
@@ -38,7 +45,9 @@
   <Folder Name="/templates/">
     <File Path="templates/carebridge-context/.template.config/template.json" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/architecture/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
   </Folder>

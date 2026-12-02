@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj"
+  }
+}

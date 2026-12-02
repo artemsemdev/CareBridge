@@ -16,6 +16,26 @@
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Aspire (AppHost, hosting integrations, testing)">
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.0" />
+    <!-- Aspire ships the Keycloak integration as preview only; ADR-018 names it for local identity. -->
+    <PackageVersion Include="Aspire.Hosting.Keycloak" Version="17.0.0-preview.1.26567.5" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
+    <PackageVersion Include="CommunityToolkit.Aspire.Hosting.MailPit" Version="17.0.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="ServiceDefaults">
+    <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Messaging and health checks">
     <PackageVersion Include="AspNetCore.HealthChecks.Rabbitmq" Version="9.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />
@@ -41,6 +61,12 @@
     <!-- Legacy tests (tests/unit) stay on xUnit v2 until the xUnit v3 migration (#43). -->
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <!--
+      xUnit v3 for new test projects (ADR-015, ADR-019). The mtp-off flavor keeps them on VSTest next to the
+      legacy xUnit v2 projects: plain xunit.v3 4.x enables Microsoft Testing Platform v2, which the .NET 11
+      `dotnet test` VSTest mode rejects ("Testing with VSTest target is no longer supported").
+    -->
+    <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.3" />
   </ItemGroup>
 
   <ItemGroup Label="Tests (v2)">

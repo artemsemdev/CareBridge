@@ -1,3 +1,6 @@
+# DEPRECATED: use `aspire run` (src/AppHost/CareBridge.AppHost, see docs/developer/local-development.md).
+# The Aspire AppHost starts SQL Server, RabbitMQ, the migrations, the v0.6 services and the UI with generated
+# credentials. This file is kept only until the legacy cutover and will be deleted with it.
 services:
   carebridge-sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
