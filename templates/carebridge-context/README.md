@@ -1,0 +1,85 @@
+# carebridge-context template
+
+A `dotnet new` template that scaffolds a CareBridge v2 bounded context, already wired to every platform building
+block. The layout, the dependency rules and the architecture tests are described in
+[docs/developer/solution-structure.md](../../docs/developer/solution-structure.md).
+
+This README is not generated: `template.json` leaves it out.
+
+## Use it
+
+From the repository root:
+
+```bash
+dotnet new install ./templates/carebridge-context
+dotnet new carebridge-context -n CareManagement -o .
+
+dotnet sln CareBridge.slnx add --include-references false \
+  src/Contexts/CareManagement/*/*.csproj \
+  tests/CareManagement.*.Tests/*.csproj
+
+dotnet build CareBridge.slnx
+dotnet test CareBridge.slnx
+```
+
+Always use `-o .`. The template writes to `src/Contexts/<Name>/`, `tests/` and `contracts/events/`, and its
+project references are relative to those folders. `-n` is the context name in PascalCase. The template also derives
+the kebab-case name from it, for example `care-management`. That name is used for messaging, the AppHost, the
+database connection name (`care-management-db`) and the event type names (`carebridge.care-management.<event>`).
+
+Uninstall it with `dotnet new uninstall ./templates/carebridge-context`.
+
+## What the context gets
+
+| Building block | Where in the generated context |
+|---|---|
+| ServiceDefaults (#37) | `Program.cs` of the Api and the Migrator: `builder.AddServiceDefaults()`. The Api also maps `/health/live` and `/health/ready` with `app.MapDefaultEndpoints()`. |
+| API conventions (#41) | `AddCareBridgeApi()`, `AddValidation()`, `UseCareBridgeApi()`, `UseCareBridgeIdempotency()`, and two vertical slices under `Features/`. |
+| Data (#38) | `Infrastructure/Persistence/<Name>DbContext.cs` applies `ApplyCareBridgeConventions()`, the entity configuration and the design-time factory. `Migrations/` holds the initial migration. |
+| Migrator (#38) | `<Name>.Migrator` runs `RunMigrationWorkerAsync()`: migrations, `AddMessageStore()` and an optional seeder (`ExampleItemSeeder`). |
+| Messaging (#39) | `Infrastructure/InfrastructureHostingExtensions.cs` calls `AddCareBridgeMessaging<<Name>DbContext>`, which also registers the DbContext. `OpenExampleItemHandler` publishes `ExampleItemOpened` (`carebridge.<name>.example-item-opened`, version 1) with `IIntegrationEventPublisher` and commits it with the item through `IUnitOfWork`, using the outbox. |
+| Observability (#42) | `Infrastructure/Telemetry/<Name>Telemetry.cs` defines the `CareBridge.<Name>` ActivitySource and meter, and the `carebridge.example_items.opened` counter. ServiceDefaults exports both. |
+| Contracts (#40) | `contracts/events/carebridge.<name>.example-item-opened.v1.schema.json` and its snapshot in `tests/Contracts.Tests/Snapshots/`. With them, the contract tests pass straight away. |
+| Testing (#43) | `<Name>.Domain.Tests` (unit). `<Name>.Api.Tests` uses `WebApplicationFactory` on PostgreSQL with Wolverine's transports stubbed. `<Name>.Integration.Tests` runs the migrator and an outbox test against PostgreSQL and the Service Bus emulator. Docker tests are `[IntegrationFact]`. |
+
+The only TODOs left are for authentication and authorization (#50).
+
+## Wire it into the AppHost
+
+The generated `src/Contexts/<Name>/README.md` has the snippet with the context's names filled in. For a context
+named `CareManagement`, it looks like this:
+
+```csharp
+// src/AppHost/CareBridge.AppHost/AppHost.cs
+var serviceBus = builder.AddCareBridgeServiceBus(options.UseAzureSqlEdge);   // once, replacing AddAzureServiceBus(...)
+serviceBus.AddCareBridgeIntegrationEvent<CareManagement.Contracts.ExampleItemOpened>("audit");   // one per consumer
+
+builder.AddCareBridgeContext(
+        "care-management",
+        apiProjectPath: "../../Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj",
+        migratorProjectPath: "../../Contexts/CareManagement/CareManagement.Migrator/CareManagement.Migrator.csproj")
+    .WithCareBridgeMessaging(serviceBus);
+```
+
+The AppHost also needs a reference to the Contracts project, as a library rather than a resource
+(`IsAspireProjectResource="false"`). Every topic needs at least one subscription, or the Service Bus emulator does
+not start. Audit subscribes to every event, so the snippet names it.
+
+## Change the template
+
+The template is a working context named `SampleContext`. The template engine renames `SampleContext` to the context
+name and `sample-context` to its kebab-case form, in file names and in file contents. To change the template, the
+easiest way is to generate a context, change and test it, and copy the result back with the names put back. After
+a model change, regenerate the initial migration from the generated context. After a contract change, export the
+schema again (`CAREBRIDGE_EXPORT_EVENT_SCHEMAS=true dotnet test tests/Contracts.Tests`) and copy both files back.
+
+Verify the template as CI does (Docker required):
+
+```bash
+scripts/ci/verify-context-template.sh
+```
+
+The script installs the template into a private template hive. It generates `TemplateCheck` into a throwaway copy of
+the repository and builds it with `-warnaserror`. It checks formatting, then runs the generated tests, the
+architecture tests (no skips allowed) and the contract tests. The repository itself is never written to. See
+[solution-structure.md, section 4](../../docs/developer/solution-structure.md#4-scaffolding-a-context).

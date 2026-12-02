@@ -1,13 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    DELIBERATE VIOLATION: an Api project that reaches into another context's Api.
+    DELIBERATE VIOLATIONS: an Api project that reaches into another context's Api and depends on its own Migrator.
     It also consumes another context's Contracts, which is allowed and must not be reported.
   -->
 
   <ItemGroup>
     <ProjectReference Include="..\ArchFixture.Alpha.Api\ArchFixture.Alpha.Api.csproj" />
     <ProjectReference Include="..\ArchFixture.Alpha.Contracts\ArchFixture.Alpha.Contracts.csproj" />
+    <ProjectReference Include="..\ArchFixture.Beta.Migrator\ArchFixture.Beta.Migrator.csproj" />
   </ItemGroup>
 
 </Project>

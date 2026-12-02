@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    The SampleContext migrator: applies the EF Core migrations of SampleContextDbContext, creates or upgrades
+    Wolverine's message store (outbox and inbox tables) and runs the seeders, then exits with 0 or 1. The AppHost runs
+    it to completion before the API starts (AddCareBridgeContext, docs/developer/data-access.md).
+    It may reference its own Api (for the DbContext), Domain and Contracts, the building blocks and ServiceDefaults.
+    No project may reference it, except test projects (tests/Architecture.Tests).
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\SampleContext.Api\SampleContext.Api.csproj" />
+    <ProjectReference Include="..\..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

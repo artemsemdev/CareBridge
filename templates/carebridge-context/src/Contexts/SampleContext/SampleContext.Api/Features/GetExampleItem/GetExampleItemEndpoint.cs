@@ -25,10 +25,11 @@ internal sealed class GetExampleItemEndpoint : IEndpoint
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-    private static Results<Ok<GetExampleItemResponse>, ProblemHttpResult> Handle(
+    private static async Task<Results<Ok<GetExampleItemResponse>, ProblemHttpResult>> Handle(
         [NotEmptyGuid] Guid id,
-        GetExampleItemHandler handler) =>
-        handler.Handle(id) is { } response
+        GetExampleItemHandler handler,
+        CancellationToken cancellationToken) =>
+        await handler.HandleAsync(id, cancellationToken) is { } response
             ? TypedResults.Ok(response)
             : ApiProblems.NotFound($"Example item {id} does not exist.");
 }

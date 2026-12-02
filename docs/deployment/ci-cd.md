@@ -42,6 +42,7 @@ graph LR
     T --> U[unit-tests]
     T --> A[architecture-tests]
     T --> C[contract-tests]
+    T --> X[context-template]
     T --> I[integration-tests]
     T --> S[apphost-smoke]
     T --> W[legacy-web]
@@ -73,6 +74,7 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 | `unit-tests` | `scripts/ci/run-tests.sh unit`: every test project except the dedicated suites, `Category!=Integration` | 15 min |
 | `architecture-tests` | `scripts/ci/run-tests.sh architecture`, then `scripts/ci/check-architecture-skips.sh` ([skip policy](../testing/test-strategy.md#44-the-pr-gate-today-and-skipped-tests)) | 15 min |
 | `contract-tests` | `scripts/ci/run-tests.sh contract` (`tests/Contracts.Tests`) | 15 min |
+| `context-template` (not yet required) | `scripts/ci/verify-context-template.sh`: generates a context from `templates/carebridge-context` into a throwaway copy of the repository, then in that copy builds it with `-warnaserror`, checks its formatting, runs its tests with `CAREBRIDGE_REQUIRE_DOCKER=true`, the architecture tests with the skip policy and the contract tests ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)) | 20 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
 | `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until #51 replaces it) | 10 min |
@@ -102,7 +104,8 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
 `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
-`legacy-web`, `release-config` and `pr-title`.
+`legacy-web`, `release-config` and `pr-title`. `context-template` (#174) is to be added to the ruleset once it has
+run on `master`.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 

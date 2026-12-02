@@ -193,7 +193,9 @@ accepts a clean one.
 
 The template (`templates/carebridge-context`) generates a compliant sample event:
 `[IntegrationEvent("carebridge.<context>.example-item-opened", version: 1)] ExampleItemOpened`, with the context
-segment derived from `-n <Name>` in kebab-case.
+segment derived from `-n <Name>` in kebab-case. It also generates the event's committed schema in
+`contracts/events/` and its snapshot in `tests/Contracts.Tests/Snapshots/`, so the contract tests pass without an
+export. Its `OpenExampleItemHandler` publishes the event through the outbox.
 
 ## 6. Contract tests and schema export
 

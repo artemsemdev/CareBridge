@@ -171,6 +171,12 @@ only contain letters, digits, `_`, `-` and spaces, which is why it is the contex
 Because the generator runs `Program.cs`, startup code must not need a database or secrets just to build the host.
 If it ever does, guard it with `Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider"`.
 
+Messaging does: `AddCareBridgeMessaging` needs both connection strings, and Wolverine checks its message store and
+starts its transports when the host starts. The template's `InfrastructureHostingExtensions.AddInfrastructure`
+therefore checks for `GetDocument.Insider`. When the generator is running, it supplies placeholder connection
+strings that are never opened, and it calls `DisableAllWolverineMessagePersistence()` and
+`DisableAllExternalWolverineTransports()`. A normal start is unchanged.
+
 ## 7. Cursor pagination
 
 ```csharp

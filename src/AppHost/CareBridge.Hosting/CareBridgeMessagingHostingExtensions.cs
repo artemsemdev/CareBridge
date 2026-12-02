@@ -57,7 +57,7 @@ public static class CareBridgeMessagingHostingExtensions
     /// </summary>
     /// <typeparam name="TEvent">The integration event type, from the producing context's Contracts project.</typeparam>
     /// <param name="serviceBus">The Service Bus namespace.</param>
-    /// <param name="consumingContexts">The names of the contexts that consume the event.</param>
+    /// <param name="consumingContexts">The names of the contexts that consume the event; at least one.</param>
     /// <returns>The topic resource builder.</returns>
     public static IResourceBuilder<AzureServiceBusTopicResource> AddCareBridgeIntegrationEvent<TEvent>(
         this IResourceBuilder<AzureServiceBusResource> serviceBus,
@@ -66,6 +66,15 @@ public static class CareBridgeMessagingHostingExtensions
     {
         ArgumentNullException.ThrowIfNull(serviceBus);
         ArgumentNullException.ThrowIfNull(consumingContexts);
+
+        // A topic without a subscription would drop every event, and the Service Bus emulator refuses to start with
+        // one ("At least one subscription required per topic"). Fail here, while the AppHost is being built.
+        if (consumingContexts.Length == 0)
+        {
+            throw new ArgumentException(
+                $"Integration event {typeof(TEvent).Name} needs at least one consuming context: a topic without a subscription drops every event.",
+                nameof(consumingContexts));
+        }
 
         var topicName = TopicNameFor(typeof(TEvent));
         var topicResourceName = ResourceNameFor(topicName["carebridge.".Length..]);

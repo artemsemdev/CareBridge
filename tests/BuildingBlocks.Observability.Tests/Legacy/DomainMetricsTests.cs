@@ -19,11 +19,14 @@ public sealed class DomainMetricsTests : IDisposable
 
     public DomainMetricsTests()
     {
+        // Resolved once: the listener sees instruments published by every test in the process, possibly after this
+        // provider is disposed, so the callback must not touch the provider.
+        var meterFactory = _services.GetRequiredService<IMeterFactory>();
         _listener.InstrumentPublished = (instrument, listener) =>
         {
             // Only the meters this provider created, so tests running in parallel do not see each other's measurements.
             if (instrument.Meter.Name.StartsWith(CareBridgeTelemetry.NamePrefix + ".", StringComparison.Ordinal)
-                && ReferenceEquals(instrument.Meter.Scope, _services.GetRequiredService<IMeterFactory>()))
+                && ReferenceEquals(instrument.Meter.Scope, meterFactory))
             {
                 listener.EnableMeasurementEvents(instrument);
             }

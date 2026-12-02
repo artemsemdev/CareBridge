@@ -18,7 +18,7 @@ and follows [ADR-015](../decisions/015-technology-stack-and-version-policy.md) (
 |---|---|---|
 | `CareBridge.BuildingBlocks.Data` | `src/BuildingBlocks/CareBridge.BuildingBlocks.Data/` | `AddCareBridgeDbContext<T>()`, the model conventions, the audit interceptor, the migration worker, `ISeeder<T>` and the design-time factory base class |
 | `CareBridge.Hosting` | `src/AppHost/CareBridge.Hosting/` | AppHost helpers: `AddCareBridgePostgres()` and `AddCareBridgeContext()` |
-| `<Context>` migrator | one console project per context | Six lines of `Program.cs` that host the migration worker |
+| `<Context>.Migrator` | `src/Contexts/<Context>/<Context>.Migrator/`, one per context | A few lines of `Program.cs` that host the migration worker |
 | `scripts/build-migration-bundles.sh` | `scripts/` | Builds one `efbundle` executable per context into `artifacts/bundles/` |
 | `dotnet-ef` | `.config/dotnet-tools.json` | The EF Core CLI as a local tool: `dotnet tool restore`, then `dotnet ef ...` |
 | Data sample | `tests/Data.Sample/` | A test-only context that proves all of the above (section 9) |
@@ -220,9 +220,10 @@ builder.AddCareBridgeContext(
 | Migrator | `care-management-migrator` | `WithReference(db)`, `WaitFor(db)`; runs to completion |
 | API | `care-management` (also its service discovery name) | HTTP endpoint `http`, health check on `/health/ready`, `WithReference(db)`, `WaitFor(db)`, **`WaitForCompletion(migrator)`**: the API starts only after the migrator exited with code 0. If the migrator fails, the API is not started. |
 
-Where a real context's migrator project lives is settled when the context template adopts this block: today
-`SolutionLayoutTests` allows only `<Context>.Domain`, `.Api` and `.Contracts` projects in `src/Contexts/<Context>/`,
-so a `<Context>.Migrator` project there needs that rule extended first.
+A real context's migrator is `src/Contexts/<Context>/<Context>.Migrator`, and the `carebridge-context` template
+generates it (#174). It references its own Api for the `DbContext` and the migrations, and no project under `src/`
+may reference it; test projects may. The architecture tests check both
+([solution structure](solution-structure.md), sections 2 and 5).
 
 Launch profiles are not committed for services, so the helper excludes them; the AppHost assigns ports. The helper
 returns the three resource builders (`CareBridgeContextResources`), so the caller can add more, such as a Service Bus

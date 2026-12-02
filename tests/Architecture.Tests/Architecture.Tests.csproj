@@ -17,6 +17,14 @@
     <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
     <PackageReference Include="xunit.v3.mtp-off" />
     <PackageReference Include="xunit.runner.visualstudio" />
+    <!--
+      A context's Api brings Wolverine, whose EF Core integration pulls EF Core Design 10 transitively, while the Api
+      references Design 11 privately and Roslyn 5.9.0. Lift Design and Roslyn here too, as every project that
+      references a context Api does (docs/developer/messaging.md, section 10); otherwise NuGet reports NU1608.
+    -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Clean fixture: a Migrator may use its own Api (for the DbContext), Domain and Contracts. Nothing uses it. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\ArchFixture.Alpha.Api\ArchFixture.Alpha.Api.csproj" />
+  </ItemGroup>
+
+</Project>

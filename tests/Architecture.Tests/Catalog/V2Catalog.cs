@@ -4,12 +4,22 @@ using ArchModel = ArchUnitNET.Domain.Architecture;
 
 namespace Architecture.Tests.Catalog;
 
-/// <summary>The three kinds of project a bounded context consists of.</summary>
+/// <summary>The kinds of project a bounded context consists of.</summary>
 internal enum ContextLayer
 {
+    /// <summary>The pure domain model. Required.</summary>
     Domain,
+
+    /// <summary>The host: features, persistence (DbContext and migrations), messaging and telemetry. Required.</summary>
     Api,
+
+    /// <summary>The integration events, the only project other contexts may use. Required.</summary>
     Contracts,
+
+    /// <summary>
+    /// The migration worker that the AppHost runs before the Api. Optional; it may use its own Api, and nothing may use it.
+    /// </summary>
+    Migrator,
 }
 
 /// <summary>One project of a bounded context, loaded as an assembly.</summary>
@@ -94,7 +104,7 @@ internal sealed class V2Catalog
         {
             var parsed = ParseModuleName(project.Name)
                 ?? throw new InvalidOperationException(
-                    $"{project.Path} does not follow the <Context>.Domain|Api|Contracts naming convention.");
+                    $"{project.Path} does not follow the <Context>.Domain|Api|Contracts|Migrator naming convention.");
             modules.Add(new ContextModule(parsed.Context, parsed.Layer, Load(project)));
         }
 
