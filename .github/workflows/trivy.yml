@@ -5,8 +5,9 @@
 # All findings go to the Security tab (code scanning, category "trivy-fs"). The job fails on HIGH or CRITICAL
 # findings, so a pull request cannot add one silently.
 #
-# Container images: CareBridge builds none yet. Once #57/#58 build them, the image build job adds the
-# .github/actions/trivy-image-scan composite action after the build (docs/deployment/ci-cd.md, "Image scanning").
+# Container images are scanned by .github/workflows/images.yml (#58) with the .github/actions/trivy-image-scan composite
+# action and the same pinned binary, after each image is built and before it is pushed (docs/deployment/ci-cd.md,
+# "Image scanning").
 #
 # Supply chain: Trivy is installed as a pinned, checksum-verified release binary, never through
 # aquasecurity/trivy-action or aquasecurity/setup-trivy, whose tags were hijacked in March 2026 (CVE-2026-33634,

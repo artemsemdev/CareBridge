@@ -1,0 +1,391 @@
+#!/usr/bin/env bash
+# Builds, checks and describes the CareBridge container images (#58, docs/deployment/container-images.md). The images
+# workflow (.github/workflows/images.yml) calls it once per image; run it locally to reproduce a job:
+#
+#   scripts/ci/container-images.sh list            # the images as JSON: [{"name":"bff","project":"...","spa":true}]
+#   scripts/ci/container-images.sh build bff       # dotnet publish -t:PublishContainer, then the size and user checks
+#   scripts/ci/container-images.sh smoke bff       # runs the image on a read-only root filesystem and probes it
+#   scripts/ci/container-images.sh sbom bff        # SPDX JSON SBOM with Syft
+#   scripts/ci/container-images.sh clean bff       # removes the local image and its files
+#
+# An image exists for every project that sets <CareBridgeImageName> in its project file (Directory.Build.targets);
+# nothing here lists them by name. The image of a project with the CareBridgeAddSpaToPublish target (the BFF) also
+# contains the SPA: run `pnpm build` in src/Frontend first.
+#
+# Output, under artifacts/images/ (gitignored):
+#   <name>.tar           the image as built by the .NET SDK (docker archive with compressed layers); also loaded
+#                        into the local Docker engine as carebridge-<name>:<tag>
+#   <name>.spdx.json     the SBOM (sbom)
+#
+# Environment:
+#   CAREBRIDGE_IMAGE_TAG          tag of the local image (default: sha-<first 7 characters of the commit>)
+#   CAREBRIDGE_IMAGE_RID          runtime identifier of the image (default: linux-x64, the platform of Azure Container
+#                                 Apps; linux-arm64 builds a native image on Apple silicon)
+#   CAREBRIDGE_IMAGE_SIZE_LIMIT_MB  size limit of the compressed image in MB (default: 120)
+#   CAREBRIDGE_SMOKE_POSTGRES_IMAGE  PostgreSQL image of the migrator smoke test (default: postgres:18, as the AppHost)
+#
+# Requirements: the .NET SDK, Docker, python3; syft for 'sbom' (.github/actions/install-syft in CI).
+# Exit codes: 0 success, 1 a failed check, 2 usage or missing tools.
+set -euo pipefail
+
+usage() {
+  echo "Usage: $0 list | build <name> | smoke <name> | sbom <name> | clean <name>" >&2
+  exit 2
+}
+
+[ $# -ge 1 ] || usage
+command="$1"
+name="${2:-}"
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$repo_root"
+
+out_dir="artifacts/images"
+rid="${CAREBRIDGE_IMAGE_RID:-linux-x64}"
+size_limit_mb="${CAREBRIDGE_IMAGE_SIZE_LIMIT_MB:-120}"
+postgres_image="${CAREBRIDGE_SMOKE_POSTGRES_IMAGE:-postgres:18}"
+spa_dist="$repo_root/src/Frontend/dist"
+
+# Prints "<name> <project path>" for every project with an image.
+image_projects() {
+  local project image
+  while IFS= read -r project; do
+    image="$(sed -n 's:.*<CareBridgeImageName>\([a-z0-9-]*\)</CareBridgeImageName>.*:\1:p' "$project" | head -n 1)"
+    if [ -n "$image" ]; then
+      echo "$image $project"
+    fi
+  done < <(find src -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | LC_ALL=C sort)
+}
+
+project_of() {
+  image_projects | awk -v name="$1" '$1 == name { print $2 }'
+}
+
+has_spa() {
+  grep -q 'Name="CareBridgeAddSpaToPublish"' "$1"
+}
+
+image_tag() {
+  if [ -n "${CAREBRIDGE_IMAGE_TAG:-}" ]; then
+    echo "$CAREBRIDGE_IMAGE_TAG"
+  else
+    local sha
+    sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+    echo "sha-$(printf '%s' "$sha" | cut -c1-7)"
+  fi
+}
+
+require() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    echo "$1 is required for '$command'. $2" >&2
+    exit 2
+  fi
+}
+
+# Appends a line to the GitHub Actions job summary, when there is one.
+summary() {
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    echo "$1" >>"$GITHUB_STEP_SUMMARY"
+  fi
+}
+
+resolve() {
+  [ -n "$name" ] || usage
+  project="$(project_of "$name")"
+  if [ -z "$project" ]; then
+    echo "No project sets <CareBridgeImageName>$name</CareBridgeImageName>. Images: $(image_projects | awk '{ print $1 }' | tr '\n' ' ')" >&2
+    exit 2
+  fi
+  repository="carebridge-$name"
+  tag="$(image_tag)"
+  image="$repository:$tag"
+  archive="$out_dir/$name.tar"
+}
+
+# Sum of the compressed layer sizes in the SDK's docker archive: what a registry stores and a node pulls.
+compressed_size() {
+  python3 -I - "$1" <<'EOF'
+import json
+import sys
+import tarfile
+
+with tarfile.open(sys.argv[1]) as archive:
+    manifest = json.load(archive.extractfile("manifest.json"))
+    layers = {layer for image in manifest for layer in image["Layers"]}
+    print(sum(archive.getmember(layer).size for layer in layers))
+EOF
+}
+
+mb() {
+  awk -v bytes="$1" 'BEGIN { printf "%.1f", bytes / 1000000 }'
+}
+
+cmd_list() {
+  local first=true image project spa
+  printf '['
+  while read -r image project; do
+    spa=false
+    if has_spa "$project"; then
+      spa=true
+    fi
+    if [ "$first" = true ]; then first=false; else printf ','; fi
+    printf '{"name":"%s","project":"%s","spa":%s}' "$image" "$project" "$spa"
+  done < <(image_projects)
+  printf ']\n'
+}
+
+cmd_build() {
+  resolve
+  require dotnet "Install the .NET SDK pinned in global.json."
+  require docker "Install Docker and start it."
+  mkdir -p "$out_dir"
+  rm -f "$archive"
+
+  # Framework-dependent and portable (no RuntimeIdentifier), so the restore stays the locked, RID-less one of the
+  # lock files. The image runs 'dotnet <app>.dll', so the native launcher of the build machine is left out.
+  local args=(
+    publish "$project"
+    --configuration Release
+    -t:PublishContainer
+    -p:ContainerRuntimeIdentifier="$rid"
+    -p:ContainerImageTags="$tag"
+    -p:ContainerArchiveOutputPath="$repo_root/$archive"
+    -p:UseAppHost=false
+    -nologo
+  )
+  if has_spa "$project"; then
+    if [ ! -f "$spa_dist/index.html" ]; then
+      echo "The $name image contains the SPA, but $spa_dist has no build. Run 'pnpm install --frozen-lockfile && pnpm build' in src/Frontend first." >&2
+      exit 1
+    fi
+    args+=(-p:CareBridgeSpaDist="$spa_dist")
+  fi
+
+  echo "Building $image ($rid) from $project..."
+  dotnet "${args[@]}"
+  docker load --input "$archive"
+
+  local failed=false user size compressed limit source revision base
+  user="$(docker image inspect --format '{{.Config.User}}' "$image")"
+  size="$(docker image inspect --format '{{.Size}}' "$image")"
+  compressed="$(compressed_size "$archive")"
+  limit=$((size_limit_mb * 1000000))
+  base="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.base.name"}}' "$image")"
+  source="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")"
+  revision="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")"
+
+  echo "Image:              $image"
+  echo "Base image:         $base"
+  echo "User:               ${user:-<none>}"
+  echo "Size (compressed):  $(mb "$compressed") MB (limit $size_limit_mb MB)"
+  echo "Size (on disk):     $(mb "$size") MB"
+  echo "Source, revision:   $source $revision"
+
+  case "$user" in
+    "" | root | 0 | 0:* | root:*)
+      echo "::error::$image runs as '${user:-root}'. Images must run as a non-root user (ContainerUser, Directory.Build.targets)." >&2
+      failed=true
+      ;;
+  esac
+  if [ "$compressed" -ge "$limit" ]; then
+    echo "::error::$image is $(mb "$compressed") MB compressed, over the limit of $size_limit_mb MB." >&2
+    failed=true
+  fi
+  if [ -z "$source" ] || [ -z "$revision" ]; then
+    echo "::error::$image has no org.opencontainers.image.source or .revision label (PublishRepositoryUrl, Source Link)." >&2
+    failed=true
+  fi
+
+  summary "### Image \`$image\`"
+  summary ""
+  summary "| Base image | User | Compressed | On disk | Revision |"
+  summary "|---|---|---|---|---|"
+  summary "| \`$base\` | \`$user\` | $(mb "$compressed") MB (limit $size_limit_mb MB) | $(mb "$size") MB | \`$revision\` |"
+  summary ""
+
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    {
+      echo "image=$image"
+      echo "archive=$archive"
+    } >>"$GITHUB_OUTPUT"
+  fi
+
+  [ "$failed" = false ] || exit 1
+}
+
+# Containers and the network that the smoke test created, removed on exit.
+smoke_containers=()
+smoke_network=""
+smoke_cleanup() {
+  local container
+  for container in "${smoke_containers[@]+"${smoke_containers[@]}"}"; do
+    docker rm --force "$container" >/dev/null 2>&1 || true
+  done
+  if [ -n "$smoke_network" ]; then
+    docker network rm "$smoke_network" >/dev/null 2>&1 || true
+  fi
+}
+
+# The hardening every smoke run uses: a read-only root filesystem with a small tmpfs on /tmp (the only writable
+# path), no Linux capabilities and no privilege escalation. The image's own user (UID 1654) is kept.
+hardened=(--read-only --tmpfs "/tmp:rw,noexec,nosuid,size=64m" --cap-drop ALL --security-opt no-new-privileges)
+
+smoke_fail() {
+  echo "::error::Smoke test of $image failed: $1" >&2
+  local container
+  for container in "${smoke_containers[@]+"${smoke_containers[@]}"}"; do
+    echo "--- docker logs $container" >&2
+    docker logs "$container" 2>&1 | tail -n 60 >&2 || true
+  done
+  exit 1
+}
+
+# A migrator: applies its migrations to an empty PostgreSQL database and must exit with 0.
+smoke_migrator() {
+  local group database connection password postgres status=0
+  group="${name%-migrator}"
+  database="$(printf '%s' "$group" | tr '-' '_')"
+  # A throwaway password for a throwaway container, generated per run; it is never stored.
+  password="$(python3 -I -c 'import secrets; print(secrets.token_hex(16))')"
+  smoke_network="carebridge-smoke-$name-$$"
+  postgres="carebridge-smoke-$name-postgres-$$"
+  docker network create "$smoke_network" >/dev/null
+  smoke_containers+=("$postgres")
+  docker run --detach --name "$postgres" --network "$smoke_network" \
+    --env POSTGRES_PASSWORD="$password" --env POSTGRES_DB="$database" "$postgres_image" >/dev/null
+
+  # pg_isready over TCP: the image's init script runs a temporary server on the Unix socket only, so a TCP answer
+  # means the real server is up.
+  local ready=false attempt
+  for attempt in $(seq 1 60); do
+    if docker exec "$postgres" pg_isready --host 127.0.0.1 --username postgres --dbname "$database" >/dev/null 2>&1; then
+      ready=true
+      break
+    fi
+    sleep 1
+  done
+  [ "$ready" = true ] || smoke_fail "PostgreSQL did not become ready after $attempt attempts"
+
+  connection="Host=$postgres;Port=5432;Database=$database;Username=postgres;Password=$password"
+  echo "Running $image against an empty database on a read-only root filesystem..."
+  local migrator="carebridge-smoke-$name-$$"
+  smoke_containers+=("$migrator")
+  docker run --name "$migrator" --network "$smoke_network" "${hardened[@]}" \
+    --env "ConnectionStrings__$group-db=$connection" "$image" || status=$?
+  [ "$status" -eq 0 ] || smoke_fail "the migrator exited with $status"
+
+  local tables
+  tables="$(docker exec "$postgres" psql --username postgres --dbname "$database" --tuples-only --no-align \
+    --command "select count(*) from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema')")"
+  [ "$tables" -gt 0 ] || smoke_fail "the migrator exited with 0 but created no tables"
+  echo "The migrator applied its migrations ($tables tables) and exited with 0."
+  summary "Smoke test (read-only root filesystem, tmpfs /tmp, no capabilities): migrated an empty PostgreSQL database ($tables tables), exit code 0."
+}
+
+# An HTTP app: starts without its database (the probes and the SPA do not need it) and answers /health/live; the BFF
+# also serves the SPA with the strict Content-Security-Policy.
+smoke_http() {
+  local container port body headers code
+  container="carebridge-smoke-$name-$$"
+  smoke_containers+=("$container")
+  local env=(
+    # No database: an unreachable address, a 1-second timeout and no EF Core retries, so start-up does not wait.
+    --env "ConnectionStrings__$name-db=Host=127.0.0.1;Port=1;Database=smoke;Username=smoke;Timeout=1"
+    --env "Aspire__Npgsql__EntityFrameworkCore__PostgreSQL__DisableRetry=true"
+  )
+  if [ "$name" = bff ]; then
+    # The BFF refuses to start without an authority and client credentials (ADR-018 §3). Placeholders, never used:
+    # nothing in this test signs in.
+    env+=(--env "Bff__Authority=https://login.invalid/realms/carebridge" --env "Bff__ClientSecret=smoke-test-placeholder")
+  fi
+
+  echo "Starting $image on a read-only root filesystem..."
+  docker run --detach --name "$container" "${hardened[@]}" --publish 127.0.0.1::8080 "${env[@]}" "$image" >/dev/null
+  port="$(docker port "$container" 8080/tcp | head -n 1 | sed 's/.*://')"
+
+  local attempt
+  code=000
+  for attempt in $(seq 1 60); do
+    code="$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:$port/health/live" || true)"
+    [ "$code" = 200 ] && break
+    if [ "$(docker inspect --format '{{.State.Running}}' "$container")" != true ]; then
+      smoke_fail "the container stopped"
+    fi
+    sleep 1
+  done
+  [ "$code" = 200 ] || smoke_fail "/health/live answered $code after $attempt attempts"
+  echo "/health/live: 200 (after $attempt attempts)"
+
+  if has_spa "$project"; then
+    headers="$(mktemp)"
+    body="$(curl --silent --show-error --fail --dump-header "$headers" "http://127.0.0.1:$port/")" \
+      || smoke_fail "GET / failed"
+    grep -qi '^content-security-policy: default-src .self.; script-src .self.;' "$headers" \
+      || smoke_fail "GET / has no strict Content-Security-Policy: $(cat "$headers")"
+    grep -qi '^content-type: text/html' "$headers" || smoke_fail "GET / is not HTML"
+    printf '%s' "$body" | grep -q '<div id="root">' || smoke_fail "GET / is not the SPA's index.html"
+    local asset
+    asset="$(printf '%s' "$body" | grep -o '/assets/[A-Za-z0-9._-]*\.js' | head -n 1)"
+    [ -n "$asset" ] || smoke_fail "index.html references no script under /assets"
+    curl --silent --show-error --fail --dump-header "$headers" --output /dev/null "http://127.0.0.1:$port$asset" \
+      || smoke_fail "GET $asset failed"
+    grep -qi '^cache-control: public, max-age=31536000, immutable' "$headers" \
+      || smoke_fail "$asset is not served as immutable"
+    curl --silent --show-error --fail --output /dev/null "http://127.0.0.1:$port/patients/123" \
+      || smoke_fail "a client-side route does not fall back to index.html"
+    rm -f "$headers"
+    echo "GET /: the SPA's index.html with the strict Content-Security-Policy; $asset immutable; client routes fall back."
+    summary "Smoke test (read-only root filesystem, tmpfs /tmp, no capabilities): \`/health/live\` 200, \`/\` serves the SPA with the strict CSP, hashed assets immutable, client routes fall back to \`index.html\`."
+  else
+    summary "Smoke test (read-only root filesystem, tmpfs /tmp, no capabilities): \`/health/live\` 200."
+  fi
+}
+
+cmd_smoke() {
+  resolve
+  require docker "Install Docker and start it."
+  require curl "Install curl."
+  docker image inspect "$image" >/dev/null 2>&1 || {
+    echo "$image is not in the local Docker engine. Run '$0 build $name' first." >&2
+    exit 2
+  }
+  trap smoke_cleanup EXIT
+  case "$name" in
+    *-migrator) smoke_migrator ;;
+    *) smoke_http ;;
+  esac
+}
+
+cmd_sbom() {
+  resolve
+  require syft "Install the Syft version pinned in .github/actions/install-syft."
+  [ -f "$archive" ] || {
+    echo "$archive does not exist. Run '$0 build $name' first." >&2
+    exit 2
+  }
+  local sbom="$out_dir/$name.spdx.json" packages
+  SYFT_CHECK_FOR_APP_UPDATE=false syft scan "docker-archive:$archive" \
+    --source-name "carebridge-$name" --source-version "$tag" \
+    --output "spdx-json=$sbom"
+  packages="$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["packages"]))' "$sbom")"
+  echo "SBOM: $sbom (SPDX JSON, $packages packages)"
+  summary "SBOM: SPDX JSON with $packages packages (Syft $(syft version 2>/dev/null | sed -n 's/^Version: *//p'))."
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    echo "sbom=$sbom" >>"$GITHUB_OUTPUT"
+  fi
+}
+
+cmd_clean() {
+  resolve
+  docker image rm "$image" >/dev/null 2>&1 || true
+  rm -f "$archive" "$out_dir/$name.spdx.json"
+}
+
+case "$command" in
+  list) cmd_list ;;
+  build) cmd_build ;;
+  smoke) cmd_smoke ;;
+  sbom) cmd_sbom ;;
+  clean) cmd_clean ;;
+  *) usage ;;
+esac

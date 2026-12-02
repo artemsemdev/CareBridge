@@ -8,6 +8,11 @@
     No project may reference it, except test projects (tests/Architecture.Tests).
   -->
 
+  <PropertyGroup>
+    <!-- Container image carebridge-sample-context-migrator (#58, Directory.Build.targets): the AppHost resource name. -->
+    <CareBridgeImageName>sample-context-migrator</CareBridgeImageName>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\SampleContext.Api\SampleContext.Api.csproj" />
     <ProjectReference Include="..\..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />

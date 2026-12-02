@@ -17,6 +17,7 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 | Workflow | Trigger | Purpose | Issue |
 |---|---|---|---|
 | [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
+| [`images.yml`](../../.github/workflows/images.yml) | Every pull request, every push to `master`, manual dispatch | Container images with SDK container publishing (chiseled, non-root, linux/amd64): size, user and label gates, a smoke test on a read-only root filesystem, Trivy image scan, SPDX SBOM. On `master`: push to GHCR with build provenance and SBOM attestations ([container images](container-images.md)) | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -173,9 +174,11 @@ spikes under `spikes/` have their own `Directory.Build.props`, are not built by 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
 `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
 `context-template`, `azure-infra`, `web`, `web-visual`, `legacy-web`, `release-config` and `pr-title` from these
-workflows, plus
-`dependency-review`, `gitleaks` and `trivy-fs` ([Security workflows](#security-workflows)); CodeQL gates through the
-ruleset's code scanning rule. `coverage` and `web-coverage-comment` only report and are not required.
+workflows, `images` from `images.yml`, plus `dependency-review`, `gitleaks` and `trivy-fs`
+([Security workflows](#security-workflows)); CodeQL gates through the ruleset's code scanning rule. `images` is the one
+stable check of the images workflow: it fails unless every `image (<name>)` job passed, so adding an image does not
+change the ruleset ([container images](container-images.md#the-images-workflow)). `coverage` and `web-coverage-comment`
+only report and are not required.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 
@@ -304,22 +307,28 @@ incident; v0.35.0, the first safe release, is `57a97c7e7821a5776cebc9bb87c984fa6
 
 #### Image scanning
 
-CareBridge builds no container images yet. When the image build arrives
-([#57](https://github.com/artemsemdev/CareBridge/issues/57), [#58](https://github.com/artemsemdev/CareBridge/issues/58)),
-its job adds the composite action [`trivy-image-scan`](../../.github/actions/trivy-image-scan/action.yml) after the
-build and before the image is published, and gets `security-events: write`:
+[`images.yml`](../../.github/workflows/images.yml) ([#58](https://github.com/artemsemdev/CareBridge/issues/58)) scans
+every image it builds, after the smoke test and before anything is published, with the composite action
+[`trivy-image-scan`](../../.github/actions/trivy-image-scan/action.yml) and the same pinned Trivy binary:
 
 ```yaml
 - uses: ./.github/actions/trivy-image-scan
   with:
-    image: <image reference, preferably by digest>
+    image: ${{ steps.build.outputs.image }}
     category: trivy-image-<name>
+    fail-severity: CRITICAL
 ```
 
-It scans for vulnerabilities and secrets, uploads SARIF and fails on HIGH or CRITICAL findings. By default it leaves
-out vulnerabilities without a fixed version (`ignore-unfixed: "true"`): the dev container's base image, for example,
-had 198 HIGH and CRITICAL OS vulnerabilities in December 2026, none of them fixable. The dev container is not scanned
-as an image; its Dockerfile is covered by the filesystem misconfiguration scan.
+It scans for vulnerabilities and secrets, writes the HIGH and CRITICAL findings to the job summary, uploads SARIF
+(category `trivy-image-<name>`; skipped for pull requests from forks, whose token is read-only) and fails on
+`fail-severity`: CRITICAL for the images, so HIGH findings are reported without blocking (the action's default is
+HIGH and CRITICAL). It leaves out vulnerabilities without a fixed version (`ignore-unfixed: "true"`), which no change
+here can fix: on 2026-12-02 both images had no fixable vulnerability and no secret, and the 36 unfixed findings were
+all MEDIUM, in the Ubuntu 26.04 packages of the base image. The dev container is not scanned as an image (its base
+image had 198 HIGH and CRITICAL OS vulnerabilities in December 2026, none of them fixable); its Dockerfile is covered
+by the filesystem misconfiguration scan. The image SBOMs come from Syft, installed the same way as Trivy: a release
+binary pinned by version and SHA-256 ([`install-syft`](../../.github/actions/install-syft/action.yml),
+[Syft pin](container-images.md#syft-pin)).
 
 ### OpenSSF Scorecard
 
@@ -341,14 +350,15 @@ schemas). These parts can only be proven on GitHub:
 - the Scorecard publication (OIDC-signed) and the badge, after the first run on `master`;
 - dependency review, which needs a pull request and the dependency graph;
 - the Dependabot labels, groups and cooldown, on the next weekly run;
-- the `web-coverage-comment` pull request comment (posted, then updated in place) on the first pull request.
+- the `web-coverage-comment` pull request comment (posted, then updated in place) on the first pull request;
+- the GHCR push of the images, their build provenance and SBOM attestations, and `gh attestation verify` against the
+  pushed digests, on the first push to `master` ([container images](container-images.md#verified-only-on-master)).
 
 ## Planned
 
 | Capability | Issue |
 |---|---|
-| Container images with SBOM and provenance attestations | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
-| CD: GitHub OIDC to Azure, `aspire deploy` to Azure Container Apps, migration jobs, post-deploy smoke tests | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
+| CD: GitHub OIDC to Azure, the images promoted to Azure Container Registry ([plan](container-images.md#azure-container-registry-59)), `aspire deploy` to Azure Container Apps, migration jobs, post-deploy smoke tests | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
 | Nightly and weekly gates (E2E, k6, ZAP, mutation testing) | [Test strategy §4.1](../testing/test-strategy.md#41-gates) |
 
 The gates each stage must pass are defined in the [test strategy §4](../testing/test-strategy.md#4-quality-gates-per-pipeline-stage).

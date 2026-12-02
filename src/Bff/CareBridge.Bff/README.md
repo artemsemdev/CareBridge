@@ -162,7 +162,8 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
 - **SignalR** (ADR-018 §1 lists it under the BFF) arrives with the first real-time feature; it will need the same
   session and an equivalent of the CSRF header for the WebSocket handshake.
 - **Entra External ID** in Azure, Key Vault references and a credential without a client secret: #60.
-- **Container image** build, SBOM and provenance: #58. **Deployment** and migrators as Container Apps jobs: #59.
+- **Deployment** and migrators as Container Apps jobs: #59. The container image, with the SPA in `wwwroot`, its SBOM
+  and provenance are built by #58 ([container images](../../../docs/deployment/container-images.md)).
 - **End-to-end tests** in a browser (Playwright): #56.
 - The token cache and the end-session handles are in memory per replica. With more than one replica, a token is
   exchanged once per replica, and the end-session handle must be redeemed on the replica that issued it, which the

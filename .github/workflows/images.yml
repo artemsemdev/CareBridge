@@ -1,0 +1,281 @@
+# Container images (#58): built with SDK container publishing, checked, scanned and described on every pull request,
+# and pushed to GitHub Container Registry with signed build provenance and SBOM attestations on master.
+# See docs/deployment/container-images.md.
+#
+#   image-list         the images: every project with <CareBridgeImageName> (scripts/ci/container-images.sh list)
+#   image (<name>)     one job per image: build (chiseled, non-root, linux/amd64), size and user checks, a smoke test on
+#                      a read-only root filesystem, Trivy (fails on CRITICAL, reports HIGH), SPDX SBOM with Syft
+#   images             the required check: passes only when every image job passed, whatever the number of images
+#   publish (<name>)   master only: pushes the image that was scanned to ghcr.io/<owner>/carebridge-<name> as
+#                      sha-<commit> and master, attests its build provenance and SBOM, and verifies both
+#
+# Pull requests never push: the write permissions exist only on the publish jobs, which run on master (a push, or a
+# manual run on master), check out nothing and run no repository code; they push the archive the image job built.
+# Azure Container Registry is not pushed here: #59 deploys with `aspire deploy` (docs/deployment/container-images.md,
+# "Azure Container Registry").
+#
+# Supply chain: every action is pinned to a full commit SHA; Trivy and Syft are release binaries pinned by version and
+# SHA-256 (.github/actions/install-trivy, .github/actions/install-syft), never aquasecurity/trivy-action or
+# anchore/sbom-action.
+name: Images
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: true
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_XMLDOC_MODE: skip
+  # Images are pushed from master only. Everything else builds, checks and scans them.
+  PUBLISH: ${{ github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
+
+jobs:
+  image-list:
+    name: image-list
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: List the images
+        id: list
+        run: |
+          images="$(scripts/ci/container-images.sh list)"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "$images"
+
+  image:
+    name: image (${{ matrix.image.name }})
+    needs: image-list
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Upload the Trivy SARIF report to code scanning (Security tab).
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.image-list.outputs.images) }}
+    env:
+      IMAGE_NAME: ${{ matrix.image.name }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          aspire-cli: "false"
+
+      # The BFF's image contains the SPA build (src/Frontend/dist), built here once with the pinned pnpm and the frozen
+      # lockfile, like the web job in ci.yml. MSBuild never runs pnpm.
+      - name: Set up pnpm
+        if: ${{ matrix.image.spa }}
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/Frontend/package.json
+
+      - name: Set up Node.js
+        if: ${{ matrix.image.spa }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: src/Frontend/pnpm-lock.yaml
+
+      - name: Build the SPA (pnpm build)
+        if: ${{ matrix.image.spa }}
+        working-directory: src/Frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      # dotnet publish -t:PublishContainer for linux/amd64 (the Azure Container Apps platform), then the gates: the
+      # compressed image under 120 MB, a non-root user, and the source and revision labels.
+      - name: Build the image (SDK container publishing)
+        id: build
+        run: scripts/ci/container-images.sh build "$IMAGE_NAME"
+
+      # A read-only root filesystem with a tmpfs on /tmp, no capabilities, no privilege escalation: the BFF answers
+      # /health/live and serves the SPA with the strict CSP; a migrator migrates an empty PostgreSQL database.
+      - name: Smoke test on a read-only root filesystem
+        run: scripts/ci/container-images.sh smoke "$IMAGE_NAME"
+
+      # CRITICAL vulnerabilities with a fixed version fail the job; HIGH ones are reported in the job summary and the
+      # Security tab. Pull requests from forks get a read-only token that cannot upload; the gate still applies.
+      - name: Scan the image (Trivy)
+        uses: ./.github/actions/trivy-image-scan
+        with:
+          image: ${{ steps.build.outputs.image }}
+          category: trivy-image-${{ matrix.image.name }}
+          fail-severity: CRITICAL
+          upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+      - name: Install Syft (pinned, checksum-verified)
+        uses: ./.github/actions/install-syft
+
+      - name: Generate the SBOM (Syft, SPDX JSON)
+        run: scripts/ci/container-images.sh sbom "$IMAGE_NAME"
+
+      - name: Upload the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.image.name }}
+          path: artifacts/images/${{ matrix.image.name }}.spdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+      # The publish job pushes exactly this archive, the image that was smoke-tested and scanned.
+      - name: Upload the image for the publish job
+        if: ${{ env.PUBLISH == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.image.name }}
+          path: artifacts/images/${{ matrix.image.name }}.tar
+          if-no-files-found: error
+          retention-days: 1
+          # The layers are already gzip-compressed.
+          compression-level: 0
+
+  # The required check. A matrix job's check name contains the image name, so it changes as images are added; this
+  # job's name does not. It fails unless the list and every image job succeeded.
+  images:
+    name: images
+    needs: [image-list, image]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check that every image passed
+        env:
+          LIST_RESULT: ${{ needs.image-list.result }}
+          IMAGE_RESULT: ${{ needs.image.result }}
+        run: |
+          echo "image-list: $LIST_RESULT, image: $IMAGE_RESULT"
+          if [ "$LIST_RESULT" != success ] || [ "$IMAGE_RESULT" != success ]; then
+            echo "::error::An image job did not succeed; see the image (<name>) jobs."
+            exit 1
+          fi
+
+  publish:
+    name: publish (${{ matrix.image.name }})
+    needs: [image-list, images]
+    if: ${{ github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Push to ghcr.io/<owner>/carebridge-<name> with the workflow's GITHUB_TOKEN.
+      packages: write
+      # Sign the attestations with a short-lived Sigstore certificate (OIDC) and store them.
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.image-list.outputs.images) }}
+    env:
+      IMAGE_NAME: ${{ matrix.image.name }}
+      REPOSITORY: ghcr.io/${{ github.repository_owner }}/carebridge-${{ matrix.image.name }}
+    steps:
+      - name: Download the image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-${{ matrix.image.name }}
+          path: artifacts/images
+
+      - name: Download the SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom-${{ matrix.image.name }}
+          path: artifacts/images
+
+      - name: Push to GitHub Container Registry
+        id: push
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          loaded="$(docker load --input "artifacts/images/$IMAGE_NAME.tar" | sed -n 's/^Loaded image: //p' | head -n 1)"
+          short_sha="$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          docker tag "$loaded" "$REPOSITORY:sha-$short_sha"
+          docker tag "$loaded" "$REPOSITORY:master"
+          output="$(docker push "$REPOSITORY:sha-$short_sha")"
+          echo "$output"
+          digest="$(printf '%s\n' "$output" | grep -o 'digest: sha256:[0-9a-f]\{64\}' | head -n 1 | cut -d ' ' -f 2)"
+          if [ -z "$digest" ]; then
+            echo "::error::docker push printed no digest for $REPOSITORY:sha-$short_sha"
+            exit 1
+          fi
+          docker push "$REPOSITORY:master"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "### \`$REPOSITORY\`"
+            echo
+            echo "- Tags: \`sha-$short_sha\`, \`master\`"
+            echo "- Digest: \`$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # SLSA build provenance for the pushed digest, signed with Sigstore and stored both in GitHub's attestations API
+      # and next to the image in the registry. actions/attest replaces actions/attest-build-provenance and
+      # actions/attest-sbom, which are now wrappers around it. Storage records need an organization-owned repository.
+      - name: Attest the build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REPOSITORY }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest the SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REPOSITORY }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: artifacts/images/${{ matrix.image.name }}.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+      # The acceptance check of #58, run where it matters: both attestations verify for the digest just pushed, signed
+      # by this repository's images workflow.
+      - name: Verify the attestations (gh attestation verify)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          subject="oci://$REPOSITORY@$DIGEST"
+          workflow="$GITHUB_REPOSITORY/.github/workflows/images.yml"
+          gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" --signer-workflow "$workflow"
+          gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" --signer-workflow "$workflow" \
+            --predicate-type https://spdx.dev/Document/v2.3
+          {
+            echo
+            echo "Verified: build provenance and SPDX SBOM attestations for \`$subject\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out of the registry
+        if: ${{ always() }}
+        run: docker logout ghcr.io

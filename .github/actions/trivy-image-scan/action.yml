@@ -1,9 +1,8 @@
 # Scans a container image with Trivy (#45) and reports like the filesystem scan in .github/workflows/trivy.yml:
-# every finding goes to code scanning (Security tab), the HIGH and CRITICAL findings go to the job summary, and they
-# fail the step.
+# every finding goes to code scanning (Security tab), the HIGH and CRITICAL findings go to the job summary, and the
+# severities in fail-severity (HIGH and CRITICAL unless the caller narrows it) fail the step.
 #
-# Not used yet: CareBridge builds no container images until #57/#58. The image build job activates it by adding,
-# after the image is built (or pushed) and before it is published or deployed:
+# Used by .github/workflows/images.yml (#58) after each image is built and before it is pushed:
 #
 #   permissions:
 #     contents: read
@@ -15,11 +14,12 @@
 #       with:
 #         image: ${{ steps.build.outputs.image }}   # a local image, or a registry reference (by digest)
 #         category: trivy-image-<name>
+#         fail-severity: CRITICAL                    # images.yml: CRITICAL fails, HIGH is reported
 #
 # The repository must be checked out (this action calls ./.github/actions/install-trivy and reads trivy.yaml and
 # .trivyignore.yaml from the repository root). Pulling from a private registry needs a prior docker login step.
 name: Trivy image scan
-description: Scans a container image for vulnerabilities and secrets, uploads SARIF and fails on HIGH or CRITICAL.
+description: Scans a container image for vulnerabilities and secrets, uploads SARIF, reports HIGH and CRITICAL findings and fails on fail-severity.
 
 inputs:
   image:
@@ -39,6 +39,12 @@ inputs:
       change in this repository can resolve.
     required: false
     default: "true"
+  fail-severity:
+    description: >-
+      Comma-separated severities that fail the step. The job summary always lists the HIGH and CRITICAL findings;
+      images.yml fails on CRITICAL only and reports HIGH.
+    required: false
+    default: "HIGH,CRITICAL"
 
 runs:
   using: composite
@@ -68,22 +74,26 @@ runs:
         sarif_file: ${{ runner.temp }}/${{ inputs.category }}.sarif
         category: ${{ inputs.category }}
 
-    - name: Fail on HIGH or CRITICAL findings
+    - name: Report HIGH and CRITICAL findings, fail on fail-severity
       shell: bash
       env:
         IMAGE: ${{ inputs.image }}
         REPORT: ${{ runner.temp }}/${{ inputs.category }}
+        FAIL_SEVERITY: ${{ inputs.fail-severity }}
       run: |
-        status=0
+        set -uo pipefail
         trivy convert --format table --scanners vuln,secret --severity HIGH,CRITICAL \
-          --exit-code 1 --output "${REPORT}.txt" "${REPORT}.json" || status=$?
+          --output "${REPORT}.txt" "${REPORT}.json"
+        status=0
+        trivy convert --format table --scanners vuln,secret --severity "${FAIL_SEVERITY}" \
+          --exit-code 1 --output /dev/null "${REPORT}.json" || status=$?
         {
           echo "### Trivy image scan: \`${IMAGE}\`"
           echo
           if [ "${status}" -eq 0 ]; then
-            echo "No HIGH or CRITICAL vulnerabilities or secrets."
+            echo "No ${FAIL_SEVERITY} vulnerabilities or secrets (the gate). HIGH and CRITICAL findings, if any, are listed below."
           else
-            echo "HIGH or CRITICAL findings. Fix them, or accept them with a reason in \`.trivyignore.yaml\`."
+            echo "${FAIL_SEVERITY} findings. Fix them, or accept them with a reason in \`.trivyignore.yaml\`."
           fi
           echo
           echo '```text'

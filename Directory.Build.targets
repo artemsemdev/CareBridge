@@ -1,0 +1,57 @@
+<Project>
+  <!--
+    Container images (#58, docs/deployment/container-images.md). A deployable project declares its image name in its
+    project file, and everything else follows from this file:
+
+      <CareBridgeImageName>bff</CareBridgeImageName>
+
+    The name is the project's resource name in the AppHost (bff, bff-migrator; a context's API and migrator use
+    <context> and <context>-migrator, which the context template fills in). The image is
+    carebridge-<name>, built with SDK container publishing (`dotnet publish -t:PublishContainer`), no Dockerfile:
+
+      - base image: the chiseled Ubuntu image of the target framework (ContainerFamily below). The SDK picks the
+        image kind: mcr.microsoft.com/dotnet/aspnet for projects that use ASP.NET Core (the BFF, and the migrators,
+        which reference their API), runtime or runtime-deps otherwise. Chiseled images have no shell and no package
+        manager. Globalization is invariant (Directory.Build.props) and nothing reads time zones, so the images
+        need neither ICU nor tzdata (the -extra variants);
+      - non-root: the app runs as UID 1654 ("app"), the chiseled images' unprivileged user, set explicitly so that a
+        change of base image cannot turn it into root; numeric, so Kubernetes can enforce runAsNonRoot;
+      - read-only root filesystem: the apps write nothing outside /tmp (Data Protection keys and sessions are in the
+        database), so they run on a read-only root filesystem with a tmpfs on /tmp, which
+        `scripts/ci/container-images.sh smoke` proves;
+      - OCI labels: source and revision (from Source Link, PublishRepositoryUrl), version, licenses, title,
+        description, authors, base image name and digest. GitHub Container Registry links the package to the
+        repository through the source label.
+
+    These properties apply to every build of the image, whether scripts/ci/container-images.sh builds it for GHCR
+    (.github/workflows/images.yml) or `aspire deploy` builds it for Azure Container Registry: Aspire runs the same
+    `dotnet publish -t:PublishContainer` and passes only the repository, the tag and the runtime identifier.
+  -->
+  <PropertyGroup Condition="'$(CareBridgeImageName)' != ''">
+    <EnableSdkContainerSupport>true</EnableSdkContainerSupport>
+    <ContainerFamily Condition="'$(ContainerFamily)' == '' and '$(ContainerBaseImage)' == ''">resolute-chiseled</ContainerFamily>
+    <ContainerUser Condition="'$(ContainerUser)' == ''">1654</ContainerUser>
+    <ContainerRepository Condition="'$(ContainerRepository)' == ''">carebridge-$(CareBridgeImageName)</ContainerRepository>
+    <!-- No IIS web.config in a Linux image. -->
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <!-- The CI script passes its own tags (sha-<commit>, master); Aspire passes ContainerImageTag. -->
+    <ContainerImageTags Condition="'$(ContainerImageTags)' == '' and '$(ContainerImageTag)' == ''">dev</ContainerImageTags>
+
+    <!-- OCI labels (org.opencontainers.image.*). -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ContainerTitle Condition="'$(ContainerTitle)' == ''">carebridge-$(CareBridgeImageName)</ContainerTitle>
+    <ContainerDescription Condition="'$(ContainerDescription)' == ''">CareBridge $(CareBridgeImageName) ($(MSBuildProjectName))</ContainerDescription>
+    <ContainerLicenseExpression Condition="'$(ContainerLicenseExpression)' == ''">MIT</ContainerLicenseExpression>
+    <ContainerInformationUrl Condition="'$(ContainerInformationUrl)' == ''">https://github.com/artemsemdev/CareBridge</ContainerInformationUrl>
+    <ContainerDocumentationUrl Condition="'$(ContainerDocumentationUrl)' == ''">https://github.com/artemsemdev/CareBridge/blob/master/docs/deployment/container-images.md</ContainerDocumentationUrl>
+    <ContainerVendor Condition="'$(ContainerVendor)' == ''">CareBridge</ContainerVendor>
+    <!-- Otherwise the SDK writes the assembly name as the author. -->
+    <ContainerAuthors Condition="'$(ContainerAuthors)' == ''">artemsemdev</ContainerAuthors>
+    <!--
+      The version label is the current release from .release-please-manifest.json (the last release, or the first
+      pre-release before it exists); the revision label pins the exact commit.
+    -->
+    <_CareBridgeReleaseManifest>$(MSBuildThisFileDirectory).release-please-manifest.json</_CareBridgeReleaseManifest>
+    <ContainerVersion Condition="'$(ContainerVersion)' == '' and Exists('$(_CareBridgeReleaseManifest)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(_CareBridgeReleaseManifest)')), '"\."\s*:\s*"([^"]+)"').Groups[1].Value)</ContainerVersion>
+  </PropertyGroup>
+</Project>
