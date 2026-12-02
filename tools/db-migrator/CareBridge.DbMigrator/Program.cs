@@ -1,10 +1,10 @@
-using CareBridge.CaseService.Data;
-using CareBridge.CarePlanService.Data;
-using CareBridge.ObservationService.Data;
-using CareBridge.CareGapEngine.Data;
-using CareBridge.TaskService.Data;
 using CareBridge.AppointmentService.Data;
+using CareBridge.CareGapEngine.Data;
+using CareBridge.CarePlanService.Data;
+using CareBridge.CaseService.Data;
 using CareBridge.NotificationService.Data;
+using CareBridge.ObservationService.Data;
+using CareBridge.TaskService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
