@@ -1,0 +1,55 @@
+# Installs the Syft SBOM generator binary, pinned by version and SHA-256 (#58). Used by .github/workflows/images.yml,
+# which runs `scripts/ci/container-images.sh sbom <name>` to write each image's SPDX JSON SBOM.
+#
+# Why a verified binary and not anchore/sbom-action: the action is not compromised (no advisory affects it), but it is
+# third-party JavaScript that downloads Syft at run time through Anchore's install script, with no checksum committed
+# here. Installing the release archive directly and checking it against a SHA-256 committed here runs no third-party
+# action code, and a re-pointed tag or a replaced asset fails the checksum instead of running. Same approach as
+# .github/actions/install-trivy, after the March 2026 compromise of the Trivy actions.
+#
+# The pinned release is checked against the advisories and re-verified on every update:
+#   - v1.57.2 (2026-11-16) is outside every affected range: GHSA-jp7v-3587-2956 (fixed in 0.70.0),
+#     GHSA-rjcw-vg7j-m9rc (fixed in 1.42.3) and GHSA-mw2c-m758-9v5q (fixed in 1.52.0).
+#   - The GitHub release is immutable; the checksum below equals the asset digest the GitHub API reports and the
+#     entry in syft_1.57.2_checksums.txt, whose Sigstore bundle verifies against
+#     https://github.com/anchore/syft/.github/workflows/release.yaml@refs/heads/main.
+#
+# Updating: Dependabot cannot update this pin. Pick an immutable release that no advisory affects, then verify it as
+# described in docs/deployment/container-images.md ("Syft pin") before changing both values.
+name: Install Syft
+description: Installs a pinned, checksum-verified Syft release (linux/amd64) to /usr/local/bin.
+
+inputs:
+  version:
+    description: Syft version, without the leading v.
+    required: false
+    default: "1.57.2"
+  sha256:
+    description: SHA-256 of syft_<version>_linux_amd64.tar.gz. Must change together with the version.
+    required: false
+    default: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+
+runs:
+  using: composite
+  steps:
+    - name: Download, verify and install Syft
+      shell: bash
+      env:
+        SYFT_VERSION: ${{ inputs.version }}
+        SYFT_SHA256: ${{ inputs.sha256 }}
+      run: |
+        set -euo pipefail
+        if [ "${RUNNER_OS}" != "Linux" ] || [ "${RUNNER_ARCH}" != "X64" ]; then
+          echo "install-syft supports Linux X64 runners only (got ${RUNNER_OS} ${RUNNER_ARCH})." >&2
+          exit 1
+        fi
+        archive="syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+        dir="${RUNNER_TEMP}/syft"
+        mkdir -p "${dir}"
+        curl -fsSL --retry 3 -o "${dir}/${archive}" \
+          "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/${archive}"
+        echo "${SYFT_SHA256}  ${dir}/${archive}" | sha256sum -c -
+        tar -xzf "${dir}/${archive}" -C "${dir}" syft
+        sudo install -m 0755 "${dir}/syft" /usr/local/bin/syft
+        rm -rf "${dir}"
+        SYFT_CHECK_FOR_APP_UPDATE=false syft version

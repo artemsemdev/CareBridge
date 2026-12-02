@@ -6,6 +6,8 @@
   -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <!-- Container image carebridge-bff-migrator (#58, Directory.Build.targets). -->
+    <CareBridgeImageName>bff-migrator</CareBridgeImageName>
   </PropertyGroup>
 
   <ItemGroup>

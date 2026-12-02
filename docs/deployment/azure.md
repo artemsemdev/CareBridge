@@ -262,7 +262,7 @@ possible without one:
 
 | Issue | What it adds on top of this landing zone |
 |---|---|
-| [#58](https://github.com/artemsemdev/CareBridge/issues/58) | Container images (SDK container publishing, SBOM, provenance) pushed to the registry, including the BFF image with the SPA build in `wwwroot` |
+| [#58](https://github.com/artemsemdev/CareBridge/issues/58) | Done: container images (SDK container publishing, chiseled, non-root, SBOM, provenance), including the BFF image with the SPA build in `wwwroot`, pushed to GHCR. Pushing them to this landing zone's registry is part of #59 ([container images](container-images.md#azure-container-registry-59)) |
 | [#59](https://github.com/artemsemdev/CareBridge/issues/59) | `deploy.yml`: GitHub OIDC, `aspire deploy` per environment, migrators as ACA jobs (`PublishAsAzureContainerAppJob`), post-deploy smoke tests |
 | [#60](https://github.com/artemsemdev/CareBridge/issues/60) | Entra connection to PostgreSQL in the data building block, operator administrator group, Key Vault references, Entra External ID |
 | [#97](https://github.com/artemsemdev/CareBridge/issues/97) | Scale-to-zero review, PostgreSQL stop schedule, `teardown.yml` and `spin-up.yml` around the scripts here |

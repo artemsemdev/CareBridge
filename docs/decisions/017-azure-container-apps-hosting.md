@@ -29,7 +29,7 @@ Host CareBridge v2 on **Azure Container Apps**, provisioned and deployed with **
 |---|---|
 | Compute | One ACA environment (workload profiles, **Consumption profile only**). One container app per bounded context plus the BFF. `minReplicas: 0` wherever possible; HTTP apps scale on requests, message consumers scale on queue/subscription depth through the KEDA `azure-servicebus` scale rule authenticated with managed identity. |
 | Jobs | EF Core migration bundles run as **ACA jobs** (manual trigger) before a new revision receives traffic (#59). Periodic work that must run while everything is scaled to zero uses scheduled ACA jobs. |
-| Images | Azure Container Registry, Basic. Pulled with managed identity, no admin user. |
+| Images | Built with .NET SDK container publishing (no Dockerfiles) on the chiseled Ubuntu ASP.NET Core image, running as a non-root user and compatible with a read-only root filesystem; CI scans each image and publishes it to GitHub Container Registry with signed build provenance and SBOM attestations (#58, [container images](../deployment/container-images.md)). The container apps pull from **Azure Container Registry, Basic**, with managed identity and no admin user; #59 promotes the attested images there. |
 | Data | **Azure Database for PostgreSQL Flexible Server**, Burstable **B1ms**, PostgreSQL 18, 32 GiB storage, one server with a database per context. **Microsoft Entra authentication only**; no password-bearing connection strings (#60). |
 | Messaging | **Azure Service Bus Standard** (topics and subscriptions; Wolverine transport per ADR-016). |
 | Secrets | Azure Key Vault (Standard, RBAC mode) for the few secrets that cannot be replaced by identity, such as the OIDC client secret (ADR-018). |

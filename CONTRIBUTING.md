@@ -224,6 +224,12 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 
 [`.github/workflows/pr-title.yml`](.github/workflows/pr-title.yml) runs the `pr-title` check: the pull request title is a Conventional Commit of at most 92 characters (`scripts/check-commit-msg.sh --pr-title`). It is a separate workflow because it also runs when the title is edited. Reproduce it with `printf '%s\n' "<title>" > /tmp/title && scripts/check-commit-msg.sh --pr-title /tmp/title`.
 
+[`.github/workflows/images.yml`](.github/workflows/images.yml) builds the container images on every pull request and on `master` ([container images](docs/deployment/container-images.md)). Its `images` check is the one to require: it passes only when every `image (<name>)` job passed, whatever the number of images.
+
+| Check (job) | What it proves | Reproduce locally |
+|---|---|---|
+| `images` | Every project with `<CareBridgeImageName>` (today `bff` and `bff-migrator`) builds as a chiseled linux/amd64 image with SDK container publishing, under 120 MB compressed, running as UID 1654, with the source and revision labels; it starts on a read-only root filesystem (the BFF answers `/health/live` and serves the SPA with its CSP, a migrator migrates an empty PostgreSQL database); Trivy finds no fixable CRITICAL vulnerability and no secret (HIGH is reported); Syft writes its SPDX SBOM (`sbom-<name>` artifact). On `master` only, the `publish (<name>)` jobs push to `ghcr.io/artemsemdev/carebridge-<name>` and attest the provenance and the SBOM. | `cd src/Frontend && pnpm install --frozen-lockfile && pnpm build && cd -`, then for each image `scripts/ci/container-images.sh build <name> && scripts/ci/container-images.sh smoke <name>` (Docker; `CAREBRIDGE_IMAGE_RID=linux-arm64` on Apple silicon), `trivy image --scanners vuln,secret --ignore-unfixed --severity CRITICAL --exit-code 1 carebridge-<name>:sha-<commit>` and `scripts/ci/container-images.sh sbom <name>` (needs `syft`) |
+
 A further workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`, weekly and on demand, and is not a required check.
 
 Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/deployment/ci-cd.md#security-workflows)). Their findings appear in the job summaries and, for the scanners, in the repository's **Security** tab:
@@ -238,7 +244,7 @@ Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/d
 
 A security finding is fixed, not suppressed. If it is a false positive or a deliberate, documented choice, accept it narrowly with its reason: secrets in `.gitleaks.toml` or `.gitleaksignore` (see [Secret hygiene](#secret-hygiene)), Trivy findings in `.trivyignore.yaml` with the path and a statement (and an `expired_at` date for vulnerabilities), CodeQL alerts by dismissing them in the Security tab with a reason.
 
-All `ci.yml` checks except `coverage`, `web-coverage-comment` and, until it is added to the ruleset, `web-visual`, plus `pr-title`, are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
+All `ci.yml` checks except `coverage`, `web-coverage-comment` and, until it is added to the ruleset, `web-visual`, plus `pr-title`, are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request. `images` (`images.yml`) is new and should be added to the ruleset as well.
 
 Where to read the results:
 

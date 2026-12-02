@@ -8,7 +8,27 @@
   -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <!-- Container image carebridge-bff (#58, Directory.Build.targets). -->
+    <CareBridgeImageName>bff</CareBridgeImageName>
   </PropertyGroup>
+
+  <!--
+    The SPA build in the image (#58). scripts/ci/container-images.sh runs `pnpm build` in src/Frontend first and passes
+    -p:CareBridgeSpaDist=<path of dist>; the files then land in the publish output's wwwroot (Bff:Spa:RootPath), so
+    `dotnet publish -t:PublishContainer` puts them in the image. Without the property the publish has no SPA: a plain
+    build never runs pnpm, and `aspire publish`/`aspire deploy` add the SPA themselves (PublishWithContainerFiles in the
+    AppHost), so the SPA is built once either way.
+  -->
+  <Target Name="CareBridgeAddSpaToPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(CareBridgeSpaDist)' != ''">
+    <PropertyGroup>
+      <_CareBridgeSpaDist>$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::GetFullPath('$(CareBridgeSpaDist)'))'))</_CareBridgeSpaDist>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_CareBridgeSpaDist)index.html')" Text="CareBridgeSpaDist is '$(_CareBridgeSpaDist)', which has no index.html. Run 'pnpm build' in src/Frontend first." />
+    <ItemGroup>
+      <_CareBridgeSpaFile Include="$(_CareBridgeSpaDist)**/*" />
+      <ResolvedFileToPublish Include="@(_CareBridgeSpaFile)" RelativePath="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />

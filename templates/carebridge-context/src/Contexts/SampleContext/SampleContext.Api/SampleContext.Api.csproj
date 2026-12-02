@@ -16,6 +16,8 @@
     document (CareBridge.BuildingBlocks.Api).
   -->
   <PropertyGroup>
+    <!-- Container image carebridge-sample-context (#58, Directory.Build.targets): the AppHost resource name. -->
+    <CareBridgeImageName>sample-context</CareBridgeImageName>
     <OpenApiDocumentsDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', '..', 'artifacts', 'openapi'))</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name SampleContext --openapi-version OpenApi3_1</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>
