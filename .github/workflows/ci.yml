@@ -6,7 +6,8 @@
 #
 # Supply chain: every action is pinned to a full commit SHA (the comment names its release) and Dependabot keeps
 # the pins current (.github/dependabot.yml). Security workflows (CodeQL, dependency review, gitleaks, Trivy,
-# OpenSSF Scorecard) are added by #45.
+# OpenSSF Scorecard) are added by #45. The pull request title check is in pr-title.yml, because it also runs when a
+# title is edited.
 name: CI
 
 on:
@@ -140,6 +141,77 @@ jobs:
 
       - name: Build (tsc -b && vite build)
         run: npm run build
+
+  # The release-please configuration (#46). Releases are cut by the maintainer with scripts/release.sh, never by a
+  # workflow (docs/developer/releasing.md), so this job only validates and previews: both files against the JSON
+  # schemas shipped with the pinned release-please, then a release-please dry run in a throwaway clone where this
+  # commit stands in for master. The read-only token is enough: the dry run reads the repository's releases and
+  # takes the commits from the local clone.
+  release-config:
+    name: release-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CHECK_JSONSCHEMA_VERSION: "0.40.0"
+    steps:
+      # The full history and the tags: release-please collects the commits since the last release tag, or since
+      # the bootstrap-sha before the first release.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+
+      # scripts/release.sh pins the release-please version; the "$schema" URL in the configuration must match it.
+      - name: Read the pinned release-please version
+        run: |
+          version="$(sed -n 's/^release_please_version="\(.*\)"$/\1/p' scripts/release.sh)"
+          if [ -z "$version" ]; then
+            echo "::error file=scripts/release.sh::release_please_version not found"
+            exit 1
+          fi
+          if ! grep -Fq "\"https://raw.githubusercontent.com/googleapis/release-please/v$version/schemas/config.json\"" release-please-config.json; then
+            echo "::error file=release-please-config.json::\$schema must point at the schema of release-please v$version (scripts/release.sh)"
+            exit 1
+          fi
+          echo "RELEASE_PLEASE_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Validate the configuration against the release-please schemas
+        run: |
+          schemas="$RUNNER_TEMP/release-please"
+          mkdir -p "$schemas"
+          npm pack --silent --ignore-scripts --pack-destination "$schemas" "release-please@$RELEASE_PLEASE_VERSION"
+          tar -xzf "$schemas/release-please-$RELEASE_PLEASE_VERSION.tgz" -C "$schemas" package/schemas
+          pipx run --spec "check-jsonschema==$CHECK_JSONSCHEMA_VERSION" check-jsonschema \
+            --schemafile "$schemas/package/schemas/config.json" release-please-config.json
+          pipx run --spec "check-jsonschema==$CHECK_JSONSCHEMA_VERSION" check-jsonschema \
+            --schemafile "$schemas/package/schemas/manifest.json" .release-please-manifest.json
+
+      # On a pull request HEAD is the merge commit, so the preview also lists the branch's own commits; after the
+      # squash merge they become one entry.
+      - name: Preview the next release (release-please dry run)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          preview="$RUNNER_TEMP/release-preview.txt"
+          scripts/release.sh release-pr --dry-run --preview-ref HEAD 2>&1 | tee "$preview"
+          {
+            echo "### Release preview"
+            echo
+            if grep -q '^title: ' "$preview"; then
+              sed -n 's/^title: /- Release pull request: /p' "$preview"
+              echo
+              sed -n '/^body: /,/^updates: /p' "$preview" | sed -e '1s/^body: //' -e '$d'
+            else
+              echo "No release pending: there are no changelog-relevant commits since the last release."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # EF Core migration bundles are what the deployment runs to migrate each context's database (#38, #59). This job
   # proves they build: for every context with migrations (none until M3) and for the data building block's sample.

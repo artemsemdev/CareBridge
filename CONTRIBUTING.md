@@ -108,6 +108,7 @@ Commit messages and pull request titles follow [Conventional Commits](https://ww
 |---|---|
 | `feat` | A new capability visible to users or API clients |
 | `fix` | A bug fix |
+| `security` | A fix or hardening that closes a security weakness (listed under **Security** in the changelog) |
 | `docs` | Documentation and ADRs only |
 | `style` | Formatting only (whitespace, import order), no code change |
 | `test` | Adding or fixing tests without changing production behavior |
@@ -128,6 +129,8 @@ docs(adr): add ADR-019 test strategy and quality gates
 
 Mark breaking changes with `!` after the type or scope (`feat(monitoring)!: …`) and a `BREAKING CHANGE:` footer that explains the migration.
 
+The subjects on `master` become the [changelog and the release notes](docs/developer/releasing.md#how-the-changelog-is-built): `feat` is listed under Added, `fix` under Fixed, `security` under Security, and `style` and `chore` are left out. Write subjects for a reader of the changelog.
+
 ### 4. Small pull requests
 
 - Aim for **100–400 changed lines** per pull request, excluding generated files, lockfiles and snapshots. Smaller is better when the change still makes sense on its own.
@@ -138,7 +141,7 @@ Mark breaking changes with `!` after the type or scope (`feat(monitoring)!: …`
 
 - Fill in the [pull request template](.github/pull_request_template.md): summary, why, the test types you ran, screenshots for UI changes, and the checklist.
 - Put `Closes #<issue>` in the body so the issue closes when the pull request merges.
-- Use a Conventional Commit title, because it becomes the commit on `master` (see below).
+- Use a Conventional Commit title of at most **92 characters**, because it becomes the commit on `master` (see below) and GitHub appends ` (#<number>)` to it. The `pr-title` check enforces both and runs again when you edit the title.
 - Call out breaking changes, schema changes, or infrastructure changes explicitly.
 
 ### 6. Merging
@@ -148,6 +151,10 @@ Mark breaking changes with `!` after the type or scope (`feat(monitoring)!: …`
 - History on `master` is **linear**: no merge commits. Update your branch by rebasing on `master` when needed.
 - The head branch is deleted automatically after the merge.
 - Every required [CI check](#continuous-integration) must be green before the merge.
+
+### 7. Releases
+
+Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`, `-rc.N` and `v2.0.0`) whose notes come from the Conventional Commit subjects on `master`, plus the milestone's known limitations. The maintainer cuts releases with `scripts/release.sh` (release-please); see [docs/developer/releasing.md](docs/developer/releasing.md). Contributors do nothing beyond good pull request titles; [`CHANGELOG.md`](CHANGELOG.md) is generated, so do not edit it by hand.
 
 ## Continuous integration
 
@@ -164,11 +171,14 @@ Mark breaking changes with `!` after the type or scope (`feat(monitoring)!: …`
 | `integration-tests` | `Category=Integration` tests and `*.Integration.Tests` projects against real containers, with `CAREBRIDGE_REQUIRE_DOCKER=true`. Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh integration` |
 | `apphost-smoke` | The whole AppHost starts and every resource becomes healthy (`tests/CareBridge.AppHost.Tests`). Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh apphost` |
 | `legacy-web` | The v0.6 SPA installs cleanly, passes ESLint and builds (`tsc -b && vite build`). Replaced by the frontend suite of #55. | `cd src/web/carebridge-ui && npm ci && npm run lint && npm run build` |
+| `release-config` | The release-please configuration matches its schemas and a release-please dry run succeeds; the job summary previews the next version and changelog entry ([releasing](docs/developer/releasing.md#ci-checks)). | `scripts/release.sh release-pr --dry-run --preview-ref HEAD` (needs `gh auth login`) |
 | `coverage` (not required) | Merges the coverage of all test jobs into one report. | `scripts/test-coverage.sh` |
 
-A second workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`, weekly and on demand, and is not a required check.
+[`.github/workflows/pr-title.yml`](.github/workflows/pr-title.yml) runs the `pr-title` check: the pull request title is a Conventional Commit of at most 92 characters (`scripts/check-commit-msg.sh --pr-title`). It is a separate workflow because it also runs when the title is edited. Reproduce it with `printf '%s\n' "<title>" > /tmp/title && scripts/check-commit-msg.sh --pr-title /tmp/title`.
 
-All `ci.yml` checks except `coverage` are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
+A further workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`, weekly and on demand, and is not a required check.
+
+All `ci.yml` checks except `coverage`, plus `pr-title`, are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
 
 Where to read the results:
 

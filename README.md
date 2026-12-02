@@ -1,6 +1,7 @@
 # CareBridge
 
 [![CI](https://github.com/artemsemdev/CareBridge/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/artemsemdev/CareBridge/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/artemsemdev/CareBridge?include_prereleases&display_name=tag)](https://github.com/artemsemdev/CareBridge/releases)
 
 Cloud-native post-discharge care coordination platform built as a portfolio-grade reference implementation for Azure and Kubernetes.
 
@@ -68,8 +69,8 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 |---|---|
 | Product intent and scope | [PRD](docs/product/prd.md), [Domain Overview](docs/product/domain-overview.md), [Core Workflows](docs/product/core-workflows.md) |
 | Architecture | [Solution Architecture](docs/architecture/solution-architecture.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md) |
-| Delivery status | [ROADMAP.md](ROADMAP.md), [Rewrite plan](docs/v2/rewrite-plan.md), [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10), [v0.6 archive](docs/archive/v0.6/) |
-| Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Architecture Overview for Developers](docs/developer/architecture-overview-for-developers.md), [Coding Boundaries](docs/developer/coding-boundaries.md), [Solution Structure (v2)](docs/developer/solution-structure.md) |
+| Delivery status | [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [Releases](https://github.com/artemsemdev/CareBridge/releases), [Rewrite plan](docs/v2/rewrite-plan.md), [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10), [v0.6 archive](docs/archive/v0.6/) |
+| Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Releasing](docs/developer/releasing.md), [Architecture Overview for Developers](docs/developer/architecture-overview-for-developers.md), [Coding Boundaries](docs/developer/coding-boundaries.md), [Solution Structure (v2)](docs/developer/solution-structure.md) |
 | Deployment design | [Deployment Strategy](docs/deployment/deployment-strategy.md), [CI/CD Pipeline](docs/deployment/ci-cd.md), [Environment Strategy](docs/deployment/environments.md) |
 | Decisions and operations | [ADRs](docs/decisions/), [Runbooks](docs/runbooks/) |
 

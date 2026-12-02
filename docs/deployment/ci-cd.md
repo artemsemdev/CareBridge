@@ -16,7 +16,8 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 
 | Workflow | Trigger | Purpose | Issue |
 |---|---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; test and coverage summaries | [#44](https://github.com/artemsemdev/CareBridge/issues/44) |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; test and coverage summaries; release configuration check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
+| [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 
 [Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions, NuGet packages, the
@@ -36,6 +37,7 @@ graph LR
     T --> I[integration-tests]
     T --> S[apphost-smoke]
     T --> W[legacy-web]
+    T --> R[release-config]
     U --> V[coverage]
     A --> V
     C --> V
@@ -66,6 +68,7 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
 | `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until #51 replaces it) | 10 min |
+| `release-config` | Validates `release-please-config.json` and `.release-please-manifest.json` against the schemas of the pinned release-please, then runs `scripts/release.sh release-pr --dry-run --preview-ref HEAD` and writes the next version and changelog entry to the job summary ([releasing](../developer/releasing.md#ci-checks)) | 10 min |
 | `coverage` (not required) | Downloads the test results, merges coverage with ReportGenerator, writes the summary and uploads `coverage-report` | 10 min |
 
 ### Test results and coverage
@@ -91,17 +94,23 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 ### Required checks
 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
-`migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke` and
-`legacy-web`.
+`migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
+`legacy-web`, `release-config` and `pr-title`.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
+
+## Releases
+
+Releases are not cut by a workflow. The maintainer runs [`scripts/release.sh`](../../scripts/release.sh)
+(release-please) with their own GitHub login, so that the release pull request, the tag and the GitHub release are
+authored by the maintainer; CI only validates the configuration (`release-config`) and the pull request titles
+(`pr-title`). See [Releasing](../developer/releasing.md).
 
 ## Planned
 
 | Capability | Issue |
 |---|---|
 | Security and supply-chain workflows (CodeQL, dependency review, gitleaks, Trivy, OpenSSF Scorecard) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
-| Release automation (release-please, changelog, milestone pre-releases) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | Frontend lint, typecheck and tests; pre-commit hooks | [#47](https://github.com/artemsemdev/CareBridge/issues/47) and the frontend issues |
 | Container images with SBOM and provenance attestations | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
 | CD: GitHub OIDC to Azure, `aspire deploy` to Azure Container Apps, migration jobs, post-deploy smoke tests | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
