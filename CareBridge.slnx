@@ -56,6 +56,7 @@
   </Folder>
   <Folder Name="/templates/">
     <File Path="templates/carebridge-context/.template.config/template.json" />
+    <File Path="templates/carebridge-context/README.md" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BuildingBlocks.Data.Tests/BuildingBlocks.Data.Tests.csproj" />
@@ -94,9 +95,11 @@
     <Project Path="tests/Architecture.Fixtures/ArchFixture.Alpha.Api/ArchFixture.Alpha.Api.csproj" />
     <Project Path="tests/Architecture.Fixtures/ArchFixture.Alpha.Contracts/ArchFixture.Alpha.Contracts.csproj" />
     <Project Path="tests/Architecture.Fixtures/ArchFixture.Alpha.Domain/ArchFixture.Alpha.Domain.csproj" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.Alpha.Migrator/ArchFixture.Alpha.Migrator.csproj" />
     <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Api/ArchFixture.Beta.Api.csproj" />
     <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Contracts/ArchFixture.Beta.Contracts.csproj" />
     <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Domain/ArchFixture.Beta.Domain.csproj" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Migrator/ArchFixture.Beta.Migrator.csproj" />
     <Project Path="tests/Architecture.Fixtures/ArchFixture.BuildingBlocks.Leaky/ArchFixture.BuildingBlocks.Leaky.csproj" />
   </Folder>
   <Folder Name="/tests/contracts/">

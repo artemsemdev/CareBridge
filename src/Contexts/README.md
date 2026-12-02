@@ -5,12 +5,15 @@ The v2 bounded contexts live here, one folder per context ([ADR-014](../../docs/
 ```text
 src/Contexts/<Context>/
 ├── <Context>.Domain/      Pure domain model: aggregates, state machines, rules. No infrastructure.
-├── <Context>.Api/         Host: vertical-slice features (Features/<Feature>/) and infrastructure.
-└── <Context>.Contracts/   Integration events. The only project other contexts may reference.
+├── <Context>.Api/         Host: vertical-slice features (Features/<Feature>/), the DbContext and its migrations,
+│                          messaging and telemetry (Infrastructure/).
+├── <Context>.Contracts/   Integration events. The only project other contexts may reference.
+├── <Context>.Migrator/    Applies the migrations, creates the message store and seeds; runs before the Api.
+└── README.md              How to wire the context into the AppHost.
 ```
 
 The folder is empty until the first context milestone (M3). Scaffold a context from the repository root with
-the `carebridge-context` template:
+the `carebridge-context` template ([templates/carebridge-context](../../templates/carebridge-context/README.md)):
 
 ```bash
 dotnet new install ./templates/carebridge-context

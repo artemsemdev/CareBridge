@@ -299,5 +299,6 @@ dotnet_naming_style.camel_case_style.capitalization = camel_case
 # ------------------------------------------------------------------------------------------------
 
 # EF Core migrations are scaffolded by `dotnet ef`; analyzers and `dotnet format` treat them as generated code.
-[**/Data/Migrations/*.cs]
+# Legacy services keep them in Data/Migrations, v2 contexts in <Context>.Api/Infrastructure/Persistence/Migrations.
+[{**/Data/Migrations/*.cs,**/Persistence/Migrations/*.cs}]
 generated_code = true

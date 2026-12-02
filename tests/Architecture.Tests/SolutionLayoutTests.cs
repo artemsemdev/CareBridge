@@ -5,8 +5,8 @@ namespace Architecture.Tests;
 
 /// <summary>
 /// Checks the project layout conventions that the architecture rules rely on: context projects are named
-/// <c>&lt;Context&gt;.Domain|Api|Contracts</c> inside <c>src/Contexts/&lt;Context&gt;/</c>, and building blocks are
-/// named <c>CareBridge.BuildingBlocks.*</c>.
+/// <c>&lt;Context&gt;.Domain|Api|Contracts|Migrator</c> inside <c>src/Contexts/&lt;Context&gt;/</c>, no project references a
+/// Migrator, and building blocks are named <c>CareBridge.BuildingBlocks.*</c>.
 /// </summary>
 public sealed class SolutionLayoutTests
 {
@@ -37,7 +37,7 @@ public sealed class SolutionLayoutTests
 
         var parsed = V2Catalog.ParseModuleName(projectName);
 
-        parsed.ShouldNotBeNull($"{projectName} must end in .Domain, .Api or .Contracts.");
+        parsed.ShouldNotBeNull($"{projectName} must end in .Domain, .Api, .Contracts or .Migrator.");
         parsed.Value.Context.ShouldBe(contextFolder, $"{projectName} must live in src/Contexts/{parsed.Value.Context}/.");
     }
 
@@ -48,9 +48,31 @@ public sealed class SolutionLayoutTests
         var layers = RepositoryLayout.ContextProjects()
             .Select(project => V2Catalog.ParseModuleName(project.Name))
             .Where(parsed => parsed?.Context == context)
-            .Select(parsed => parsed!.Value.Layer);
+            .Select(parsed => parsed!.Value.Layer)
+            .ToList();
 
-        layers.ShouldBe([ContextLayer.Domain, ContextLayer.Api, ContextLayer.Contracts], ignoreOrder: true);
+        // The Migrator is optional: a context without a database of its own needs none.
+        layers.Where(layer => layer != ContextLayer.Migrator)
+            .ShouldBe([ContextLayer.Domain, ContextLayer.Api, ContextLayer.Contracts], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void MigratorProjects_AreNotReferencedByAnyProjectUnderSrc()
+    {
+        // ArchUnitNET sees type dependencies only (V2ArchitectureTests.Migrator_IsNotUsedByOtherProjects); this also
+        // catches a ProjectReference that uses no type yet. Test projects may reference a Migrator to run it in-process.
+        var source = Path.Combine(RepositoryLayout.Root, "src");
+        var references =
+            from projectPath in Directory.EnumerateFiles(source, "*.csproj", SearchOption.AllDirectories)
+            where !projectPath.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !projectPath.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+            from reference in XDocument.Load(projectPath).Descendants("ProjectReference")
+            let include = reference.Attribute("Include")?.Value ?? string.Empty
+            where Path.GetFileNameWithoutExtension(include.Replace('\\', '/')) is { } name
+                && V2Catalog.ParseModuleName(name)?.Layer == ContextLayer.Migrator
+            select $"{Path.GetRelativePath(RepositoryLayout.Root, projectPath)} references {include}";
+
+        references.ShouldBeEmpty("A context's Migrator is an entry point; no project under src/ may reference it.");
     }
 
     [Theory(SkipTestWithoutData = true)]

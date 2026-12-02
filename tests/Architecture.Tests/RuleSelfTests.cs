@@ -22,6 +22,7 @@ public sealed class RuleSelfTests
         [nameof(ArchitectureRules.DomainDoesNotDependOnApi)] = ArchitectureRules.DomainDoesNotDependOnApi,
         [nameof(ArchitectureRules.ContextDoesNotReachIntoOtherContexts)] = ArchitectureRules.ContextDoesNotReachIntoOtherContexts,
         [nameof(ArchitectureRules.ContractsArePure)] = ArchitectureRules.ContractsArePure,
+        [nameof(ArchitectureRules.MigratorIsNotUsedByOtherProjects)] = ArchitectureRules.MigratorIsNotUsedByOtherProjects,
     };
 
     private static readonly Lazy<V2Catalog> LazyFixtures = new(() => new V2Catalog(
@@ -30,9 +31,11 @@ public sealed class RuleSelfTests
             Module("ArchFixture.Alpha.Domain"),
             Module("ArchFixture.Alpha.Api"),
             Module("ArchFixture.Alpha.Contracts"),
+            Module("ArchFixture.Alpha.Migrator"),
             Module("ArchFixture.Beta.Domain"),
             Module("ArchFixture.Beta.Api"),
             Module("ArchFixture.Beta.Contracts"),
+            Module("ArchFixture.Beta.Migrator"),
         ],
         buildingBlocks: [Load("CareBridge.BuildingBlocks.Contracts"), Load("ArchFixture.BuildingBlocks.Leaky")],
         legacyNamespaces: RepositoryLayout.LegacyProjectNames()));
@@ -57,7 +60,9 @@ public sealed class RuleSelfTests
     [InlineData(nameof(ArchitectureRules.DomainDoesNotDependOnApi), "ArchFixture.Beta.Domain.BetaGadget", "ArchFixture.Beta.Api.BetaGadgetEndpoint")]
     [InlineData(nameof(ArchitectureRules.ContextDoesNotReachIntoOtherContexts), "ArchFixture.Beta.Domain.BetaGadget", "ArchFixture.Alpha.Domain.AlphaWidget")]
     [InlineData(nameof(ArchitectureRules.ContextDoesNotReachIntoOtherContexts), "ArchFixture.Beta.Api.BetaGadgetEndpoint", "ArchFixture.Alpha.Api.AlphaWidgetEndpoint")]
+    [InlineData(nameof(ArchitectureRules.ContextDoesNotReachIntoOtherContexts), "ArchFixture.Beta.Migrator.BetaGadgetSeeder", "ArchFixture.Alpha.Api.AlphaWidgetEndpoint")]
     [InlineData(nameof(ArchitectureRules.ContractsArePure), "ArchFixture.Beta.Contracts.BetaGadgetLeaked", "ArchFixture.Beta.Domain.BetaGadget")]
+    [InlineData(nameof(ArchitectureRules.MigratorIsNotUsedByOtherProjects), "ArchFixture.Beta.Api.BetaGadgetEndpoint", "ArchFixture.Beta.Migrator.BetaGadgetSeeder")]
     public void ContextRule_DeliberateViolation_IsReported(string ruleName, string offendingType, string forbiddenDependency)
     {
         var rule = ContextRules[ruleName](Fixtures, ViolatingContext);

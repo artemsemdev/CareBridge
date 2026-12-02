@@ -5,7 +5,7 @@
   "identity": "CareBridge.Templates.Context",
   "groupIdentity": "CareBridge.Templates.Context",
   "name": "CareBridge bounded context",
-  "description": "Scaffolds a CareBridge v2 bounded context: <Name>.Domain, <Name>.Api (vertical-slice Minimal API), <Name>.Contracts, and the <Name>.Domain.Tests, <Name>.Api.Tests and <Name>.Integration.Tests projects. Run it from the repository root with -o . (see docs/developer/solution-structure.md).",
+  "description": "Scaffolds a CareBridge v2 bounded context: <Name>.Domain, <Name>.Contracts, <Name>.Api (vertical-slice Minimal API on ServiceDefaults, with a DbContext and migrations, the outbox publisher and telemetry) and <Name>.Migrator, plus the <Name>.Domain.Tests, <Name>.Api.Tests and <Name>.Integration.Tests projects and the sample event's schema. Run it from the repository root with -o . (see templates/carebridge-context/README.md).",
   "shortName": "carebridge-context",
   "sourceName": "SampleContext",
   "preferNameDirectory": false,
@@ -19,7 +19,8 @@
       "valueSource": "name",
       "valueTransform": "kebabCase",
       "replaces": "sample-context",
-      "description": "The context name in kebab-case, used in integration event type names (carebridge.<context>.<event>)."
+      "fileRename": "sample-context",
+      "description": "The context name in kebab-case: the context name in messaging and the AppHost, the database connection name (<context>-db) and the event type names (carebridge.<context>.<event>)."
     }
   },
   "forms": {
@@ -31,7 +32,7 @@
     {
       "modifiers": [
         {
-          "exclude": [ "**/bin/**", "**/obj/**", "**/*.user", "**/TestResults/**" ]
+          "exclude": [ "README.md", "**/bin/**", "**/obj/**", "**/*.user", "**/TestResults/**" ]
         }
       ]
     }
@@ -40,6 +41,7 @@
     { "path": "src/Contexts/SampleContext/SampleContext.Domain/SampleContext.Domain.csproj" },
     { "path": "src/Contexts/SampleContext/SampleContext.Contracts/SampleContext.Contracts.csproj" },
     { "path": "src/Contexts/SampleContext/SampleContext.Api/SampleContext.Api.csproj" },
+    { "path": "src/Contexts/SampleContext/SampleContext.Migrator/SampleContext.Migrator.csproj" },
     { "path": "tests/SampleContext.Domain.Tests/SampleContext.Domain.Tests.csproj" },
     { "path": "tests/SampleContext.Api.Tests/SampleContext.Api.Tests.csproj" },
     { "path": "tests/SampleContext.Integration.Tests/SampleContext.Integration.Tests.csproj" }

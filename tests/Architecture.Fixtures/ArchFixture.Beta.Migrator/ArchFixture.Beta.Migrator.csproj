@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DELIBERATE VIOLATIONS: a Migrator that reaches into another context's Api, and that its own Api depends on
+    (ArchFixture.Beta.Api references this project).
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\ArchFixture.Alpha.Api\ArchFixture.Alpha.Api.csproj" />
+  </ItemGroup>
+
+</Project>

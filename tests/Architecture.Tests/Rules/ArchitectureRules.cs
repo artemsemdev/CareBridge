@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Architecture.Tests.Catalog;
 using ArchUnitNET.Fluent;
+using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
 namespace Architecture.Tests.Rules;
@@ -51,7 +52,7 @@ internal static class ArchitectureRules
         var domain = catalog.Find(context, ContextLayer.Domain);
         return domain is null
             ? null
-            : Types().That().ResideInAssembly(domain.Assembly)
+            : TypesIn(domain.Assembly)
                 .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(NamespacePattern(InfrastructureNamespaces))
                 .Because($"{domain.Name} must stay pure: no ASP.NET Core, EF Core, messaging or other infrastructure (ADR-014)");
     }
@@ -65,14 +66,14 @@ internal static class ArchitectureRules
         var apis = AssembliesOf(catalog.Modules.Where(module => module.Layer == ContextLayer.Api));
         return domain is null || apis.Length == 0
             ? null
-            : Types().That().ResideInAssembly(domain.Assembly)
+            : TypesIn(domain.Assembly)
                 .Should().NotDependOnAnyTypesThat().ResideInAssembly(apis[0], apis[1..])
                 .Because($"{domain.Name} is the inner layer; the Api depends on the Domain, never the reverse (ADR-014)");
     }
 
     /// <summary>
-    /// Rule 3: no project of a context depends on another context's Domain or Api. Other contexts' Contracts and
-    /// the building blocks are allowed.
+    /// Rule 3: no project of a context, its Migrator included, depends on another context's Domain or Api. Other
+    /// contexts' Contracts and the building blocks are allowed. (Another context's Migrator is covered by rule 7.)
     /// </summary>
     public static IArchRule? ContextDoesNotReachIntoOtherContexts(V2Catalog catalog, string context)
     {
@@ -84,7 +85,7 @@ internal static class ArchitectureRules
 
         return own.Length == 0 || foreignInternals.Length == 0
             ? null
-            : Types().That().ResideInAssembly(own[0], own[1..])
+            : TypesIn(own[0], own[1..])
                 .Should().NotDependOnAnyTypesThat().ResideInAssembly(foreignInternals[0], foreignInternals[1..])
                 .Because($"{context} may use other contexts only through their *.Contracts integration events (ADR-014)");
     }
@@ -104,7 +105,7 @@ internal static class ArchitectureRules
         }
 
         var internals = AssembliesOf(catalog.Modules.Where(module => module.Layer is ContextLayer.Domain or ContextLayer.Api));
-        var rule = Types().That().ResideInAssembly(contracts.Assembly)
+        var rule = TypesIn(contracts.Assembly)
             .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(NamespacePattern(InfrastructureNamespaces));
 
         return (internals.Length == 0
@@ -121,7 +122,7 @@ internal static class ArchitectureRules
 
         return catalog.LegacyNamespaces.Count == 0
             ? null
-            : Types().That().ResideInAssembly(assembly)
+            : TypesIn(assembly)
                 .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(NamespacePattern(catalog.LegacyNamespaces))
                 .Because($"{assembly.GetName().Name} is v2 code; legacy code is replaced by the strangler rewrite, not reused (ADR-013)");
     }
@@ -135,14 +136,50 @@ internal static class ArchitectureRules
         var contexts = AssembliesOf(catalog.Modules);
         return contexts.Length == 0
             ? null
-            : Types().That().ResideInAssembly(buildingBlock)
+            : TypesIn(buildingBlock)
                 .Should().NotDependOnAnyTypesThat().ResideInAssembly(contexts[0], contexts[1..])
                 .Because($"{buildingBlock.GetName().Name} is shared by every context, so it must not know about any of them");
     }
 
+    /// <summary>
+    /// Rule 7: nothing depends on a context's Migrator. The Migrator is an entry point that the AppHost (and the
+    /// deployment's migration job) runs before the Api; it may use its own Api for the DbContext, never the reverse,
+    /// and no other context, building block or Contracts project may use it either.
+    /// </summary>
+    public static IArchRule? MigratorIsNotUsedByOtherProjects(V2Catalog catalog, string context)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        var migrator = catalog.Find(context, ContextLayer.Migrator);
+        if (migrator is null)
+        {
+            return null;
+        }
+
+        var others = catalog.AllAssemblies.Where(assembly => assembly != migrator.Assembly).ToArray();
+        return others.Length == 0
+            ? null
+            : TypesIn(others[0], others[1..])
+                .Should().NotDependOnAnyTypesThat().ResideInAssembly(migrator.Assembly)
+                .Because($"{migrator.Name} runs before the Api and is deployed on its own, so no other project may depend on it");
+    }
+
+    /// <summary>
+    /// Namespaces of types that a source generator emits, under the same full name, into every assembly that references
+    /// it: JasperFx's generator adds <c>JasperFx.Generated.DiscoveredEventModels</c> to every assembly that references
+    /// Wolverine, such as the messaging building block and each context's Api. ArchUnitNET resolves a type by its full
+    /// name, so one assembly's copy would appear to depend on another assembly's copy. Their types are not checked.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> GeneratedNamespaces = ["JasperFx.Generated"];
+
     /// <summary>Builds an anchored pattern that matches each namespace and everything below it.</summary>
     internal static string NamespacePattern(IEnumerable<string> rootNamespaces) =>
         $"^({string.Join('|', rootNamespaces.Select(Regex.Escape))})(\\..+)?$";
+
+    /// <summary>Selects the types of the given assemblies that the rules check: all but the generated ones.</summary>
+    private static GivenTypesConjunction TypesIn(Assembly assembly, params Assembly[] moreAssemblies) =>
+        Types().That().ResideInAssembly(assembly, moreAssemblies)
+            .And().DoNotResideInNamespaceMatching(NamespacePattern(GeneratedNamespaces));
 
     private static Assembly[] AssembliesOf(IEnumerable<ContextModule> modules) =>
         [.. modules.Select(module => module.Assembly)];

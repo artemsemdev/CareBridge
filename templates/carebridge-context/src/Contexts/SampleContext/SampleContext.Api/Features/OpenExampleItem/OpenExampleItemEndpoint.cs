@@ -26,9 +26,12 @@ internal sealed class OpenExampleItemEndpoint : IEndpoint
             .ProducesValidationProblem()
             .WithIdempotency();
 
-    private static Created<OpenExampleItemResponse> Handle(OpenExampleItemRequest request, OpenExampleItemHandler handler)
+    private static async Task<Created<OpenExampleItemResponse>> Handle(
+        OpenExampleItemRequest request,
+        OpenExampleItemHandler handler,
+        CancellationToken cancellationToken)
     {
-        var response = handler.Handle(request);
+        var response = await handler.HandleAsync(request, cancellationToken);
         return TypedResults.Created($"/api/v1/example-items/{response.Id}", response);
     }
 }

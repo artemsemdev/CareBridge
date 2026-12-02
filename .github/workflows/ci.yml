@@ -355,6 +355,27 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # Generates a context from templates/carebridge-context into a throwaway copy of the repository, builds it with
+  # warnings as errors, checks its formatting, and runs its tests (Docker included), the architecture tests with the
+  # skip policy and the contract tests (#174). Nothing is written to src/Contexts of the checkout.
+  context-template:
+    name: context-template
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          aspire-cli: "false"
+
+      - name: Generate, build and test a context from the template
+        run: scripts/ci/verify-context-template.sh
+
   integration-tests:
     name: integration-tests
     runs-on: ubuntu-latest

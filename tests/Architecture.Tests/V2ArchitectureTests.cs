@@ -41,6 +41,11 @@ public sealed class V2ArchitectureTests
         Check(ArchitectureRules.ContractsArePure(Catalog, context));
 
     [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(Contexts))]
+    public void Migrator_IsNotUsedByOtherProjects(string context) =>
+        Check(ArchitectureRules.MigratorIsNotUsedByOtherProjects(Catalog, context));
+
+    [Theory(SkipTestWithoutData = true)]
     [MemberData(nameof(V2Assemblies))]
     public void V2Code_DoesNotDependOnLegacyCode(string assembly) =>
         Check(ArchitectureRules.NoLegacyDependencies(Catalog, Catalog.Assembly(assembly)));
