@@ -1,0 +1,46 @@
+{
+  "description": "The app's top-level screens and the navigation each demo persona sees, in order, by Keycloak user name: the items of src/Frontend/src/shared/layout/navigation.ts whose permission the persona's role holds in the ADR-018 §4 matrix. The E2E tests assert it; src/Frontend/src/shared/layout/navigation.test.ts fails when navigation.ts or the role permissions drift from it.",
+  "screens": [
+    { "label": "Home", "href": "/" },
+    { "label": "Inbox", "href": "/inbox" },
+    { "label": "Cases", "href": "/cases" },
+    { "label": "Alerts", "href": "/alerts" },
+    { "label": "Tasks", "href": "/tasks" },
+    { "label": "Appointments", "href": "/appointments" },
+    { "label": "Insights", "href": "/insights" },
+    { "label": "Audit log", "href": "/audit" },
+    { "label": "Configuration", "href": "/admin" }
+  ],
+  "personas": {
+    "cora": [
+      "Home",
+      "Inbox",
+      "Cases",
+      "Alerts",
+      "Tasks",
+      "Appointments",
+      "Insights"
+    ],
+    "dr.lee": [
+      "Home",
+      "Inbox",
+      "Cases",
+      "Alerts",
+      "Tasks",
+      "Appointments",
+      "Insights"
+    ],
+    "omar": [
+      "Home",
+      "Inbox",
+      "Cases",
+      "Alerts",
+      "Tasks",
+      "Appointments",
+      "Insights",
+      "Audit log",
+      "Configuration"
+    ],
+    "ava": ["Home", "Inbox", "Audit log"]
+  }
+}

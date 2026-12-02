@@ -1,0 +1,84 @@
+# Shared set-up for the end-to-end jobs (#56): e2e-smoke in ci.yml and e2e-nightly.yml. Expects the repository to be
+# checked out and the solution to be built (the global setup runs the built AppHost with `dotnet run --no-build`).
+name: Prepare the end-to-end tests
+description: >-
+  Installs pnpm and Node.js, the packages of tests/e2e and Playwright's Chromium, and creates the ASP.NET Core
+  development certificate trusted by .NET, OpenSSL and Chromium, for the BFF on https://localhost:7100.
+
+runs:
+  using: composite
+  steps:
+    # The pnpm version pinned in tests/e2e/package.json ("packageManager"), the same as src/Frontend's. The AppHost's
+    # "web" resource runs pnpm too, for the SPA (`pnpm install --frozen-lockfile`, then the Vite dev server).
+    - name: Set up pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        package_json_file: tests/e2e/package.json
+
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: lts/*
+        cache: pnpm
+        cache-dependency-path: |
+          tests/e2e/pnpm-lock.yaml
+          src/Frontend/pnpm-lock.yaml
+
+    # The E2E tests and the SPA's Storybook and visual tests use the same Playwright (Dependabot's "playwright" group in
+    # both directories); a mismatch would mean two Chromium builds and two sets of behavior.
+    - name: Check that Playwright matches src/Frontend
+      shell: bash
+      run: |
+        node -e '
+          const e2e = require("./tests/e2e/package.json").devDependencies["@playwright/test"];
+          const web = require("./src/Frontend/package.json").devDependencies["@playwright/test"];
+          if (e2e !== web) {
+            console.error(`::error file=tests/e2e/package.json::@playwright/test is ${e2e} here but ${web} in src/Frontend; update both.`);
+            process.exit(1);
+          }
+          console.log(`@playwright/test ${e2e} in both projects.`);
+        '
+
+    - name: Install the E2E packages (pnpm install --frozen-lockfile)
+      shell: bash
+      working-directory: tests/e2e
+      run: pnpm install --frozen-lockfile
+
+    # No screenshot baselines here, so the amd64 runner's own Chromium build is fine (the visual tests of src/Frontend
+    # run in the Playwright container on arm64 instead).
+    - name: Install Chromium (Playwright, with its system dependencies)
+      shell: bash
+      working-directory: tests/e2e
+      run: pnpm exec playwright install --with-deps chromium
+
+    # The BFF listens on https://localhost:7100 with the ASP.NET Core development certificate, as in the apphost-smoke
+    # job: --trust puts it in ~/.aspnet/dev-certs/trust, which OpenSSL (and so .NET) trusts through SSL_CERT_DIR, and
+    # into every NSS database it finds with certutil. Chromium on Linux trusts the NSS database in ~/.pki/nssdb, so it is
+    # created first: the browser then trusts the certificate as a developer's browser does, without ignoreHTTPSErrors.
+    # Exit code 4 means "trusted by some clients only" (no Firefox profile), which is enough; the step checks both
+    # trust stores.
+    - name: Create and trust the development certificate (.NET and Chromium)
+      shell: bash
+      run: |
+        sudo apt-get install --yes --no-install-recommends libnss3-tools
+        mkdir -p "$HOME/.pki/nssdb"
+        if [ ! -f "$HOME/.pki/nssdb/cert9.db" ]; then
+          certutil -d "sql:$HOME/.pki/nssdb" -N --empty-password
+        fi
+        export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"
+        echo "SSL_CERT_DIR=$SSL_CERT_DIR" >> "$GITHUB_ENV"
+        rc=0
+        dotnet dev-certs https --trust || rc=$?
+        if [ "$rc" -ne 0 ] && [ "$rc" -ne 4 ]; then
+          echo "::error::dotnet dev-certs https --trust failed with exit code $rc"
+          exit "$rc"
+        fi
+        if [ -z "$(ls -A "$HOME/.aspnet/dev-certs/trust" 2>/dev/null)" ]; then
+          echo "::error::The development certificate is not in $HOME/.aspnet/dev-certs/trust"
+          exit 1
+        fi
+        if ! certutil -d "sql:$HOME/.pki/nssdb" -L | grep -q aspnetcore; then
+          echo "::error::The development certificate is not in Chromium's NSS database ($HOME/.pki/nssdb)"
+          certutil -d "sql:$HOME/.pki/nssdb" -L
+          exit 1
+        fi

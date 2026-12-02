@@ -8,7 +8,15 @@ namespace CareBridge.AppHost;
 /// user secrets, environment variables such as <c>AppHost__LegacyGatewayPort</c>, or command-line arguments).
 /// </summary>
 /// <param name="IncludeWeb">Run the v2 React SPA, resource <c>web</c> (needs Node.js and pnpm). Default <see langword="true"/>.</param>
-/// <param name="IncludeLegacyUi">Run the legacy React SPA (needs Node.js and npm). Default <see langword="true"/>.</param>
+/// <param name="IncludeLegacy">
+/// Run the legacy v0.6 stack: SQL Server, RabbitMQ, the migrator, the services, the gateway and, with
+/// <paramref name="IncludeLegacyUi"/>, the legacy SPA. Without it the BFF has no legacy routes. Default
+/// <see langword="true"/>; the end-to-end smoke tests (tests/e2e, #56) switch it off to start faster.
+/// </param>
+/// <param name="IncludeLegacyUi">
+/// Run the legacy React SPA (needs Node.js and npm). Default <see langword="true"/>; ignored without
+/// <paramref name="IncludeLegacy"/>.
+/// </param>
 /// <param name="PersistData">Keep PostgreSQL and legacy SQL Server data in Docker volumes between runs. Default <see langword="true"/>.</param>
 /// <param name="LegacyGatewayPort">Host port of the legacy gateway. Default 5000, the v0.6 port.</param>
 /// <param name="BffUrl">
@@ -19,7 +27,14 @@ namespace CareBridge.AppHost;
 /// Use Azure SQL Edge instead of SQL Server 2022 for every SQL Server container. Defaults to <see langword="true"/>
 /// on arm64 hosts, where the amd64-only SQL Server image crashes under QEMU emulation.
 /// </param>
-internal sealed record AppHostOptions(bool IncludeWeb, bool IncludeLegacyUi, bool PersistData, int LegacyGatewayPort, Uri BffUrl, bool UseAzureSqlEdge)
+internal sealed record AppHostOptions(
+    bool IncludeWeb,
+    bool IncludeLegacy,
+    bool IncludeLegacyUi,
+    bool PersistData,
+    int LegacyGatewayPort,
+    Uri BffUrl,
+    bool UseAzureSqlEdge)
 {
     public const string SectionName = "AppHost";
 
@@ -31,6 +46,7 @@ internal sealed record AppHostOptions(bool IncludeWeb, bool IncludeLegacyUi, boo
 
         return new AppHostOptions(
             IncludeWeb: section.GetValue(nameof(IncludeWeb), true),
+            IncludeLegacy: section.GetValue(nameof(IncludeLegacy), true),
             IncludeLegacyUi: section.GetValue(nameof(IncludeLegacyUi), true),
             PersistData: section.GetValue(nameof(PersistData), true),
             LegacyGatewayPort: section.GetValue(nameof(LegacyGatewayPort), LegacyPorts.Gateway),

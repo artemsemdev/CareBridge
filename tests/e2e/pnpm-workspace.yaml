@@ -1,0 +1,23 @@
+# pnpm settings for the end-to-end tests (pnpm reads its settings from this file, not from .npmrc or package.json). A
+# single-package project, like src/Frontend, with the same supply-chain settings (src/Frontend/README.md,
+# "Supply-chain settings"; each one is explained in src/Frontend/pnpm-workspace.yaml).
+
+# Install only versions published at least 7 days (10080 minutes) ago, transitive dependencies included: the same
+# cooldown as Dependabot (.github/dependabot.yml). Strict: pnpm fails instead of falling back to a younger version.
+minimumReleaseAge: 10080
+
+# Fail when a package's trust level drops compared with its earlier releases (for example, a version published without
+# the provenance or trusted publisher its predecessors had), a common sign of a compromised account.
+trustPolicy: no-downgrade
+
+# Fail on any unmet or mismatched peer dependency instead of warning.
+strictPeerDependencies: true
+
+# Dependency lifecycle scripts are blocked by default in pnpm 12: only packages approved here may run them, and an
+# unapproved one fails the install. None of these dependencies needs one. Playwright's browsers are installed
+# explicitly with `pnpm exec playwright install chromium`, never by an install script.
+allowBuilds: {}
+
+# Keeps pnpm-lock.yaml a single YAML document, which GitHub's dependency graph (and so dependency review) can read.
+# pnpm itself is pinned by "packageManager" in package.json, with the SHA-512 of its tarball.
+pmOnFail: ignore

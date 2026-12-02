@@ -81,6 +81,29 @@ public sealed class AppHostBffModelTests
     }
 
     [Fact]
+    public async Task WithoutTheLegacyStack_NoLegacyResourceIsAdded_AndTheBffHasNoLegacyRoutes()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
+            ["--AppHost:IncludeLegacy=false"],
+            cancellationToken);
+
+        // The switch the end-to-end smoke tests use (tests/e2e, #56): SQL Server, RabbitMQ, the migrator, the services,
+        // the gateway and the legacy SPA are all left out, IncludeLegacyUi notwithstanding.
+        Assert.DoesNotContain(appHost.Resources, resource => resource.Name.StartsWith("legacy-", StringComparison.Ordinal));
+
+        var environment = await GetEnvironmentAsync(Assert.Single(appHost.Resources, resource => resource.Name == "bff"));
+        Assert.DoesNotContain("Bff__Legacy__GatewayAddress", environment.Keys);
+        Assert.DoesNotContain("Bff__Legacy__UiAddress", environment.Keys);
+
+        // The v2 stack is unchanged.
+        Assert.Contains("web", environment["Bff__Spa__DevServerAddress"], StringComparison.Ordinal);
+        Assert.Contains("keycloak", environment["Bff__Authority"], StringComparison.Ordinal);
+        string[] v2 = ["postgres", "bff-db", "bff-migrator", "messaging", "keycloak", "mailpit", "web"];
+        Assert.All(v2, name => Assert.Contains(appHost.Resources, resource => resource.Name == name));
+    }
+
+    [Fact]
     public async Task LegacyGateway_HasNoMockUser_AndTheLegacyUiIsServedUnderLegacy()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

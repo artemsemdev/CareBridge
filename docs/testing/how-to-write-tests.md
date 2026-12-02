@@ -7,7 +7,8 @@ This guide is the practical companion to the [test strategy](test-strategy.md) (
 It shows how to run the .NET suites, how to use the shared harness in `CareBridge.BuildingBlocks.Testing`, how to
 work with the acceptance-case catalogs, and how to measure coverage. It was introduced by
 [#43](https://github.com/artemsemdev/CareBridge/issues/43). The SPA's tests (Vitest, React Testing Library, MSW,
-axe-core) are in [section 8](#8-frontend-tests-the-v2-spa).
+axe-core) are in [section 8](#8-frontend-tests-the-v2-spa), the end-to-end tests (Playwright) in
+[section 9](#9-end-to-end-tests-playwright).
 
 ---
 
@@ -622,3 +623,36 @@ reports any violation, `color-contrast` included, in the light or the dark theme
 
 The lefthook `test-web` job runs `vitest related --run --project unit` on the staged TypeScript files of
 `src/Frontend`: the unit tests that import them, directly or not. The Storybook and visual tests run in CI. It is skipped, with a message, until `pnpm install` has created `node_modules`.
+
+## 9. End-to-end tests (Playwright)
+
+The end-to-end tests ([#56](https://github.com/artemsemdev/CareBridge/issues/56), test strategy layers 11 and 12) live in
+[`tests/e2e`](../../tests/e2e/README.md), a pnpm project of its own: Playwright in Chromium against the running
+system, signing in through the real Keycloak login page. The README there is the full guide; the essentials:
+
+```bash
+dotnet build CareBridge.slnx     # the global setup runs the built AppHost
+cd tests/e2e
+pnpm install && pnpm exec playwright install chromium
+pnpm test:smoke                  # @smoke, the pull request gate; `pnpm test` runs everything
+```
+
+- **The system under test.** Without `E2E_BASE_URL`, the global setup starts the AppHost (v2 stack only unless
+  `E2E_LEGACY=true`) with throwaway containers and passwords generated for the run, waits until a sign-in can work and
+  stops it afterwards, checking that no container is left. With `E2E_BASE_URL` it tests a running environment (your
+  own `aspire run`, or a deployment) and needs the persona passwords in `E2E_PASSWORD_<PERSONA>`.
+- **Personas.** `test.use({ persona: "cora" })` starts the browser with Cora's session, which the setup project saved
+  once per run. Tests that end a session, and every `@smoke` test, sign in through the form with
+  `signInFromHome(shell, keycloak, persona)` instead. The navigation each persona must see is in
+  `tests/e2e/support/expected-navigation.json`; the SPA's `navigation.test.ts` keeps it in step with `navigation.ts`.
+- **Page objects** (`support/pages`) hold the locators (roles and accessible names) and assertions; tests read as
+  steps. Import `test` and `expect` from `support/fixtures.ts`.
+- **Accessibility.** Each page object method that waits for a page runs the axe check: serious or critical WCAG 2.2 A/AA
+  violations fail the test, and every violation is attached to the report.
+- **Data.** A test seeds what it reads through the `seed` fixture: the BFF's API with the persona's session and
+  `X-CSRF: 1`. The first seeders arrive with the first context API (M3).
+- **Tags.** `@smoke` for the few tests every pull request runs (at most three minutes in total), `@quarantine` for a
+  quarantined flaky test (test strategy §6). Everything else runs nightly.
+- **Failures.** The HTML report (`pnpm report`), and per failed test a trace, a video and a screenshot in
+  `test-results/`; `results/aspire.log` has every resource's output. CI uploads all three folders as the `e2e-smoke`
+  or `e2e-nightly` artifact.

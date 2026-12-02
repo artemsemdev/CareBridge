@@ -300,7 +300,8 @@ The `AppHost` section of `src/AppHost/CareBridge.AppHost/appsettings.json` can b
 | Key | Default | Effect |
 |---|---|---|
 | `AppHost:IncludeWeb` | `true` | Start the v2 SPA, `web` (needs Node.js and pnpm). |
-| `AppHost:IncludeLegacyUi` | `true` | Start the legacy SPA (needs Node.js). |
+| `AppHost:IncludeLegacy` | `true` | Start the legacy v0.6 stack: SQL Server, RabbitMQ, the migrator, the services, the gateway and the legacy SPA. Without it the BFF has no legacy routes: the legacy API paths answer 404 and `/legacy/` shows the v2 SPA's 404 page. The E2E smoke tests (`tests/e2e`, #56) turn it off. |
+| `AppHost:IncludeLegacyUi` | `true` | Start the legacy SPA (needs Node.js). Ignored without `AppHost:IncludeLegacy`. |
 | `AppHost:PersistData` | `true` | Keep PostgreSQL and legacy SQL Server data in Docker volumes. |
 | `AppHost:LegacyGatewayPort` | `5000` | Host port of the legacy gateway (the SPA follows it automatically). |
 | `AppHost:BffUrl` | `https://localhost:7100` | Base URL of the v2 BFF. Sets the redirect URIs of the `carebridge-bff` client in the Keycloak realm. |

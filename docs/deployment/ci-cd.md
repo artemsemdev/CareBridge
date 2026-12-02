@@ -16,8 +16,9 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 
 | Workflow | Trigger | Purpose | Issue |
 |---|---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; the Playwright E2E smoke tests; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#56](https://github.com/artemsemdev/CareBridge/issues/56), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
 | [`images.yml`](../../.github/workflows/images.yml) | Every pull request, every push to `master`, manual dispatch | Container images with SDK container publishing (chiseled, non-root, linux/amd64): size, user and label gates, a smoke test on a read-only root filesystem, Trivy image scan, SPDX SBOM. On `master`: push to GHCR with build provenance and SBOM attestations ([container images](container-images.md)) | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
+| [`e2e-nightly.yml`](../../.github/workflows/e2e-nightly.yml) | Daily at 03:30 UTC, manual dispatch | `e2e-full`: the whole Playwright suite in `tests/e2e` against the whole AppHost, legacy stack included; flaky tests in the job summary; report and failure artifacts as `e2e-nightly` ([E2E tests](#end-to-end-tests)) | [#56](https://github.com/artemsemdev/CareBridge/issues/56) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -27,7 +28,7 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 | [`scorecard.yml`](../../.github/workflows/scorecard.yml) | Every push to `master`, weekly, branch protection changes, manual dispatch | OpenSSF Scorecard; publishes the README badge | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 
 [Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions (workflows and the
-composite actions in `.github/actions/*`), NuGet packages, the npm packages of both SPAs (pnpm for the v2 SPA), and
+composite actions in `.github/actions/*`), NuGet packages, the npm packages of both SPAs and of the E2E tests (pnpm for the v2 SPA and `tests/e2e`), and
 the dev container's features and base image. Updates are grouped (one pull request per ecosystem for minor and patch
 updates; NuGet and npm major updates one per package), labeled `dependencies` plus `ecosystem:<name>`, and proposed
 only after a 7-day release cooldown (security updates are not delayed). `Verify.XunitV3` is held below 33.0 for
@@ -49,6 +50,7 @@ graph LR
     T --> X[context-template]
     T --> I[integration-tests]
     T --> S[apphost-smoke]
+    T --> E2E[e2e-smoke]
     T --> WEB[web]
     T --> WV[web-visual]
     T --> W[legacy-web]
@@ -87,12 +89,33 @@ the test jobs, and `web-coverage-comment` for `web`. The workflow targets **unde
 | `azure-infra` | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI. No Azure credentials ([Azure landing zone](azure.md#drift-check)) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
+| `e2e-smoke` | The Playwright `@smoke` tests of `tests/e2e` (#56): the Release build, the shared [`prepare-e2e`](../../.github/actions/prepare-e2e/action.yml) composite action (pnpm and Node.js, a check that `@playwright/test` matches `src/Frontend`, `pnpm install --frozen-lockfile`, `playwright install --with-deps chromium`, and the development certificate trusted by .NET and by Chromium's NSS database), `pnpm lint`, `pnpm typecheck` and `pnpm format:check`, then `pnpm test:smoke`: the global setup starts the AppHost with the v2 stack only, every persona signs in through Keycloak, and every visited page gets an axe scan. Writes the summary (`tests/e2e/scripts/summary.ts`) and always uploads the `e2e-smoke` artifact ([E2E tests](#end-to-end-tests)). Not in the ruleset yet | 30 min |
 | `web` | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check`, `pnpm test:coverage` (Vitest with the coverage gates, #55; writes the coverage summary and uploads `web-coverage`), `playwright install --with-deps chromium` and `pnpm test:storybook` (every story as an interaction and axe test in Chromium, light and dark, #52), `pnpm build`, and a check that the build left the committed TanStack Router route tree (`src/routeTree.gen.ts`, #54) unchanged | 10 min |
 | `web-visual` | On an arm64 runner (`ubuntu-24.04-arm`), in `src/Frontend`: the same setup and install as `web`, `pnpm build-storybook` (uploaded as `storybook-static`), then `pnpm test:visual`: Playwright screenshots of the stories tagged `visual`, light and dark, compared with the committed baselines in the official Playwright container (`linux/arm64`, the platform of the baselines, #52). On failure it uploads `visual-test-report` (HTML report, expected, actual and diff images) and `visual-baselines` (the screenshots of the run, written as baselines, for an intended change; [src/Frontend/README.md](../../src/Frontend/README.md#visual-regression-tests)) | 10 min |
 | `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until the frontend cutover) | 10 min |
 | `release-config` | Validates `release-please-config.json` and `.release-please-manifest.json` against the schemas of the pinned release-please, then runs `scripts/release.sh release-pr --dry-run --preview-ref HEAD` and writes the next version and changelog entry to the job summary ([releasing](../developer/releasing.md#ci-checks)) | 10 min |
 | `coverage` (not required) | Downloads the test results, merges coverage with ReportGenerator, writes the summary and uploads `coverage-report` | 10 min |
 | `web-coverage-comment` (not required) | On pull requests from branches of this repository: posts the `web` coverage summary as a pull request comment, or updates the one it posted before ([Test results and coverage](#test-results-and-coverage)) | 5 min |
+
+### End-to-end tests
+
+The Playwright tests of [`tests/e2e`](../../tests/e2e/README.md) (#56, test strategy layer 12) run in two places:
+
+- **`e2e-smoke`** (`ci.yml`, every pull request and push to `master`): the `@smoke` tests, which sign each persona in
+  through the real Keycloak login page and check the navigation, a 403 screen, sign-out and a deep link. The suite's
+  global setup starts the AppHost from the Release build with `AppHost:IncludeLegacy=false`, throwaway containers and
+  passwords generated for the run, and stops it afterwards. The 3-minute budget of the test strategy applies to the
+  tests; the job also builds the solution and pulls the container images.
+- **`e2e-full`** (`e2e-nightly.yml`, daily and on demand): every test, against the whole AppHost with the legacy stack
+  (`E2E_LEGACY=true`).
+
+Both retry a failed test once (`CI=true`): a test that passes on the retry counts as flaky, never as passed, and the
+job summary lists it. Whatever the outcome, the job uploads one artifact (`e2e-smoke` or `e2e-nightly`, 14 days) with
+`playwright-report/` (the HTML report), `test-results/` (a trace, a video and a screenshot per failed attempt) and
+`results/` (JUnit and JSON results, the `dotnet run` output and the Aspire log of the run with every resource's output,
+secrets masked). The browser trusts the ASP.NET Core development certificate as a developer's does: `prepare-e2e`
+creates Chromium's NSS database (`~/.pki/nssdb`) before `dotnet dev-certs https --trust`, which adds the certificate to
+it and to the OpenSSL trust folder (`SSL_CERT_DIR`) that .NET uses. Both jobs need only `contents: read`.
 
 ### Test results and coverage
 
@@ -179,6 +202,7 @@ workflows, `images` from `images.yml`, plus `dependency-review`, `gitleaks` and 
 stable check of the images workflow: it fails unless every `image (<name>)` job passed, so adding an image does not
 change the ruleset ([container images](container-images.md#the-images-workflow)). `coverage` and `web-coverage-comment`
 only report and are not required.
+`e2e-smoke` (#56) is new and not required yet: add it to the ruleset once it has run green on `master` for a while.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 

@@ -1,0 +1,329 @@
+import { spawn, execFileSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { randomInt } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { allPersonas } from "./personas.ts";
+
+/**
+ * Starts the CareBridge AppHost for a test run and stops it again (global-setup.ts): `dotnet run` of the built AppHost
+ * with throwaway containers, every Aspire parameter generated for this run and passed as an environment variable, and
+ * an isolated Aspire secrets file, so the run never reads or writes the developer's own secrets.
+ */
+
+const repositoryRoot = path.resolve(import.meta.dirname, "..", "..", "..");
+const appHostProject = path.join(
+  repositoryRoot,
+  "src",
+  "AppHost",
+  "CareBridge.AppHost",
+);
+/** The run's own files: the AppHost log and the isolated secrets file. CI uploads the log with the report. */
+export const resultsDirectory = path.join(import.meta.dirname, "..", "results");
+
+/** The Aspire parameters with generated values, other than the persona passwords and the BFF client secret. */
+const infrastructureSecrets = [
+  // Keycloak's admin user (Aspire's default parameter of AddKeycloak).
+  "keycloak-password",
+  // PostgreSQL 18, the v2 contexts' and the BFF's server.
+  "postgres-password",
+  // The SQL Server (Azure SQL Edge on arm64) behind the Service Bus emulator.
+  "messaging-sql-pwd",
+  // The legacy stack; unused without it.
+  "legacy-sql-password",
+  "legacy-rabbitmq-password",
+] as const;
+
+/** The parameter that holds the BFF's client secret (CareBridgeIdentityHostingExtensions.BffClientSecretParameterName). */
+const bffClientSecretParameter = "keycloak-bff-secret";
+
+const alphabet =
+  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789" as const;
+
+/**
+ * A random secret of letters and digits, as the AppHost generates them (CareBridgeIdentityHostingExtensions): the realm
+ * file substitutes the values into JSON unescaped. It always has an upper-case letter, a lower-case letter and a digit,
+ * which SQL Server's password policy requires.
+ */
+function generateSecret(length = 24): string {
+  const characters = Array.from(
+    { length },
+    () => alphabet[randomInt(alphabet.length)],
+  );
+  characters[0] = "ABCDEFGHJKLMNPQRSTUVWXYZ"[randomInt(24)];
+  characters[1] = "abcdefghijkmnopqrstuvwxyz"[randomInt(25)];
+  characters[2] = "23456789"[randomInt(8)];
+  return characters.join("");
+}
+
+export interface AppHostOptions {
+  /** The BFF's URL (AppHost:BffUrl); the readiness checks probe it. */
+  baseUrl: string;
+  /** Start the legacy v0.6 stack too (AppHost:IncludeLegacy), for the /legacy/ tests. */
+  legacy: boolean;
+  /** The build configuration of the AppHost (`dotnet run --no-build -c`). */
+  configuration: string;
+  /** Extra AppHost arguments from E2E_APPHOST_ARGS, for example `--AppHost:LegacyGatewayPort=5100`. */
+  extraArguments: readonly string[];
+}
+
+export interface RunningAppHost {
+  /** The environment variables the tests need (the persona passwords). */
+  readonly testEnvironment: Readonly<Record<string, string>>;
+  /** The console output of `dotnet run`. */
+  readonly logFile: string;
+  /** The Aspire log of the run, with every resource's output: `stop` copies it here, generated secrets masked. */
+  readonly aspireLogFile: string;
+  /** Whether the AppHost process is still running. */
+  isRunning(): boolean;
+  /** Stops the AppHost and waits until its containers are gone. */
+  stop(): Promise<void>;
+}
+
+/** Docker containers that exist now (IDs), to tell this run's containers from others afterwards. */
+function listContainers(): Set<string> {
+  try {
+    const output = execFileSync("docker", ["ps", "--all", "--quiet"], {
+      encoding: "utf8",
+    });
+    return new Set(output.split("\n").filter((id) => id !== ""));
+  } catch {
+    return new Set();
+  }
+}
+
+function describeContainers(ids: readonly string[]): string {
+  if (ids.length === 0) {
+    return "";
+  }
+  return execFileSync(
+    "docker",
+    [
+      "ps",
+      "--all",
+      "--format",
+      "{{.ID}} {{.Names}} {{.Image}} {{.Status}}",
+      ...ids.flatMap((id) => ["--filter", `id=${id}`]),
+    ],
+    { encoding: "utf8" },
+  ).trim();
+}
+
+/**
+ * `dotnet run` hands an Aspire 17 AppHost to the Aspire CLI, which writes the resources' output to its own log under
+ * ~/.aspire/logs and prints that path. The copy goes next to the AppHost log, where CI uploads it, with the run's
+ * generated secrets replaced by "***".
+ */
+function copyAspireLog(
+  appHostLog: string,
+  destination: string,
+  secrets: readonly string[],
+): void {
+  const source = /Logs:\s+(\S+\.log)/.exec(
+    existsSync(appHostLog) ? readFileSync(appHostLog, "utf8") : "",
+  )?.[1];
+  if (source === undefined || !existsSync(source)) {
+    return;
+  }
+  let content = readFileSync(source, "utf8");
+  for (const secret of secrets) {
+    content = content.replaceAll(secret, "***");
+  }
+  writeFileSync(destination, content);
+}
+
+function tail(file: string, lines = 60): string {
+  if (!existsSync(file)) {
+    return "(no log)";
+  }
+  return readFileSync(file, "utf8").split("\n").slice(-lines).join("\n");
+}
+
+/**
+ * Starts the AppHost: `dotnet run --no-build` of src/AppHost/CareBridge.AppHost in its own process group, with
+ * AppHost:PersistData=false (no Docker volumes) and every generated parameter set through `Parameters__<name>`.
+ */
+export function startAppHost(options: AppHostOptions): RunningAppHost {
+  const assembly = path.join(
+    appHostProject,
+    "bin",
+    options.configuration,
+    "net11.0",
+    "CareBridge.AppHost.dll",
+  );
+  if (!existsSync(assembly)) {
+    throw new Error(
+      `The AppHost is not built (${path.relative(repositoryRoot, assembly)} is missing). Build the solution first: ` +
+        `dotnet build CareBridge.slnx -c ${options.configuration}`,
+    );
+  }
+
+  mkdirSync(resultsDirectory, { recursive: true });
+  const logFile = path.join(resultsDirectory, "apphost.log");
+  const aspireLogFile = path.join(resultsDirectory, "aspire.log");
+  rmSync(aspireLogFile, { force: true });
+  const secretsFile = path.join(resultsDirectory, "aspire-secrets.json");
+  rmSync(secretsFile, { force: true });
+
+  const parameters: Record<string, string> = {};
+  const testEnvironment: Record<string, string> = {};
+  for (const persona of allPersonas) {
+    const password = generateSecret();
+    parameters[persona.passwordParameter] = password;
+    testEnvironment[persona.passwordVariable] = password;
+  }
+  for (const name of [bffClientSecretParameter, ...infrastructureSecrets]) {
+    parameters[name] = generateSecret();
+  }
+
+  const environment: NodeJS.ProcessEnv = {
+    ...process.env,
+    // Aspire stores generated parameters and the dashboard keys in a secrets file per AppHost
+    // (~/.aspire/secrets/carebridge-apphost). This run gets its own, deleted afterwards.
+    ASPIRE_SECRETS_FILE: secretsFile,
+    ASPIRE_VERSION_CHECK_DISABLED: "true",
+    DOTNET_CLI_TELEMETRY_OPTOUT: "true",
+    ASPIRE_CLI_TELEMETRY_OPTOUT: "true",
+    DOTNET_NOLOGO: "true",
+  };
+  for (const [name, value] of Object.entries(parameters)) {
+    environment[`Parameters__${name}`] = value;
+  }
+
+  const appHostArguments = [
+    // Throwaway containers: no Docker volumes, so generated passwords never meet data from another run.
+    "--AppHost:PersistData=false",
+    `--AppHost:IncludeLegacy=${String(options.legacy)}`,
+    `--AppHost:IncludeLegacyUi=${String(options.legacy)}`,
+    `--AppHost:BffUrl=${options.baseUrl}`,
+    ...options.extraArguments,
+  ];
+
+  const containersBefore = listContainers();
+  const log = openSync(logFile, "w");
+  const child: ChildProcess = spawn(
+    "dotnet",
+    [
+      "run",
+      "--project",
+      appHostProject,
+      "--no-build",
+      "--configuration",
+      options.configuration,
+      // The dashboard over plain HTTP (http://localhost:15000): no certificate needed for it.
+      "--launch-profile",
+      "http",
+      "--",
+      ...appHostArguments,
+    ],
+    {
+      cwd: repositoryRoot,
+      env: environment,
+      // Its own process group: stop() signals the whole tree (dotnet run, the AppHost and DCP), as Ctrl+C in a
+      // terminal would, and a Ctrl+C of Playwright does not reach it before the teardown runs.
+      detached: true,
+      stdio: ["ignore", log, log],
+    },
+  );
+  const pid = child.pid;
+  if (pid === undefined) {
+    throw new Error("dotnet could not be started. Is the .NET SDK on PATH?");
+  }
+
+  let exited = false;
+  const exit = new Promise<void>((resolve) => {
+    child.once("exit", () => {
+      exited = true;
+      resolve();
+    });
+  });
+
+  // Last resort if the test runner dies without running the teardown: kill the AppHost, whose DCP then removes the
+  // containers it started.
+  const killOnExit = () => {
+    if (!exited) {
+      try {
+        process.kill(-pid, "SIGKILL");
+      } catch {
+        // Already gone.
+      }
+    }
+  };
+  process.once("exit", killOnExit);
+
+  const signal = (name: NodeJS.Signals) => {
+    try {
+      process.kill(-pid, name);
+    } catch {
+      // The group is already gone.
+    }
+  };
+
+  const waitForExit = async (milliseconds: number) =>
+    Promise.race([
+      exit.then(() => true),
+      delay(milliseconds).then(() => false),
+    ]);
+
+  return {
+    testEnvironment,
+    logFile,
+    aspireLogFile,
+    isRunning: () => !exited,
+    async stop() {
+      process.removeListener("exit", killOnExit);
+      if (!exited) {
+        // Ctrl+C: the AppHost stops its resources and DCP removes the containers.
+        signal("SIGINT");
+        if (!(await waitForExit(90_000))) {
+          console.warn(
+            "[e2e] The AppHost did not stop within 90 s of SIGINT; sending SIGTERM.",
+          );
+          signal("SIGTERM");
+          if (!(await waitForExit(30_000))) {
+            console.warn(
+              "[e2e] The AppHost did not stop within 30 s of SIGTERM; killing it.",
+            );
+            signal("SIGKILL");
+            await waitForExit(10_000);
+          }
+        }
+      }
+      rmSync(secretsFile, { force: true });
+      copyAspireLog(logFile, aspireLogFile, Object.values(parameters));
+
+      // DCP removes the containers asynchronously; wait until none that this run created is left.
+      const deadline = Date.now() + 120_000;
+      let leftover: string[];
+      do {
+        const current = listContainers();
+        leftover = [...current].filter((id) => !containersBefore.has(id));
+        if (leftover.length === 0) {
+          return;
+        }
+        await delay(2_000);
+      } while (Date.now() < deadline);
+
+      throw new Error(
+        "Containers started during the E2E run are still there after the AppHost stopped:\n" +
+          `${describeContainers(leftover)}\n` +
+          `Remove them with: docker rm --force ${leftover.join(" ")}`,
+      );
+    },
+  };
+}
+
+/** The last lines of the run's log, for an error message: the Aspire log once `stop` has copied it. */
+export function appHostLogTail(running: RunningAppHost): string {
+  return tail(
+    existsSync(running.aspireLogFile) ? running.aspireLogFile : running.logFile,
+  );
+}
