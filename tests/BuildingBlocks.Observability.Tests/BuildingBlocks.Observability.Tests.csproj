@@ -7,7 +7,9 @@
     - export tests: the legacy (AddCareBridgeDefaults) and v2 (AddServiceDefaults) OpenTelemetry pipelines export the
       CareBridge.* meters, read with an in-memory exporter on the real MeterProvider;
     - integration tests (Category=Integration, RabbitMQ in Testcontainers) proving that the legacy RabbitMQ consumer span
-      is a child of the producer span, exported through the real ServiceDefaults OpenTelemetry pipeline.
+      is a child of the producer span, exported through the real ServiceDefaults OpenTelemetry pipeline, and that a
+      poison message is attempted three times, keeps its trace context and is then dead-lettered (#168);
+    - unit tests of the legacy retry and dead-letter headers and of the dead-letter counter (#168).
     The Legacy/ tests exercise CareBridge.Shared.Infrastructure (v0.6) and are deleted with it at the last cutover (#89).
   -->
 

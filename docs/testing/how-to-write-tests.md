@@ -142,7 +142,10 @@ unique message or correlation IDs.
 `RabbitMqFixture` starts one `rabbitmq:4.4-management` container for tests of the v0.6 event bus until the legacy
 services are cut over. `Settings` returns the legacy `RabbitMQ:*` configuration keys for `AddInMemoryCollection`; the
 password is generated per run. Isolate tests by a unique queue per test
-(`tests/BuildingBlocks.Observability.Tests/Legacy/RabbitMqTracePropagationTests.cs`).
+(`tests/BuildingBlocks.Observability.Tests/Legacy/RabbitMqTracePropagationTests.cs` and
+`RabbitMqDeadLetterTests.cs`, which share the legacy publisher and consumer host in `Legacy/LegacyEventBus.cs`). Every
+host's OpenTelemetry tracer provider sees every `CareBridge.*` span in the test process, including those of test classes
+running in parallel, so pick spans by a message id, trace id or span id that belongs to the test.
 
 ### Aspire distributed application
 

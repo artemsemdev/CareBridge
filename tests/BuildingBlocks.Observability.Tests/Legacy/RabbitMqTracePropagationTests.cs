@@ -4,16 +4,10 @@ using System.Text.Json;
 using CareBridge.BuildingBlocks.Observability.Tracing;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CareBridge.BuildingBlocks.Testing.Containers;
-using CareBridge.BuildingBlocks.Testing.Waiting;
 using CareBridge.Shared.Contracts.Enums;
 using CareBridge.Shared.Contracts.Events;
 using CareBridge.Shared.Contracts.Serialization;
-using CareBridge.Shared.Infrastructure.Correlation;
 using CareBridge.Shared.Infrastructure.Eventing;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using OpenTelemetry.Trace;
 using RabbitMQ.Client;
 
 namespace BuildingBlocks.Observability.Tests.Legacy;
@@ -25,14 +19,13 @@ namespace BuildingBlocks.Observability.Tests.Legacy;
 /// </summary>
 public sealed class RabbitMqTracePropagationTests(RabbitMqFixture broker, ITestOutputHelper output) : IClassFixture<RabbitMqFixture>
 {
-    private const string TestSourceName = "BuildingBlocks.Observability.Tests";
-    private const string Exchange = "carebridge.events";
+    private const string Exchange = EventBusTopology.ExchangeName;
 
     // Synthetic only (ADR-010). Used to prove that payload values never reach span attributes.
     private const string SyntheticPatientName = "Synthetic Testpatient";
     private const string SyntheticDiagnosis = "Synthetic diagnosis description";
 
-    private static readonly ActivitySource TestSource = new(TestSourceName);
+    private static readonly ActivitySource TestSource = new(LegacyApp.TestSourceName);
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
@@ -131,10 +124,15 @@ public sealed class RabbitMqTracePropagationTests(RabbitMqFixture broker, ITestO
             await app.Publisher.PublishAsync(caseCreated, CancellationToken);
         }
 
-        // The first delivery fails and is requeued; the redelivery succeeds. Both continue the producer's trace.
+        // The first delivery fails and is retried through the retry queue; the retry succeeds. Both continue the
+        // producer's trace.
         var handled = await app.Handler.WaitForAsync(caseCreated.CaseId);
         await app.Spans.WaitForAsync(span => span.SpanId == handled.SpanId);
-        var failed = await app.Spans.WaitForAsync(span => span.Kind == ActivityKind.Consumer && span.Status == ActivityStatusCode.Error);
+        // Every host's tracer provider sees every CareBridge span in the process, so the span is picked by message id.
+        var failed = await app.Spans.WaitForAsync(span =>
+            span.Kind == ActivityKind.Consumer
+            && span.Status == ActivityStatusCode.Error
+            && Equals(span.GetTagItem(MessagingAttributes.MessageId), caseCreated.EventId.ToString()));
 
         failed.TraceId.ShouldBe(handled.TraceId);
         failed.GetTagItem(MessagingAttributes.ErrorType).ShouldBe(typeof(InvalidOperationException).FullName);
@@ -181,213 +179,5 @@ public sealed class RabbitMqTracePropagationTests(RabbitMqFixture broker, ITestO
         var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(caseCreated, JsonDefaults.Options));
         var properties = new BasicProperties { ContentType = "application/json", MessageId = caseCreated.EventId.ToString() };
         await channel.BasicPublishAsync(Exchange, nameof(CaseCreated), false, properties, body, CancellationToken);
-    }
-
-    /// <summary>
-    /// A legacy service in miniature: the real <see cref="RabbitMqEventPublisher"/> and
-    /// <see cref="EventConsumerBackgroundService"/> with ServiceDefaults' OpenTelemetry, as <c>AddCareBridgeDefaults</c>
-    /// wires them, and a handler that records the span it ran in.
-    /// </summary>
-    private sealed class LegacyApp : IAsyncDisposable
-    {
-        private readonly IHost _host;
-
-        private LegacyApp(IHost host, SpanCollection spans)
-        {
-            _host = host;
-            Spans = spans;
-        }
-
-        public SpanCollection Spans { get; }
-
-        public string CorrelationId { get; } = $"corr-{Guid.NewGuid():N}";
-
-        public IEventPublisher Publisher => _host.Services.GetRequiredService<IEventPublisher>();
-
-        public RecordingHandler Handler => _host.Services.GetRequiredService<RecordingHandler>();
-
-        public static async Task<LegacyApp> StartAsync(RabbitMqFixture broker, string queue)
-        {
-            var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true, ApplicationName = "legacy-test-service" });
-            builder.Configuration.AddInMemoryCollection(broker.Settings);
-
-            var spans = new SpanCollection();
-            builder.ConfigureOpenTelemetry();
-            builder.Services.ConfigureOpenTelemetryTracerProvider(tracing => tracing
-                .AddSource(TestSourceName)
-                .AddInMemoryExporter(spans));
-
-            builder.Services.AddSingleton<CorrelationIdAccessor>();
-            builder.Services.AddSingleton<ICorrelationIdAccessor>(sp => sp.GetRequiredService<CorrelationIdAccessor>());
-            builder.Services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();
-            builder.Services.AddSingleton<RecordingHandler>();
-            builder.Services.AddScoped<IEventHandler<CaseCreated>>(sp => sp.GetRequiredService<RecordingHandler>());
-            builder.Services.AddSingleton(new EventConsumerOptions
-            {
-                QueueName = queue,
-                RoutingKeys = [nameof(CaseCreated)],
-                EventTypeMap = new Dictionary<string, Type> { [nameof(CaseCreated)] = typeof(CaseCreated) },
-            });
-            builder.Services.AddHostedService<EventConsumerBackgroundService>();
-
-            // Declare and bind the queue up front, so a message published before the consumer is ready is kept.
-            await DeclareQueueAsync(broker, queue);
-
-            var host = builder.Build();
-            await host.StartAsync(CancellationToken);
-
-            return new LegacyApp(host, spans);
-        }
-
-        /// <summary>Sets the correlation id for the calling flow, as the legacy CorrelationIdMiddleware does per request.</summary>
-        public void UseCorrelationId() => _host.Services.GetRequiredService<CorrelationIdAccessor>().Set(CorrelationId);
-
-        public async ValueTask DisposeAsync()
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            try
-            {
-                await _host.StopAsync(timeout.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                // Stopping took too long; disposing still releases the host.
-            }
-
-            // The publisher is IAsyncDisposable only, so the container must be disposed asynchronously.
-            if (_host is IAsyncDisposable disposable)
-            {
-                await disposable.DisposeAsync();
-            }
-            else
-            {
-                _host.Dispose();
-            }
-        }
-
-        private static async Task DeclareQueueAsync(RabbitMqFixture broker, string queue)
-        {
-            var factory = new ConnectionFactory { HostName = broker.Host, Port = broker.Port, UserName = broker.UserName, Password = broker.Password };
-            await using var connection = await factory.CreateConnectionAsync(CancellationToken);
-            await using var channel = await connection.CreateChannelAsync(cancellationToken: CancellationToken);
-            await channel.ExchangeDeclareAsync(Exchange, ExchangeType.Topic, durable: true, cancellationToken: CancellationToken);
-            await channel.QueueDeclareAsync(queue, durable: true, exclusive: false, autoDelete: false, cancellationToken: CancellationToken);
-            await channel.QueueBindAsync(queue, Exchange, nameof(CaseCreated), cancellationToken: CancellationToken);
-        }
-    }
-
-    /// <summary>Handles <see cref="CaseCreated"/> and records the span it ran in.</summary>
-    private sealed class RecordingHandler : IEventHandler<CaseCreated>
-    {
-        private readonly Dictionary<Guid, TaskCompletionSource<ActivityContext>> _handled = [];
-        private readonly Dictionary<Guid, string> _failOnce = [];
-
-        public void FailOnce(Guid caseId, string message)
-        {
-            lock (_failOnce)
-            {
-                _failOnce[caseId] = message;
-            }
-        }
-
-        public Task HandleAsync(CaseCreated @event, CancellationToken ct = default)
-        {
-            lock (_failOnce)
-            {
-                if (_failOnce.Remove(@event.CaseId, out var message))
-                {
-                    throw new InvalidOperationException(message);
-                }
-            }
-
-            Completion(@event.CaseId).TrySetResult(Activity.Current?.Context ?? default);
-            return Task.CompletedTask;
-        }
-
-        public async Task<ActivityContext> WaitForAsync(Guid caseId) =>
-            await Completion(caseId).Task.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken);
-
-        private TaskCompletionSource<ActivityContext> Completion(Guid caseId)
-        {
-            lock (_handled)
-            {
-                if (!_handled.TryGetValue(caseId, out var completion))
-                {
-                    completion = new TaskCompletionSource<ActivityContext>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    _handled[caseId] = completion;
-                }
-
-                return completion;
-            }
-        }
-    }
-
-    /// <summary>A thread-safe span list for the in-memory exporter, which adds spans as they end.</summary>
-    private sealed class SpanCollection : ICollection<Activity>
-    {
-        private readonly List<Activity> _spans = [];
-
-        public int Count
-        {
-            get
-            {
-                lock (_spans)
-                {
-                    return _spans.Count;
-                }
-            }
-        }
-
-        public bool IsReadOnly => false;
-
-        public async Task<Activity> WaitForAsync(Func<Activity, bool> predicate) =>
-            (await Eventually.ReturnsAsync(
-                _ => Task.FromResult(Snapshot().FirstOrDefault(predicate)),
-                span => span is not null,
-                TimeSpan.FromSeconds(30),
-                "the span is exported",
-                cancellationToken: CancellationToken))!;
-
-        public Activity Single(Func<Activity, bool> predicate) => Snapshot().Single(predicate);
-
-        public void Add(Activity item)
-        {
-            lock (_spans)
-            {
-                _spans.Add(item);
-            }
-        }
-
-        public void Clear()
-        {
-            lock (_spans)
-            {
-                _spans.Clear();
-            }
-        }
-
-        public bool Contains(Activity item) => Snapshot().Contains(item);
-
-        public void CopyTo(Activity[] array, int arrayIndex) => Snapshot().CopyTo(array, arrayIndex);
-
-        public bool Remove(Activity item)
-        {
-            lock (_spans)
-            {
-                return _spans.Remove(item);
-            }
-        }
-
-        public IEnumerator<Activity> GetEnumerator() => Snapshot().GetEnumerator();
-
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-
-        private List<Activity> Snapshot()
-        {
-            lock (_spans)
-            {
-                return [.. _spans];
-            }
-        }
     }
 }
