@@ -20,7 +20,7 @@ CareBridge v0.6 has a credible product idea and a solid domain model. The engine
 
 **Recommendation:** do an **incremental strangler-fig rewrite** on trunk. It has four parts:
 
-- Move to **.NET 11 / C# 15 + Aspire 13**, using a modern building-block platform.
+- Move to **.NET 11 / C# 15 + Aspire 17**, using a modern building-block platform.
 - **Right-size 9 services + gateway into 6 bounded-context services + a YARP BFF.** This removes the synchronous coupling between services.
 - Rebuild the SPA on **React 19.3 / TypeScript 7 / Tailwind v4 / TanStack**.
 - Deploy a **walking skeleton to Azure Container Apps early**, then replace one bounded context at a time until the legacy code can be deleted.
@@ -48,7 +48,7 @@ The finished product is a live demo with persona logins and synthetic data. It s
 
 - **Product framing:** a narrow, believable domain (the first 30 days after discharge) with a PRD, personas, workflows and NFRs.
 - **Domain events vocabulary** and the event catalog, database-per-service ownership, cursor pagination, RFC 7807 ProblemDetails, the split between startup, readiness and liveness health checks, and resilience handlers.
-- **Domain rules with tests:** the `ThresholdEvaluator` (19 tests) and `AuditEventMapper` (44 tests). Their test cases should be ported as acceptance cases.
+- **Domain rules with tests:** the `ThresholdEvaluator` (19 tests) and the Audit service (44 tests: 19 `AuditEventMapper`, 18 store, 7 handler). Their test cases should be ported as acceptance cases.
 - **ADR discipline**, the runbook concept, and the **synthetic-data-only** stance (ADR-010).
 
 ### 2.3 Findings
@@ -113,7 +113,7 @@ The contexts communicate **asynchronously only**, using integration events carri
 | Layer | v0.6 | v2 target | Notes |
 |---|---|---|---|
 | Runtime | .NET 9 (EOL) | **.NET 11 / C# 15** | Latest, STS (24 months). Fallback: .NET 10 LTS, decided in ADR-015. |
-| Orchestration | docker-compose + manual | **Aspire 13.x** AppHost + ServiceDefaults | One command runs everything locally. Dashboard, service discovery, `azd` deployment. |
+| Orchestration | docker-compose + manual | **Aspire 17.x** AppHost + ServiceDefaults | One command runs everything locally. Dashboard, service discovery, `aspire deploy` deployment (ADR-017). |
 | API | Minimal APIs, inline validation | Minimal APIs + endpoint groups, built-in validation, **OpenAPI 3.x + Scalar**, API versioning, RFC 9457 ProblemDetails | Vertical slices per feature |
 | Domain | Anemic entities | Aggregates with explicit state machines; C# 15 union types / closed hierarchies for results | No MediatR (it is now commercially licensed) |
 | Data | SQL Server 2022, EF Core 9 | **PostgreSQL 18** (database per service), **EF Core 11** + Npgsql | Also replaces Cosmos DB for read models and audit |
@@ -123,8 +123,8 @@ The contexts communicate **asynchronously only**, using integration events carri
 | Real-time | None | **SignalR** via the BFF | Live alerts, tasks and dashboard |
 | Observability | Serilog + console OTel | **OpenTelemetry** logs/metrics/traces → Aspire dashboard / **Azure Monitor** | Trace context propagated through messages |
 | Frontend | React 19.2, TS 5.9, Tailwind 3, React Router | **React 19.3 + React Compiler, TypeScript 7, Vite 8, Tailwind CSS 4.3, TanStack Router/Query/Table, shadcn/ui, React Hook Form + Zod**, pnpm | Typed client generated from OpenAPI |
-| Testing | xUnit 2 unit tests only | **xUnit v3**, Aspire.Hosting.Testing / Testcontainers, Verify snapshots, ArchUnitNET, **Vitest 4 + RTL + MSW**, **Playwright**, axe, **k6** | Test pyramid with contract snapshots |
-| CI/CD | None | **GitHub Actions**: build/test/coverage, CodeQL, dependency review, gitleaks, Trivy, SBOM + provenance attestations, Dependabot (NuGet, npm, Actions, Docker), OpenSSF Scorecard, release-please; **OIDC → azd deploy** | No long-lived cloud secrets |
+| Testing | xUnit 2 unit tests only | **xUnit v3**, Aspire.Hosting.Testing / Testcontainers, Verify snapshots, ArchUnitNET, **Vitest 5 + RTL + MSW**, **Playwright**, axe, **k6** | Test pyramid with contract snapshots |
+| CI/CD | None | **GitHub Actions**: build/test/coverage, CodeQL, dependency review, gitleaks, Trivy, SBOM + provenance attestations, Dependabot (NuGet, npm, Actions, Docker), OpenSSF Scorecard, release-please; **OIDC → `aspire deploy`** | No long-lived cloud secrets |
 | Hosting | Planned AKS | **Azure Container Apps** (scale-to-zero), PostgreSQL Flexible Server, Service Bus, Key Vault, managed identity | AKS / Kubernetes moves to stretch M9 (ADR-017) |
 | Interop | Planned Azure FHIR service | **FHIR R4 facade with the Firely SDK** (stretch M9) | No paid FHIR service needed |
 | Diagrams | Mermaid in Markdown | **Archify** sources in `docs/diagrams/`, exported to HTML/PNG/video | As required for final artifacts |
@@ -150,7 +150,7 @@ The contexts communicate **asynchronously only**, using integration events carri
 | **Contract** | Verify snapshots of OpenAPI + integration-event JSON Schemas; compatibility checker | No breaking API or event change without a version bump | PR |
 | **Architecture** | ArchUnitNET | Context isolation, Domain ↛ Infrastructure, no cross-context references | PR |
 | **Authorization matrix** | xUnit theory over persona × endpoint | Every endpoint enforces the documented RBAC | PR |
-| **Frontend unit/component** | Vitest 4 + React Testing Library + MSW | Components, hooks, forms, error states | PR, ≥ 70 % on `src/features` |
+| **Frontend unit/component** | Vitest 5 + React Testing Library + MSW | Components, hooks, forms, error states | PR, ≥ 70 % on `src/features` |
 | **Visual regression** | Storybook + Playwright screenshots | Design-system and key screens | PR (UI paths) |
 | **Accessibility** | axe-core (Vitest + Playwright) | WCAG 2.2 AA on every route | PR |
 | **End-to-end** | Playwright against Aspire | 5 core demo journeys per persona | PR (smoke) + nightly (full) |

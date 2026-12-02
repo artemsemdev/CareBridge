@@ -97,7 +97,7 @@ Both lines end support on 2028-11-14, so falling back costs C# 15 features, not 
 
 - STS plus Aspire's "latest only" policy means more frequent upgrades: an Aspire update every few months and a .NET major every year.
 - **TypeScript 7.0 ships no compiler API.** `typescript-eslint` (8.74 supports TS < 6.1) and other API-based tools need `@typescript/typescript6` installed as an npm alias next to TS 7 until TS 7.1 ships an API. Type-checking in CI uses TS 7.
-- Aspire 17 and Vitest 5 are newer than the rewrite plan's §3.2 assumed (Aspire 13.x, Vitest 4), so the plan table must be updated.
+- Aspire 17 and Vitest 5 are newer than the rewrite plan's §3.2 first assumed (Aspire 13.x, Vitest 4). The plan table has been updated.
 - YARP 2.3 ships `net8.0` assets and has had no feature release since February 2025. If it falls out of support, the BFF has to switch proxies.
 - Wolverine is less widely used than MediatR/MassTransit, which is a learning-curve risk. ADR-016 mitigates it with a spike and a thin publishing seam.
 
