@@ -263,8 +263,12 @@ static async Task<IResult> ProxyAsync(
 
     if (method != HttpMethod.Get && ctx.Request.ContentLength > 0)
     {
-        ctx.Request.EnableBuffering();
-        requestMessage.Content = new StreamContent(ctx.Request.Body);
+        // Buffer the body: a StreamContent over the request stream reported the wrong Content-Length (0 before
+        // buffering), so every proxied POST/PATCH failed with "content would exceed Content-Length". A byte array
+        // also lets the resilience pipeline resend the body on retry.
+        using var buffer = new MemoryStream();
+        await ctx.Request.Body.CopyToAsync(buffer, ctx.RequestAborted);
+        requestMessage.Content = new ByteArrayContent(buffer.ToArray());
         if (ctx.Request.ContentType != null)
             requestMessage.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(ctx.Request.ContentType);
     }
