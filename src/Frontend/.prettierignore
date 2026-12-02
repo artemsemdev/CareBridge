@@ -1,3 +1,5 @@
 dist
 coverage
 pnpm-lock.yaml
+# OpenAPI documents kept as the .NET build writes them (see src/shared/api/README.md).
+src/shared/api/__fixtures__

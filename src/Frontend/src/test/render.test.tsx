@@ -29,4 +29,12 @@ describe("renderWithProviders", () => {
 
     expect(button).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("gives every render its own query cache, without retries", () => {
+    const first = renderWithProviders(<ToggleButton />).queryClient;
+    const second = renderWithProviders(<ToggleButton />).queryClient;
+
+    expect(first).not.toBe(second);
+    expect(first.getDefaultOptions().queries?.retry).toBe(false);
+  });
 });

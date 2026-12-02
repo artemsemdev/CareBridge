@@ -23,20 +23,22 @@ pnpm dev            # Vite dev server on http://localhost:5173
 Or run it with the whole stack from the repository root with `aspire run`: the AppHost starts it as the `web`
 resource and installs the packages first ([local development](../../docs/developer/local-development.md)).
 
-| Script                              | What it does                                                                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                          | Vite dev server with Fast Refresh                                                                                                    |
-| `pnpm build`                        | Type-check, then the production build into `dist/`                                                                                   |
-| `pnpm preview`                      | Serves `dist/` locally                                                                                                               |
-| `pnpm lint`                         | ESLint (typescript-eslint `strict-type-checked` + `stylistic-type-checked`, React Hooks and React Compiler rules); any warning fails |
-| `pnpm typecheck`                    | `tsc -b` with TypeScript 7                                                                                                           |
-| `pnpm test`                         | Vitest: every test once                                                                                                              |
-| `pnpm test:watch`                   | Vitest in watch mode: re-runs the tests affected by each change                                                                      |
-| `pnpm test:coverage`                | Every test with V8 coverage and the coverage gates; reports in `coverage/`                                                           |
-| `pnpm format` / `pnpm format:check` | Prettier (with the Tailwind CSS class sorter) writes / checks every file                                                             |
+| Script                              | What it does                                                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                          | Vite dev server with Fast Refresh                                                                                                                    |
+| `pnpm build`                        | Type-check, then the production build into `dist/`                                                                                                   |
+| `pnpm preview`                      | Serves `dist/` locally                                                                                                                               |
+| `pnpm lint`                         | ESLint (typescript-eslint `strict-type-checked` + `stylistic-type-checked`, React Hooks, React Compiler and TanStack Query rules); any warning fails |
+| `pnpm typecheck`                    | `tsc -b` with TypeScript 7                                                                                                                           |
+| `pnpm test`                         | Vitest: every test once                                                                                                                              |
+| `pnpm test:watch`                   | Vitest in watch mode: re-runs the tests affected by each change                                                                                      |
+| `pnpm test:coverage`                | Every test with V8 coverage and the coverage gates; reports in `coverage/`                                                                           |
+| `pnpm format` / `pnpm format:check` | Prettier (with the Tailwind CSS class sorter) writes / checks every file                                                                             |
+| `pnpm api:generate`                 | Regenerates the typed API client and its MSW handlers from the OpenAPI documents in `openapi.config.ts` (see "API client")                           |
+| `pnpm api:check`                    | Regenerates into a temporary folder and fails if the committed client is out of date                                                                 |
 
-CI runs `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `format:check`, `test:coverage` and `build` in the
-`web` job, a required check.
+CI runs `pnpm install --frozen-lockfile`, `api:check`, `lint`, `typecheck`, `format:check`, `test:coverage` and
+`build` in the `web` job, a required check.
 
 ## Layout
 
@@ -68,8 +70,9 @@ write them: [how to write tests §8](../../docs/testing/how-to-write-tests.md#8-
 | `coverage-thresholds.ts`                             | The line coverage gates: 70 % on `src/features/**` (ADR-019), 60 % on all of `src`                       |
 | `tsconfig.test.json`                                 | Type-checks the tests and `src/test` apart from the app, so the test-only types never reach the app code |
 | `src/test/setup.ts`                                  | Runs before every test file: jest-dom and axe matchers, MSW server lifecycle, cleanup after every test   |
-| `src/test/render.tsx`                                | `renderWithProviders`: renders inside `AppProviders` and returns a user-event `user`                     |
-| `src/test/msw/handlers.ts`, `src/test/msw/server.ts` | The default MSW handlers (features and the generated client of #53 add theirs) and the Node server       |
+| `src/test/render.tsx`                                | `renderWithProviders`: renders inside `AppProviders` with a fresh query cache; returns `user`            |
+| `src/test/query-client.tsx`                          | `createTestQueryClient` (the app's defaults, no retries) and `createQueryWrapper` for `renderHook`       |
+| `src/test/msw/handlers.ts`, `src/test/msw/server.ts` | The default MSW handlers (features' and the ones generated from OpenAPI) and the Node server             |
 | `src/test/axe.ts`                                    | `axe()` and the `toHaveNoViolations` matcher                                                             |
 | `scripts/coverage-summary.ts`                        | Markdown coverage summary for CI (`node scripts/coverage-summary.ts` after `pnpm test:coverage`)         |
 
@@ -86,11 +89,47 @@ Choices worth knowing:
 - **axe-core directly, not `vitest-axe`.** `vitest-axe` has had no stable release since 0.1.0 (2022); its 1.0
   pre-releases date from January 2025 and pull in Vitest 3 packages. The matcher is twenty lines in `src/test/axe.ts`.
   `color-contrast` is off in jsdom, which cannot compute colors.
-- **Coverage.** V8 coverage of every file under `src` except `main.tsx`, the tests, `src/test`, the features'
-  test-only `testing/` folders, stories and type-only files; files no test imports count as 0 %. Until
+- **Coverage.** V8 coverage of every file under `src` except `main.tsx`, the tests, `src/test`, the test-only
+  `testing/` folders, stories, type-only files and the generated API client; files no test imports count as 0 %. Until
   `src/features` holds a file, its gate matches nothing and Vitest checks nothing for it; the CI summary says so.
   Branch numbers include the React Compiler's memoization branches, which is why the gates are on lines.
 - **Pre-commit.** lefthook's `test-web` job runs `vitest related --run` on the staged `.ts`/`.tsx` files.
+
+## API client
+
+The SPA calls the bounded contexts only through the BFF, on its own origin under `/api/<context>/...`
+([ADR-018](../../docs/decisions/018-identity-oidc-bff.md)), with a client generated from each context's OpenAPI
+document ([#53](https://github.com/artemsemdev/CareBridge/issues/53)). The details are in
+[src/shared/api/README.md](src/shared/api/README.md); the conventions for features (query keys, `queryOptions`,
+mutations, errors) in [src/features/README.md](src/features/README.md).
+
+- **Generated, committed, checked.** `pnpm api:generate` runs [openapi-typescript](https://openapi-ts.dev/) on every
+  document listed in `openapi.config.ts` and writes `src/shared/api/generated/<context>.ts` (types, plus the
+  context's [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client) and MSW handlers built from the
+  documents' examples. `pnpm api:check` fails CI when the committed files are out of date.
+- **No hand-written API types.** Features import request and response types from
+  `@/shared/api/generated/<context>`; ESLint rejects types named `*Dto`, `*Request` or `*Response` and other routes
+  to API shapes (`apiContractRules` in `eslint.config.js`). A breaking API change therefore fails `pnpm typecheck`
+  once regenerated.
+- **Every request** is same-origin (`credentials: "same-origin"`) and carries `X-CSRF: 1`. A failure throws a typed
+  `ApiError` built from the RFC 9457 problem details (`UnauthorizedError` for a `401`), or a `NetworkError`.
+- **TanStack Query 5** caches the server state (`AppProviders`), with `createQueryClient`'s defaults: a 30 s
+  `staleTime`, retries for network errors and `408`/`429`/`502`/`503`/`504` only, none for mutations.
+
+### Adding a bounded context
+
+1. The context's build commits its OpenAPI snapshot to `contracts/openapi/<context>.v1.json`
+   ([API conventions §6](../../docs/developer/api-conventions.md#openapi-snapshots-for-the-spa)).
+2. Add one line to `apiContexts` in `openapi.config.ts`:
+   `{ name: "care-management", source: "../../contracts/openapi/care-management.v1.json" }`. The name is the BFF route
+   segment, in kebab-case.
+3. Run `pnpm api:generate` and commit `src/shared/api/generated`. The context's types and its client
+   (`careManagementApi`) are ready to import, and its MSW handlers are registered for every test.
+4. When the context's API changes, update its snapshot, run `pnpm api:generate` again and fix what `pnpm typecheck`
+   reports.
+
+Until the first context exists (M3), the pipeline runs on the `carebridge-context` template's sample API
+(`src/shared/api/__fixtures__/sample-context.v1.json`, marked as an example everywhere it appears).
 
 ## TypeScript 7 and typescript-eslint
 
@@ -127,7 +166,8 @@ pnpm 12 reads its settings from `pnpm-workspace.yaml` (each one is explained the
   Dependabot. pnpm picks the newest version in range that is old enough, and fails when there is none (for example
   `pnpm add vite@<a version released yesterday>`). A frozen install checks every lockfile entry again.
 - `trustPolicy: no-downgrade`: a version published with weaker trust evidence than its predecessors fails the install.
-- `strictPeerDependencies: true`: peer dependency mismatches fail the install.
+- `strictPeerDependencies: true`: peer dependency mismatches fail the install. The one accepted mismatch,
+  `peerDependencyRules`, lets openapi-typescript 7.13 (which declares `typescript: ^5.x`) use TypeScript 6.
 - `allowBuilds: {}`: no dependency may run install scripts. pnpm 12 blocks them by default and fails on any package
   that has one and is not approved here.
 - `pmOnFail: ignore`: keeps `pnpm-lock.yaml` a single YAML document, which GitHub's dependency graph (and so the

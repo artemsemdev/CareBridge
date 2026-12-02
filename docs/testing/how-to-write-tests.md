@@ -375,7 +375,8 @@ pnpm test:coverage    # every test with V8 coverage and the coverage gates, as t
 pnpm exec vitest run src/app/App.test.tsx   # one file
 ```
 
-`pnpm test:coverage` writes `coverage/` (gitignored): `lcov-report/index.html` (HTML), `lcov.info` and
+Vitest also runs the tests of the build scripts (`scripts/**/*.test.ts`, the API client generator, in the Node
+environment). `pnpm test:coverage` writes `coverage/` (gitignored): `lcov-report/index.html` (HTML), `lcov.info` and
 `coverage-summary.json`. `node scripts/coverage-summary.ts` prints the Markdown table that CI shows.
 
 ### How the tests run
@@ -402,7 +403,8 @@ A test sits next to the file it tests and is named after it: `CaseList.tsx` → 
 
 | Utility | Use it for |
 |---|---|
-| `renderWithProviders(ui)` | Rendering a component inside `AppProviders` (the query cache and router once #53 and #54 add them). Returns React Testing Library's result plus `user`, a user-event instance. |
+| `renderWithProviders(ui)` | Rendering a component inside `AppProviders`, with a fresh query cache per call (and the router once #54 adds it). Returns React Testing Library's result plus `user`, a user-event instance, and `queryClient`. |
+| `createQueryWrapper()`, `createTestQueryClient()` | Testing a hook with `renderHook(() => useQuery(...), { wrapper: createQueryWrapper() })`. The test cache has the app's defaults but no retries, so an error state shows at once. |
 | `server` | The MSW server. `server.use(handler)` changes the API for one test. |
 | `axe(element, options?)` | Runs axe-core on a rendered element; assert with `expect(results).toHaveNoViolations()`. |
 
@@ -450,7 +452,27 @@ describe("CaseList", () => {
 - **Default handlers** are listed in `src/test/msw/handlers.ts`, the handlers every test starts with. A feature keeps
   its handlers and their synthetic data factories in its `testing/` folder (`src/features/<context>/testing/`), which
   holds test-only code: it is type-checked with the tests and excluded from coverage. The feature adds its handlers
-  to that list. The handlers generated from the OpenAPI documents (#53) are added the same way.
+  to that list, before the generated ones (MSW answers with the first match).
+- **Generated handlers.** `pnpm api:generate` writes one MSW handler per operation of every context in
+  `openapi.config.ts` (`src/shared/api/generated/testing/<context>.handlers.ts`, #53) and the list registers them
+  last. Each answers on the BFF route (`/api/<context>/...`) with the operation's success response, whose body is the
+  OpenAPI example, or a deterministic value derived from the schema when the document has none. The bodies are
+  exported as `<context>Examples` (keyed by `operationId`) for assertions, and each one is type-checked against the
+  generated response type. Like the BFF, the handlers answer `401` when the request lacks `X-CSRF: 1`, so a test that
+  passes through them also shows that the client sent it. `pnpm api:check` keeps them in sync with the documents.
+- **Error answers** go through `server.use(...)` with `problemResponse(status, problem)` from
+  `@/shared/api/testing/bff`, which writes `application/problem+json` like the services:
+
+  ```ts
+  server.use(
+    http.get("/api/care-management/v1/cases/:id", () =>
+      problemResponse(404, { title: "Not Found", detail: "Case 42 does not exist." }),
+    ),
+  );
+  ```
+
+  `src/shared/api/examples/sample-context/example-items.test.tsx` shows queries, mutations and a validation error
+  tested this way.
 - **Per-test changes** go through `server.use(...)` in the test; the setup resets them after every test, so tests do
   not depend on each other.
 - Test data is synthetic, like everywhere else ([strategy §8](test-strategy.md#8-synthetic-test-data-policy)).
@@ -476,7 +498,8 @@ expect(await axe(container, { rules: { region: { enabled: false } } })).toHaveNo
 | All of `src` | ≥ 60 % lines (floor) | same |
 
 - Every file under `src` counts, including files no test imports (they count as 0 %). Excluded: `src/main.tsx`, the
-  tests, `src/test`, the features' `testing/` folders, stories and type-only files.
+  tests, `src/test`, the `testing/` folders, stories, type-only files and the generated API client
+  (`src/shared/api/generated`).
 - While `src/features` is empty, its gate matches no file and Vitest checks nothing for it. The CI coverage summary
   says so ("not active yet"); the gate applies from the first feature file on.
 - Branch coverage is measured on the compiled components and includes the React Compiler's memoization branches, so

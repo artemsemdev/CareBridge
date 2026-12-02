@@ -29,6 +29,7 @@
     "vite.config.ts",
     "vitest.config.ts",
     "coverage-thresholds.ts",
+    "openapi.config.ts",
     "eslint.config.js",
     "scripts"
   ]

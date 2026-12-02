@@ -5,6 +5,7 @@
 #   - restoring the generated projects writes their NuGet lock files and changes no other lock file except those of
 #     Architecture.Tests and Contracts.Tests, which reference every context (#172);
 #   - the generated projects restore in locked mode and build with warnings as errors and are formatted;
+#   - the OpenAPI document the build writes is still the SPA's fixture of the template (#53);
 #   - the generated tests pass, including the Docker tests;
 #   - the architecture tests pass, with no test skipped (the skip policy once a context exists);
 #   - the contract tests pass, against the schema and snapshot that the template ships.
@@ -162,6 +163,20 @@ dotnet build "$solution" --configuration "$configuration" -warnaserror -p:Restor
 
 section "Check formatting (dotnet format --verify-no-changes)"
 dotnet format "$solution" --verify-no-changes
+
+section "Compare the build-time OpenAPI document with the SPA's fixture of the template"
+# The SPA proves its generated API client (#53) on this template's API: src/Frontend generates types and MSW handlers
+# from sample-context.v1.json, the document the build writes for a context named SampleContext. The document must not
+# drift from the template, so compare it with the one just built, the context name put back. Trailing newlines are
+# ignored. If the template's API changed on purpose, refresh the fixture (src/shared/api/README.md in src/Frontend).
+built_openapi="$copy/artifacts/openapi/$name.json"
+fixture_openapi="src/Frontend/src/shared/api/__fixtures__/sample-context.v1.json"
+[ -f "$built_openapi" ] || fail "the build wrote no OpenAPI document at artifacts/openapi/$name.json"
+if ! diff -u --label "$fixture_openapi" --label "artifacts/openapi/$name.json (as SampleContext)" \
+  <(printf '%s\n' "$(cat "$copy/$fixture_openapi")") \
+  <(printf '%s\n' "$(sed -e "s/$name/SampleContext/g" -e "s/$kebab/sample-context/g" "$built_openapi")"); then
+  fail "the template's OpenAPI document no longer matches $fixture_openapi (see the diff above)"
+fi
 
 section "Run the generated tests (Docker required)"
 export CAREBRIDGE_REQUIRE_DOCKER=true

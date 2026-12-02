@@ -17,6 +17,13 @@ trustPolicy: no-downgrade
 # Fail on any unmet or mismatched peer dependency instead of warning, so a dependency update that breaks a peer
 # range (for example typescript-eslint and TypeScript) fails the install in CI.
 strictPeerDependencies: true
+# The one accepted peer mismatch. openapi-typescript 7.13 (the code generator of src/shared/api, run by `pnpm
+# api:generate` only) declares `typescript: ^5.x`, which predates TypeScript 6; it only uses the long-stable
+# ts.factory API to build and print its output, which TypeScript 6 (our `typescript` alias, see README.md) keeps.
+# `pnpm api:check` in CI proves the output is unchanged. Remove the rule once openapi-typescript allows TypeScript 6.
+peerDependencyRules:
+  allowedVersions:
+    openapi-typescript>typescript: "6"
 
 # Dependency lifecycle scripts (preinstall, install, postinstall) are blocked by default in pnpm 12: only packages
 # approved here may run them, and an unapproved one fails the install (strictDepBuilds). None needs to today.
