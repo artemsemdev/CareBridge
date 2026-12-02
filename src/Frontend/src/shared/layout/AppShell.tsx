@@ -33,7 +33,10 @@ export interface AppShellProps {
   counts?: NavCounts;
   /** The breadcrumb trail. Defaults to the active navigation item. */
   breadcrumbs?: readonly BreadcrumbEntry[];
-  /** Opens a screen chosen in the command palette. Defaults to a full page load; #54 passes the router's navigate. */
+  /**
+   * Opens a screen: a sidebar or breadcrumb link (a plain left click) or a command palette choice. The app passes the
+   * router's navigate (#54). Without it, the links are ordinary links and the palette loads the page.
+   */
   onNavigate?: (href: string) => void;
   onSignIn?: () => void;
   onSignOut?: () => void;
@@ -56,7 +59,7 @@ export function AppShell({
   navigation = defaultNavigation,
   counts = {},
   breadcrumbs,
-  onNavigate = navigateByPageLoad,
+  onNavigate,
   onSignIn,
   onSignOut,
   children,
@@ -84,12 +87,18 @@ export function AppShell({
           Skip to content
         </a>
         {user !== null && (
-          <AppSidebar items={items} activeId={active?.id} counts={counts} />
+          <AppSidebar
+            items={items}
+            activeId={active?.id}
+            counts={counts}
+            onNavigate={onNavigate}
+          />
         )}
         <SidebarInset>
           <AppHeader
             user={user}
             breadcrumbs={trail}
+            onNavigate={onNavigate}
             onOpenCommandPalette={() => {
               setPaletteOpen(true);
             }}
@@ -109,7 +118,7 @@ export function AppShell({
             open={paletteOpen}
             onOpenChange={setPaletteOpen}
             items={items}
-            onNavigate={onNavigate}
+            onNavigate={onNavigate ?? navigateByPageLoad}
           />
         )}
         <Toaster />

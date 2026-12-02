@@ -1,5 +1,6 @@
 import type { AnyHandler } from "msw";
 import { generatedHandlers } from "@/shared/api/generated/testing";
+import { bffSessionHandlers } from "@/shared/auth/testing/bff-session";
 
 /**
  * The default MSW request handlers: the API every test starts with. Mock the BFF API with relative paths
@@ -11,8 +12,14 @@ import { generatedHandlers } from "@/shared/api/generated/testing";
  * - Last come the handlers generated from the OpenAPI documents (`pnpm api:generate`, #53): one per operation of
  *   every context in openapi.config.ts, answering with its OpenAPI example and rejecting a request without
  *   `X-CSRF: 1` with a `401`, like the BFF.
+ * - The BFF's own endpoints (#54): `GET /bff/user` answers `401`, so every test starts signed out, and
+ *   `POST /bff/logout` answers a logout URL. A test signs a persona in with `server.use(sessionHandler(demoPersonas.cora))`
+ *   or `renderRoute(path, { user })` (src/test/router.tsx).
  * - A single test changes the API for itself with `server.use(...)`; the setup resets those after every test.
  *
  * Any request no handler answers fails the test (`onUnhandledFrame: "error"` in src/test/setup.ts).
  */
-export const handlers: AnyHandler[] = [...generatedHandlers];
+export const handlers: AnyHandler[] = [
+  ...bffSessionHandlers,
+  ...generatedHandlers,
+];

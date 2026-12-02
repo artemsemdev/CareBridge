@@ -100,7 +100,7 @@ or a different user never reuses one. In Entra External ID the same code asks fo
 
 - **Published:** the files in `Bff:Spa:RootPath` (`wwwroot`, filled by the AppHost's `PublishWithContainerFiles`).
   `/assets/*` (hashed names) is `Cache-Control: public, max-age=31536000, immutable`; `index.html` and other files are
-  `no-cache`. Paths without an extension fall back to `index.html` (React Router); a missing file is `404`.
+  `no-cache`. Paths without an extension fall back to `index.html` (TanStack Router); a missing file is `404`.
 - **Aspire run mode:** `Bff:Spa:DevServerAddress` points at the `web` resource. Every path that is not `/api`, `/bff`,
   a health endpoint or `/legacy` is proxied to it, the HMR WebSocket included, so the app and hot reload run on
   https://localhost:7100. `Bff:Legacy:UiAddress` does the same for the legacy SPA under `/legacy/`.

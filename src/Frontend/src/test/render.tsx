@@ -21,7 +21,8 @@ export type RenderWithProvidersOptions = Omit<RenderOptions, "wrapper"> & {
 
 /**
  * Renders `ui` inside the app's providers (`AppProviders`), so a component sees the same context it has in the app:
- * the server-state cache (#53) and the router (#54) once it is added there.
+ * the server-state cache (#53). It has no router: a page, or anything else that uses the router (`Link`,
+ * `useSearch`), is tested through its route with `renderRoute` (src/test/router.tsx).
  */
 export function renderWithProviders(
   ui: ReactElement,

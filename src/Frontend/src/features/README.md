@@ -8,7 +8,8 @@ next to the files they test (`*.test.ts(x)`).
 ```text
 src/features/
 └── care-management/
-    ├── components/
+    ├── cases/          One folder per screen or resource: its page, components, search schema and tests
+    ├── components/     Components shared by several screens of the feature
     ├── hooks/
     ├── api/            Query keys, queryOptions and mutationOptions (see "Calling the API")
     ├── testing/        Test-only code: MSW handlers and synthetic data factories (see src/test/msw/handlers.ts)
@@ -20,8 +21,25 @@ Rules:
 - A feature imports from `@/shared/...` and from other features only through their `index.ts`.
 - `@/shared/...` never imports from a feature.
 - Code moves to `src/shared` only when a second feature needs it.
+- `src/routes` imports a page from the page's own module (`@/features/care-management/cases/CaseListPage`), never
+  through `index.ts`: the router's code splitting moves only what the route file imports directly into the route's
+  chunk, so a page exported from `index.ts` would land in the main bundle. `index.ts` exports what the route options
+  need before the page loads: search schemas and their defaults, `queryOptions` for loaders.
 
-The first feature folder arrives with the first context screen (M3). Until then this folder is empty.
+`care-management` holds the skeleton of the case list (#54): its route, `/cases`, and its search params. M3 builds
+the feature on the Care Management API.
+
+## Search params
+
+A screen's filters, sort order and page live in the address (`/cases?status=active&page=2`), so a link, a bookmark,
+the back button or a reload restores them ([routing, "Search params"](../../README.md#search-params)). The feature
+owns their schema, next to the page (`cases/case-list-search.ts`):
+
+- A Zod schema (`zod/mini`) with a `catch` fallback for every param: an invalid or tampered value becomes the
+  default, never an error page.
+- A `...Defaults` object for the route's `stripSearchParams` middleware, so the defaults stay out of the address.
+- The type (`CaseListSearch`) comes from the schema. The page reads the params with
+  `getRouteApi("/cases").useSearch()` and changes them by navigating, never through `useState`.
 
 ## Calling the API
 
@@ -48,7 +66,7 @@ export const caseKeys = createQueryKeys<CaseFilters>(
 Keys are never written by hand, so invalidation by prefix always matches.
 
 **One `queryOptions` helper per read**, used by `useQuery`, `useSuspenseQuery`, `prefetchQuery` and the router's
-loaders (#54) alike:
+loaders (`context.queryClient.query(...)`) alike:
 
 ```ts
 export function caseQueryOptions(id: string) {
@@ -98,7 +116,8 @@ Generate the `Idempotency-Key` once per submit (`crypto.randomUUID()`) and reuse
 **Errors are typed.** A failed call throws `ApiError` (with `status`, `title`, `detail`, `traceId` and the
 validation `errors`), `UnauthorizedError` for a `401`, or `NetworkError`. In a form, `toFormErrors(error, { fields })`
 gives one message per field plus the form-level messages; elsewhere, `toErrorNotice(error)` gives the toast text.
-A `401` is handled once, by the router (#54), through `createQueryClient({ onUnauthorized })`; screens do not
+A `401` is handled once, by the router: `createAppRouter` (`src/app/router.tsx`) creates the query client with
+`createQueryClient({ onUnauthorized })`, which starts the sign-in back to the current address. Screens do not
 redirect themselves.
 
 **Tests** go through the generated MSW handlers, which answer every operation with its OpenAPI example, and override

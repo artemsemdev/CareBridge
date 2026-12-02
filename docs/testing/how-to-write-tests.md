@@ -408,11 +408,14 @@ A test sits next to the file it tests and is named after it: `CaseList.tsx` → 
 
 | Utility | Use it for |
 |---|---|
-| `renderWithProviders(ui)` | Rendering a component inside `AppProviders`, with a fresh query cache per call (and the router once #54 adds it). Returns React Testing Library's result plus `user`, a user-event instance, and `queryClient`. |
+| `renderWithProviders(ui)` | Rendering a component inside `AppProviders`, with a fresh query cache per call. It has no router. Returns React Testing Library's result plus `user`, a user-event instance, and `queryClient`. |
+| `renderRoute(path, { user })` (`@/test/router`) | Rendering the whole app (router, shell, routes) at `path` on a memory history, signed in as a persona or anonymous. For pages, guards and anything that uses the router; see [Router tests](#router-tests). Imported from `@/test/router`, not `@/test`, because it loads every route. |
 | `createQueryWrapper()`, `createTestQueryClient()` | Testing a hook with `renderHook(() => useQuery(...), { wrapper: createQueryWrapper() })`. The test cache has the app's defaults but no retries, so an error state shows at once. |
 | `server` | The MSW server. `server.use(handler)` changes the API for one test. |
 | `axe(element, options?)` | Runs axe-core on a rendered element; assert with `expect(results).toHaveNoViolations()`. |
-| `stubMatchMedia()`, `stubLayoutApis()` (`@/shared/testing/browser-apis`) | Components built on Radix UI or cmdk (menus, dialogs, the sidebar, the command palette) call `matchMedia`, `ResizeObserver` and `scrollIntoView`, which jsdom lacks. Call both in a `beforeEach`; `stubMatchMedia(query => ...)` returns `setMatches` to simulate a change of the system theme or the viewport. |
+| `stubMatchMedia()`, `stubLayoutApis()` (`@/shared/testing/browser-apis`) | Components built on Radix UI or cmdk (menus, dialogs, the sidebar, the command palette) and the router call `matchMedia`, `ResizeObserver`, `scrollIntoView` and `scrollTo`, which jsdom lacks. Call both in a `beforeEach` (`renderRoute` calls them itself); `stubMatchMedia(query => ...)` returns `setMatches` to simulate a change of the system theme or the viewport. |
+| `stubLocationAssign()` (`@/shared/testing/browser-apis`) | Checking a full browser navigation (the sign-in and sign-out redirects): replaces `window.location` for the test and returns the `assign` mock. jsdom cannot navigate, and its `location` cannot be spied on. |
+| `sessionHandler(user)`, `logoutHandler(url)` (`@/shared/auth/testing/bff-session`) | The BFF's `GET /bff/user` (a persona, or `null` for the `401` of an anonymous visitor) and `POST /bff/logout`, for `server.use(...)`. Both reject a request without `X-CSRF: 1`. By default every test is anonymous. |
 
 ### Writing a component test
 
@@ -445,8 +448,67 @@ describe("CaseList", () => {
 });
 ```
 
-(`CaseList` is an illustration; the first feature screens arrive in M3.) `src/app/App.test.tsx` and the self-tests in
-`src/test` are the working examples today.
+(`CaseList` is an illustration; the first feature screens arrive in M3.) `src/shared/layout/AppShell.test.tsx` and the
+self-tests in `src/test` are working examples today. A component that uses the router is tested through its route
+instead (next section).
+
+### Router tests
+
+Pages, route guards, search params and the shell's navigation are tested through the real router, routes and shell
+(#54): `renderRoute(path, { user })` from `@/test/router` creates the app's router on a **memory history** at `path`
+(query string included), signs `user` in through the `/bff/user` MSW handler (anonymous without it) and renders
+`App`. The router loads asynchronously, so wait for the page with `findBy*`. It returns the `router`
+(`router.state.location`, `router.history.back()`), its `queryClient` and `user`.
+
+```tsx
+import { screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { demoPersonas } from "@/shared/auth/demo-personas";
+import { stubLocationAssign } from "@/shared/testing/browser-apis";
+import { renderRoute } from "@/test/router";
+
+describe("/cases", () => {
+  it("restores the filters from the address", async () => {
+    renderRoute("/cases?status=monitoring&page=3", { user: demoPersonas.cora });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Cases" })).toBeVisible();
+    expect(screen.getByText("Page 3")).toBeVisible();
+  });
+
+  it("sends an anonymous visitor to the sign-in, back to the same address", async () => {
+    const assign = stubLocationAssign();
+
+    renderRoute("/cases?page=2");
+
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith("/bff/login?returnUrl=%2Fcases%3Fpage%3D2");
+    });
+  });
+
+  it("shows the 403 page to a persona without the permission", async () => {
+    renderRoute("/cases", { user: demoPersonas.ava });
+
+    expect(
+      await screen.findByRole("heading", { name: "You do not have access to this page" }),
+    ).toBeVisible();
+  });
+});
+```
+
+- **Redirects out of the SPA** (`/bff/login`, the logout URL) are full browser navigations through
+  `window.location.assign`: stub it with `stubLocationAssign()` and assert the URL. Never let a test call the real
+  one.
+- **Search params:** test the feature's schema on its own (`caseListSearchSchema.parse(...)`: valid values, fallbacks
+  for invalid ones), and the page through `renderRoute` with the params in the path; after a click, assert
+  `router.state.location.href`.
+- **A query that fails with `401`** goes through the router's query client: `await
+  queryClient.query(options).catch(...)` with a `401` handler, then assert the sign-in redirect.
+- **Error and not-found components** render through `renderRoute` (an unknown path, a failing `/bff/user`), or, for a
+  component on its own, through a one-route router (`createRouter` with `createMemoryHistory`), as in
+  `src/app/routing/route-states.test.tsx`.
+- The working examples: `src/app/routing/guards.test.tsx` (every persona against every screen),
+  `RootLayout.test.tsx` (navigation per persona, sign-in, sign-out, session expiry), `route-states.test.tsx` and
+  `src/features/care-management/cases/CaseListPage.test.tsx` (search params).
 
 ### Mocking the API with MSW
 
@@ -455,7 +517,8 @@ describe("CaseList", () => {
 - **A request no handler answers fails the test** (`onUnhandledFrame: "error"`, MSW 3's name for MSW 2's
   `onUnhandledRequest`): the request rejects and MSW logs the method and URL. Add a handler; never let a test reach
   the network.
-- **Default handlers** are listed in `src/test/msw/handlers.ts`, the handlers every test starts with. A feature keeps
+- **Default handlers** are listed in `src/test/msw/handlers.ts`, the handlers every test starts with: the BFF's
+  `/bff/user` (anonymous) and `/bff/logout`, then the features' and the generated ones. A feature keeps
   its handlers and their synthetic data factories in its `testing/` folder (`src/features/<context>/testing/`), which
   holds test-only code: it is type-checked with the tests and excluded from coverage. The feature adds its handlers
   to that list, before the generated ones (MSW answers with the first match).
@@ -521,7 +584,11 @@ reports any violation, `color-contrast` included, in the light or the dark theme
   ```
 
 - **Personas.** Stories of screens use the demo personas (`demoPersonas.cora`, `.drLee`, `.omar`, `.ava` from
-  `@/shared/auth/demo-personas`), shaped like `/bff/user`, with the ADR-018 permissions of their role.
+  `@/shared/auth/demo-personas`), shaped like `/bff/user`, with the ADR-018 permissions of their role. The app itself
+  never uses them: it reads the user from the BFF.
+- **Router.** A component that renders a `Link` or reads the location needs a router: add the decorator
+  `withRouter(path)` from `.storybook/router.tsx` (`ForbiddenPage.stories.tsx`). It renders the story at `path`, without
+  the app's routes.
 - **Accessibility exceptions** are per story and need a reason: `parameters: { a11y: { config: { rules: [{ id:
   "region", enabled: false }] } } }` with a comment. Never set `a11y.test` to `"todo"` or `"off"` to get a story green.
 - **Visual baselines.** Tag a story `tags: ["visual"]` to give it a screenshot baseline in both themes
@@ -541,10 +608,10 @@ reports any violation, `color-contrast` included, in the light or the dark theme
 | All of `src` | ≥ 60 % lines (floor) | same |
 
 - Every file under `src` counts, including files no test imports (they count as 0 %). Excluded: `src/main.tsx`, the
-  tests, `src/test`, the `testing/` folders, stories, type-only files and the generated API client
-  (`src/shared/api/generated`).
-- While `src/features` is empty, its gate matches no file and Vitest checks nothing for it. The CI coverage summary
-  says so ("not active yet"); the gate applies from the first feature file on.
+  tests, `src/test`, the `testing/` folders, stories, type-only files, the generated API client
+  (`src/shared/api/generated`) and the generated route tree (`src/routeTree.gen.ts`); the route files count.
+- The `src/features` gate is active since the first feature file (the case list skeleton of #54,
+  `src/features/care-management`).
 - Branch coverage is measured on the compiled components and includes the React Compiler's memoization branches, so
   it reads lower than the source suggests; the gates use lines.
 - In CI the `web` job fails when a gate is missed, writes the summary to its job summary and uploads `web-coverage`.

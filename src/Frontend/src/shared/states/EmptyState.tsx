@@ -15,8 +15,8 @@ interface EmptyStateProps {
   description?: ReactNode;
   /** A next step, usually a button ("Create a case"). */
   action?: ReactNode;
-  /** The heading level of the title in the page outline (default 2). */
-  headingLevel?: 2 | 3 | 4;
+  /** The heading level of the title in the page outline (default 2; 1 when the empty state is the whole page). */
+  headingLevel?: 1 | 2 | 3 | 4;
   className?: string;
 }
 
@@ -29,7 +29,7 @@ export function EmptyState({
   headingLevel = 2,
   className,
 }: EmptyStateProps) {
-  const Heading = `h${String(headingLevel)}` as "h2" | "h3" | "h4";
+  const Heading = `h${String(headingLevel)}` as "h1" | "h2" | "h3" | "h4";
   return (
     <Empty className={className}>
       <EmptyHeader>

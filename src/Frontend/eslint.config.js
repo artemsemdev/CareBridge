@@ -1,6 +1,7 @@
 // @ts-check
 import js from "@eslint/js";
 import pluginQuery from "@tanstack/eslint-plugin-query";
+import pluginRouter from "@tanstack/eslint-plugin-router";
 import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
 import storybook from "eslint-plugin-storybook";
@@ -88,6 +89,8 @@ export default defineConfig([
     "coverage",
     // Only generated code (pnpm api:generate), which pnpm api:check keeps in sync.
     "src/shared/api/generated",
+    // The route tree, generated from src/routes by the TanStack Router plugin (#54).
+    "src/routeTree.gen.ts",
     // The Storybook build and the visual tests' output (#52).
     "storybook-static",
     "playwright-report",
@@ -122,6 +125,8 @@ export default defineConfig([
       reactRefresh.configs.vite(),
       // TanStack Query: complete query keys, stable query clients, no rest destructuring of query results, ...
       pluginQuery.configs["flat/recommended"],
+      // TanStack Router: route options in the order its type inference needs (create-route-property-order).
+      pluginRouter.configs["flat/recommended"],
     ],
     languageOptions: {
       globals: globals.browser,
@@ -147,6 +152,14 @@ export default defineConfig([
           allowExportNames: ["badgeVariants", "buttonVariants", "useSidebar"],
         },
       ],
+    },
+  },
+  {
+    // The file routes (#54) export `Route`, the route's options, next to the components it renders. The router plugin
+    // moves those components into a module of their own (code splitting), which is what Fast Refresh reloads.
+    files: ["src/routes/**/*.tsx"],
+    rules: {
+      "react-refresh/only-export-components": "off",
     },
   },
   {

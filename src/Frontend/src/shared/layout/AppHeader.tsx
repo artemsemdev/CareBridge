@@ -12,6 +12,7 @@ import { SidebarTrigger } from "@/shared/ui/sidebar";
 interface AppHeaderProps {
   user: CurrentUser | null;
   breadcrumbs: readonly BreadcrumbEntry[];
+  onNavigate: ((href: string) => void) | undefined;
   onOpenCommandPalette: () => void;
   onSignIn: (() => void) | undefined;
   onSignOut: (() => void) | undefined;
@@ -26,6 +27,7 @@ function isApplePlatform(): boolean {
 export function AppHeader({
   user,
   breadcrumbs,
+  onNavigate,
   onOpenCommandPalette,
   onSignIn,
   onSignOut,
@@ -44,7 +46,7 @@ export function AppHeader({
       {user === null ? (
         <span className="font-semibold">CareBridge</span>
       ) : (
-        <AppBreadcrumbs items={breadcrumbs} />
+        <AppBreadcrumbs items={breadcrumbs} onNavigate={onNavigate} />
       )}
       <div className="ml-auto flex items-center gap-2">
         {user === null ? (

@@ -103,6 +103,93 @@ describe("AppShell", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("follows sidebar and breadcrumb links through onNavigate, not a page load", async () => {
+    const onNavigate = vi.fn();
+    const { user } = renderShell({
+      onNavigate,
+      currentPath: "/cases",
+      breadcrumbs: [{ label: "Cases", href: "/cases" }, { label: "CB-1042" }],
+    });
+
+    await user.click(
+      within(mainNavigation()).getByRole("link", { name: "Alerts" }),
+    );
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+        "link",
+        { name: "Cases" },
+      ),
+    );
+    await user.click(screen.getByRole("link", { name: /CareBridge/ }));
+
+    expect(onNavigate.mock.calls).toEqual([["/alerts"], ["/cases"], ["/"]]);
+  });
+
+  /**
+   * Clicks the link and returns whether the shell prevented the browser's own navigation. A listener on the document
+   * records that, then prevents it itself, because jsdom cannot load another document.
+   */
+  function clickPrevented(link: HTMLElement, init: MouseEventInit = {}) {
+    let prevented: boolean | undefined;
+    const record = (event: Event) => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    };
+    document.addEventListener("click", record);
+    link.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, ...init }),
+    );
+    document.removeEventListener("click", record);
+    return prevented;
+  }
+
+  it("leaves a click with a modifier key to the browser (new tab, new window)", () => {
+    const onNavigate = vi.fn();
+    renderShell({ onNavigate });
+    const link = within(mainNavigation()).getByRole("link", { name: "Tasks" });
+
+    expect(clickPrevented(link)).toBe(true);
+    for (const modifier of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { altKey: true },
+      { button: 1 },
+    ]) {
+      expect(clickPrevented(link, modifier)).toBe(false);
+    }
+    expect(onNavigate).toHaveBeenCalledOnce();
+  });
+
+  it("keeps plain links without onNavigate", () => {
+    renderShell();
+
+    expect(
+      clickPrevented(
+        within(mainNavigation()).getByRole("link", { name: "Tasks" }),
+      ),
+    ).toBe(false);
+  });
+
+  it("closes the sidebar sheet on a small screen once a link is followed", async () => {
+    vi.stubGlobal("innerWidth", 500);
+    const onNavigate = vi.fn();
+    const { user } = renderShell({ onNavigate });
+
+    await user.click(
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "Toggle Sidebar",
+      }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Sidebar" });
+    await user.click(within(sheet).getByRole("link", { name: "Alerts" }));
+
+    expect(onNavigate).toHaveBeenCalledWith("/alerts");
+    expect(
+      screen.queryByRole("dialog", { name: "Sidebar" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("opens the command palette from the header button", async () => {
     const { user } = renderShell({ user: demoPersonas.ava });
 

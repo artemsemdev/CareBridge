@@ -11,8 +11,9 @@ interface AppProvidersProps {
 }
 
 /**
- * The app-wide context providers, in one place: the TanStack Query cache for the API client (#53). The router (#54)
- * adds its provider here, and passes its login redirect to `createQueryClient({ onUnauthorized })`.
+ * The app-wide context providers, in one place: the TanStack Query cache for the API client (#53). `App` renders the
+ * router (#54) inside them, with the query client `createAppRouter` made with its sign-in redirect
+ * (`createQueryClient({ onUnauthorized })`).
  */
 export function AppProviders({ children, queryClient }: AppProvidersProps) {
   const [client] = useState(() => queryClient ?? createQueryClient());
