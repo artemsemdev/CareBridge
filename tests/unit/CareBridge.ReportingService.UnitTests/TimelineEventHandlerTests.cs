@@ -47,80 +47,111 @@ public class TimelineEventHandlerTests
 
         await _handler.HandleAsync(new CaseCreated
         {
-            CaseId = caseId, PatientId = "P001", PatientName = "Test",
-            DiagnosisCode = "I50.9", DiagnosisDescription = "HF",
-            DischargeDate = now, Status = CaseStatus.Active
+            CaseId = caseId,
+            PatientId = "P001",
+            PatientName = "Test",
+            DiagnosisCode = "I50.9",
+            DiagnosisDescription = "HF",
+            DischargeDate = now,
+            Status = CaseStatus.Active
         });
         await _handler.HandleAsync(new CaseUpdated
         {
-            CaseId = caseId, Status = CaseStatus.Monitoring, UpdatedAt = now.AddHours(1)
+            CaseId = caseId,
+            Status = CaseStatus.Monitoring,
+            UpdatedAt = now.AddHours(1)
         });
         await _handler.HandleAsync(new CarePlanActivated
         {
-            CarePlanId = Guid.NewGuid(), CaseId = caseId,
-            TemplateName = "General Post-Discharge", MilestoneCount = 5,
+            CarePlanId = Guid.NewGuid(),
+            CaseId = caseId,
+            TemplateName = "General Post-Discharge",
+            MilestoneCount = 5,
             ActivatedAt = now.AddHours(1)
         });
         await _handler.HandleAsync(new MilestoneCompleted
         {
-            MilestoneId = Guid.NewGuid(), CarePlanId = Guid.NewGuid(),
-            CaseId = caseId, MilestoneName = "Initial outreach",
+            MilestoneId = Guid.NewGuid(),
+            CarePlanId = Guid.NewGuid(),
+            CaseId = caseId,
+            MilestoneName = "Initial outreach",
             CompletedAt = now.AddDays(2)
         });
         await _handler.HandleAsync(new ObservationReceived
         {
-            ObservationId = Guid.NewGuid(), CaseId = caseId,
-            Type = ObservationType.BloodPressure, Value = 140, Unit = "mmHg",
+            ObservationId = Guid.NewGuid(),
+            CaseId = caseId,
+            Type = ObservationType.BloodPressure,
+            Value = 140,
+            Unit = "mmHg",
             RecordedAt = now.AddDays(1)
         });
         await _handler.HandleAsync(new AlertRaised
         {
-            AlertId = Guid.NewGuid(), CaseId = caseId,
-            AlertType = AlertType.AbnormalReading, Severity = Severity.High,
-            Title = "High BP", Description = "Systolic 190",
+            AlertId = Guid.NewGuid(),
+            CaseId = caseId,
+            AlertType = AlertType.AbnormalReading,
+            Severity = Severity.High,
+            Title = "High BP",
+            Description = "Systolic 190",
             CreatedAt = now.AddDays(1)
         });
         await _handler.HandleAsync(new AlertAcknowledged
         {
-            AlertId = Guid.NewGuid(), CaseId = caseId,
-            AcknowledgedBy = "coord1", AcknowledgedAt = now.AddDays(1)
+            AlertId = Guid.NewGuid(),
+            CaseId = caseId,
+            AcknowledgedBy = "coord1",
+            AcknowledgedAt = now.AddDays(1)
         });
         await _handler.HandleAsync(new AlertResolved
         {
-            AlertId = Guid.NewGuid(), CaseId = caseId,
-            ResolvedBy = "coord1", ResolvedAt = now.AddDays(2)
+            AlertId = Guid.NewGuid(),
+            CaseId = caseId,
+            ResolvedBy = "coord1",
+            ResolvedAt = now.AddDays(2)
         });
         await _handler.HandleAsync(new TaskCreated
         {
-            TaskId = Guid.NewGuid(), CaseId = caseId,
-            Title = "Follow up on BP", Priority = TaskPriority.High,
+            TaskId = Guid.NewGuid(),
+            CaseId = caseId,
+            Title = "Follow up on BP",
+            Priority = TaskPriority.High,
             CreatedAt = now.AddDays(1)
         });
         await _handler.HandleAsync(new TaskCompleted
         {
-            TaskId = Guid.NewGuid(), CaseId = caseId,
-            CompletedBy = "coord1", CompletedAt = now.AddDays(2)
+            TaskId = Guid.NewGuid(),
+            CaseId = caseId,
+            CompletedBy = "coord1",
+            CompletedAt = now.AddDays(2)
         });
         await _handler.HandleAsync(new AppointmentBooked
         {
-            AppointmentId = Guid.NewGuid(), CaseId = caseId,
-            Type = "FollowUp", ScheduledAt = now.AddDays(7)
+            AppointmentId = Guid.NewGuid(),
+            CaseId = caseId,
+            Type = "FollowUp",
+            ScheduledAt = now.AddDays(7)
         });
         await _handler.HandleAsync(new AppointmentCompleted
         {
-            AppointmentId = Guid.NewGuid(), CaseId = caseId,
+            AppointmentId = Guid.NewGuid(),
+            CaseId = caseId,
             CompletedAt = now.AddDays(7)
         });
         await _handler.HandleAsync(new AppointmentMissed
         {
-            AppointmentId = Guid.NewGuid(), CaseId = caseId,
+            AppointmentId = Guid.NewGuid(),
+            CaseId = caseId,
             ScheduledAt = now.AddDays(7)
         });
         await _handler.HandleAsync(new NotificationSent
         {
-            NotificationId = Guid.NewGuid(), CaseId = caseId,
-            Channel = NotificationChannel.Email, Recipient = "patient@test.com",
-            Subject = "Appointment reminder", SentAt = now.AddDays(6)
+            NotificationId = Guid.NewGuid(),
+            CaseId = caseId,
+            Channel = NotificationChannel.Email,
+            Recipient = "patient@test.com",
+            Subject = "Appointment reminder",
+            SentAt = now.AddDays(6)
         });
 
         var timeline = _store.GetOrCreateTimeline(caseId);
@@ -169,24 +200,33 @@ public class TimelineEventHandlerTests
         // Add events out of order
         await _handler.HandleAsync(new AlertRaised
         {
-            AlertId = Guid.NewGuid(), CaseId = caseId,
-            AlertType = AlertType.AbnormalReading, Severity = Severity.High,
-            Title = "Alert", Description = "Alert desc",
+            AlertId = Guid.NewGuid(),
+            CaseId = caseId,
+            AlertType = AlertType.AbnormalReading,
+            Severity = Severity.High,
+            Title = "Alert",
+            Description = "Alert desc",
             CreatedAt = now.AddHours(2)
         });
 
         await _handler.HandleAsync(new CaseCreated
         {
-            CaseId = caseId, PatientId = "P001", PatientName = "Test",
-            DiagnosisCode = "I50.9", DiagnosisDescription = "HF",
+            CaseId = caseId,
+            PatientId = "P001",
+            PatientName = "Test",
+            DiagnosisCode = "I50.9",
+            DiagnosisDescription = "HF",
             DischargeDate = now.AddHours(-24),
             Status = CaseStatus.Active
         });
 
         await _handler.HandleAsync(new ObservationReceived
         {
-            ObservationId = Guid.NewGuid(), CaseId = caseId,
-            Type = ObservationType.HeartRate, Value = 90, Unit = "bpm",
+            ObservationId = Guid.NewGuid(),
+            CaseId = caseId,
+            Type = ObservationType.HeartRate,
+            Value = 90,
+            Unit = "bpm",
             RecordedAt = now.AddHours(1)
         });
 
@@ -204,9 +244,12 @@ public class TimelineEventHandlerTests
         var caseId = Guid.NewGuid();
         await _handler.HandleAsync(new AlertRaised
         {
-            AlertId = Guid.NewGuid(), CaseId = caseId,
-            AlertType = AlertType.AbnormalReading, Severity = Severity.Critical,
-            Title = "High BP", Description = "Systolic 200",
+            AlertId = Guid.NewGuid(),
+            CaseId = caseId,
+            AlertType = AlertType.AbnormalReading,
+            Severity = Severity.Critical,
+            Title = "High BP",
+            Description = "Systolic 200",
             CreatedAt = DateTimeOffset.UtcNow
         });
 

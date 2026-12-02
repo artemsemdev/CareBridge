@@ -1,6 +1,6 @@
 using System.Reflection;
-using ArchModel = ArchUnitNET.Domain.Architecture;
 using ArchUnitNET.Loader;
+using ArchModel = ArchUnitNET.Domain.Architecture;
 
 namespace Architecture.Tests.Catalog;
 
