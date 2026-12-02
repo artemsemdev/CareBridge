@@ -12,12 +12,14 @@ namespace CareBridge.Shared.Infrastructure.Eventing;
 // Security: RabbitMQ credentials loaded from configuration (env var or Key Vault in production).
 // In production, TLS is required for AMQP connections. See security-and-compliance.md §Encryption.
 // Audit: All published events are consumed by the Audit Service for immutable audit trail.
-public class RabbitMqEventPublisher : IEventPublisher, IAsyncDisposable
+// Tracing: every publish is a producer span whose W3C trace context travels in the message headers (#42).
+public partial class RabbitMqEventPublisher : IEventPublisher, IAsyncDisposable
 {
     private const string ExchangeName = "carebridge.events";
 
     private readonly ICorrelationIdAccessor _correlationAccessor;
     private readonly ILogger<RabbitMqEventPublisher> _logger;
+    private readonly BrokerEndpoint _broker;
     private readonly IConnection _connection;
     private readonly IChannel _channel;
 
@@ -36,6 +38,7 @@ public class RabbitMqEventPublisher : IEventPublisher, IAsyncDisposable
             UserName = configuration["RabbitMQ:User"] ?? "guest",
             Password = configuration["RabbitMQ:Password"] ?? "guest"
         };
+        _broker = new BrokerEndpoint(factory.HostName, factory.Port);
 
         _connection = factory.CreateConnectionAsync().GetAwaiter().GetResult();
         _channel = _connection.CreateChannelAsync().GetAwaiter().GetResult();
@@ -44,28 +47,43 @@ public class RabbitMqEventPublisher : IEventPublisher, IAsyncDisposable
 
     public async Task PublishAsync<T>(T @event, CancellationToken ct = default) where T : IntegrationEvent
     {
+        ArgumentNullException.ThrowIfNull(@event);
+
         var routingKey = typeof(T).Name;
         var json = JsonSerializer.Serialize(@event, JsonDefaults.Options);
         var body = Encoding.UTF8.GetBytes(json);
+        var correlationId = _correlationAccessor.CorrelationId;
+        var messageId = @event.EventId.ToString();
+
+        var headers = new Dictionary<string, object?>
+        {
+            ["event-type"] = typeof(T).FullName,
+            ["correlation-id"] = correlationId
+        };
+
+        using var activity = RabbitMqTelemetry.StartPublish(ExchangeName, routingKey, messageId, correlationId, body.Length, _broker, headers);
 
         var properties = new BasicProperties
         {
             ContentType = "application/json",
             DeliveryMode = DeliveryModes.Persistent,
-            CorrelationId = _correlationAccessor.CorrelationId,
-            MessageId = @event.EventId.ToString(),
+            CorrelationId = correlationId,
+            MessageId = messageId,
             Timestamp = new AmqpTimestamp(DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
-            Headers = new Dictionary<string, object?>
-            {
-                ["event-type"] = typeof(T).FullName,
-                ["correlation-id"] = _correlationAccessor.CorrelationId
-            }
+            Headers = headers
         };
 
-        await _channel.BasicPublishAsync(ExchangeName, routingKey, false, properties, body, ct);
+        try
+        {
+            await _channel.BasicPublishAsync(ExchangeName, routingKey, false, properties, body, ct);
+        }
+        catch (Exception ex)
+        {
+            RabbitMqTelemetry.RecordFailure(activity, ex);
+            throw;
+        }
 
-        _logger.LogInformation("Published event {EventType} with Id {EventId}, CorrelationId: {CorrelationId}",
-            routingKey, @event.EventId, _correlationAccessor.CorrelationId);
+        LogPublished(_logger, routingKey, @event.EventId, correlationId);
     }
 
     public async ValueTask DisposeAsync()
@@ -74,4 +92,7 @@ public class RabbitMqEventPublisher : IEventPublisher, IAsyncDisposable
         await _connection.CloseAsync();
         GC.SuppressFinalize(this);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Published event {EventType} with Id {EventId}, CorrelationId: {CorrelationId}")]
+    private static partial void LogPublished(ILogger logger, string eventType, Guid eventId, string correlationId);
 }

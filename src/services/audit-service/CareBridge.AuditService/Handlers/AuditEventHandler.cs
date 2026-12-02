@@ -7,7 +7,7 @@ namespace CareBridge.AuditService.Handlers;
 
 // Audit: Single handler for all domain events. Maps each event to an immutable audit record.
 // Idempotency: Duplicate events (same EventId) are silently skipped.
-public class AuditEventHandler :
+public partial class AuditEventHandler :
     IEventHandler<CaseCreated>,
     IEventHandler<CaseUpdated>,
     IEventHandler<CarePlanActivated>,
@@ -52,14 +52,20 @@ public class AuditEventHandler :
         var existing = await _store.GetByEventIdAsync(@event.EventId);
         if (existing != null)
         {
-            _logger.LogDebug("Duplicate event {EventId} skipped", @event.EventId);
+            LogDuplicateSkipped(_logger, @event.EventId);
             return;
         }
 
         var auditRecord = AuditEventMapper.Map(@event);
         await _store.AppendAsync(auditRecord);
 
-        _logger.LogInformation("Audit record created for {EventType} (EventId: {EventId})",
-            auditRecord.EventType, @event.EventId);
+        LogAuditRecordCreated(_logger, auditRecord.EventType, @event.EventId);
     }
+
+    // Log Hygiene: event types and ids only (#42).
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Duplicate event {EventId} skipped")]
+    private static partial void LogDuplicateSkipped(ILogger logger, Guid eventId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Audit record created for {EventType} (EventId: {EventId})")]
+    private static partial void LogAuditRecordCreated(ILogger logger, string eventType, Guid eventId);
 }

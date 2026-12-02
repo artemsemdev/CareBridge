@@ -7,11 +7,9 @@
   -->
   <PropertyGroup>
     <!--
-      CA1848 (use LoggerMessage delegates) and CA1873 (avoid expensive logging arguments): about 135 call
-      sites use ILogger extension methods. Converting them to [LoggerMessage] source-generated methods is a
-      rewrite of every handler and endpoint.
+      CA1848 and CA1873 (logging performance) are no longer suppressed: every legacy log call uses a source-generated
+      [LoggerMessage] method since #42 (docs/developer/observability.md, "Logs").
     -->
-    <NoWarn>$(NoWarn);CA1848;CA1873</NoWarn>
     <!--
       CA1716 (identifiers should not match keywords): flags the CareBridge.Shared.* namespaces ('Shared' is a
       Visual Basic keyword) and the '@event' parameter of IEventHandler<T> and IEventPublisher. Renaming them

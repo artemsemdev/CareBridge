@@ -494,7 +494,7 @@ See [Security and Compliance](security-and-compliance.md) for the full security 
 
 | Signal | Tool | Purpose |
 |---|---|---|
-| **Logs** | Serilog → OTEL Collector → Azure Monitor Logs | Structured operational logging, KQL queries |
+| **Logs** | `ILogger` → OpenTelemetry (OTLP) → OTEL Collector → Azure Monitor Logs | Structured operational logging, KQL queries |
 | **Metrics** | OpenTelemetry SDK → Managed Prometheus → Grafana | Request rates, error rates, latency, business metrics |
 | **Traces** | OpenTelemetry SDK → Application Insights | Distributed request tracing, dependency mapping |
 | **Health** | ASP.NET health checks → K8s probes | Liveness, readiness, startup verification |

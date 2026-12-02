@@ -9,7 +9,7 @@ namespace CareBridge.ReportingService.Handlers;
 // PHI: ObservationReceived timeline entries include observation type and value in the description.
 // This is clinical PHI — timeline access must be restricted to authorized roles in production.
 // Log Hygiene: Timeline descriptions are stored in-memory, not written to application logs.
-public class TimelineEventHandler :
+public partial class TimelineEventHandler :
     IEventHandler<CaseCreated>,
     IEventHandler<CaseUpdated>,
     IEventHandler<CarePlanActivated>,
@@ -40,7 +40,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.OccurredAt, nameof(CaseCreated), "case",
             "Case created", $"Post-discharge case for {@event.DiagnosisDescription}",
             "system", entityId: @event.CaseId);
-        _logger.LogInformation("[Reporting] Processed CaseCreated for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(CaseCreated), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -50,7 +50,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.UpdatedAt, nameof(CaseUpdated), "case",
             "Case status changed", $"Status updated to {@event.Status}",
             "system", entityId: @event.CaseId);
-        _logger.LogInformation("[Reporting] Processed CaseUpdated for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(CaseUpdated), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -60,7 +60,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.ActivatedAt, nameof(CarePlanActivated), "careplan",
             "Care plan activated", $"{@event.TemplateName} with {@event.MilestoneCount} milestones",
             "system", entityId: @event.CarePlanId);
-        _logger.LogInformation("[Reporting] Processed CarePlanActivated for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(CarePlanActivated), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -70,7 +70,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.CompletedAt, nameof(MilestoneCompleted), "careplan",
             "Milestone completed", @event.MilestoneName,
             "system", entityId: @event.MilestoneId);
-        _logger.LogInformation("[Reporting] Processed MilestoneCompleted for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(MilestoneCompleted), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -80,7 +80,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.RecordedAt, nameof(ObservationReceived), "observation",
             "Observation recorded", $"{@event.Type}: {@event.Value} {@event.Unit}",
             "system", entityId: @event.ObservationId);
-        _logger.LogInformation("[Reporting] Processed ObservationReceived for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(ObservationReceived), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -90,7 +90,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.CreatedAt, nameof(AlertRaised), "alert",
             $"Alert raised: {@event.Severity}", $"{@event.Title} — {@event.Description}",
             "system", severity: @event.Severity.ToString(), entityId: @event.AlertId);
-        _logger.LogInformation("[Reporting] Processed AlertRaised for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AlertRaised), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -100,7 +100,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.AcknowledgedAt, nameof(AlertAcknowledged), "alert",
             "Alert acknowledged", $"Acknowledged by {@event.AcknowledgedBy}",
             @event.AcknowledgedBy, entityId: @event.AlertId);
-        _logger.LogInformation("[Reporting] Processed AlertAcknowledged for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AlertAcknowledged), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -110,7 +110,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.ResolvedAt, nameof(AlertResolved), "alert",
             "Alert resolved", $"Resolved by {@event.ResolvedBy}",
             @event.ResolvedBy, entityId: @event.AlertId);
-        _logger.LogInformation("[Reporting] Processed AlertResolved for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AlertResolved), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -120,7 +120,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.CreatedAt, nameof(TaskCreated), "task",
             "Task created", $"{@event.Title} (Priority: {@event.Priority})",
             "system", entityId: @event.TaskId);
-        _logger.LogInformation("[Reporting] Processed TaskCreated for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(TaskCreated), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -130,7 +130,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.CompletedAt, nameof(TaskCompleted), "task",
             "Task completed", $"Completed by {@event.CompletedBy}",
             @event.CompletedBy, entityId: @event.TaskId);
-        _logger.LogInformation("[Reporting] Processed TaskCompleted for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(TaskCompleted), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -140,7 +140,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.OccurredAt, nameof(AppointmentBooked), "appointment",
             "Appointment booked", $"{@event.Type} scheduled for {FormatDate(@event.ScheduledAt)}",
             "system", entityId: @event.AppointmentId);
-        _logger.LogInformation("[Reporting] Processed AppointmentBooked for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AppointmentBooked), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -150,7 +150,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.CompletedAt, nameof(AppointmentCompleted), "appointment",
             "Appointment completed", "Appointment completed",
             "system", entityId: @event.AppointmentId);
-        _logger.LogInformation("[Reporting] Processed AppointmentCompleted for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AppointmentCompleted), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -160,7 +160,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.OccurredAt, nameof(AppointmentMissed), "appointment",
             "Appointment missed", "Appointment was missed (no-show)",
             "system", entityId: @event.AppointmentId);
-        _logger.LogInformation("[Reporting] Processed AppointmentMissed for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AppointmentMissed), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -170,7 +170,7 @@ public class TimelineEventHandler :
         AddEntry(@event.CaseId, @event.SentAt, nameof(NotificationSent), "notification",
             "Notification sent", $"{@event.Channel}: {@event.Subject}",
             "system", entityId: @event.NotificationId);
-        _logger.LogInformation("[Reporting] Processed NotificationSent for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(NotificationSent), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -178,7 +178,7 @@ public class TimelineEventHandler :
     {
         if (_store.HasProcessedEvent(@event.EventId))
         {
-            _logger.LogDebug("[Reporting] Skipping duplicate timeline event {EventId}", @event.EventId);
+            LogDuplicateSkipped(_logger, @event.EventId);
             return false;
         }
         _store.MarkEventProcessed(@event.EventId);
@@ -203,4 +203,11 @@ public class TimelineEventHandler :
     }
 
     private static string FormatDate(DateTimeOffset dt) => dt.ToString("MMM dd, yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    // Log Hygiene: event types and ids only (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Reporting] Processed {EventType} for case {CaseId}")]
+    private static partial void LogEventProcessed(ILogger logger, string eventType, Guid caseId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reporting] Skipping duplicate timeline event {EventId}")]
+    private static partial void LogDuplicateSkipped(ILogger logger, Guid eventId);
 }

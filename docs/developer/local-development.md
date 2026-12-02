@@ -286,11 +286,11 @@ builder.AddServiceDefaults();   // OpenTelemetry, health checks, service discove
 app.MapDefaultEndpoints();      // /health/live and /health/ready
 ```
 
-- **OpenTelemetry:** logs, metrics (ASP.NET Core, HttpClient, runtime, Wolverine) and traces (ASP.NET Core, HttpClient, Wolverine). The OTLP exporter is enabled when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, which the AppHost does, so telemetry shows up in the dashboard.
+- **OpenTelemetry:** logs, metrics (ASP.NET Core, HttpClient, runtime, Wolverine, every `CareBridge.*` meter) and traces (ASP.NET Core, HttpClient, Wolverine, every `CareBridge.*` source). The OTLP exporter is enabled when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, which the AppHost does, so telemetry shows up in the dashboard. See [observability.md](observability.md).
 - **Health checks:** `/health/live` runs only checks tagged `live`; `/health/ready` runs all checks. Both are mapped in every environment because Azure Container Apps uses them as probes (ADR-017); they return only the aggregate status.
 - **Resilience and service discovery:** every `HttpClient` from `IHttpClientFactory` gets the standard resilience handler and resolves Aspire service names.
 
-The **v0.6 services do not use ServiceDefaults.** They already have Serilog, their own OpenTelemetry tracing, `/healthz` + `/ready` + `/startup` health checks and a per-client Polly pipeline (`AddCareBridgeResilience`). Adding ServiceDefaults would stack a second resilience handler on every client, and Serilog replaces the logging providers, so the OpenTelemetry log exporter would never run. The dashboard still shows their console logs (structured JSON), health and state. They are replaced context by context, so they are left as they are.
+The **v0.6 services use only the OpenTelemetry part of ServiceDefaults** (`ConfigureOpenTelemetry()`, called from `AddCareBridgeDefaults()`). They keep their `/healthz` + `/ready` + `/startup` health checks and their per-client Polly pipeline (`AddCareBridgeResilience`), because `AddServiceDefaults()` would stack a second resilience handler on every client. Since #42 they log through `ILogger` and the OpenTelemetry exporter (Serilog is gone), and their RabbitMQ publishes and deliveries are spans in the same trace as the request that caused them, so the dashboard shows their logs, metrics and traces like those of a v2 service.
 
 ---
 

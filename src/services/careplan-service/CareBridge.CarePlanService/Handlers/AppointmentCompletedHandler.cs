@@ -8,7 +8,7 @@ namespace CareBridge.CarePlanService.Handlers;
 
 // Authorization: System-initiated — processes AppointmentCompleted events under service identity.
 // Audit: MilestoneCompleted event records automated milestone completion triggered by appointment.
-public class AppointmentCompletedHandler : IEventHandler<AppointmentCompleted>
+public partial class AppointmentCompletedHandler : IEventHandler<AppointmentCompleted>
 {
     private readonly CarePlanDbContext _db;
     private readonly IEventPublisher _publisher;
@@ -29,7 +29,7 @@ public class AppointmentCompletedHandler : IEventHandler<AppointmentCompleted>
 
         if (plan is null)
         {
-            _logger.LogInformation("No care plan found for case {CaseId}, skipping.", @event.CaseId);
+            LogNoCarePlan(_logger, @event.CaseId);
             return;
         }
 
@@ -38,7 +38,7 @@ public class AppointmentCompletedHandler : IEventHandler<AppointmentCompleted>
 
         if (milestone is null)
         {
-            _logger.LogInformation("No pending Follow-Up Appointment milestone for case {CaseId}, skipping.", @event.CaseId);
+            LogNoPendingFollowUpMilestone(_logger, @event.CaseId);
             return;
         }
 
@@ -53,7 +53,7 @@ public class AppointmentCompletedHandler : IEventHandler<AppointmentCompleted>
 
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Follow-Up Appointment milestone completed for case {CaseId}.", @event.CaseId);
+        LogFollowUpMilestoneCompleted(_logger, @event.CaseId);
 
         try
         {
@@ -68,7 +68,20 @@ public class AppointmentCompletedHandler : IEventHandler<AppointmentCompleted>
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to publish MilestoneCompleted event for milestone {MilestoneId}.", milestone.Id);
+            LogMilestoneCompletedPublishFailed(_logger, ex, milestone.Id);
         }
     }
+
+    // Log Hygiene: ids only (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "No care plan found for case {CaseId}, skipping.")]
+    private static partial void LogNoCarePlan(ILogger logger, Guid caseId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "No pending Follow-Up Appointment milestone for case {CaseId}, skipping.")]
+    private static partial void LogNoPendingFollowUpMilestone(ILogger logger, Guid caseId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Follow-Up Appointment milestone completed for case {CaseId}.")]
+    private static partial void LogFollowUpMilestoneCompleted(ILogger logger, Guid caseId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish MilestoneCompleted event for milestone {MilestoneId}.")]
+    private static partial void LogMilestoneCompletedPublishFailed(ILogger logger, Exception exception, Guid milestoneId);
 }

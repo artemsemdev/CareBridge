@@ -11,7 +11,7 @@ namespace CareBridge.TaskService.Handlers;
 // Audit: TaskCreated event records automated task creation for compliance tracing.
 // HIPAA Minimum Necessary: Handler receives alert details (title, severity, description)
 // but no patient demographics. Task references caseId only.
-public class AlertRaisedHandler : IEventHandler<AlertRaised>
+public partial class AlertRaisedHandler : IEventHandler<AlertRaised>
 {
     private readonly TaskDbContext _db;
     private readonly IEventPublisher _publisher;
@@ -29,7 +29,7 @@ public class AlertRaisedHandler : IEventHandler<AlertRaised>
         var exists = await _db.CareTasks.AnyAsync(t => t.AlertId == @event.AlertId, ct);
         if (exists)
         {
-            _logger.LogInformation("Task already exists for alert {AlertId}, skipping.", @event.AlertId);
+            LogTaskAlreadyExists(_logger, @event.AlertId);
             return;
         }
 
@@ -54,8 +54,7 @@ public class AlertRaisedHandler : IEventHandler<AlertRaised>
         _db.CareTasks.Add(task);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Created task {TaskId} from alert {AlertId} with priority {Priority}.",
-            task.Id, @event.AlertId, priority);
+        LogTaskCreated(_logger, task.Id, @event.AlertId, priority);
 
         try
         {
@@ -71,7 +70,7 @@ public class AlertRaisedHandler : IEventHandler<AlertRaised>
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to publish TaskCreated event for task {TaskId}.", task.Id);
+            LogTaskCreatedPublishFailed(_logger, ex, task.Id);
         }
     }
 
@@ -90,4 +89,14 @@ public class AlertRaisedHandler : IEventHandler<AlertRaised>
         AlertType.MissedMilestone => $"Follow up on missed milestone: {@event.Title} for case {@event.CaseId}",
         _ => $"Alert follow-up: {@event.Title} for case {@event.CaseId}"
     };
+
+    // Log Hygiene: ids and priority only, never alert titles or descriptions (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "Task already exists for alert {AlertId}, skipping.")]
+    private static partial void LogTaskAlreadyExists(ILogger logger, Guid alertId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Created task {TaskId} from alert {AlertId} with priority {Priority}.")]
+    private static partial void LogTaskCreated(ILogger logger, Guid taskId, Guid alertId, TaskPriority priority);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish TaskCreated event for task {TaskId}.")]
+    private static partial void LogTaskCreatedPublishFailed(ILogger logger, Exception exception, Guid taskId);
 }

@@ -33,6 +33,7 @@ CareBridge/
 │   ├── BuildingBlocks/               v2  Shared libraries, one folder per block (see README.md there)
 │   │   ├── CareBridge.BuildingBlocks.Contracts/
 │   │   ├── CareBridge.BuildingBlocks.Data/   PostgreSQL + EF Core conventions, migration worker (#38)
+│   │   ├── CareBridge.BuildingBlocks.Observability/   Telemetry names, metric conventions, trace context in messages (#42)
 │   │   └── CareBridge.BuildingBlocks.Testing/      Test harness, referenced by test projects only (#43)
 │   ├── Contexts/                     v2  One folder per bounded context (empty until M3)
 │   │   └── <Context>/
@@ -62,6 +63,7 @@ CareBridge/
 │   ├── Contracts.Tests/              v2  Event schema snapshots, compatibility check and PHI guard (#40)
 │   ├── Contracts.Fixtures/           v2  Breaking-change and PHI-leaking events for the contract self-tests
 │   ├── BuildingBlocks.Data.Tests/    v2  Data block: migration, convention and Aspire tests (#38)
+│   ├── BuildingBlocks.Observability.Tests/  v2  Trace context, metric conventions, legacy RabbitMQ spans (#42)
 │   ├── Data.Sample/                  v2  Test-only sample context, migrator, API and AppHost (#38)
 │   └── unit/                         legacy  7 xUnit v2 projects, 140 tests
 │

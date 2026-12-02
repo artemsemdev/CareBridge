@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using CareBridge.Shared.Contracts.Events;
@@ -15,7 +16,8 @@ namespace CareBridge.Shared.Infrastructure.Eventing;
 // Security: RabbitMQ credentials loaded from configuration (env var or Key Vault in production).
 // Audit: Event consumers process domain events that create audit trail entries.
 // Messages carry correlation metadata for distributed tracing — not user tokens.
-public class EventConsumerBackgroundService : BackgroundService
+// Tracing: each delivery is processed in a consumer span parented to the publisher's span (#42).
+public partial class EventConsumerBackgroundService : BackgroundService
 {
     private const string ExchangeName = "carebridge.events";
 
@@ -51,6 +53,7 @@ public class EventConsumerBackgroundService : BackgroundService
             UserName = _serviceProvider.GetRequiredService<IConfiguration>()["RabbitMQ:User"] ?? "guest",
             Password = _serviceProvider.GetRequiredService<IConfiguration>()["RabbitMQ:Password"] ?? "guest"
         };
+        var broker = new BrokerEndpoint(factory.HostName, factory.Port);
 
         _connection = await factory.CreateConnectionAsync(stoppingToken);
         _channel = await _connection.CreateChannelAsync(cancellationToken: stoppingToken);
@@ -68,14 +71,23 @@ public class EventConsumerBackgroundService : BackgroundService
         var consumer = new AsyncEventingBasicConsumer(_channel);
         consumer.ReceivedAsync += async (_, ea) =>
         {
+            var correlationId = ea.BasicProperties.CorrelationId ?? string.Empty;
+
+            // The span covers handling and the acknowledgement; it continues the publisher's trace.
+            using var activity = RabbitMqTelemetry.StartProcess(
+                ea.Exchange, ea.RoutingKey, _queueName, ea.BasicProperties.MessageId, correlationId,
+                ea.DeliveryTag, ea.Body.Length, broker, ea.BasicProperties.Headers);
+            using var logScope = _logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId });
+
             try
             {
-                await ProcessMessageAsync(ea, stoppingToken);
+                await ProcessMessageAsync(ea, correlationId, stoppingToken);
                 await _channel.BasicAckAsync(ea.DeliveryTag, false, stoppingToken);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error processing message from queue {Queue}", _queueName);
+                RabbitMqTelemetry.RecordFailure(activity, ex);
+                LogProcessingFailed(_logger, ex, _queueName);
                 var retryCount = GetRetryCount(ea.BasicProperties);
                 if (retryCount < _maxRetries)
                 {
@@ -83,8 +95,7 @@ public class EventConsumerBackgroundService : BackgroundService
                 }
                 else
                 {
-                    _logger.LogWarning("Message exceeded max retries ({MaxRetries}), discarding. DeliveryTag: {DeliveryTag}",
-                        _maxRetries, ea.DeliveryTag);
+                    LogRetriesExceeded(_logger, _maxRetries, ea.DeliveryTag);
                     await _channel.BasicAckAsync(ea.DeliveryTag, false, stoppingToken);
                 }
             }
@@ -92,17 +103,15 @@ public class EventConsumerBackgroundService : BackgroundService
 
         await _channel.BasicConsumeAsync(_queueName, false, consumer, stoppingToken);
 
-        _logger.LogInformation("Event consumer started. Queue: {Queue}, RoutingKeys: {RoutingKeys}",
-            _queueName, string.Join(", ", _routingKeys));
+        LogConsumerStarted(_logger, _queueName, _routingKeys);
 
         await Task.Delay(Timeout.Infinite, stoppingToken);
     }
 
-    private async Task ProcessMessageAsync(BasicDeliverEventArgs ea, CancellationToken ct)
+    private async Task ProcessMessageAsync(BasicDeliverEventArgs ea, string correlationId, CancellationToken ct)
     {
         var routingKey = ea.RoutingKey;
         var body = Encoding.UTF8.GetString(ea.Body.ToArray());
-        var correlationId = ea.BasicProperties.CorrelationId ?? string.Empty;
 
         using var scope = _serviceProvider.CreateScope();
         var correlationAccessor = scope.ServiceProvider.GetRequiredService<CorrelationIdAccessor>();
@@ -110,14 +119,14 @@ public class EventConsumerBackgroundService : BackgroundService
 
         if (!_eventTypeMap.TryGetValue(routingKey, out var eventType))
         {
-            _logger.LogWarning("No handler registered for routing key {RoutingKey}", routingKey);
+            LogNoHandlerForRoutingKey(_logger, routingKey);
             return;
         }
 
         var @event = JsonSerializer.Deserialize(body, eventType, JsonDefaults.Options);
         if (@event == null)
         {
-            _logger.LogWarning("Failed to deserialize event for routing key {RoutingKey}", routingKey);
+            LogDeserializationFailed(_logger, routingKey);
             return;
         }
 
@@ -125,15 +134,16 @@ public class EventConsumerBackgroundService : BackgroundService
         var handler = scope.ServiceProvider.GetService(handlerType);
         if (handler == null)
         {
-            _logger.LogWarning("No IEventHandler<{EventType}> registered", eventType.Name);
+            LogNoHandlerForEventType(_logger, eventType.Name);
             return;
         }
 
+        // DoNotWrapExceptions: a handler's own exception, not TargetInvocationException, reaches the error handling
+        // and the span's error.type.
         var method = handlerType.GetMethod("HandleAsync")!;
-        await (Task)method.Invoke(handler, [@event, ct])!;
+        await (Task)method.Invoke(handler, BindingFlags.DoNotWrapExceptions, binder: null, [@event, ct], culture: null)!;
 
-        _logger.LogInformation("Processed event {EventType} with CorrelationId: {CorrelationId}",
-            routingKey, correlationId);
+        LogProcessed(_logger, routingKey, correlationId);
     }
 
     private static int GetRetryCount(IReadOnlyBasicProperties properties)
@@ -151,6 +161,27 @@ public class EventConsumerBackgroundService : BackgroundService
         if (_connection != null) await _connection.CloseAsync(cancellationToken);
         await base.StopAsync(cancellationToken);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error processing message from queue {Queue}")]
+    private static partial void LogProcessingFailed(ILogger logger, Exception exception, string queue);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Message exceeded max retries ({MaxRetries}), discarding. DeliveryTag: {DeliveryTag}")]
+    private static partial void LogRetriesExceeded(ILogger logger, int maxRetries, ulong deliveryTag);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Event consumer started. Queue: {Queue}, RoutingKeys: {RoutingKeys}")]
+    private static partial void LogConsumerStarted(ILogger logger, string queue, string[] routingKeys);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No handler registered for routing key {RoutingKey}")]
+    private static partial void LogNoHandlerForRoutingKey(ILogger logger, string routingKey);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to deserialize event for routing key {RoutingKey}")]
+    private static partial void LogDeserializationFailed(ILogger logger, string routingKey);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No IEventHandler<{EventType}> registered")]
+    private static partial void LogNoHandlerForEventType(ILogger logger, string eventType);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Processed event {EventType} with CorrelationId: {CorrelationId}")]
+    private static partial void LogProcessed(ILogger logger, string eventType, string correlationId);
 }
 
 public class EventConsumerOptions

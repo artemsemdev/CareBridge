@@ -83,7 +83,7 @@ must not reference a context or legacy code. Its own tests are in `tests/Buildin
 | Namespace | What it gives you |
 |---|---|
 | `…Testing.Categories` | `[IntegrationFact]`, `[IntegrationTheory]`, `DockerAvailability`, `TestCategories` |
-| `…Testing.Containers` | `PostgresFixture`, `ServiceBusEmulatorFixture`, `ServiceBusEmulatorConfig`, `GeneratedSecret` |
+| `…Testing.Containers` | `PostgresFixture`, `ServiceBusEmulatorFixture`, `ServiceBusEmulatorConfig`, `RabbitMqFixture`, `GeneratedSecret` |
 | `…Testing.DistributedApplications` | `AspireAppFixture<TAppHost>`, `AspireEmulatorWorkarounds` |
 | `…Testing.Time` | `TestClock` and `FakeTimeProvider` extensions |
 | `…Testing.Data` | `Builder<TSelf, T>`, `SyntheticData`, `APatient` builder, `Patients` Object Mother |
@@ -136,6 +136,13 @@ fixture uses Azure SQL Edge (native arm64) as the emulator's store, as found in 
 `spikes/messaging/README.md`, finding F-1). Set `CAREBRIDGE_EMULATOR_SQL_IMAGE` to force an image. CI runs on x64 and
 uses SQL Server. Start-up takes 10 to 30 seconds, so share one emulator per test assembly and isolate tests by
 unique message or correlation IDs.
+
+### RabbitMQ (legacy event bus)
+
+`RabbitMqFixture` starts one `rabbitmq:4.4-management` container for tests of the v0.6 event bus until the legacy
+services are cut over. `Settings` returns the legacy `RabbitMQ:*` configuration keys for `AddInMemoryCollection`; the
+password is generated per run. Isolate tests by a unique queue per test
+(`tests/BuildingBlocks.Observability.Tests/Legacy/RabbitMqTracePropagationTests.cs`).
 
 ### Aspire distributed application
 

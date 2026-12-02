@@ -3,7 +3,8 @@
   <!--
     Shared Aspire service defaults for the v2 bounded contexts and the BFF: OpenTelemetry, health checks,
     standard HttpClient resilience and service discovery. Mirrors the Aspire 17 `aspire-servicedefaults`
-    template. Consumers call builder.AddServiceDefaults() and app.MapDefaultEndpoints().
+    template. Consumers call builder.AddServiceDefaults() and app.MapDefaultEndpoints(). The v0.6 legacy services
+    call only builder.ConfigureOpenTelemetry(), through Shared.Infrastructure, until they are cut over (#42).
   -->
   <PropertyGroup>
     <IsAspireSharedProject>true</IsAspireSharedProject>
@@ -22,6 +23,11 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The CareBridge.* ActivitySource and Meter names (#42). -->
+    <ProjectReference Include="..\..\BuildingBlocks\CareBridge.BuildingBlocks.Observability\CareBridge.BuildingBlocks.Observability.csproj" />
   </ItemGroup>
 
 </Project>

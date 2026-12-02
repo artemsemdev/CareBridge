@@ -1,3 +1,4 @@
+using CareBridge.BuildingBlocks.Observability;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 // The Aspire template puts these extensions in Microsoft.Extensions.Hosting so that every Program.cs can call
@@ -31,6 +33,11 @@ public static class ServiceDefaultsExtensions
 
     // Wolverine's ActivitySource and Meter (ADR-016 §5): traces continue across Service Bus hops.
     private const string WolverineTelemetryName = "Wolverine";
+
+    // Set by the Aspire AppHost to the resource name; the OpenTelemetry SDK reads it for service.name.
+    private const string ServiceNameVariable = "OTEL_SERVICE_NAME";
+
+    private const string DeploymentEnvironmentAttribute = "deployment.environment.name";
 
     /// <summary>
     /// Adds OpenTelemetry, default health checks, service discovery and the standard resilience handler
@@ -60,9 +67,19 @@ public static class ServiceDefaultsExtensions
     }
 
     /// <summary>
-    /// Configures OpenTelemetry logging, metrics and tracing. The OTLP exporter is enabled only when
-    /// <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set (the Aspire AppHost sets it to the dashboard).
+    /// Configures OpenTelemetry logging, metrics and tracing (docs/developer/observability.md). The OTLP exporter is
+    /// enabled only when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set (the Aspire AppHost sets it to the dashboard).
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every <c>ActivitySource</c> and <c>Meter</c> named <c>CareBridge.*</c> is registered
+    /// (<see cref="CareBridgeTelemetry"/>), so a context's own spans and domain metrics need no wiring here.
+    /// </para>
+    /// <para>
+    /// The v0.6 legacy services call this method, not <see cref="AddServiceDefaults{TBuilder}"/>: they keep their own
+    /// health checks and per-client resilience pipeline, and would get a second resilience handler on every client.
+    /// </para>
+    /// </remarks>
     public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
     {
@@ -71,21 +88,25 @@ public static class ServiceDefaultsExtensions
         builder.Logging.AddOpenTelemetry(logging =>
         {
             logging.IncludeFormattedMessage = true;
+            // Scopes become log attributes, for example the legacy CorrelationId scope.
             logging.IncludeScopes = true;
         });
 
         builder.Services.AddOpenTelemetry()
+            .ConfigureResource(resource => ConfigureResource(resource, builder))
             .WithMetrics(metrics =>
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
-                    .AddMeter(WolverineTelemetryName);
+                    .AddMeter(WolverineTelemetryName)
+                    .AddMeter(CareBridgeTelemetry.MeterWildcard);
             })
             .WithTracing(tracing =>
             {
                 tracing.AddSource(builder.Environment.ApplicationName)
                     .AddSource(WolverineTelemetryName)
+                    .AddSource(CareBridgeTelemetry.ActivitySourceWildcard)
                     .AddAspNetCoreInstrumentation(options =>
                         // Health probes run every few seconds; keep them out of the traces.
                         options.Filter = context => !context.Request.Path.StartsWithSegments(HealthEndpointPrefix))
@@ -95,6 +116,19 @@ public static class ServiceDefaultsExtensions
         builder.AddOpenTelemetryExporters();
 
         return builder;
+    }
+
+    private static void ConfigureResource<TBuilder>(ResourceBuilder resource, TBuilder builder)
+        where TBuilder : IHostApplicationBuilder
+    {
+        // Under Aspire, OTEL_SERVICE_NAME is the resource name, which the dashboard matches telemetry to, so it must win.
+        // Without it (tests, a plain `dotnet run`), name the service after the application instead of unknown_service.
+        if (string.IsNullOrWhiteSpace(builder.Configuration[ServiceNameVariable]))
+        {
+            resource.AddService(builder.Environment.ApplicationName);
+        }
+
+        resource.AddAttributes([new(DeploymentEnvironmentAttribute, builder.Environment.EnvironmentName)]);
     }
 
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder)

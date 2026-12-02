@@ -1,43 +1,42 @@
-using System.Reflection;
 using CareBridge.Shared.Contracts.Serialization;
 using CareBridge.Shared.Infrastructure.Correlation;
 using CareBridge.Shared.Infrastructure.HealthChecks;
+using CareBridge.Shared.Infrastructure.Telemetry;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using OpenTelemetry.Resources;
+using OpenTelemetry.Instrumentation.AspNetCore;
 using OpenTelemetry.Trace;
-using Serilog;
-using Serilog.Events;
-using Serilog.Formatting.Compact;
 
 namespace CareBridge.Shared.Infrastructure.Extensions;
 
 public static class ServiceCollectionExtensions
 {
+    private static readonly string[] ProbePaths = ["/startup", "/ready", "/healthz"];
+
     public static WebApplicationBuilder AddCareBridgeDefaults(this WebApplicationBuilder builder)
     {
-        var serviceName = builder.Configuration["ServiceName"]
-            ?? Assembly.GetEntryAssembly()?.GetName().Name
-            ?? "UnknownService";
-
-        // Structured JSON logging with Serilog
-        builder.Host.UseSerilog((context, configuration) =>
+        // Telemetry (#42): ILogger, metrics and traces through OpenTelemetry, exported over OTLP to the Aspire
+        // dashboard when OTEL_EXPORTER_OTLP_ENDPOINT is set. Only the telemetry part of ServiceDefaults: the legacy
+        // services keep their own health checks and per-client resilience pipeline (AddCareBridgeResilience).
+        // Log levels come from the "Logging" section of appsettings.json; service.name is the Aspire resource name
+        // (OTEL_SERVICE_NAME) or the application name; the CorrelationId travels as a log scope.
+        builder.ConfigureOpenTelemetry();
+        builder.Services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddSqlClientInstrumentation());
+        builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(options =>
         {
-            configuration
-                .ReadFrom.Configuration(context.Configuration)
-                .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
-                .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
-                .Enrich.FromLogContext()
-                .Enrich.WithProperty("Service", serviceName)
-                .WriteTo.Console(new RenderedCompactJsonFormatter());
+            // ServiceDefaults drops /health/*; the legacy probes poll /startup, /ready and /healthz instead.
+            var defaultFilter = options.Filter;
+            options.Filter = context =>
+                !ProbePaths.Any(path => context.Request.Path.StartsWithSegments(path))
+                && (defaultFilter?.Invoke(context) ?? true);
         });
 
         builder.Services.AddSingleton<CorrelationIdAccessor>();
         builder.Services.AddSingleton<ICorrelationIdAccessor>(sp => sp.GetRequiredService<CorrelationIdAccessor>());
+        builder.Services.AddSingleton<DomainMetrics>();
 
         builder.Services.AddSingleton<StartupHealthCheck>();
         builder.Services.AddHealthChecks()
@@ -53,46 +52,15 @@ public static class ServiceCollectionExtensions
             }
         });
 
-        // OpenTelemetry distributed tracing
-        if (builder.Configuration.GetValue("OpenTelemetry:Enabled", true))
-        {
-            builder.Services.AddOpenTelemetry()
-                .ConfigureResource(resource => resource.AddService(serviceName))
-                .WithTracing(tracing =>
-                {
-                    tracing
-                        .AddAspNetCoreInstrumentation()
-                        .AddHttpClientInstrumentation()
-                        .AddSqlClientInstrumentation();
-
-                    if (builder.Configuration.GetValue("OpenTelemetry:ConsoleExporter", false))
-                    {
-                        tracing.AddConsoleExporter();
-                    }
-                });
-        }
-
         return builder;
     }
 
     public static WebApplication UseCareBridgeDefaults(this WebApplication app)
     {
+        // Request logging is gone with Serilog: the ASP.NET Core server spans and http.server.request.duration
+        // metrics record method, route, status code and duration, and unhandled exceptions are logged below.
         app.UseMiddleware<Middleware.CorrelationIdMiddleware>();
         app.UseMiddleware<Middleware.ExceptionHandlerMiddleware>();
-
-        // Serilog request logging at Debug level: method, path, status code, duration
-        app.UseSerilogRequestLogging(options =>
-        {
-            options.GetLevel = (ctx, elapsed, ex) =>
-                ex != null ? LogEventLevel.Error
-                : ctx.Response.StatusCode >= 500 ? LogEventLevel.Error
-                : LogEventLevel.Debug;
-            options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
-            {
-                diagnosticContext.Set("RequestMethod", httpContext.Request.Method);
-                diagnosticContext.Set("RequestPath", httpContext.Request.Path.Value ?? "/");
-            };
-        });
 
         var startupCheck = app.Services.GetRequiredService<StartupHealthCheck>();
         startupCheck.IsReady = true;

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests for CareBridge.BuildingBlocks.Observability and its wiring (#42, ADR-019):
+    - unit tests of the W3C trace context inject/extract helpers and of the metric conventions (layer 1);
+    - unit tests of the legacy domain metrics: instrument names, units and tags;
+    - integration tests (Category=Integration, RabbitMQ in Testcontainers) proving that the legacy RabbitMQ consumer span
+      is a child of the producer span, exported through the real ServiceDefaults OpenTelemetry pipeline.
+    The Legacy/ tests exercise CareBridge.Shared.Infrastructure (v0.6) and are deleted with it at the last cutover (#89).
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Observability\CareBridge.BuildingBlocks.Observability.csproj" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\..\src\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\src\shared\CareBridge.Shared.Infrastructure\CareBridge.Shared.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
