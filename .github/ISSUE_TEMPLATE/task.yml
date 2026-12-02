@@ -1,0 +1,96 @@
+name: Task
+description: Plan a scoped unit of work with acceptance criteria and test requirements.
+title: "[Task]: "
+labels: ["type:task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for planned work that is not a bug report or a feature proposal: implementation steps, refactors, tooling, CI, or infrastructure. Keep each task small enough for one pull request of roughly 100–400 changed lines. See CONTRIBUTING.md for the workflow and the Definition of Done.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the project does this task change?
+      options:
+        - Gateway / BFF
+        - Backend service
+        - Frontend
+        - Messaging / contracts
+        - Data / migrations
+        - Infrastructure / deployment
+        - CI/CD / tooling
+        - Testing
+        - Observability
+        - Documentation
+        - Cross-cutting architecture
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why is this work needed? Link the parent epic, ADR, or related issues.
+      placeholder: Describe the background and the problem this task addresses.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in scope? Name anything that is explicitly out of scope.
+      placeholder: |
+        - ...
+        - ...
+        Out of scope: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Verifiable outcomes that make this task complete.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test requirements
+      description: Which test types from the test-type matrix in docs/testing/test-strategy.md must this task add or update? Write "None" with a reason if no tests apply.
+      placeholder: |
+        - [ ] Unit (domain): ...
+        - [ ] Component / API: ...
+        - [ ] Contract snapshot: ...
+        - [ ] E2E / accessibility: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Issues, decisions, or external factors that block this task or that this task blocks.
+      placeholder: |
+        - Blocked by #...
+        - Blocks #...
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and pull requests before opening this task.
+          required: true
+        - label: This task uses synthetic data only and contains no secrets or real patient data.
+          required: true

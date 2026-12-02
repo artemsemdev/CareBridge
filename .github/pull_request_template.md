@@ -1,31 +1,39 @@
+<!-- Title: Conventional Commit, e.g. `feat(care-management): add discharge milestone`. It becomes the squash commit on master. See CONTRIBUTING.md. -->
+
 ## Summary
 
-Describe the problem and the change made to solve it.
+<!-- What changed, in a few bullets. Call out breaking, schema or infrastructure changes. -->
 
-## Related issue
+## Why
 
-Link the issue if one exists.
+<!-- The problem this solves and any decisions made along the way. -->
 
-## Validation
+Closes #
 
-List the commands you ran and the results.
+## Testing
 
-```text
-Example:
-- dotnet test CareBridge.sln
-- cd src/web/carebridge-ui && npm run lint
-- cd src/web/carebridge-ui && npm run build
-```
+<!-- Tick the test types you added or ran, per the test-type matrix in docs/testing/test-strategy.md (§3). Say why for any type the issue requires that you skipped. -->
 
-## Screenshots or recordings
+- [ ] Unit / property-based
+- [ ] Component / API
+- [ ] Contract (OpenAPI / event schema snapshots)
+- [ ] Integration (messaging, migrations)
+- [ ] End-to-end (Playwright)
+- [ ] Accessibility (axe, keyboard)
+- [ ] Performance (k6)
+- [ ] Manual verification (steps below)
 
-Include visuals for UI changes when they help reviewers.
+<!-- Commands run and manual steps: -->
+
+## Screenshots
+
+<!-- UI changes only: before and after, light and dark theme. Synthetic data only. Delete this section otherwise. -->
 
 ## Checklist
 
-- [ ] The change is focused and does not include unrelated edits.
-- [ ] I updated documentation where behavior, commands, contracts, or architecture changed.
-- [ ] I added or updated tests when behavior changed, or explained why tests were not needed.
-- [ ] I removed secrets and sensitive information from code, logs, screenshots, and fixtures.
-- [ ] I did not add real patient data or make misleading production-readiness claims.
-- [ ] I called out breaking changes, schema changes, or infrastructure changes explicitly.
+- [ ] Tests added or updated, and the [Definition of Done test checklist](https://github.com/artemsemdev/CareBridge/blob/master/docs/testing/test-strategy.md#10-definition-of-done-test-checklist) is met
+- [ ] Docs and ADRs updated where behavior, contracts or architecture changed
+- [ ] CI is green with zero warnings
+- [ ] No secrets, credentials or tokens in code, config, logs or screenshots
+- [ ] No real PHI: synthetic data only
+- [ ] The title is a Conventional Commit and the body has `Closes #<issue>`
