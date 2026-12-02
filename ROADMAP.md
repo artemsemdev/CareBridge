@@ -6,11 +6,10 @@ The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https:
 
 ## Now
 
-- **[M1 · Platform Foundation](https://github.com/artemsemdev/CareBridge/milestone/2)** ([#12](https://github.com/artemsemdev/CareBridge/issues/12)): .NET 11 toolchain, Aspire AppHost, PostgreSQL, Wolverine outbox/inbox, API and observability building blocks, test foundation, CI with security gates, release automation.
+- **[M2 · Walking Skeleton](https://github.com/artemsemdev/CareBridge/milestone/3)** ([#13](https://github.com/artemsemdev/CareBridge/issues/13)): real OIDC login with demo personas, YARP BFF, new SPA foundation, Azure dev environment deployed by the pipeline.
 
 ## Next
 
-- **[M2 · Walking Skeleton](https://github.com/artemsemdev/CareBridge/milestone/3)** ([#13](https://github.com/artemsemdev/CareBridge/issues/13)): real OIDC login with demo personas, YARP BFF, new SPA foundation, Azure dev environment deployed by the pipeline.
 - **Bounded-context rewrites**, each ending with deletion of the legacy services it replaces:
   - [M3 · Care Management](https://github.com/artemsemdev/CareBridge/milestone/4)
   - [M4 · Monitoring & Care Gaps](https://github.com/artemsemdev/CareBridge/milestone/5)
@@ -25,6 +24,7 @@ The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https:
 
 ## Done
 
+- **[M1 · Platform Foundation](https://github.com/artemsemdev/CareBridge/milestone/2?closed=1)** ([epic #12](https://github.com/artemsemdev/CareBridge/issues/12), released as [`v2.0.0-alpha.1`](https://github.com/artemsemdev/CareBridge/releases/tag/v2.0.0-alpha.1)): .NET 11 toolchain with central package management and NuGet lock files, Aspire 17 AppHost orchestrating the v0.6 services, building blocks for contracts, API, data (PostgreSQL), messaging (Wolverine outbox/inbox over Service Bus) and observability (OpenTelemetry), the test foundation, a wired context template, CI with 15 required checks, security workflows (CodeQL, dependency review, gitleaks, Trivy, Scorecard), the dev container and release automation.
 - **[M0 · Discovery & Decisions](https://github.com/artemsemdev/CareBridge/milestone/1?closed=1)** ([epic #11](https://github.com/artemsemdev/CareBridge/issues/11), closed 2026-12-02): `v0.6-legacy` baseline, credential cleanup, positioning, [ADR-013 to ADR-019](docs/decisions/README.md), [test strategy](docs/testing/test-strategy.md), engineering workflow, ruleset and security settings, [Archify baseline diagrams](docs/diagrams/README.md), and the [messaging spike](spikes/messaging/README.md).
 
 ## Not planned
