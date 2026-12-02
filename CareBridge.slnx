@@ -16,6 +16,9 @@
   <Folder Name="/contracts/">
     <File Path="contracts/events/README.md" />
   </Folder>
+  <Folder Name="/infra/keycloak/">
+    <File Path="infra/keycloak/carebridge-realm.json" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/BuildingBlocks/">
     <File Path="src/BuildingBlocks/README.md" />
@@ -63,6 +66,7 @@
     <Project Path="tests/BuildingBlocks.Messaging.Tests/BuildingBlocks.Messaging.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Observability.Tests/BuildingBlocks.Observability.Tests.csproj" />
     <Project Path="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj" />
+    <Project Path="tests/Identity.Integration.Tests/Identity.Integration.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/acceptance-cases/">
     <File Path="tests/AcceptanceCases/README.md" />

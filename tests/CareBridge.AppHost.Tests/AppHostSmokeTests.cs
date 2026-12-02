@@ -19,7 +19,7 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_And_LegacyGatewayServesLists()
+    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_And_KeycloakImportsTheRealm()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -64,6 +64,14 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
             output.WriteLine($"GET {path} -> {(int)response.StatusCode}");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
+
+        // Keycloak imported the CareBridge realm (infra/keycloak/carebridge-realm.json, #48): its discovery document
+        // exists. tests/Identity.Integration.Tests signs the personas in against the same realm file.
+        using var keycloak = app.CreateHttpClient("keycloak", "http");
+        using var discovery = await keycloak.GetAsync(
+            new Uri("/realms/carebridge/.well-known/openid-configuration", UriKind.Relative), startup.Token);
+        output.WriteLine($"GET carebridge realm discovery -> {(int)discovery.StatusCode}");
+        Assert.Equal(HttpStatusCode.OK, discovery.StatusCode);
     }
 
     private static async Task WaitUntilReadyAsync(DistributedApplication app, string name, CancellationToken cancellationToken)

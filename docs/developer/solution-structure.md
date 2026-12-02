@@ -27,6 +27,9 @@ CareBridge/
 ├── contracts/
 │   └── events/                       v2  Committed JSON Schema per integration event version (#40)
 │
+├── infra/
+│   └── keycloak/                     v2  carebridge-realm.json: local Keycloak realm as code (#48, ADR-018)
+│
 ├── src/
 │   ├── AppHost/                      v2  Aspire AppHost (#37) and CareBridge.Hosting, its shared helpers (#38)
 │   ├── ServiceDefaults/              v2  Aspire ServiceDefaults: telemetry, health, resilience (#37)
@@ -66,6 +69,7 @@ CareBridge/
 │   ├── BuildingBlocks.Data.Tests/    v2  Data block: migration, convention and Aspire tests (#38)
 │   ├── BuildingBlocks.Observability.Tests/  v2  Trace context, metric conventions and export, legacy RabbitMQ spans (#42)
 │   ├── Data.Sample/                  v2  Test-only sample context, migrator, API and AppHost (#38)
+│   ├── Identity.Integration.Tests/   v2  Keycloak realm: persona sign-in with PKCE, roles, token exchange (#48)
 │   └── unit/                         legacy  7 xUnit v2 projects, 140 tests
 │
 ├── scripts/

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Integration tests of the Keycloak realm as code (#48, ADR-018, ADR-019): start Keycloak through Aspire with the
+    same AddCareBridgeKeycloak helper as the AppHost, which imports infra/keycloak/carebridge-realm.json with the
+    generated secret parameters, then sign every persona in through the real authorization code flow with PKCE and
+    check the claims, the token exchange to the context audiences and the rejected flows. Needs Docker; the tests
+    are [IntegrationFact]/[IntegrationTheory], so they are skipped without it (CI requires it).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Testing" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AppHost\CareBridge.Hosting\CareBridge.Hosting.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The realm file under test, the same file the AppHost imports. -->
+    <None Include="..\..\infra\keycloak\carebridge-realm.json" Link="carebridge-realm.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

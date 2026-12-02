@@ -2,7 +2,8 @@
 
   <!--
     Shared Aspire AppHost building blocks: the PostgreSQL 18 server and the AddCareBridgeContext helper that wires a
-    bounded context's database, migrator and API (#38), and the Service Bus namespace and topology helpers (#39).
+    bounded context's database, migrator and API (#38), the Service Bus namespace and topology helpers (#39), and
+    Keycloak with the CareBridge realm (#48).
     A plain library, not an AppHost, so that src/AppHost/CareBridge.AppHost and test AppHosts such as
     tests/Data.Sample/Data.Sample.AppHost share one definition. See docs/developer/data-access.md and
     docs/developer/messaging.md.
@@ -14,6 +15,7 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <PackageReference Include="Aspire.Hosting.Keycloak" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
   </ItemGroup>
 

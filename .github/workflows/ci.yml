@@ -400,8 +400,8 @@ jobs:
       - name: Build
         run: dotnet build CareBridge.slnx --configuration Release
 
-      # PostgreSQL, Service Bus emulator and sample-AppHost tests (Testcontainers, Aspire.Hosting.Testing), using
-      # the runner's Docker engine.
+      # PostgreSQL, Service Bus emulator, Keycloak realm (tests/Identity.Integration.Tests) and sample-AppHost tests
+      # (Testcontainers, Aspire.Hosting.Testing), using the runner's Docker engine.
       - name: Run the integration tests (Category=Integration)
         run: scripts/ci/run-tests.sh integration --no-build
 

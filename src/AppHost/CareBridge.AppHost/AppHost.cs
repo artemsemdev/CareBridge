@@ -23,9 +23,11 @@ builder.AddAzureServiceBus("messaging")
         // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (see below).
         .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)));
 
-// Keycloak: local OIDC identity provider (ADR-018). Placeholder only: the realm, clients and persona users
-// arrive as code with the BFF (M2). The admin password is a generated secret parameter.
-builder.AddKeycloak("keycloak");
+// Keycloak: local OIDC identity provider (ADR-018, #48). Imports infra/keycloak/carebridge-realm.json on every start:
+// the realm roles, the BFF client, one audience per context and the four demo personas. The persona passwords, the
+// BFF client secret and the admin password are generated secret parameters. AppHost:BffUrl sets the BFF client's
+// redirect URIs; the returned authority and client secret are for the BFF to reference when it arrives (#49).
+builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
 
 // Mailpit: local SMTP server with a web inbox, for notification e-mails.
 builder.AddMailPit("mailpit");

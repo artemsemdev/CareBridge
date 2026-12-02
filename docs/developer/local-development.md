@@ -193,7 +193,7 @@ aspire stop                         # stop the running AppHost
 |---|---|---|
 | `postgres` | PostgreSQL 18 (`postgres:18`) | Data volume. The v2 bounded contexts add one database each. |
 | `messaging` | Azure Service Bus emulator | ADR-016. Topics and subscriptions are declared in the AppHost as contexts are built. Uses its own SQL container, `messaging-mssql`. |
-| `keycloak` | Keycloak (local OIDC provider) | ADR-018. Placeholder only: no realm yet (realm as code arrives with the BFF in M2). Admin user `admin`, password in the parameters (below). |
+| `keycloak` | Keycloak 26 (local OIDC provider) | ADR-018. Imports the `carebridge` realm from `infra/keycloak/carebridge-realm.json` on every start: roles, the BFF client, the context audiences and the four demo personas ([below](#signing-in-keycloak-and-the-demo-personas)). Admin user `admin`, password in the parameters (below). |
 | `mailpit` | Mailpit SMTP server and web inbox | Notification e-mails during development. |
 
 These ports are assigned by Aspire; read them from the dashboard or `aspire describe`.
@@ -242,6 +242,8 @@ Every credential is an Aspire **parameter**. Nothing is stored in the repository
 | `postgres-password` | PostgreSQL superuser `postgres` | Generated on first run |
 | `messaging-sql-pwd` | SQL container of the Service Bus emulator | Generated on first run |
 | `keycloak-password` | Keycloak admin user `admin` | Generated on first run |
+| `keycloak-bff-secret` | Client secret of `carebridge-bff` in the realm (the BFF, #49) | Generated on first run |
+| `keycloak-cora-password`, `keycloak-dr-lee-password`, `keycloak-omar-password`, `keycloak-ava-password` | Demo persona passwords in the realm | Generated on first run |
 | `legacy-sql-password` | SQL Server `sa` (services and migrator) | Generated on first run |
 | `legacy-rabbitmq-user` | RabbitMQ user | `carebridge` (not a secret, set in `AppHost.cs`) |
 | `legacy-rabbitmq-password` | RabbitMQ password | Generated on first run |
@@ -268,7 +270,49 @@ The `AppHost` section of `src/AppHost/CareBridge.AppHost/appsettings.json` can b
 | `AppHost:IncludeLegacyUi` | `true` | Start the legacy SPA (needs Node.js). |
 | `AppHost:PersistData` | `true` | Keep PostgreSQL and legacy SQL Server data in Docker volumes. |
 | `AppHost:LegacyGatewayPort` | `5000` | Host port of the legacy gateway (the SPA follows it automatically). |
+| `AppHost:BffUrl` | `https://localhost:7100` | Base URL of the v2 BFF. Sets the redirect URIs of the `carebridge-bff` client in the Keycloak realm. |
 | `AppHost:UseAzureSqlEdge` | `true` on arm64, else `false` | SQL image choice, see below. |
+
+---
+
+## Signing in: Keycloak and the demo personas
+
+The `keycloak` resource is the local identity provider of ADR-018. Its realm is code: `infra/keycloak/carebridge-realm.json`, imported by `AddCareBridgeKeycloak` (`src/AppHost/CareBridge.Hosting`) on every start. Keycloak keeps no data volume, so a change to the file takes effect on the next `aspire run`, and changes made in the admin console are lost when it stops.
+
+### Personas and roles
+
+| User name | Display name (`name`) | Role (`roles` claim) | Password parameter |
+|---|---|---|---|
+| `cora` | Cora | `CareCoordinator` | `keycloak-cora-password` |
+| `dr.lee` | Dr. Lee | `Clinician` | `keycloak-dr-lee-password` |
+| `omar` | Omar | `OpsManager` | `keycloak-omar-password` |
+| `ava` | Ava | `Auditor` | `keycloak-ava-password` |
+
+Names and e-mail addresses (`cora@example.com`, …) are synthetic. The subjects (`sub`) are stable (`synthetic-persona-cora`, …) and match the `Personas` Object Mother in `CareBridge.BuildingBlocks.Testing`, so tokens minted in tests carry the same claims as real ones. Every token carries the persona's single role in a top-level `roles` claim, which is all the services read besides `sub`, `name` and `aud` (ADR-018 §2). The realm holds roles only: the role-to-permission matrix (ADR-018 §4) lives in code (#50).
+
+**Passwords** are generated secret parameters, like every other credential (see [Parameters and secrets](#parameters-and-secrets)). Reveal one in the dashboard (resource `keycloak-cora-password`, …) or read it with `aspire secret get Parameters:keycloak-cora-password`. To choose your own, set it with `aspire secret set Parameters:keycloak-cora-password '<your-local-password>'` before the next start; use letters and digits only, because the value is substituted into the JSON realm file.
+
+**Admin console:** open the `keycloak` endpoint from the dashboard (or `aspire describe`) and sign in as `admin` with the `keycloak-password` parameter. The realm is `carebridge`.
+
+### How the realm is built
+
+- **No secret in the file.** The persona passwords, the BFF client secret and the BFF URL reach the container as environment variables (`CAREBRIDGE_PERSONA_CORA_PASSWORD`, …, `CAREBRIDGE_BFF_CLIENT_SECRET`, `CAREBRIDGE_BFF_URL`), and the realm file references them with Keycloak's `${VARIABLE}` import placeholders.
+- **`carebridge-bff`** is a confidential client: authorization code flow only, PKCE with `S256` required, no implicit flow, no direct access grants (ROPC) and no service account. Its redirect URI is `{AppHost:BffUrl}/signin-oidc` and its post-logout redirect URI `{AppHost:BffUrl}/signout-callback-oidc`, the defaults of the ASP.NET Core OpenID Connect handler. Its access token has the audience `carebridge-bff` only, so it is accepted by no context API.
+- **Context audiences.** Each context API (`carebridge-care-management`, `-monitoring`, `-coordination`, `-notifications`, `-audit`, `-insights`) is a client that only receives tokens, and a client scope of the same name with an audience mapper. The scopes are *optional* scopes of the BFF, so a login does not request them. The BFF gets one token per audience with standard token exchange (RFC 8693, Keycloak 26.2+), sending both `scope` and `audience`:
+
+  ```text
+  POST /realms/carebridge/protocol/openid-connect/token
+  grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+  subject_token=<the BFF's access token>
+  subject_token_type=urn:ietf:params:oauth:token-type:access_token
+  scope=carebridge-audit&audience=carebridge-audit
+  client_id=carebridge-bff&client_secret=<keycloak-bff-secret>
+  ```
+
+  The scope makes the audience available and `audience` limits the new token to it: `aud` is exactly `carebridge-audit`, with the same `sub`, `name` and `roles`. Without the scope Keycloak answers `Requested audience not available`.
+- **Claims.** The realm defines its own client scopes (`basic`, `profile`, `email`, `carebridge-roles`), so a token carries `sub`, `name`, `preferred_username`, `email`, `email_verified` and `roles`, and nothing else from the user. The user profile makes the last name optional, so the single-name personas never see an "update your profile" page.
+
+`tests/Identity.Integration.Tests` starts Keycloak with the same helper and realm file and signs every persona in through the real login form; see [Running tests](#running-tests). For the BFF (#49), `AddCareBridgeKeycloak` returns the authority (`{keycloak}/realms/carebridge`) and the client secret parameter.
 
 ---
 
@@ -318,7 +362,9 @@ dotnet test CareBridge.slnx --filter "FullyQualifiedName!~CareBridge.AppHost.Tes
 dotnet test CareBridge.slnx
 ```
 
-This adds `tests/CareBridge.AppHost.Tests`, an Aspire.Hosting.Testing smoke test that starts the whole AppHost (without the SPA and without data volumes), waits until every resource is healthy and the migrator has exited with code 0, then calls the gateway's list endpoints. It **needs a running Docker engine** and takes a few minutes on a cold image cache (it pulls the same images as `aspire run`).
+This adds `tests/CareBridge.AppHost.Tests`, an Aspire.Hosting.Testing smoke test that starts the whole AppHost (without the SPA and without data volumes), waits until every resource is healthy and the migrator has exited with code 0, then calls the gateway's list endpoints and checks that Keycloak imported the `carebridge` realm. It **needs a running Docker engine** and takes a few minutes on a cold image cache (it pulls the same images as `aspire run`).
+
+The identity tests need Docker as well, but start only Keycloak (about 30 seconds): `dotnet test tests/Identity.Integration.Tests`. They import the realm file with generated secrets, sign each persona in through the login form with the authorization code flow and PKCE, check the `roles`, `sub` and `name` claims and the token exchange to every context audience, and check that a wrong password, a request without PKCE and the password grant are refused. Without Docker they are skipped; in CI they run in the `integration-tests` job.
 
 Format and code style (the same check the pull request has to pass; the pre-commit hook covers whitespace only):
 

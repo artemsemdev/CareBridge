@@ -10,13 +10,19 @@ namespace CareBridge.AppHost;
 /// <param name="IncludeLegacyUi">Run the legacy React SPA (needs Node.js and npm). Default <see langword="true"/>.</param>
 /// <param name="PersistData">Keep PostgreSQL and legacy SQL Server data in Docker volumes between runs. Default <see langword="true"/>.</param>
 /// <param name="LegacyGatewayPort">Host port of the legacy gateway. Default 5000, the v0.6 port.</param>
+/// <param name="BffUrl">
+/// Base URL of the v2 BFF as the browser sees it (#49). It sets the redirect URIs of the <c>carebridge-bff</c> client in
+/// the Keycloak realm. Default <c>https://localhost:7100</c>.
+/// </param>
 /// <param name="UseAzureSqlEdge">
 /// Use Azure SQL Edge instead of SQL Server 2022 for every SQL Server container. Defaults to <see langword="true"/>
 /// on arm64 hosts, where the amd64-only SQL Server image crashes under QEMU emulation.
 /// </param>
-internal sealed record AppHostOptions(bool IncludeLegacyUi, bool PersistData, int LegacyGatewayPort, bool UseAzureSqlEdge)
+internal sealed record AppHostOptions(bool IncludeLegacyUi, bool PersistData, int LegacyGatewayPort, Uri BffUrl, bool UseAzureSqlEdge)
 {
     public const string SectionName = "AppHost";
+
+    public static readonly Uri DefaultBffUrl = new("https://localhost:7100");
 
     public static AppHostOptions From(IConfiguration configuration)
     {
@@ -26,6 +32,7 @@ internal sealed record AppHostOptions(bool IncludeLegacyUi, bool PersistData, in
             IncludeLegacyUi: section.GetValue(nameof(IncludeLegacyUi), true),
             PersistData: section.GetValue(nameof(PersistData), true),
             LegacyGatewayPort: section.GetValue(nameof(LegacyGatewayPort), LegacyPorts.Gateway),
+            BffUrl: section.GetValue(nameof(BffUrl), DefaultBffUrl) ?? DefaultBffUrl,
             UseAzureSqlEdge: section.GetValue(nameof(UseAzureSqlEdge), RuntimeInformation.OSArchitecture == Architecture.Arm64));
     }
 }
