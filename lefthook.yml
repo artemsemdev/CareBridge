@@ -1,8 +1,12 @@
 # Git hooks managed by lefthook (https://lefthook.dev).
-# Enable once per clone:  lefthook install
-# See CONTRIBUTING.md -> "Secret hygiene".
+# Enable once per clone:  lefthook install   (the dev container does this for you)
+# See CONTRIBUTING.md -> "Git hooks" and docs/developer/local-development.md -> "Git hooks".
+#
+# Every job checks staged files only and never rewrites them, so a commit is never changed behind your back.
+# Do not bypass the hooks with --no-verify; fix what they report instead.
 
 pre-commit:
+  parallel: true
   jobs:
     # Blocks the commit if staged changes contain a secret. Uses .gitleaks.toml
     # (default rules + CareBridge rules) and .gitleaksignore from the repo root.
@@ -14,3 +18,41 @@ pre-commit:
           exit 1
         fi
         gitleaks git --pre-commit --staged --redact --no-banner --verbose
+
+    # C# formatting of the staged files, checked against .editorconfig. Whitespace only (indentation, spacing,
+    # new lines, braces): `dotnet format whitespace --folder` needs no restore or MSBuild workspace, so it takes
+    # about two seconds. The full check, which also covers code style and import order, loads the solution and
+    # takes much longer; run it before opening a pull request:
+    #   dotnet format --verify-no-changes CareBridge.slnx
+    - name: dotnet-format
+      glob: "*.cs"
+      run: |
+        if ! command -v dotnet >/dev/null 2>&1; then
+          echo "dotnet is required for the C# format check. Install the .NET SDK pinned in global.json." >&2
+          exit 1
+        fi
+        dotnet format whitespace --folder --verify-no-changes --include {staged_files} || {
+          echo "" >&2
+          echo "C# formatting does not match .editorconfig. Fix it with:" >&2
+          echo "  dotnet format whitespace --folder --include {staged_files}" >&2
+          exit 1
+        }
+
+    # ESLint for the staged files of the legacy React SPA, with its own eslint.config.js. Skipped with a
+    # message when its packages are not installed (cd src/web/carebridge-ui && npm install).
+    - name: eslint-legacy-ui
+      root: "src/web/carebridge-ui/"
+      glob: "*.{js,jsx,ts,tsx}"
+      run: |
+        if [ ! -x node_modules/.bin/eslint ]; then
+          echo "Skipping ESLint: src/web/carebridge-ui/node_modules is missing. Run 'npm install' in src/web/carebridge-ui to enable it."
+          exit 0
+        fi
+        node_modules/.bin/eslint --no-warn-ignored {staged_files}
+
+commit-msg:
+  jobs:
+    # Conventional Commits: <type>(<optional scope>)<optional !>: <subject>. Dependency-free POSIX shell script;
+    # the allowed types are listed in the script and in CONTRIBUTING.md -> "Conventional Commits".
+    - name: conventional-commits
+      run: sh scripts/check-commit-msg.sh {1}

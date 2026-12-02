@@ -22,7 +22,7 @@ Even as a mostly solo project, every change follows the same visible workflow: *
 
 ## Development Setup
 
-Prerequisites: .NET 11 SDK, Docker Desktop, Node.js 20+ and the Aspire CLI (`curl -sSL https://aspire.dev/install.sh | bash`).
+Prerequisites: .NET 11 SDK, Docker Desktop, Node.js 20+, the Aspire CLI (`curl -sSL https://aspire.dev/install.sh | bash`), gitleaks and lefthook. The [dev container](.devcontainer/devcontainer.json) (local or GitHub Codespaces) has all of them installed.
 
 Run the whole stack (containers, migrations, v0.6 services and UI) with one command from the repository root:
 
@@ -35,6 +35,7 @@ Build and test:
 ```bash
 dotnet build CareBridge.slnx
 dotnet test CareBridge.slnx   # includes the AppHost smoke test, which needs Docker
+dotnet format --verify-no-changes CareBridge.slnx   # full format and code-style check
 ```
 
 Frontend:
@@ -50,11 +51,31 @@ For additional setup details, see [docs/developer/local-development.md](docs/dev
 
 ## Secret hygiene
 
-- After cloning, install [gitleaks](https://github.com/gitleaks/gitleaks#installing) and [lefthook](https://lefthook.dev), then run `lefthook install` once. The `pre-commit` hook in `lefthook.yml` runs `gitleaks git --pre-commit --staged --redact` and blocks commits that contain secrets.
+- After cloning, install [gitleaks](https://github.com/gitleaks/gitleaks#installing) and [lefthook](https://lefthook.dev), then run `lefthook install` once (see [Git hooks](#git-hooks)). The `pre-commit` hook runs `gitleaks git --pre-commit --staged --redact` and blocks commits that contain secrets.
 - Never commit real values: no passwords, keys, tokens, or connection strings with real credentials, not even local-only development ones. Tracked files (`.env.example`, `appsettings*.json`, Docker Compose files, docs, tests) use placeholders such as `<generate-a-strong-local-password>` or `Password=PLACEHOLDER`.
 - Local credentials are Aspire parameters: the AppHost generates them on first run and stores them outside the repository (`aspire secret list`), then injects them into the services as environment variables over the `Password=PLACEHOLDER` values in `appsettings.Development.json`. The deprecated Docker Compose path still reads a gitignored `.env` (`cp .env.example .env`).
 - Do not bypass the hook with `--no-verify`. If gitleaks reports a false positive or a genuinely public value, add a narrowly scoped entry to `.gitleaks.toml` or `.gitleaksignore` with a comment explaining why, and record it in the latest report under `docs/security/`.
 - If a real secret is committed, treat it as compromised: rotate it first, then follow [SECURITY.md](SECURITY.md).
+
+## Git hooks
+
+[lefthook](https://lefthook.dev) runs the checks in [`lefthook.yml`](lefthook.yml) on every commit. Install it once per clone with `lefthook install`; the dev container does this in its `postCreateCommand`.
+
+| Hook | Job | What it checks |
+|---|---|---|
+| `pre-commit` | `gitleaks` | Staged changes contain no secrets (see [Secret hygiene](#secret-hygiene)). |
+| `pre-commit` | `dotnet-format` | Staged `*.cs` files match `.editorconfig` whitespace and formatting rules (`dotnet format whitespace --folder`, about two seconds, no restore). |
+| `pre-commit` | `eslint-legacy-ui` | Staged files under `src/web/carebridge-ui` pass ESLint. Skipped with a message when `node_modules` is missing. |
+| `commit-msg` | `conventional-commits` | The message follows [Conventional Commits](#3-conventional-commits), checked by [`scripts/check-commit-msg.sh`](scripts/check-commit-msg.sh). Merge, `git revert` and `fixup!`/`squash!`/`amend!` commits pass unchecked. |
+
+The hooks only check; they never rewrite your files. The pre-commit format check is deliberately limited to whitespace so that it stays fast. The full check also covers code style and import order; run it before opening a pull request:
+
+```bash
+dotnet format --verify-no-changes CareBridge.slnx   # report
+dotnet format CareBridge.slnx                       # fix
+```
+
+Do not bypass the hooks with `--no-verify`.
 
 ## Development workflow
 
@@ -88,6 +109,7 @@ Commit messages and pull request titles follow [Conventional Commits](https://ww
 | `feat` | A new capability visible to users or API clients |
 | `fix` | A bug fix |
 | `docs` | Documentation and ADRs only |
+| `style` | Formatting only (whitespace, import order), no code change |
 | `test` | Adding or fixing tests without changing production behavior |
 | `refactor` | A code change that neither fixes a bug nor adds a feature |
 | `perf` | A performance improvement |
