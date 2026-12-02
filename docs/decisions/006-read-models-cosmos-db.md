@@ -1,6 +1,6 @@
 # ADR-006: Cosmos DB for Read Models and Audit Store
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-015](015-technology-stack-and-version-policy.md)
 **Date:** 2026-03-27
 **Deciders:** Solution architect
 

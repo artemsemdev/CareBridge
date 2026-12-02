@@ -1,6 +1,6 @@
 # ADR-009: React TypeScript SPA with ASP.NET Core BFF
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-015](015-technology-stack-and-version-policy.md) and [ADR-018](018-identity-oidc-bff.md)
 **Date:** 2026-03-27
 **Deciders:** Solution architect
 
