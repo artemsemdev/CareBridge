@@ -1,6 +1,6 @@
 # ADR-007: AKS Workload Identity for Pod-to-Azure Authentication
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-017](017-azure-container-apps-hosting.md)
 **Date:** 2026-03-27
 **Deciders:** Solution architect
 

@@ -36,7 +36,7 @@ Versions were checked against official sources on 2026-12-02 (see References). "
 |---|---|---|---|
 | **.NET 11 / C# 15** | `net11.0`, SDK 11.0.1xx | STS, GA 2026-11-10, ends **2028-11-14** | Latest runtime. C# 15 union types and closed hierarchies suit aggregate results. STS now lasts 24 months, so it ends the same day as .NET 10 LTS. |
 | .NET 10 (fallback) | `net10.0`, C# 14 | LTS, ends **2028-11-14** | Documented fallback only (criteria below). |
-| **Aspire** | **17.x** (17.0.0, 2026-11-17) | Only the latest Aspire release is supported. 13.6 went out of support on 2026-11-18. | AppHost, ServiceDefaults, dashboard and `azd` deployment. Replaces docker-compose. Requires .NET 10 or later. |
+| **Aspire** | **17.x** (17.0.0, 2026-11-17) | Only the latest Aspire release is supported. 13.6 went out of support on 2026-11-18. | AppHost, ServiceDefaults, dashboard and `aspire deploy` deployment (ADR-017). Replaces docker-compose. Requires .NET 10 or later. |
 | **ASP.NET Core** Minimal APIs | 11.0 | Same as .NET 11 | Endpoint groups, built-in validation (`AddValidation()`, async validators), `Microsoft.AspNetCore.OpenApi` 11 (OpenAPI 3.2 by default) with a Scalar UI. RFC 9457 ProblemDetails. |
 | **EF Core + Npgsql** | EF Core 11.0, `Npgsql.EntityFrameworkCore.PostgreSQL` 11.0 | Same as .NET 11; the provider follows EF Core majors | One database per service. Npgsql EF 11.0.0 (2026-11-20) targets `net11.0`. |
 | **PostgreSQL** | **18.x** | Community EOL **2030-11-14**; GA on Azure Flexible Server | Replaces SQL Server and Cosmos DB. PG 19 was released 2026-11-19 but is preview-only on Azure (one region), so we evaluate it once it is GA there. |

@@ -1,6 +1,6 @@
 # ADR-002: Azure Kubernetes Service for Container Orchestration
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-017](017-azure-container-apps-hosting.md)
 **Date:** 2026-03-27
 **Deciders:** Solution architect
 
