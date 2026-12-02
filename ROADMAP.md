@@ -6,12 +6,11 @@ The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https:
 
 ## Now
 
-- **[M2 · Walking Skeleton](https://github.com/artemsemdev/CareBridge/milestone/3)** ([#13](https://github.com/artemsemdev/CareBridge/issues/13)): real OIDC login with demo personas, YARP BFF, new SPA foundation, and the Azure templates and deploy pipeline, provided as a reference and verified locally (the project is not deployed to Azure).
+- **[M3 · Care Management](https://github.com/artemsemdev/CareBridge/milestone/4)**: the first bounded-context rewrite, ending with deletion of the legacy services it replaces.
 
 ## Next
 
-- **Bounded-context rewrites**, each ending with deletion of the legacy services it replaces:
-  - [M3 · Care Management](https://github.com/artemsemdev/CareBridge/milestone/4)
+- **Further bounded-context rewrites**, each ending with deletion of the legacy services it replaces:
   - [M4 · Monitoring & Care Gaps](https://github.com/artemsemdev/CareBridge/milestone/5)
   - [M5 · Coordination & Notifications](https://github.com/artemsemdev/CareBridge/milestone/6)
   - [M6 · Audit & Insights](https://github.com/artemsemdev/CareBridge/milestone/7)
@@ -19,11 +18,12 @@ The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https:
 ## Later
 
 - **[M7 · Production Hardening](https://github.com/artemsemdev/CareBridge/milestone/8)**: full E2E, performance, resilience, security (threat model and DAST), accessibility, mutation testing, SLOs, cost guardrails.
-- **[M8 · Portfolio Launch](https://github.com/artemsemdev/CareBridge/milestone/9)**: live demo with persona logins, final Archify diagrams and story video, rewritten docs, case study, **v2.0.0**.
+- **[M8 · Portfolio Launch](https://github.com/artemsemdev/CareBridge/milestone/9)**: a demo that runs locally with persona logins, final Archify diagrams and story video, rewritten docs, case study, **v2.0.0**.
 - **[M9 · Stretch](https://github.com/artemsemdev/CareBridge/milestone/10)**: FHIR R4 intake and export, Kubernetes deployment validated on kind.
 
 ## Done
 
+- **[M2 · Walking Skeleton](https://github.com/artemsemdev/CareBridge/milestone/3?closed=1)** ([epic #13](https://github.com/artemsemdev/CareBridge/issues/13), released as [`v2.0.0-alpha.2`](https://github.com/artemsemdev/CareBridge/releases/tag/v2.0.0-alpha.2)): Keycloak realm as code with demo personas, the YARP BFF with an OIDC cookie session, CSRF, security headers and rate limits, zero-trust service authentication with an authorization matrix, the v2 SPA foundation (Vite 8, React 19, TypeScript 7, Tailwind 4, TanStack Router and Query, shadcn/ui, Storybook), frontend and Playwright E2E test harnesses, chiseled non-root images with SBOM and provenance attestations, and the Azure templates, passwordless identity and CD workflow, provided as a reference and verified locally (the project is not deployed to Azure). CI has 20 required checks.
 - **[M1 · Platform Foundation](https://github.com/artemsemdev/CareBridge/milestone/2?closed=1)** ([epic #12](https://github.com/artemsemdev/CareBridge/issues/12), released as [`v2.0.0-alpha.1`](https://github.com/artemsemdev/CareBridge/releases/tag/v2.0.0-alpha.1)): .NET 11 toolchain with central package management and NuGet lock files, Aspire 17 AppHost orchestrating the v0.6 services, building blocks for contracts, API, data (PostgreSQL), messaging (Wolverine outbox/inbox over Service Bus) and observability (OpenTelemetry), the test foundation, a wired context template, CI with 15 required checks, security workflows (CodeQL, dependency review, gitleaks, Trivy, Scorecard), the dev container and release automation.
 - **[M0 · Discovery & Decisions](https://github.com/artemsemdev/CareBridge/milestone/1?closed=1)** ([epic #11](https://github.com/artemsemdev/CareBridge/issues/11), closed 2026-12-02): `v0.6-legacy` baseline, credential cleanup, positioning, [ADR-013 to ADR-019](docs/decisions/README.md), [test strategy](docs/testing/test-strategy.md), engineering workflow, ruleset and security settings, [Archify baseline diagrams](docs/diagrams/README.md), and the [messaging spike](spikes/messaging/README.md).
 
