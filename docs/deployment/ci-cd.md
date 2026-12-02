@@ -143,6 +143,9 @@ CodeQL runs as **advanced setup** (this workflow). GitHub's CodeQL **default set
   build (`build-mode: none`).
 - **Triggers:** pull requests, pushes to `master`, Mondays 04:30 UTC and manual dispatch. The weekly run applies new
   queries to unchanged code.
+- **Excluded paths:** [`.github/codeql/codeql-config.yml`](../../.github/codeql/codeql-config.yml) excludes
+  `docs/diagrams`, the generated Archify diagram pages, which are documentation, not application code, and read no
+  untrusted input.
 
 ### Dependency review
 

@@ -69,6 +69,8 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           # The default queries plus the security-extended suite (more security queries, lower precision).
           queries: security-extended
+          # Excluded paths and why: .github/codeql/codeql-config.yml.
+          config-file: ./.github/codeql/codeql-config.yml
 
       # A full, non-incremental build with the compiler server off, so the CodeQL tracer sees every compilation.
       - name: Build the solution (traced by CodeQL)

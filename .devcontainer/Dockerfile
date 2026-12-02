@@ -2,7 +2,8 @@
 # from dev container features (devcontainer.json); this file adds the git hook tools, pinned by version and
 # SHA-256 so that a rebuild never picks up an unverified binary. Builds on linux/amd64 (Codespaces) and
 # linux/arm64 (Apple Silicon).
-FROM mcr.microsoft.com/devcontainers/base:3-ubuntu24.04
+# Pinned by digest (OpenSSF Scorecard, Pinned-Dependencies); Dependabot's docker ecosystem keeps the digest current.
+FROM mcr.microsoft.com/devcontainers/base:3-ubuntu24.04@sha256:88171bb581e19bbb45db77a16a3a5475e2f9ddce025b044c2e5a69a6a1e24fa1
 
 # gitleaks: pre-commit secret scan (lefthook.yml). https://github.com/gitleaks/gitleaks/releases
 ARG GITLEAKS_VERSION=8.30.1
