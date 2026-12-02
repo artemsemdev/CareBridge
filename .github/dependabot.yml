@@ -109,6 +109,28 @@ updates:
       prefix: build
       include: scope
 
+  # The v2 React SPA (#51), installed with pnpm: the npm ecosystem covers pnpm and updates package.json and
+  # pnpm-lock.yaml together. The cooldown matches pnpm's own minimumReleaseAge of 7 days
+  # (src/Frontend/pnpm-workspace.yaml), which CI's frozen install also checks for every lockfile entry. TypeScript is installed through two npm aliases
+  # (typescript = TypeScript 6 for typescript-eslint, @typescript/tsc7 = TypeScript 7 for tsc); see
+  # src/Frontend/README.md, "TypeScript 7 and typescript-eslint".
+  - package-ecosystem: npm
+    directory: "/src/Frontend"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      web-minor-and-patch:
+        update-types: [minor, patch]
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "ecosystem:npm"
+    commit-message:
+      prefix: build
+      include: scope
+
   # The legacy React SPA (deleted at the frontend cutover).
   - package-ecosystem: npm
     directory: "/src/web/carebridge-ui"

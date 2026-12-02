@@ -38,6 +38,19 @@ pre-commit:
           exit 1
         }
 
+    # ESLint (type-aware) and Prettier for the staged files of the v2 SPA, with its own eslint.config.js and Prettier
+    # config. Skipped with a message when its packages are not installed (cd src/Frontend && pnpm install).
+    - name: lint-web
+      root: "src/Frontend/"
+      glob: "*.{js,jsx,ts,tsx,css,json,md,html,yaml}"
+      run: |
+        if [ ! -x node_modules/.bin/eslint ] || [ ! -x node_modules/.bin/prettier ]; then
+          echo "Skipping the web lint: src/Frontend/node_modules is missing. Run 'pnpm install' in src/Frontend to enable it."
+          exit 0
+        fi
+        node_modules/.bin/prettier --check --ignore-unknown {staged_files}
+        node_modules/.bin/eslint --max-warnings 0 --no-warn-ignored {staged_files}
+
     # ESLint for the staged files of the legacy React SPA, with its own eslint.config.js. Skipped with a
     # message when its packages are not installed (cd src/web/carebridge-ui && npm install).
     - name: eslint-legacy-ui

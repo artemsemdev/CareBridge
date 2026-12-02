@@ -22,9 +22,9 @@ Even as a mostly solo project, every change follows the same visible workflow: *
 
 ## Development Setup
 
-Prerequisites: .NET 11 SDK, Docker Desktop, Node.js 20+, the Aspire CLI (`curl -sSL https://aspire.dev/install.sh | bash`), gitleaks and lefthook. The [dev container](.devcontainer/devcontainer.json) (local or GitHub Codespaces) has all of them installed.
+Prerequisites: .NET 11 SDK, Docker Desktop, Node.js LTS (24 or 26) with pnpm (`npm install --global corepack && corepack enable pnpm`), the Aspire CLI (`curl -sSL https://aspire.dev/install.sh | bash`), gitleaks and lefthook. The [dev container](.devcontainer/devcontainer.json) (local or GitHub Codespaces) has all of them installed.
 
-Run the whole stack (containers, migrations, v0.6 services and UI) with one command from the repository root:
+Run the whole stack (containers, migrations, v0.6 services, the v2 SPA and the legacy UI) with one command from the repository root:
 
 ```bash
 aspire run
@@ -38,7 +38,19 @@ dotnet test CareBridge.slnx   # includes the AppHost smoke test, which needs Doc
 dotnet format --verify-no-changes CareBridge.slnx   # full format and code-style check
 ```
 
-Frontend:
+Frontend, the v2 SPA in `src/Frontend` ([README](src/Frontend/README.md)):
+
+```bash
+cd src/Frontend
+pnpm install          # after changing package.json, commit pnpm-lock.yaml with it
+pnpm dev              # Vite dev server
+pnpm lint             # ESLint, zero warnings
+pnpm typecheck        # TypeScript 7
+pnpm format:check     # Prettier; `pnpm format` fixes
+pnpm build            # type-check + production build
+```
+
+The legacy v0.6 SPA, until the frontend cutover:
 
 ```bash
 cd src/web/carebridge-ui
@@ -92,6 +104,7 @@ Dependabot's NuGet updates change `Directory.Packages.props` and the lock files 
 |---|---|---|
 | `pre-commit` | `gitleaks` | Staged changes contain no secrets (see [Secret hygiene](#secret-hygiene)). |
 | `pre-commit` | `dotnet-format` | Staged `*.cs` files match `.editorconfig` whitespace and formatting rules (`dotnet format whitespace --folder`, about two seconds, no restore). |
+| `pre-commit` | `lint-web` | Staged files under `src/Frontend` pass Prettier and ESLint (zero warnings). Skipped with a message when `node_modules` is missing. |
 | `pre-commit` | `eslint-legacy-ui` | Staged files under `src/web/carebridge-ui` pass ESLint. Skipped with a message when `node_modules` is missing. |
 | `commit-msg` | `conventional-commits` | The message follows [Conventional Commits](#3-conventional-commits), checked by [`scripts/check-commit-msg.sh`](scripts/check-commit-msg.sh). Merge, `git revert` and `fixup!`/`squash!`/`amend!` commits pass unchecked. |
 
@@ -198,6 +211,7 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 | `context-template` | The `carebridge-context` template generates a context that builds with zero warnings, is formatted, and passes its own tests, the architecture tests (no skips) and the contract tests. It works in a throwaway copy, never in `src/Contexts`. Needs Docker. | `scripts/ci/verify-context-template.sh` |
 | `integration-tests` | `Category=Integration` tests and `*.Integration.Tests` projects against real containers, with `CAREBRIDGE_REQUIRE_DOCKER=true`. Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh integration` |
 | `apphost-smoke` | The whole AppHost starts and every resource becomes healthy (`tests/CareBridge.AppHost.Tests`). Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh apphost` |
+| `web` | The v2 SPA installs from its lockfile under pnpm's supply-chain settings, passes ESLint with zero warnings, type-checks with TypeScript 7, is formatted (Prettier) and builds. #55 adds its tests. | `cd src/Frontend && pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm build` |
 | `legacy-web` | The v0.6 SPA installs cleanly, passes ESLint and builds (`tsc -b && vite build`). Replaced by the frontend suite of #55. | `cd src/web/carebridge-ui && npm ci && npm run lint && npm run build` |
 | `release-config` | The release-please configuration matches its schemas and a release-please dry run succeeds; the job summary previews the next version and changelog entry ([releasing](docs/developer/releasing.md#ci-checks)). | `scripts/release.sh release-pr --dry-run --preview-ref HEAD` (needs `gh auth login`) |
 | `coverage` (not required) | Merges the coverage of all test jobs into one report. | `scripts/test-coverage.sh` |
@@ -210,7 +224,7 @@ Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/d
 
 | Check (job) | Workflow | What it proves | Reproduce locally |
 |---|---|---|---|
-| `codeql (csharp)`, `codeql (javascript-typescript)`, `codeql (actions)` | [`codeql.yml`](.github/workflows/codeql.yml) | CodeQL (`security-extended`) finds no new alerts in C#, the legacy SPA or the workflows. GitHub's `CodeQL` check run reports new alerts on the pull request. | [CodeQL CLI](https://docs.github.com/code-security/codeql-cli) (optional) |
+| `codeql (csharp)`, `codeql (javascript-typescript)`, `codeql (actions)` | [`codeql.yml`](.github/workflows/codeql.yml) | CodeQL (`security-extended`) finds no new alerts in C#, the two SPAs or the workflows. GitHub's `CodeQL` check run reports new alerts on the pull request. | [CodeQL CLI](https://docs.github.com/code-security/codeql-cli) (optional) |
 | `dependency-review` | [`dependency-review.yml`](.github/workflows/dependency-review.yml) | The pull request adds no dependency with a high or critical vulnerability and none under GPL, AGPL or SSPL. Does not see NuGet versions (central package management); Trivy covers those. | `cd src/web/carebridge-ui && npm audit --audit-level=high` (npm only) |
 | `gitleaks` | [`gitleaks.yml`](.github/workflows/gitleaks.yml) | The pull request's commits contain no secrets (full history on `master`). Same rules as the pre-commit hook. | `gitleaks git --redact --log-opts="origin/master..HEAD" .` |
 | `trivy-fs` | [`trivy.yml`](.github/workflows/trivy.yml) | No fixable HIGH or CRITICAL vulnerability in the pinned NuGet and npm packages (unfixed ones are reported, not gated), no secret, no misconfiguration, except the reviewed entries in `.trivyignore.yaml`. | `trivy fs .` from the repository root (reads `trivy.yaml`) |

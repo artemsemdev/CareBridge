@@ -1,0 +1,3 @@
+/* Tailwind CSS 4 is configured here, in CSS (no tailwind.config.js). Design tokens arrive with the design system (#52)
+   in an @theme block. */
+@import "tailwindcss";

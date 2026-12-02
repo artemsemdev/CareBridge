@@ -1,0 +1,30 @@
+# pnpm settings for the v2 SPA (pnpm reads its settings from this file, not from .npmrc or package.json). This is a
+# single-package project: there is no "packages" list. See README.md, "Supply-chain settings".
+
+# Install only versions published at least 7 days (10080 minutes) ago, transitive dependencies included. Same
+# cooldown as Dependabot (.github/dependabot.yml): a hijacked release is usually detected and pulled within days.
+# Setting it explicitly also makes it strict: pnpm fails instead of falling back to a younger version.
+minimumReleaseAge: 10080
+# Security fixes may skip the cooldown, one exact version at a time. Remove each entry once the version is 7 days old.
+minimumReleaseAgeExclude:
+  # GHSA-ghv9-86vm-4v8m (critical, command injection on Windows), fixed in 7.1.0; transitive through ESLint.
+  - cross-spawn@7.1.2
+
+# Fail when a package's trust level drops compared with its earlier releases (for example, a version published
+# without the provenance or trusted publisher its predecessors had), a common sign of a compromised account.
+trustPolicy: no-downgrade
+
+# Fail on any unmet or mismatched peer dependency instead of warning, so a dependency update that breaks a peer
+# range (for example typescript-eslint and TypeScript) fails the install in CI.
+strictPeerDependencies: true
+
+# Dependency lifecycle scripts (preinstall, install, postinstall) are blocked by default in pnpm 12: only packages
+# approved here may run them, and an unapproved one fails the install (strictDepBuilds). None needs to today.
+allowBuilds: {}
+
+# pnpm itself is pinned by "packageManager" in package.json, with the SHA-512 of its npm tarball, which corepack checks
+# when it downloads pnpm (CI's pnpm/action-setup and Aspire also read the version from there). With pnpm's default
+# ("download"), pnpm would also record its own version in pnpm-lock.yaml as a second YAML document, and GitHub's
+# dependency graph does not read such lockfiles, so dependency review (.github/workflows/dependency-review.yml) would
+# not see this app's packages. "ignore" keeps the lockfile a single document; pnpm then does not check its own version.
+pmOnFail: ignore

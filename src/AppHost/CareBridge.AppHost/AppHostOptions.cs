@@ -7,6 +7,7 @@ namespace CareBridge.AppHost;
 /// Switches for the AppHost, read from the <c>AppHost</c> configuration section (appsettings.json,
 /// user secrets, environment variables such as <c>AppHost__LegacyGatewayPort</c>, or command-line arguments).
 /// </summary>
+/// <param name="IncludeWeb">Run the v2 React SPA, resource <c>web</c> (needs Node.js and pnpm). Default <see langword="true"/>.</param>
 /// <param name="IncludeLegacyUi">Run the legacy React SPA (needs Node.js and npm). Default <see langword="true"/>.</param>
 /// <param name="PersistData">Keep PostgreSQL and legacy SQL Server data in Docker volumes between runs. Default <see langword="true"/>.</param>
 /// <param name="LegacyGatewayPort">Host port of the legacy gateway. Default 5000, the v0.6 port.</param>
@@ -18,7 +19,7 @@ namespace CareBridge.AppHost;
 /// Use Azure SQL Edge instead of SQL Server 2022 for every SQL Server container. Defaults to <see langword="true"/>
 /// on arm64 hosts, where the amd64-only SQL Server image crashes under QEMU emulation.
 /// </param>
-internal sealed record AppHostOptions(bool IncludeLegacyUi, bool PersistData, int LegacyGatewayPort, Uri BffUrl, bool UseAzureSqlEdge)
+internal sealed record AppHostOptions(bool IncludeWeb, bool IncludeLegacyUi, bool PersistData, int LegacyGatewayPort, Uri BffUrl, bool UseAzureSqlEdge)
 {
     public const string SectionName = "AppHost";
 
@@ -29,6 +30,7 @@ internal sealed record AppHostOptions(bool IncludeLegacyUi, bool PersistData, in
         var section = configuration.GetSection(SectionName);
 
         return new AppHostOptions(
+            IncludeWeb: section.GetValue(nameof(IncludeWeb), true),
             IncludeLegacyUi: section.GetValue(nameof(IncludeLegacyUi), true),
             PersistData: section.GetValue(nameof(PersistData), true),
             LegacyGatewayPort: section.GetValue(nameof(LegacyGatewayPort), LegacyPorts.Gateway),
