@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { demoPersonas } from "@/shared/auth/demo-personas";
 import type { CurrentUser } from "@/shared/auth/types";
@@ -66,5 +68,32 @@ describe("activeNavItem", () => {
   it("does not match a different screen that shares a prefix", () => {
     expect(activeNavItem(navigation, "/casesarchive")).toBeUndefined();
     expect(activeNavItem(navigation, "/unknown")).toBeUndefined();
+  });
+});
+
+// The end-to-end tests (tests/e2e, #56) cannot import this module, so they assert each persona's navigation against a
+// copy in tests/e2e/support/expected-navigation.json. These tests keep the copy in step with navigation.ts and the
+// personas' permissions. Paths are relative to the Vitest root (src/Frontend).
+describe("the end-to-end tests' navigation expectations", () => {
+  const expected = JSON.parse(
+    readFileSync("../../tests/e2e/support/expected-navigation.json", "utf8"),
+  ) as {
+    screens: { label: string; href: string }[];
+    personas: Record<string, string[]>;
+  };
+
+  it("list the screens of the navigation, in order", () => {
+    expect(expected.screens).toEqual(
+      navigation.map(({ label, href }) => ({ label, href })),
+    );
+  });
+
+  it("show each persona, by Keycloak user name, the navigation its permissions allow", () => {
+    expect(expected.personas).toEqual({
+      cora: labelsFor(demoPersonas.cora),
+      "dr.lee": labelsFor(demoPersonas.drLee),
+      omar: labelsFor(demoPersonas.omar),
+      ava: labelsFor(demoPersonas.ava),
+    });
   });
 });

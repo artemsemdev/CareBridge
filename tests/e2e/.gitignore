@@ -1,0 +1,7 @@
+# The persona sessions the setup project saves (storage state with session cookies). Never commit them.
+.auth/
+# Playwright's output: the HTML report, and the traces, videos and screenshots of failed tests (CI uploads both as
+# artifacts). results/ holds the JUnit and JSON results and the AppHost's log of the run.
+playwright-report/
+test-results/
+results/

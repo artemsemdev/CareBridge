@@ -714,6 +714,65 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The end-to-end smoke tests (#56, test strategy layer 12): Playwright in Chromium signs each persona in through the
+  # real Keycloak login page of the running AppHost and checks the shell, the navigation, a forbidden screen, sign-out
+  # and a deep link, with an axe scan of every page. The suite's global setup starts the AppHost with the v2 stack only
+  # (AppHost:IncludeLegacy=false), generated passwords and throwaway containers, and stops it afterwards
+  # (tests/e2e/README.md). The full suite, legacy stack included, runs on demand (e2e-full.yml). The report, the
+  # traces, videos and screenshots of failed tests and the AppHost logs are uploaded as the e2e-smoke artifact.
+  e2e-smoke:
+    name: e2e-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CAREBRIDGE_REQUIRE_DOCKER: true
+      # The build below is Release; the global setup runs `dotnet run --no-build -c Release`.
+      E2E_BUILD_CONFIGURATION: Release
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET and the Aspire CLI
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Build
+        run: dotnet build CareBridge.slnx --configuration Release
+
+      - name: Prepare the end-to-end tests (pnpm, Chromium, development certificate)
+        uses: ./.github/actions/prepare-e2e
+
+      - name: Lint, type-check and check the formatting of the E2E tests
+        working-directory: tests/e2e
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm format:check
+
+      # --no-deps: the smoke tests sign in on their own, so the setup project that saves the personas' sessions for
+      # the other tests is not needed (package.json, "test:smoke").
+      - name: Run the E2E smoke tests (@smoke)
+        working-directory: tests/e2e
+        run: pnpm test:smoke
+
+      - name: Write the test summary
+        if: ${{ !cancelled() }}
+        working-directory: tests/e2e
+        run: node scripts/summary.ts "E2E smoke tests" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report, the failure artifacts and the AppHost logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-smoke
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+            tests/e2e/results
+          if-no-files-found: warn
+          retention-days: 14
+
   # Merges the coverage of every test job into one report. Coverage is reported, not gated, until the first
   # *.Domain project exists (test strategy §4.2), so this job is not a required check.
   coverage:

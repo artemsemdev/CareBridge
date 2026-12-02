@@ -93,7 +93,7 @@ Both IdPs emit roles in a `roles` claim. The services read only `roles`, `sub`, 
 - **Authorization-matrix tests (PR gate).** The matrix above is mirrored in one code artifact (`AuthorizationMatrix`: route + method → permission). An xUnit v3 theory runs every persona against every endpoint through `WebApplicationFactory`, using real JWT validation. Allowed personas must not get `403`; all others must get `403`; anonymous callers must get `401`. A **completeness test** enumerates `EndpointDataSource` in each service and the BFF and fails if any endpoint has no matrix entry, no permission policy, or `AllowAnonymous` outside the allow-list.
 - **Token validation tests.** Wrong audience (another context's token), wrong issuer, expired token, missing `azp`, or an `alg` other than the expected one each produce `401`.
 - **BFF tests.** The cookie has the right attributes and prefix. A request without `X-CSRF` is rejected. No response body or header reaching the browser contains a JWT. Logout invalidates the server-side session.
-- **E2E (Playwright against Aspire + Keycloak).** Each persona logs in through the real Keycloak login page. The test asserts the navigation that persona sees and confirms that one forbidden action is denied. The PR runs a smoke test; the nightly run covers the full set. After deployment, the same journeys run against Entra External ID.
+- **E2E (Playwright against Aspire + Keycloak).** Each persona logs in through the real Keycloak login page. The test asserts the navigation that persona sees and confirms that one forbidden action is denied. The PR runs a smoke test; the on-demand full run (`e2e-full.yml`) covers the full set. After deployment, the same journeys run against Entra External ID.
 
 ## Consequences
 

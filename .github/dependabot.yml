@@ -135,6 +135,31 @@ updates:
       prefix: build
       include: scope
 
+  # The end-to-end tests (#56), installed with pnpm like the SPA, with the same cooldown as their pnpm-workspace.yaml.
+  # @playwright/test must stay at src/Frontend's version (CI's prepare-e2e action fails on a mismatch). Both entries
+  # group the Playwright packages under the same name, so the two pull requests arrive on the same day. A Playwright
+  # bump is handled by hand anyway (new visual baselines, see above): apply both in one pull request, for example by
+  # running `pnpm add -D --save-exact @playwright/test@<version>` in tests/e2e on the src/Frontend branch, and close
+  # the other.
+  - package-ecosystem: npm
+    directory: "/tests/e2e"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      playwright:
+        patterns: ["playwright", "@playwright/*"]
+      e2e-minor-and-patch:
+        update-types: [minor, patch]
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "ecosystem:npm"
+    commit-message:
+      prefix: build
+      include: scope
+
   # The legacy React SPA (deleted at the frontend cutover).
   - package-ecosystem: npm
     directory: "/src/web/carebridge-ui"
