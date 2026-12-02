@@ -1,3 +1,4 @@
+using CareBridge.BuildingBlocks.Api.Endpoints;
 using SampleContext.Api.Features.GetExampleItem;
 using SampleContext.Api.Features.OpenExampleItem;
 
@@ -5,7 +6,8 @@ namespace SampleContext.Api.Features;
 
 /// <summary>
 /// The single place where the context's vertical slices are registered. Each feature folder under
-/// Features/ holds its endpoint, handler and validator; add one line per feature here.
+/// Features/ holds its endpoint, handler and validator; add its handler to <see cref="AddFeatures"/> and its
+/// endpoint to the resource's endpoint group.
 /// </summary>
 internal static class FeatureRegistration
 {
@@ -18,9 +20,25 @@ internal static class FeatureRegistration
 
     public static IEndpointRouteBuilder MapFeatures(this IEndpointRouteBuilder app)
     {
-        var exampleItems = app.MapGroup("/api/v1/example-items").WithTags("ExampleItems");
-        exampleItems.MapOpenExampleItem();
-        exampleItems.MapGetExampleItem();
+        // /api/v1, OpenAPI document "v1". A breaking change gets a new MapApiVersion(2) group and
+        // AddCareBridgeOpenApiDocument("v2"); v1 keeps working until its clients have moved.
+        var v1 = app.MapApiVersion(1);
+        v1.MapEndpointGroup<ExampleItemsEndpointGroup>();
         return app;
+    }
+}
+
+/// <summary>The <c>/api/v1/example-items</c> resource: one line per slice.</summary>
+internal sealed class ExampleItemsEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/example-items";
+
+    public static string Tag => "ExampleItems";
+
+    public static void MapEndpoints(RouteGroupBuilder group)
+    {
+        // TODO(#50): group.RequireAuthorization(...) or one permission policy per slice (ADR-018).
+        group.MapEndpoint<OpenExampleItemEndpoint>();
+        group.MapEndpoint<GetExampleItemEndpoint>();
     }
 }

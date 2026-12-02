@@ -1,29 +1,33 @@
+using System.ComponentModel.DataAnnotations;
+using CareBridge.BuildingBlocks.Api.Endpoints;
+using CareBridge.BuildingBlocks.Api.Idempotency;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace SampleContext.Api.Features.OpenExampleItem;
 
-/// <summary>The request body of <c>POST /api/v1/example-items</c>.</summary>
-internal sealed record OpenExampleItemRequest(string? Title);
+/// <summary>
+/// The request body of <c>POST /api/v1/example-items</c>. Simple rules are DataAnnotations here; rules that need
+/// more than one property, or I/O, live in <c>OpenExampleItemValidator.cs</c>.
+/// </summary>
+internal sealed partial record OpenExampleItemRequest([Required] string? Title);
 
 /// <summary>The response body of <c>POST /api/v1/example-items</c>.</summary>
 internal sealed record OpenExampleItemResponse(Guid Id, string Title, string Status, DateTimeOffset OpenedAt);
 
-/// <summary>Maps <c>POST /api/v1/example-items</c>: validates the request, then delegates to the handler.</summary>
-internal static class OpenExampleItemEndpoint
+/// <summary>
+/// Maps <c>POST /api/v1/example-items</c>. The built-in Minimal API validation rejects an invalid request with a
+/// <c>400</c> validation problem before <see cref="Handle"/> runs; an <c>Idempotency-Key</c> header makes retries safe.
+/// </summary>
+internal sealed class OpenExampleItemEndpoint : IEndpoint
 {
-    public static RouteHandlerBuilder MapOpenExampleItem(this IEndpointRouteBuilder group) =>
-        group.MapPost("/", Handle).WithName("OpenExampleItem");
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
+        group.MapPost("/", Handle)
+            .WithName("OpenExampleItem")
+            .ProducesValidationProblem()
+            .WithIdempotency();
 
-    private static Results<Created<OpenExampleItemResponse>, ValidationProblem> Handle(
-        OpenExampleItemRequest request,
-        OpenExampleItemHandler handler)
+    private static Created<OpenExampleItemResponse> Handle(OpenExampleItemRequest request, OpenExampleItemHandler handler)
     {
-        var errors = OpenExampleItemValidator.Validate(request);
-        if (errors.Count > 0)
-        {
-            return TypedResults.ValidationProblem(errors);
-        }
-
         var response = handler.Handle(request);
         return TypedResults.Created($"/api/v1/example-items/{response.Id}", response);
     }

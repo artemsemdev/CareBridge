@@ -7,13 +7,32 @@
     but never another context's Domain or Api (tests/Architecture.Tests).
   -->
 
+  <!--
+    Build-time OpenAPI (Microsoft.Extensions.ApiDescription.Server): every build writes the service's documents to
+    artifacts/openapi/SampleContext.json (v1) and SampleContext_<name>.json (other versions), so CI can publish
+    them (the file name may only use letters, digits, '_', '-' and spaces). OpenAPI 3.1 matches the runtime
+    document (CareBridge.BuildingBlocks.Api).
+  -->
+  <PropertyGroup>
+    <OpenApiDocumentsDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', '..', 'artifacts', 'openapi'))</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name SampleContext --openapi-version OpenApi3_1</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="SampleContext.Api.Tests" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SampleContext.Domain\SampleContext.Domain.csproj" />
     <ProjectReference Include="..\SampleContext.Contracts\SampleContext.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Api\CareBridge.BuildingBlocks.Api.csproj" />
   </ItemGroup>
 
 </Project>

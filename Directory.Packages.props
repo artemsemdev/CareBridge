@@ -36,6 +36,13 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
   </ItemGroup>
 
+  <ItemGroup Label="HTTP API (v2, #41)">
+    <!-- Verified on nuget.org on 2026-12-02. -->
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
+  </ItemGroup>
+
   <ItemGroup Label="Messaging and health checks">
     <PackageVersion Include="AspNetCore.HealthChecks.Rabbitmq" Version="9.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />
@@ -71,6 +78,7 @@
       The xUnit v3 migration (#43) switches 'dotnet test' to Microsoft Testing Platform (global.json "test" runner)
       and these projects to the default xunit.v3 package.
     -->
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.5" />
     <!--

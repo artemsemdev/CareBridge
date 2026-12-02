@@ -1,0 +1,264 @@
+# API Conventions
+
+**Document type:** Developer guide
+**Last updated:** 2026-12-02
+
+This guide describes the HTTP API conventions every v2 context follows and the building block that implements
+them, `CareBridge.BuildingBlocks.Api` ([#41](https://github.com/artemsemdev/CareBridge/issues/41)). It covers
+endpoint groups, URL versioning, validation, RFC 9457 ProblemDetails, OpenAPI with Scalar, cursor pagination and
+the `Idempotency-Key` header. The `carebridge-context` template already uses all of it
+(see [solution-structure.md](solution-structure.md), section 4).
+
+---
+
+## 1. Wiring a context
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddCareBridgeApi();          // ProblemDetails, exception handler, OpenAPI "v1", pagination, idempotency store
+builder.Services.AddValidation();    // must be called in the context's own assembly (see section 4)
+
+var app = builder.Build();
+
+app.UseCareBridgeApi();              // exception handler, status-code pages, /openapi + /scalar in Development
+// app.UseAuthentication(); app.UseAuthorization();   (#50)
+app.UseCareBridgeIdempotency();      // after authorization, before the endpoints
+app.MapFeatures();                   // MapApiVersion(1).MapEndpointGroup<...>()
+app.Run();
+```
+
+| Call | Registers or adds |
+|---|---|
+| `AddCareBridgeApi(configure?)` | `CareBridgeApiOptions` bound from `CareBridge:Api` (validated on start), `AddProblemDetails` with the CareBridge enricher, `ApiExceptionHandler`, the OpenAPI 3.1 document `v1`, `TimeProvider`, Data Protection, `CursorCodec`, `CursorPaginator`, `InMemoryIdempotencyStore` |
+| `AddCareBridgeOpenApiDocument("v2")` | One more OpenAPI document, for a `MapApiVersion(2)` group |
+| `UseCareBridgeApi()` | `UseExceptionHandler()`, `UseStatusCodePages()`; in Development only, `MapOpenApi()` and `MapScalarApiReference()` |
+| `UseCareBridgeIdempotency()` | The `Idempotency-Key` middleware (section 8) |
+
+## 2. Endpoint groups and vertical slices
+
+A context's `Features/` folder has one folder per use case (endpoint, handler, validator). Two interfaces with
+static abstract members connect the slices to the routing conventions without reflection or assembly scanning:
+
+```csharp
+internal sealed class ExampleItemsEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/example-items";
+    public static string Tag => "ExampleItems";
+
+    public static void MapEndpoints(RouteGroupBuilder group)
+    {
+        group.MapEndpoint<OpenExampleItemEndpoint>();
+        group.MapEndpoint<GetExampleItemEndpoint>();
+    }
+}
+
+internal sealed class OpenExampleItemEndpoint : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
+        group.MapPost("/", Handle).WithName("OpenExampleItem").ProducesValidationProblem().WithIdempotency();
+
+    private static Created<OpenExampleItemResponse> Handle(OpenExampleItemRequest request, OpenExampleItemHandler handler) => ...;
+}
+
+// FeatureRegistration.MapFeatures
+app.MapApiVersion(1).MapEndpointGroup<ExampleItemsEndpointGroup>();
+```
+
+`MapEndpointGroup<TGroup>()` creates the route group, applies the tag and declares the default `500` ProblemDetails
+response for every endpoint in it. Each slice declares its own other responses (`ProducesValidationProblem()`,
+`ProducesProblem(404)`, typed `Results<...>`), so the OpenAPI document is complete.
+
+**Authorization (ADR-018, #50).** Every endpoint will declare exactly one permission policy. Add it per slice on the
+builder that `IEndpoint.Map` returns (`.RequireAuthorization(Permissions.Cases.Write)`), or for a whole group in
+`MapEndpoints` (`group.RequireAuthorization(...)`). The conventions here leave both places open.
+
+## 3. Versioning: `/api/v{n}` route groups
+
+URL-segment versioning uses plain route-group prefixes: `MapApiVersion(n)` maps the `/api/v{n}` group and sets its
+endpoint group name to `v{n}`, which is also the name of its OpenAPI document. A breaking change adds a
+`MapApiVersion(2)` group with the changed slices and `AddCareBridgeOpenApiDocument("v2")`; `v1` keeps working until
+its clients have moved. Anything outside a known version (for example `/widgets/1` or `/api/v3/...`) is a `404`
+problem.
+
+**Why not `Asp.Versioning.Http`?** It was evaluated and not adopted:
+
+- Its latest release (10.2.3, checked on nuget.org on 2026-12-02) targets `net10.0` only. It has no `net11.0` build.
+- CareBridge needs only one versioning style, the URL segment. Header, query and media-type versioning, version
+  negotiation and the "sunset" policies are features the library adds that nobody here uses.
+- Route groups and `WithGroupName` already drive the built-in OpenAPI per-version documents, with no extra package.
+
+If the APIs later need deprecation headers or several versioning styles, adopting `Asp.Versioning.Http` is a local
+change: `MapApiVersion` is the only place that builds the version groups.
+
+## 4. Validation
+
+Validation uses the built-in Minimal API validation (`Microsoft.Extensions.Validation`, .NET 10+), not
+hand-written if-chains:
+
+- **DataAnnotations** on request records and parameters: `[Required]`, `[StringLength]`, `[Range]`, and
+  `[NotEmptyGuid]` from this block for identifiers.
+- **`IValidatableObject`** for rules that span properties. The template keeps these in the feature's
+  `<Feature>Validator.cs` as the other half of a `partial record`.
+- **Async rules (.NET 11):** derive from `AsyncValidationAttribute` (implement `IsValidAsync`) or implement
+  `IAsyncValidatableObject`. Minimal APIs always take the async path. Resolve services through
+  `validationContext.GetService(...)`. The test host's `[UniqueWidgetCode]` is a working example.
+
+`builder.Services.AddValidation()` must be called in the context's own `Program.cs`. The validation source
+generator only discovers the endpoint parameter types of the assembly that calls `AddValidation`, so the building
+block cannot call it on the context's behalf.
+
+A failure is a `400` RFC 9457 validation problem written through `IProblemDetailsService`. Error keys are converted
+to JSON names with the app's naming policy (`Title` becomes `title`, `Items[0].Name` becomes `items[0].name`).
+`[JsonPropertyName]` overrides are not applied to keys.
+
+## 5. ProblemDetails for every error
+
+| Status | Source | How |
+|---|---|---|
+| `400` validation | Built-in validation, `[NotEmptyGuid]`, invalid cursor or page size, bad `Idempotency-Key` | `HttpValidationProblemDetails` with `errors` |
+| `400` unreadable request | Malformed JSON, missing body | `BadHttpRequestException`, mapped by `ApiExceptionHandler` (Development) or status-code pages |
+| `404` | `ApiProblems.NotFound(detail)`, or no route matched | `ProblemHttpResult` / status-code pages |
+| `409` | `ApiProblems.Conflict(detail)`, for invalid state transitions; idempotent request still running | `ProblemHttpResult` |
+| `422` | `Idempotency-Key` reused with a different request; `ApiProblems.UnprocessableContent(detail)` | `ProblemHttpResult` |
+| `500` | Any unhandled exception | `ApiExceptionHandler` (`IExceptionHandler`) |
+
+Every problem carries:
+
+- `traceId`: the 32-hex-digit W3C trace id from `Activity.Current` (the id the Aspire dashboard and Azure Monitor
+  search by), falling back to `HttpContext.TraceIdentifier`. A caller that sends `traceparent` gets its own trace id back.
+- `instance`: the request path (`PathBase` + `Path`). The query string is left out because it can carry PII.
+
+Outside Development a `500` has the title "An unexpected error occurred." and no `detail`, exception type or stack
+trace. In Development it adds `detail` (the exception message) and an `exception` member with the type and stack
+trace. A client that only accepts `text/html` still gets `application/problem+json`.
+
+## 6. OpenAPI and Scalar
+
+- **Version:** OpenAPI **3.1** (the .NET 11 default is 3.2). Scalar, Kiota, Spectral and most CI diff tools read 3.1.
+  The runtime option and the build-time option are pinned to the same version.
+- **Content:** title = `CareBridgeApiOptions.ServiceName` (default: the application name), version = the document
+  name (`v1`), one tag per endpoint group, typed responses, the default `500` problem, and the `Idempotency-Key`
+  header on endpoints that use `WithIdempotency()`.
+- **Development only:** the JSON document at `/openapi/{documentName}.json` and the Scalar UI at `/scalar`. Neither is
+  mapped in other environments; the published document is the build-time file.
+
+### Build-time generation
+
+Each context's `.Api` project references `Microsoft.Extensions.ApiDescription.Server`, which runs the app's entry
+point with a mock server after every build and writes the documents:
+
+```xml
+<PropertyGroup>
+  <OpenApiDocumentsDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', '..', 'artifacts', 'openapi'))</OpenApiDocumentsDirectory>
+  <OpenApiGenerateDocumentsOptions>--file-name <Context> --openapi-version OpenApi3_1</OpenApiGenerateDocumentsOptions>
+</PropertyGroup>
+```
+
+| Document | File |
+|---|---|
+| `v1` | `artifacts/openapi/<Context>.json` |
+| `v2` and later | `artifacts/openapi/<Context>_v2.json` |
+
+```bash
+dotnet build CareBridge.slnx                       # writes artifacts/openapi/*.json for every context
+dotnet build src/Contexts/<Context>/<Context>.Api --tl:off   # one context, with the generator's log lines visible
+```
+
+CI publishes `artifacts/openapi/*.json` as a build artifact (#44). `artifacts/` is gitignored. The file name may
+only contain letters, digits, `_`, `-` and spaces, which is why it is the context name rather than the project name.
+
+Because the generator runs `Program.cs`, startup code must not need a database or secrets just to build the host.
+If it ever does, guard it with `Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider"`.
+
+## 7. Cursor pagination
+
+```csharp
+private static Ok<PagedResponse<CaseSummary>> Handle(string? cursor, int? pageSize, CursorPaginator paginator, CaseDb db)
+{
+    var page = paginator.ParseRequest<Guid>(cursor, pageSize, scope: "cases");
+    var rows = db.Cases
+        .Where(c => !page.HasCursor || c.Id > page.After)
+        .OrderBy(c => c.Id)
+        .Take(page.FetchSize)                    // pageSize + 1
+        .Select(...).ToList();
+    return TypedResults.Ok(paginator.ToPage(rows, page, c => c.Id));
+}
+```
+
+- **Response:** `PagedResponse<T>` with `items`, `nextCursor` (null on the last page) and `hasMore`. The extra item
+  fetched by `FetchSize` tells whether another page exists without a count query.
+- **Query parameters:** `cursor` and `pageSize` (default 25, maximum 100; configurable).
+- **Cursor format:** `base64url(protect(scope, 0x01 || json(lastKey)))`. The key can be any JSON-serializable type,
+  for example a record of a sort column and an id.
+- **Tamper safety:** a cursor that is modified, truncated, signed with another key, issued for another listing
+  (`scope`) or not a cursor at all is rejected with a `400` validation problem on `cursor`. Property-based tests
+  (CsCheck) check this for every byte position.
+
+**Keys, never in source code:**
+
+| `CareBridge:Api:Pagination:CursorSigningKey` | Protector | Notes |
+|---|---|---|
+| Not set (default) | `DataProtectionCursorProtector`: ASP.NET Core Data Protection, authenticated encryption, one purpose per scope | Keys live in the Data Protection key ring. Replicas must share a persisted key ring. |
+| Base64, at least 32 bytes | `HmacCursorProtector`: payload + HMAC-SHA256 tag over scope and payload | Every replica needs the same key. Supply it through user secrets, the `CareBridge__Api__Pagination__CursorSigningKey` environment variable or a secret store. Generate one with `openssl rand -base64 32`. |
+
+## 8. `Idempotency-Key`
+
+`WithIdempotency(required: false)` on a `POST` endpoint applies the IETF `Idempotency-Key` header draft:
+
+| Request | Response |
+|---|---|
+| First request with a key | Runs normally; status, `Content-Type`, `Location` and body are stored for 24 hours |
+| Same key, same request | The stored response, with `Idempotent-Replayed: true`. Binding, validation and the handler do not run again. |
+| Same key, different request | `422` problem |
+| Same key while the first request is still running | `409` problem |
+| First request ends in `5xx` or throws | The key is released, so the client can retry |
+| No key, `required: false` | Runs without idempotency |
+| No key, `required: true`; or a malformed key | `400` validation problem on `Idempotency-Key` |
+
+- **Fingerprint:** SHA-256 over the method, path, query string and raw body.
+- **Scope:** the store key combines the caller (`sub` or name-identifier claim once authentication exists), the HTTP
+  method, the route pattern and the client's key. Two users, or two endpoints, can use the same key independently.
+- **Why middleware:** ASP.NET Core always runs the built-in validation filter before any endpoint filter, so a filter
+  would let validation run again on a retry. A retry must replay the stored response even when validation would now
+  fail, for example an async uniqueness rule that the first request itself made false. `UseCareBridgeIdempotency()`
+  therefore runs as endpoint-aware middleware (after routing, before binding). `WithIdempotency()` adds the endpoint
+  metadata, the OpenAPI header and responses, and a guard filter that fails with a `500` if the middleware is missing.
+- **Store seam:** `IIdempotencyStore`. The default `InMemoryIdempotencyStore` is atomic within one process only.
+  A context that runs several replicas registers a shared store after `AddCareBridgeApi()`, for example a PostgreSQL
+  table from the data building block (#38) whose `TryReserveAsync` is an `INSERT ... ON CONFLICT DO NOTHING`.
+  The store is resolved per request, so a scoped, `DbContext`-based store works.
+
+## 9. Configuration reference
+
+```json
+{
+  "CareBridge": {
+    "Api": {
+      "ServiceName": "CareManagement",
+      "Pagination": { "DefaultPageSize": 25, "MaxPageSize": 100 },
+      "Idempotency": { "Retention": "1.00:00:00", "InFlightTimeout": "00:01:00", "MaxKeyLength": 255 }
+    }
+  }
+}
+```
+
+`CursorSigningKey` is deliberately absent from the example: it is a secret (section 7). Invalid values fail at
+startup (`ValidateOnStart`).
+
+## 10. Tests
+
+`tests/BuildingBlocks.Api.Tests` runs against `tests/BuildingBlocks.Api.SampleApi`, a small host with widgets
+endpoints in `v1` and `v2`:
+
+| Suite | Covers |
+|---|---|
+| Component (`WebApplicationFactory`) | Validation (sync, async, route values, malformed JSON) as ProblemDetails; `404`, `409` and `500` shapes with `traceId` and `instance`; no exception details outside Development; versioned routes; idempotency replay, mismatch, missing and malformed keys, scoping; pagination walks, default page size, tampered, foreign and wrongly signed cursors, page size limits |
+| Property-based (CsCheck) | Cursor round-trip for `long`, `Guid`, string and composite keys with both protectors; any modified byte, truncation, other scope, other key and arbitrary text are rejected |
+| Contract (Verify) | Snapshots of the build-time OpenAPI documents (`OpenApi/Snapshots/*.verified.json`); the build-time document equals the runtime document |
+| Unit | `InMemoryIdempotencyStore` (exclusive reservation under contention, expiry, release) and error-key naming |
+
+When an API change is intended, run the tests, review the `.received.json` diff and rename it to `.verified.json`.
+`Verify.XunitV3` is pinned to 32.0.1, the last MIT-licensed release: from 33.0 the core `Verify` package ships under
+the "Open Source Maintenance Fee" EULA and a build-time sponsorship check. Moving past 32.x is a licensing decision
+for the repository owner.

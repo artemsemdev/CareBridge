@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The HTTP API building block (#41): endpoint-group conventions with /api/v{n} URL versioning, RFC 9457
+    ProblemDetails for every error, OpenAPI documents with Scalar in Development, cursor pagination with
+    tamper-safe cursors, and an Idempotency-Key endpoint filter. See README.md in this folder.
+    Like every building block, it must never reference a context project (tests/Architecture.Tests).
+  -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BuildingBlocks.Api.Tests" />
+  </ItemGroup>
+
+</Project>
