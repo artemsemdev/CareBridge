@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { linkClickHandler } from "@/shared/layout/link-navigation";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -17,8 +18,11 @@ export interface BreadcrumbEntry {
 /** The trail from the top of the app to the current page, in the header. */
 export function AppBreadcrumbs({
   items,
+  onNavigate,
 }: {
   items: readonly BreadcrumbEntry[];
+  /** Follows a link with the router; without it the links load the page. */
+  onNavigate?: ((href: string) => void) | undefined;
 }) {
   if (items.length === 0) {
     return null;
@@ -34,7 +38,12 @@ export function AppBreadcrumbs({
               {index === lastIndex || item.href === undefined ? (
                 <BreadcrumbPage>{item.label}</BreadcrumbPage>
               ) : (
-                <BreadcrumbLink href={item.href}>{item.label}</BreadcrumbLink>
+                <BreadcrumbLink
+                  href={item.href}
+                  onClick={linkClickHandler(onNavigate)}
+                >
+                  {item.label}
+                </BreadcrumbLink>
               )}
             </BreadcrumbItem>
           </Fragment>

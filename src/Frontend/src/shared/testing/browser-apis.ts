@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import type { Mock } from "vitest";
 
 /** A controllable `window.matchMedia`: `setMatches` changes the answer and notifies the listeners, like a real query. */
 export interface MatchMediaStub {
@@ -45,8 +46,36 @@ export function stubMatchMedia(
 }
 
 /**
- * Adds the layout APIs that Radix UI and cmdk call and jsdom lacks (`ResizeObserver`, `scrollIntoView`, pointer
- * capture), as no-ops: jsdom has no layout, so there is nothing for them to do. Call it in a `beforeEach`.
+ * Replaces `window.location` for the current test with a copy whose `assign` (and `replace`, `reload`) only records
+ * the call, and returns the `assign` mock. jsdom cannot navigate, and its `location` cannot be spied on (its members
+ * are not configurable), so the sign-in and sign-out redirects (`window.location.assign`) are checked through this:
+ * `expect(assign).toHaveBeenCalledWith("/bff/login?returnUrl=%2Fcases")`. Vitest's `unstubGlobals` restores it.
+ */
+export function stubLocationAssign(): Mock<(url: string | URL) => void> {
+  const real = window.location;
+  const assign = vi.fn<(url: string | URL) => void>();
+  vi.stubGlobal("location", {
+    href: real.href,
+    origin: real.origin,
+    protocol: real.protocol,
+    host: real.host,
+    hostname: real.hostname,
+    port: real.port,
+    pathname: real.pathname,
+    search: real.search,
+    hash: real.hash,
+    assign,
+    replace: vi.fn(),
+    reload: vi.fn(),
+    toString: () => real.href,
+  });
+  return assign;
+}
+
+/**
+ * Adds the layout APIs that Radix UI, cmdk and the router call and jsdom lacks (`ResizeObserver`, `scrollIntoView`,
+ * pointer capture, `window.scrollTo`), as no-ops: jsdom has no layout, so there is nothing for them to do. Call it in
+ * a `beforeEach`.
  */
 export function stubLayoutApis(): void {
   vi.stubGlobal(
@@ -63,6 +92,8 @@ export function stubLayoutApis(): void {
       }
     },
   );
+  // The router (#54) scrolls to the top after a navigation; jsdom only logs "Not implemented".
+  vi.stubGlobal("scrollTo", () => undefined);
   const element = Element.prototype as Partial<Element>;
   element.scrollIntoView ??= () => undefined;
   element.hasPointerCapture ??= () => false;

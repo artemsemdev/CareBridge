@@ -3,6 +3,8 @@ export { axe } from "@/test/axe";
 export { server } from "@/test/msw/server";
 export { createQueryWrapper, createTestQueryClient } from "@/test/query-client";
 export { renderWithProviders } from "@/test/render";
+// `renderRoute` (src/test/router.tsx) is imported from "@/test/router" directly: it loads the whole app (every route),
+// which the other test utilities should not pull into every test file.
 export type {
   RenderWithProvidersOptions,
   RenderWithProvidersResult,

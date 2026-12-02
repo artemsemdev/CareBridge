@@ -2,8 +2,8 @@ import type { CurrentUser, Permission, Role } from "@/shared/auth/types";
 
 /**
  * The four synthetic demo personas (ADR-018 §4, infra/keycloak/carebridge-realm.json), as `/bff/user` would return
- * them. Used by Storybook ("shell renders for all personas"), the tests and the development fixture in
- * src/app/dev-user.ts. They are not a login: in the deployed app the user always comes from the BFF (#54).
+ * them. Used by Storybook ("shell renders for all personas") and the tests only (`sessionHandler(demoPersonas.cora)`,
+ * src/shared/auth/testing). They are not a login: the app always reads the user from the BFF (#54).
  */
 
 const permissionsByRole: Record<Role, readonly Permission[]> = {

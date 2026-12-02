@@ -44,17 +44,20 @@ through the BFF at https://localhost:7100, which proxies the dev server (hot rel
 | `pnpm api:check`                    | Regenerates into a temporary folder and fails if the committed client is out of date                                                                 |
 
 CI runs `pnpm install --frozen-lockfile`, `api:check`, `lint`, `typecheck`, `format:check`, `test:coverage`,
-`test:storybook` and `build` in the `web` job, a required check, and `build-storybook` and `test:visual` in the
-`web-visual` job, on an arm64 runner.
+`test:storybook` and `build` in the `web` job, a required check, then checks that the generated route tree is
+committed (see "Routing"). `build-storybook` and `test:visual` run in the `web-visual` job, also required, on an arm64
+runner.
 
 ## Layout
 
 ```text
 src/
 ├── main.tsx            Entry point: mounts <App /> into #root
-├── app/                The app itself: root component, providers, global CSS (Tailwind)
+├── app/                The app itself: root component, router, route-level pages and states, providers, global CSS
+├── routes/             The file routes (TanStack Router): one file per address, thin (see "Routing")
+├── routeTree.gen.ts    The route tree, generated from routes/ by the router plugin (committed, never edited)
 ├── features/           One folder per bounded context (see features/README.md)
-├── shared/             Code shared by features: ui, api, lib (see shared/README.md)
+├── shared/             Code shared by features: ui, api, auth, layout, lib (see shared/README.md)
 └── test/               Test utilities and the Vitest setup, used by tests only (see "Tests")
 ```
 
@@ -78,6 +81,7 @@ write them: [how to write tests §8](../../docs/testing/how-to-write-tests.md#8-
 | `tsconfig.test.json`                                 | Type-checks the tests and `src/test` apart from the app, so the test-only types never reach the app code |
 | `src/test/setup.ts`                                  | Runs before every test file: jest-dom and axe matchers, MSW server lifecycle, cleanup after every test   |
 | `src/test/render.tsx`                                | `renderWithProviders`: renders inside `AppProviders` with a fresh query cache; returns `user`            |
+| `src/test/router.tsx`                                | `renderRoute(path, { user })`: the whole app on a memory history, signed in as a persona or anonymous    |
 | `src/test/query-client.tsx`                          | `createTestQueryClient` (the app's defaults, no retries) and `createQueryWrapper` for `renderHook`       |
 | `src/test/msw/handlers.ts`, `src/test/msw/server.ts` | The default MSW handlers (features' and the ones generated from OpenAPI) and the Node server             |
 | `src/test/axe.ts`                                    | `axe()` and the `toHaveNoViolations` matcher                                                             |
@@ -97,9 +101,9 @@ Choices worth knowing:
   pre-releases date from January 2025 and pull in Vitest 3 packages. The matcher is twenty lines in `src/test/axe.ts`.
   `color-contrast` is off in jsdom, which cannot compute colors.
 - **Coverage.** V8 coverage of every file under `src` except `main.tsx`, the tests, `src/test`, the test-only
-  `testing/` folders, stories, type-only files and the generated API client; files no test imports count as 0 %. Until
-  `src/features` holds a file, its gate matches nothing and Vitest checks nothing for it; the CI summary says so.
-  Branch numbers include the React Compiler's memoization branches, which is why the gates are on lines.
+  `testing/` folders, stories, type-only files, the generated API client and the generated route tree; files no test
+  imports count as 0 %. The `src/features` gate applies since #54 added the first feature file. Branch numbers include
+  the React Compiler's memoization branches, which is why the gates are on lines.
 - **Projects.** `vitest.config.ts` defines three Vitest projects: `unit` (jsdom: the tests above, with the coverage
   gates) and `storybook` and `storybook-dark` (the stories in Chromium, see "Storybook"). The scripts select them with
   `--project`, so the coverage gates measure the unit tests only.
@@ -144,6 +148,129 @@ mutations, errors) in [src/features/README.md](src/features/README.md).
 
 Until the first context exists (M3), the pipeline runs on the `carebridge-context` template's sample API
 (`src/shared/api/__fixtures__/sample-context.v1.json`, marked as an example everywhere it appears).
+
+## Routing and session
+
+The SPA routes with [TanStack Router](https://tanstack.com/router) 1 and file-based routes
+([#54](https://github.com/artemsemdev/CareBridge/issues/54), [ADR-015](../../docs/decisions/015-technology-stack-and-version-policy.md)).
+The user comes from the BFF's session ([ADR-018](../../docs/decisions/018-identity-oidc-bff.md)); the SPA never sees a
+token.
+
+| Address                | Route file                | Guard: permission (navigation.ts) | Page                                             |
+| ---------------------- | ------------------------- | --------------------------------- | ------------------------------------------------ |
+| `/`                    | `routes/index.tsx`        | none                              | Home; signed out: a Sign in prompt               |
+| `/inbox`               | `routes/inbox.tsx`        | `notifications.inbox`             | Placeholder (M5)                                 |
+| `/cases?status=&page=` | `routes/cases.tsx`        | `cases.read`                      | Case list skeleton with typed search params (M3) |
+| `/alerts`              | `routes/alerts.tsx`       | `alerts.read`                     | Placeholder (M4)                                 |
+| `/tasks`               | `routes/tasks.tsx`        | `coordination.read`               | Placeholder (M5)                                 |
+| `/appointments`        | `routes/appointments.tsx` | `coordination.read`               | Placeholder (M5)                                 |
+| `/insights`            | `routes/insights.tsx`     | `insights.read`                   | Placeholder (M6)                                 |
+| `/audit`               | `routes/audit.tsx`        | `audit.read`                      | Placeholder (M6)                                 |
+| `/admin`               | `routes/admin.tsx`        | `admin.config`                    | Placeholder (M4, M5, M8)                         |
+| anything else          | (none)                    | none                              | The 404 page, in the shell                       |
+
+### How it fits together
+
+- **File routes.** `@tanstack/router-plugin` (first in `vite.config.ts`) reads `src/routes` and writes the route tree
+  to `src/routeTree.gen.ts` whenever Vite starts (`pnpm dev`, `pnpm test`, `pnpm build`, Storybook). The file is
+  committed, so `pnpm typecheck` works from a clean checkout; never edit it. CI fails when the committed tree differs
+  from the one the build generates. With `autoCodeSplitting`, each route's components are their own chunk, loaded on
+  the first visit; the route's guard and search schema stay in the main bundle so a navigation is checked before the
+  chunk loads. React and React DOM are a chunk of their own (`codeSplitting.groups`), cached across deployments.
+- **The router** is created in `src/app/router.tsx` (`createAppRouter`), together with its query client, and
+  registered for types (`Register`), so `Link`, `useNavigate` and `useSearch` only accept addresses that exist.
+  `App` renders it inside `AppProviders` and `ThemeProvider`.
+- **Router context.** Every route gets `queryClient` (for loaders: `context.queryClient.query(options)`). The root
+  route's `beforeLoad` adds `session`: the user from `/bff/user`, or `null`. A guard adds the non-null `user`.
+- **The shell** is the root route's component (`src/app/routing/RootLayout.tsx`): #52's `AppShell` with the session's
+  user, the router's path, the breadcrumbs of the matched routes (`staticData: { breadcrumb: "Cases" }`), placeholder
+  navigation counts, and `onNavigate` set to the router, so sidebar, breadcrumb and command palette links navigate
+  without a page load. Each persona sees only the navigation items its permissions allow (`visibleNavigation`).
+- **Route-level states** (`src/app/routing`), the router's defaults for every route: `RoutePendingComponent` (#52's
+  skeleton, after 1 s), `RouteErrorComponent` (#52's problem details with "Try again", which reruns the guards and
+  loaders), `NotFoundPage` (404) and `ForbiddenPage` (403). When `/bff/user` itself fails, the root route shows
+  `RootErrorComponent`, a page without the shell.
+
+### Session, sign-in and sign-out
+
+- **The session** (`src/shared/auth/session.ts`): `sessionQueryOptions()` fetches `GET /bff/user` same-origin with
+  `X-CSRF: 1` and checks the body with a Zod schema (`zod/mini`, `parseCurrentUser`); roles and permissions the SPA
+  does not know are dropped. `401` means anonymous (`null`); any other failure is an error, never "signed out". The
+  query is `staleTime: "static"`: the session starts and ends only with a full page load.
+- **Sign in** (the header's button, or a guard): a full browser navigation, `window.location.assign`, to
+  `/bff/login?returnUrl=<path and query>`, never `fetch` or a router navigation. The BFF accepts only local return
+  URLs; `loginUrl` sends any other to `/`.
+- **Sign out** (the user menu): `POST /bff/logout` with `X-CSRF: 1`, then `window.location.assign(logoutUrl)`, which
+  ends the session at the identity provider and returns to `/` (a `logoutUrl` that is not local becomes `/`). A failed
+  sign-out shows a toast and leaves the user signed in.
+- **A session that expires while the app is open**: the next API call gets `401`, `UnauthorizedError` reaches
+  `createQueryClient({ onUnauthorized })`, and the router's handler starts the sign-in, once, back to the current
+  path and query. Screens do not handle `401` themselves.
+- **No development user.** Every build reads the user from the BFF, so the app needs the BFF: run it with
+  `aspire run` and open https://localhost:7100. `pnpm dev` on its own has no BFF behind `/bff/user` and shows
+  "CareBridge could not start"; work on components in Storybook, which uses the demo personas.
+
+### Guards
+
+`src/app/routing/guards.ts`, called from a route's `beforeLoad`:
+
+- `requireNavAccess(id, options)` for a top-level screen: the permission of the screen's item in
+  `src/shared/layout/navigation.ts`, so a link and its screen always need the same permission.
+- `requireSignedIn(options)` for a route any signed-in user may open.
+- **Anonymous:** the sign-in redirect above, then the route stops (`SignInRequiredError`, shown as "Redirecting you to
+  sign in…"). A preload only stops, it never redirects.
+- **Signed in without the permission:** `ForbiddenError`, shown as the 403 page in the shell, at the same address.
+- Guards decide what the UI shows. They protect nothing: every service checks the permission itself (ADR-018 §3).
+
+### Search params
+
+A list keeps its filters and its page in the address, so a link, a bookmark, the back button or a reload restores it:
+
+- The feature declares a schema (`caseListSearchSchema` in `src/features/care-management`), with Zod's `catch`
+  fallbacks: an invalid value (`?page=-3`, `?status=archived`) becomes the default instead of an error, and the router
+  writes the corrected address back. `stripSearchParams(defaults)` leaves the defaults out (`/cases`, not
+  `/cases?page=1`).
+- The page reads them with `useSearch` (`getRouteApi("/cases").useSearch()`) and changes them by navigating
+  (`navigate({ search: (previous) => ({ ...previous, page: 2 }) })` or a `Link`). It never copies them into
+  `useState`: the address is the only state.
+- Deep links survive a reload because the BFF serves `index.html` for every path without a file extension, as the
+  Vite dev server does. A path segment with a dot (`/files/report.pdf`) would be a missing file (`404`) instead, so
+  routes avoid dots in paths.
+
+### Adding a route
+
+1. A top-level screen gets its entry in `src/shared/layout/navigation.ts` (label, `href`, icon, group and the ADR-018
+   permission). The sidebar, the command palette, the guard and the guard tests all read it.
+2. Create the route file, named after the address (`src/routes/care-plans.tsx` → `/care-plans`,
+   `src/routes/cases.$caseId.tsx` → `/cases/:caseId`; see the
+   [file naming conventions](https://tanstack.com/router/latest/docs/framework/react/routing/file-naming-conventions)).
+   Keep it thin: options only, the page comes from its feature.
+
+   ```tsx
+   import { createFileRoute } from "@tanstack/react-router";
+   import { requireNavAccess } from "@/app/routing/guards";
+   import {
+     carePlanSearchSchema,
+     carePlansQueryOptions,
+   } from "@/features/care-management";
+   import { CarePlansPage } from "@/features/care-management/care-plans/CarePlansPage";
+
+   export const Route = createFileRoute("/care-plans")({
+     staticData: { breadcrumb: "Care plans" },
+     validateSearch: carePlanSearchSchema,
+     beforeLoad: (options) => requireNavAccess("care-plans", options),
+     loader: ({ context }) =>
+       context.queryClient.query(carePlansQueryOptions()),
+     component: CarePlansPage,
+   });
+   ```
+
+   ESLint (`@tanstack/eslint-plugin-router`) checks the order of the options, which the type inference depends on.
+   Import the page from its own module, not from the feature's `index.ts`: a page in the main bundle cannot be split.
+
+3. Run `pnpm dev`, `pnpm test` or `pnpm build` once: the plugin adds the route to `src/routeTree.gen.ts`. Commit it.
+4. Test the page and its search params with `renderRoute` ([how to write tests, "Router tests"](../../docs/testing/how-to-write-tests.md#router-tests));
+   the guard matrix in `src/app/routing/guards.test.tsx` covers every navigation item and persona already.
 
 ## Design system
 
@@ -228,7 +355,7 @@ script. For the CSP of #49: Radix UI and Sonner insert `<style>` elements at run
   currentPath={pathname} // selects the active navigation item and the default breadcrumb
   counts={{ alerts: 4, inbox: 2 }} // optional counters next to navigation items
   breadcrumbs={[{ label: "Cases", href: "/cases" }, { label: "CB-1042" }]} // optional; default: the active item
-  onNavigate={navigate} // where command palette choices go; default: a full page load
+  onNavigate={navigate} // where navigation, breadcrumb and command palette links go; default: a full page load
   onSignIn={signIn} // optional: a Sign in button when user is null
   onSignOut={signOut} // optional: the Sign out item of the user menu
 >
@@ -238,8 +365,8 @@ script. For the CSP of #49: Radix UI and Sonner insert `<style>` elements at run
 
 - **Navigation** comes from `src/shared/layout/navigation.ts`: one entry per top-level screen, with the ADR-018
   permission it needs (`null`: any signed-in user). `visibleNavigation(user)` filters it; the sidebar and the command
-  palette show the result, grouped. The route guards of #54 use the same entries, so a link and its screen always
-  need the same permission.
+  palette show the result, grouped. The route guards (`requireNavAccess`) use the same entries, so a link and its
+  screen always need the same permission.
 - **Header:** the sidebar toggle (also ⌘B / Ctrl+B), the breadcrumbs, the command palette button and the user menu
   (name, role, theme, sign out).
 - **Command palette:** ⌘K / Ctrl+K, or the header button. It lists the screens the user may open and matches their
@@ -251,9 +378,12 @@ script. For the CSP of #49: Radix UI and Sonner insert `<style>` elements at run
   `onSignIn`, a Sign in button.
 - **Toasts:** call `toast(...)` from `sonner`; the shell renders the toaster.
 
-Until #54 fetches `/bff/user`, `src/app/App.tsx` renders the shell with `devFixtureUser` (`src/app/dev-user.ts`): the
-demo persona Cora in development builds and `null` (the signed-out shell) in production builds. It is a fixture, not
-a sign-in.
+- **Links:** sidebar and breadcrumb links are real `<a href>` elements. With `onNavigate`, a plain left click calls
+  it instead of loading the page (`linkClickHandler`); a click with a modifier key or the middle button keeps the
+  browser's behavior (new tab, new window). On a phone, the navigation sheet closes after a navigation.
+
+In the app, the root route's `RootLayout` renders the shell with the session's user and the router's path,
+breadcrumbs and navigation ([Routing and session](#routing-and-session)).
 
 ### Loading, empty and error states
 
@@ -350,6 +480,9 @@ pnpm 12 reads its settings from `pnpm-workspace.yaml` (each one is explained the
   has one and is not listed here. The one entry, `esbuild: false` (a Storybook dependency), denies esbuild's
   postinstall explicitly so that the install does not fail: the script only checks the platform binary, which pnpm
   installs as an optional dependency anyway.
+- `permissions`: what a dependency may do besides being installed (`pnpm permissions list`). TanStack Router's two
+  packages request `skills` (instructions for AI coding assistants, which pnpm would copy into the project); both are
+  denied, so an install changes nothing outside `node_modules`.
 - `pmOnFail: ignore`: keeps `pnpm-lock.yaml` a single YAML document, which GitHub's dependency graph (and so the
   `dependency-review` check) can read. pnpm's default would add a second document that records pnpm's own version.
   pnpm is pinned instead by `packageManager` in `package.json`, with the SHA-512 of its tarball, which corepack
@@ -371,7 +504,7 @@ session cookie. Locally, Aspire runs the Vite dev server instead, and the BFF pr
   `Cache-Control: public, max-age=31536000, immutable`. `index.html` and every other file are served with
   `Cache-Control: no-cache`, so a deployment is picked up on the next navigation.
 - **Client-side routes.** Any path without a file extension that is not `/api`, `/bff` or a health endpoint returns
-  `index.html`, so React Router handles deep links. A missing file (a path with an extension) is `404`, never
+  `index.html`, so TanStack Router handles deep links, query string included. A missing file (a path with an extension) is `404`, never
   `index.html`.
 - **Content Security Policy.** `default-src 'self'; script-src 'self'; style-src 'self'`, and no inline scripts or
   styles. Vite's production build emits none; keep it that way: no inline `<script>`, no `style` attributes set from
@@ -380,4 +513,5 @@ session cookie. Locally, Aspire runs the Vite dev server instead, and the BFF pr
 - **Calling the BFF.** Use relative URLs (`/api/{context}/...`, `/bff/user`), send `X-CSRF: 1` on every request and
   `credentials: 'same-origin'` (the default). On `401`, navigate to `/bff/login?returnUrl=<current path>`; never
   follow it with `fetch`. Sign out with `POST /bff/logout` (with `X-CSRF: 1`), then navigate to the `logoutUrl` in its
-  JSON response, which ends the session at the identity provider too. The API client in #53 wraps this.
+  JSON response, which ends the session at the identity provider too. `src/shared/auth/session.ts` and the API
+  client's `onUnauthorized` (#53) wrap this; see [Routing and session](#routing-and-session).

@@ -39,3 +39,13 @@ allowBuilds:
 # dependency graph does not read such lockfiles, so dependency review (.github/workflows/dependency-review.yml) would
 # not see this app's packages. "ignore" keeps the lockfile a single document; pnpm then does not check its own version.
 pmOnFail: ignore
+
+# What dependencies may do beyond being installed (`pnpm permissions list`), besides the install scripts above. TanStack
+# Router (#54) ships agent skills (instructions for AI coding assistants) that pnpm 12 can install into the project
+# when approved. They are denied: nothing outside node_modules changes on install, and the install does not stop to
+# ask. A new package that requests something pnpm lists as awaiting approval: decide here (`pnpm approve`).
+permissions:
+  "@tanstack/react-router":
+    skills: false
+  "@tanstack/router-plugin":
+    skills: false

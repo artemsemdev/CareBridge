@@ -1,28 +1,28 @@
-import { toast } from "sonner";
-import { devFixtureUser } from "@/app/dev-user";
-import { HomePage } from "@/app/HomePage";
+import { RouterProvider } from "@tanstack/react-router";
+import { useState } from "react";
 import { AppProviders } from "@/app/providers/AppProviders";
-import { AppShell } from "@/shared/layout/AppShell";
+import { createAppRouter } from "@/app/router";
+import type { AppRouter } from "@/app/router";
 import { ThemeProvider } from "@/shared/theme/ThemeProvider";
 
+interface AppProps {
+  /**
+   * Default: a router on the browser's history, created once per mounted app with its query client. Tests pass one
+   * on a memory history (`renderRoute` in src/test/router.tsx).
+   */
+  router?: AppRouter;
+}
+
 /**
- * Root component: the app shell (#52) around a placeholder home page. #54 replaces `devFixtureUser` with the user
- * from `/bff/user`, wires sign-in and sign-out to the BFF, and renders the routes in the shell.
+ * Root component: the router (#54) inside the app-wide providers. The router renders the app shell (the root route,
+ * src/routes/__root.tsx) and the page of the current route; the signed-in user comes from the BFF (`/bff/user`).
  */
-export function App() {
-  const user = devFixtureUser;
+export function App({ router: givenRouter }: AppProps) {
+  const [router] = useState(() => givenRouter ?? createAppRouter());
   return (
-    <AppProviders>
+    <AppProviders queryClient={router.options.context.queryClient}>
       <ThemeProvider>
-        <AppShell
-          user={user}
-          currentPath={window.location.pathname}
-          onSignOut={() => {
-            toast.info("Sign-out arrives with the BFF session (#54).");
-          }}
-        >
-          <HomePage user={user} />
-        </AppShell>
+        <RouterProvider router={router} />
       </ThemeProvider>
     </AppProviders>
   );

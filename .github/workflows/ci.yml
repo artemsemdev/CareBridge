@@ -204,6 +204,12 @@ jobs:
       - name: Build (vite build)
         run: pnpm build
 
+      # The TanStack Router plugin regenerates src/routeTree.gen.ts from src/routes on every Vite run. The file is
+      # committed so that `pnpm typecheck` works from a clean checkout (#54); this fails when a route was added,
+      # renamed or removed without committing the regenerated tree.
+      - name: Check the generated route tree is committed
+        run: git diff --exit-code -- src/routeTree.gen.ts
+
   # The static Storybook and the visual regression tests of the v2 SPA (#52): Playwright screenshots of the stories
   # tagged "visual", light and dark, compared pixel for pixel with the committed baselines (tests/visual/__screenshots__)
   # in the official Playwright container (scripts/visual-tests.ts). Chromium's rendering can differ between CPU

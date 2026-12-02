@@ -1,6 +1,6 @@
 /**
  * The signed-in user, shaped like the BFF's `/bff/user` response (ADR-018 §1): display claims and the permissions the
- * BFF derived from the user's roles. Never tokens. Fetching it is #54; until then the shell receives it as a prop.
+ * BFF derived from the user's roles. Never tokens. `fetchSession` (session.ts) reads and checks it.
  */
 export interface CurrentUser {
   /** The subject (`sub` claim): the IdP's stable user ID. */

@@ -1,4 +1,6 @@
 import { HeartHandshakeIcon } from "lucide-react";
+import type { MouseEvent } from "react";
+import { linkClickHandler } from "@/shared/layout/link-navigation";
 import { groupNavigation } from "@/shared/layout/navigation";
 import type { NavCounts, NavItem } from "@/shared/layout/navigation";
 import {
@@ -14,12 +16,15 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/shared/ui/sidebar";
 
 interface AppSidebarProps {
   items: readonly NavItem[];
   activeId: NavItem["id"] | undefined;
   counts: NavCounts;
+  /** Follows a link with the router; without it the links load the page. */
+  onNavigate: ((href: string) => void) | undefined;
 }
 
 /** Formats a counter for the badge: 120 shows as "99+". */
@@ -31,14 +36,29 @@ function formatCount(count: number): string {
  * The sidebar: the app's name and the navigation the user may see, grouped, with counters. It collapses to icons on
  * desktop (the header's toggle button, or ⌘B / Ctrl+B) and becomes a sheet on small screens.
  */
-export function AppSidebar({ items, activeId, counts }: AppSidebarProps) {
+export function AppSidebar({
+  items,
+  activeId,
+  counts,
+  onNavigate,
+}: AppSidebarProps) {
+  const { isMobile, setOpenMobile } = useSidebar();
+  const followLink = linkClickHandler(onNavigate);
+  // On small screens the sidebar is a sheet over the page: close it once a link is followed, since a router
+  // navigation, unlike a page load, leaves it open.
+  const onLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    followLink(event);
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <a href="/">
+              <a href="/" onClick={onLinkClick}>
                 <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <HeartHandshakeIcon aria-hidden="true" className="size-4" />
                 </span>
@@ -74,6 +94,7 @@ export function AppSidebar({ items, activeId, counts }: AppSidebarProps) {
                         >
                           <a
                             href={item.href}
+                            onClick={onLinkClick}
                             aria-current={isActive ? "page" : undefined}
                           >
                             <item.icon aria-hidden="true" />

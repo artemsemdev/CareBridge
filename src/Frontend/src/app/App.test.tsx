@@ -1,30 +1,62 @@
-import { screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "@/app/App";
+import { demoPersonas } from "@/shared/auth/demo-personas";
+import { sessionHandler } from "@/shared/auth/testing/bff-session";
 import { stubLayoutApis, stubMatchMedia } from "@/shared/testing/browser-apis";
-import { axe, renderWithProviders } from "@/test";
+import { axe, server } from "@/test";
+
+// The app as main.tsx mounts it: on the browser's history (jsdom's location), with the session from /bff/user.
 
 beforeEach(() => {
   stubMatchMedia();
   stubLayoutApis();
 });
 
-describe("App", () => {
-  it("renders the home page inside the shell's main landmark", () => {
-    renderWithProviders(<App />);
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
 
-    // Tests run as a development build, so the shell shows the development fixture user (src/app/dev-user.ts).
-    const heading = screen.getByRole("heading", {
+describe("App", () => {
+  it("shows an anonymous visitor the signed-out home page, with a sign-in", async () => {
+    const { container } = render(<App />);
+
+    expect(
+      await screen.findByRole("heading", { name: "You are not signed in" }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("renders the signed-in user's home page inside the shell's main landmark", async () => {
+    server.use(sessionHandler(demoPersonas.cora));
+    const { container } = render(<App />);
+
+    const heading = await screen.findByRole("heading", {
       level: 1,
       name: "Welcome, Cora",
     });
     expect(screen.getByRole("main")).toContainElement(heading);
     expect(screen.getByRole("navigation", { name: "Main" })).toBeVisible();
+    expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("has no axe violations", async () => {
-    const { container } = renderWithProviders(<App />);
+  it("restores a deep link with filters on a reload: the address is the state", async () => {
+    // A reload of /cases?status=monitoring&page=3: the BFF serves index.html for the path, and the app starts there.
+    window.history.replaceState(null, "", "/cases?status=monitoring&page=3");
+    server.use(sessionHandler(demoPersonas.drLee));
+    render(<App />);
 
-    expect(await axe(container)).toHaveNoViolations();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Cases" }),
+    ).toBeVisible();
+    const filters = screen.getByRole("group", { name: "Filter by status" });
+    expect(
+      within(filters).getByRole("button", { name: "Monitoring" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Page 3")).toBeVisible();
+    expect(window.location.pathname + window.location.search).toBe(
+      "/cases?status=monitoring&page=3",
+    );
   });
 });

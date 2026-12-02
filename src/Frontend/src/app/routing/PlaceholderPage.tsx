@@ -1,0 +1,26 @@
+import { ConstructionIcon } from "lucide-react";
+import { EmptyState } from "@/shared/states/EmptyState";
+
+interface PlaceholderPageProps {
+  /** The screen's name, as in the navigation: the page's heading. */
+  title: string;
+  /** What the screen will do and the milestone that builds it. */
+  description: string;
+}
+
+/**
+ * A screen that is routed and guarded but not built yet (the walking skeleton, M2). Each one is replaced by its
+ * bounded context's feature in the milestone the description names.
+ */
+export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <EmptyState
+        icon={ConstructionIcon}
+        title="Not built yet"
+        description={description}
+      />
+    </div>
+  );
+}
