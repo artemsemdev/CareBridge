@@ -1,8 +1,7 @@
 <Project>
-  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
-
   <!--
-    Targeted analyzer suppressions for the v0.6 legacy services only. This code is replaced service by
+    Targeted analyzer suppressions for the v0.6 legacy code only (src/gateway, src/services, src/shared),
+    imported by the Directory.Build.props in those three folders. New v2 projects elsewhere under src/ do not get them. This code is replaced service by
     service during the strangler rewrite (ADR-013), so these rules are not worth a mass refactor here.
     New v2 code must not rely on them.
   -->
