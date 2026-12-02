@@ -5,9 +5,11 @@ environments (ADR-018 §2). Keycloak (`infra/keycloak`) stays the identity provi
 context audiences and personas from the same file, `infra/keycloak/carebridge-realm.json`, so the two cannot drift.
 The architecture and token flows are in [docs/architecture/identity.md](../../docs/architecture/identity.md).
 
-> **Status:** written for #60 without an external tenant or an Azure subscription. It has been checked with
-> PSScriptAnalyzer and its `-PlanOnly` mode only; it has never run against Microsoft Graph or Key Vault. See
-> [docs/deployment/azure.md](../../docs/deployment/azure.md#what-is-not-verified-yet).
+> **A reference, not deployed by this project.** CareBridge is never deployed to Azure, so this script has never run
+> against a real external tenant, Microsoft Graph or Key Vault; that is out of scope. It is here so that someone can
+> apply it to their own tenant, and it is verified without one on every pull request: PSScriptAnalyzer, `-PlanOnly`
+> and input validation, and a run against in-memory fakes of Graph and Key Vault (see [Checking the
+> script](#checking-the-script) and [docs/deployment/azure.md](../../docs/deployment/azure.md#how-it-is-verified-locally)).
 
 ## What it creates
 
@@ -113,16 +115,25 @@ and resets the personas' passwords, because their secrets are gone.
 
 ## Checking the script
 
+[`scripts/ci/verify-entra-setup.ps1`](../../scripts/ci/verify-entra-setup.ps1) checks the script without a tenant, a
+subscription or a network call; the `azure-infra` CI job runs it on every pull request:
+
+| Check | What it proves |
+|---|---|
+| `-Check Analyzer` | PSScriptAnalyzer (pinned to an exact version in the script) reports nothing for `infra/entra` with [`PSScriptAnalyzerSettings.psd1`](PSScriptAnalyzerSettings.psd1): every default rule at every severity, plus formatting and PowerShell 7.4 compatibility |
+| `-Check Plan` | `-PlanOnly` derives six APIs, four roles, four personas, their Key Vault secret names and the redirect URIs from the realm file; a tenant ID that is not a GUID, an `http://` or path-carrying BFF URL, an environment name with capitals and a too-short vault name are rejected before anything runs |
+| `-Check Fake` | [`tests/Test-SetupEntra.ps1`](tests/Test-SetupEntra.ps1) runs the script against in-memory fakes of Microsoft Graph and Key Vault ([`tests/EntraFakes.psm1`](tests/EntraFakes.psm1)), which fail on any request they do not know: a first run creates everything (7 app registrations, 7 enterprise apps with assignment required, consent, the user flow, 4 personas with 28 role assignments, 5 secrets in the vault) and prints no secret; a second run changes nothing; after the vault is recreated a new client secret is stored and the persona passwords are reset; `-RotateClientSecret` keeps the newest previous secret and removes older ones; `-WhatIf` writes nothing |
+
+What the fakes cannot prove: that Microsoft Graph accepts these exact request bodies (the user flow in particular), the
+Graph permissions the script asks for, and the claims Entra issues. Those need a real external tenant, which this
+project does not use.
+
 The .NET SDK image ships PowerShell 7 for both amd64 and arm64 (the `mcr.microsoft.com/powershell` image has no arm64
-build), so this runs the analyzer and the plan on any machine with Docker, without signing in anywhere:
+build), so this runs the same checks on any machine with Docker:
 
 ```bash
-docker run --rm -v "$PWD/infra:/work/infra:ro" -w /work mcr.microsoft.com/dotnet/sdk:10.0 pwsh -NoProfile -Command '
-  Set-PSRepository PSGallery -InstallationPolicy Trusted
-  Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
-  Invoke-ScriptAnalyzer -Path ./infra/entra/setup-entra.ps1 -Settings ./infra/entra/PSScriptAnalyzerSettings.psd1
-  ./infra/entra/setup-entra.ps1 -PlanOnly -TenantId 00000000-0000-0000-0000-000000000001 -Environment dev `
-    -SubscriptionId 00000000-0000-0000-0000-000000000002 -KeyVaultName cb-dev-kv-abc123'
+docker run --rm -v "$PWD:/work:ro" -w /work mcr.microsoft.com/dotnet/sdk:10.0 \
+  pwsh -NoProfile -File scripts/ci/verify-entra-setup.ps1
 ```
 
 ## Removing a role or an audience

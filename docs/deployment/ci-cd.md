@@ -9,8 +9,9 @@
 CareBridge uses **GitHub Actions**. All workflow definitions live in [`.github/workflows/`](../../.github/workflows/).
 This page describes what exists today and what the v2 rewrite adds. The earlier version of this page described a
 planned AKS and Helm pipeline with `develop` and `main` branches that was never built (finding F15 in the
-[rewrite plan](../v2/rewrite-plan.md)); v2 deploys to Azure Container Apps instead
-([ADR-017](../decisions/017-azure-container-apps-hosting.md)).
+[rewrite plan](../v2/rewrite-plan.md)); v2 targets Azure Container Apps instead
+([ADR-017](../decisions/017-azure-container-apps-hosting.md)), with a deploy workflow that is provided as a reference and
+is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 
 ## What runs today
 
@@ -87,7 +88,7 @@ the test jobs, and `web-coverage-comment` for `web`. The workflow targets **unde
 | `architecture-tests` | `scripts/ci/run-tests.sh architecture`, then `scripts/ci/check-architecture-skips.sh` ([skip policy](../testing/test-strategy.md#44-the-pr-gate-today-and-skipped-tests)) | 15 min |
 | `contract-tests` | `scripts/ci/run-tests.sh contract` (`tests/Contracts.Tests`) | 15 min |
 | `context-template` | `scripts/ci/verify-context-template.sh`: generates a context from `templates/carebridge-context` into a throwaway copy of the repository, then in that copy builds it with `-warnaserror`, checks its formatting, runs its tests with `CAREBRIDGE_REQUIRE_DOCKER=true`, the architecture tests with the skip policy and the contract tests ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)) | 20 min |
-| `azure-infra` | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI; then ShellCheck and the tests of the deploy scripts against a fake Azure CLI (`scripts/azure/tests/cd-scripts.test.sh`, [testing the deployment scripts](#testing-the-deployment-scripts)). No Azure credentials ([Azure landing zone](azure.md#drift-check)) | 15 min |
+| `azure-infra` | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI and scans every module, compiled to ARM, with the pinned Trivy's Azure checks (exceptions in `.trivyignore.yaml`); then ShellCheck and the tests of the deploy and teardown scripts against a fake Azure CLI (`scripts/azure/tests/cd-scripts.test.sh`, [testing the deployment scripts](#testing-the-deployment-scripts)); then `scripts/ci/verify-entra-setup.ps1`: PSScriptAnalyzer, `-PlanOnly` and input validation, and the fake Microsoft Graph test of `infra/entra/setup-entra.ps1`. No Azure credentials; the templates and scripts are a reference that this project does not deploy ([how it is verified locally](azure.md#how-it-is-verified-locally)) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
 | `e2e-smoke` | The Playwright `@smoke` tests of `tests/e2e` (#56): the Release build, the shared [`prepare-e2e`](../../.github/actions/prepare-e2e/action.yml) composite action (pnpm and Node.js, a check that `@playwright/test` matches `src/Frontend`, `pnpm install --frozen-lockfile`, `playwright install --with-deps chromium`, and the development certificate trusted by .NET and by Chromium's NSS database), `pnpm lint`, `pnpm typecheck` and `pnpm format:check`, then `pnpm test:smoke`: the global setup starts the AppHost with the v2 stack only, every persona signs in through Keycloak, and every visited page gets an axe scan. Writes the summary (`tests/e2e/scripts/summary.ts`) and always uploads the `e2e-smoke` artifact ([E2E tests](#end-to-end-tests)). Not in the ruleset yet | 30 min |
@@ -209,9 +210,11 @@ locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 ## Deploy workflow
 
 [`deploy.yml`](../../.github/workflows/deploy.yml) (#59) deploys the AppHost to Azure Container Apps
-([ADR-017](../decisions/017-azure-container-apps-hosting.md), [Azure landing zone](azure.md)). **It has not run against
-Azure yet:** no subscription or Entra tenant existed when it was written, so everything below was built and checked
-locally ([what is verified](#what-is-verified-and-what-is-not)).
+([ADR-017](../decisions/017-azure-container-apps-hosting.md), [Azure landing zone](azure.md)). **It is a reference
+and does not deploy anything in this repository:** CareBridge is never deployed to Azure, the repository's Azure
+variables are not set, and so every run skips the deployment ([inert until Azure is configured](#inert-until-azure-is-configured)).
+The workflow is here for anyone who applies it in their own fork or copy. Its scripts are verified locally and on every
+pull request ([what is verified locally](#what-is-verified-locally-and-what-is-out-of-scope)).
 
 ### Triggers and environments
 
@@ -231,9 +234,10 @@ workflow; it pauses the `deploy (demo)` job until a reviewer approves. Limit bot
 
 The first job, `config`, checks the **repository variables** `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
 `AZURE_SUBSCRIPTION_ID`. If one is missing, it writes "Azure not configured, deploy skipped" to the job summary and the
-`deploy` job is skipped, not failed: a push to `master` stays green. They are repository variables, not environment
-variables, because `config` runs outside any environment; entering `demo` just to find out that nothing is configured
-would ask for an approval first.
+`deploy` job is skipped, not failed: a push to `master` stays green. That is the permanent state of this repository;
+the variables are set only in a fork or copy that deploys to its own subscription. They are repository variables, not
+environment variables, because `config` runs outside any environment; entering `demo` just to find out that nothing is
+configured would ask for an approval first.
 
 ### Steps
 
@@ -310,7 +314,7 @@ revisions; an inactive revision costs nothing.
 
 ### One-time setup
 
-None of this exists yet (no subscription). In order:
+For a fork or copy that deploys to its own subscription; this repository does none of it. In order:
 
 1. **Deployment identity.** An app registration (or a user-assigned managed identity) in the subscription's tenant,
    with **Owner** on the subscription (or Contributor + User Access Administrator): `aspire deploy` creates the
@@ -360,22 +364,39 @@ that each test writes, and against fake `aspire`, `curl` and `pnpm`. It covers t
 timeout, dry run), the capture (traffic on `latest`, a split, an app without ingress, the first deployment), the
 switch, the health wait, the clean-up, the rollback's commands and their order (activate, traffic, deactivate; a
 split; an app without ingress; a new app; dry run; a missing capture file), the smoke script (probes, the Key Vault
-secret names, the `E2E_*` variables handed to Playwright, masking) and `deploy.sh --migration-jobs`. The `azure-infra`
-job runs it after ShellCheck on every pull request:
+secret names, the `E2E_*` variables handed to Playwright, masking), `deploy.sh --migration-jobs`, and `teardown.sh`
+(`--dry-run` deletes nothing; without `--yes` and without a terminal it refuses; with `--yes` the exact delete and purge
+commands, their order and the subscription on every call; a missing resource group; a custom resource group; not signed
+in; invalid arguments). The `azure-infra` job runs it after ShellCheck on every pull request:
 
 ```bash
 shellcheck scripts/azure/*.sh scripts/azure/tests/*
 scripts/azure/tests/cd-scripts.test.sh
 ```
 
-### What is verified, and what is not
+### What is verified locally, and what is out of scope
 
-| Verified locally (#59) | Not verified until a subscription and an external tenant exist |
-|---|---|
-| actionlint on the workflow; ShellCheck on the scripts; the scripts' logic and their exact `az` calls against a fake Azure CLI | The workflow on GitHub: the OIDC token exchange with the federated credentials, the environment approval, the `config` gate skipping with a green run while the variables are absent |
-| The migrators publish as manual Container Apps jobs and the BFF in multiple-revision mode (the generated Bicep, the AppHost publish tests, `bicep build` and lint) | `aspire do deploy-<migrator>` and `aspire deploy` against Azure; the time from merge to a deployed `dev` (target under 20 minutes); whether the Azure CLI's token from `azure/login` lasts the whole job |
-| The pipeline steps `deploy-bff-migrator` and `deploy-bff` exist (`aspire do diagnostics`, which needs no Azure sign-in) | `az containerapp job start` and the execution statuses, `ingress traffic set` and revision activation on real apps, and how ARM treats traffic of a multiple-revision app on a redeployment |
-| The E2E suite type-checks and lints with the Entra page object; Keycloak runs are unchanged | Entra External ID's sign-in pages as the page object expects them (field and button names), and the personas signing in on `dev` (#60) |
+Verified without Azure, locally and in CI (the full list, with the AppHost publish tests, the Bicep checks and the
+Entra script, is in [How it is verified locally](azure.md#how-it-is-verified-locally)):
+
+- actionlint on the workflow; ShellCheck on the scripts; the scripts' logic and their exact `az` and `aspire` calls
+  against a fake Azure CLI and a fake Aspire CLI ([above](#testing-the-deployment-scripts)).
+- The migrators publish as manual Container Apps jobs and the BFF in multiple-revision mode (the generated Bicep, the
+  AppHost publish tests, `bicep build` and lint); the pipeline steps `deploy-bff-migrator` and `deploy-bff` exist
+  (`aspire do diagnostics`, which needs no Azure sign-in).
+- What a migration job does: the `carebridge-bff-migrator` image migrates an empty PostgreSQL container with only its
+  connection string, exits with `0`, and a second run changes nothing (`images.yml`,
+  [container images](container-images.md#non-root-and-read-only-root-filesystem)).
+- The `@smoke` suite that `post-deploy-smoke.sh` runs passes against the AppHost with every persona signing in through
+  Keycloak (`e2e-smoke`); the E2E suite type-checks and lints with the Entra page object.
+
+Out of scope, because this project does not deploy (they need a subscription and an external tenant): the workflow's
+OIDC token exchange with the federated credentials, the environment approval and the `config` gate in a configured
+repository; `aspire do deploy-<migrator>` and `aspire deploy` against Azure, the time from merge to a deployed `dev`,
+and whether the Azure CLI's token from `azure/login` lasts the whole job; `az containerapp job start` and its execution
+statuses, `ingress traffic set` and revision activation on real apps, and how ARM treats traffic of a
+multiple-revision app on a redeployment; Entra External ID's sign-in pages as the page object expects them and the
+personas signing in through them.
 
 ## Releases
 
@@ -549,7 +570,7 @@ schemas). These parts can only be proven on GitHub:
 - the GHCR push of the images, their build provenance and SBOM attestations, and `gh attestation verify` against the
   pushed digests, on the first push to `master` ([container images](container-images.md#verified-only-on-master));
 - the deploy workflow: on GitHub only that it is skipped (green) without the Azure variables; everything else needs a
-  subscription ([Deploy workflow](#what-is-verified-and-what-is-not)).
+  subscription and is out of scope ([Deploy workflow](#what-is-verified-locally-and-what-is-out-of-scope)).
 
 ## Planned
 

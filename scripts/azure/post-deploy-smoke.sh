@@ -21,7 +21,9 @@
 #   CURL                  curl to run (default: curl)
 #   PROBE_TIMEOUT         seconds the health probes may take in total (default 300)
 #
-# Status: written for #59 but NOT yet run against Azure (no subscription or Entra tenant was available).
+# Status: a reference for your own subscription. This project does not deploy to Azure, so the script has never run
+# against it (out of scope); it is tested against a fake 'az' (scripts/azure/tests/cd-scripts.test.sh). See
+# docs/deployment/azure.md, "How it is verified locally".
 set -euo pipefail
 
 usage() {

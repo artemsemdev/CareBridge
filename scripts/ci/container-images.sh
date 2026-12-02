@@ -240,7 +240,27 @@ smoke_fail() {
   exit 1
 }
 
-# A migrator: applies its migrations to an empty PostgreSQL database and must exit with 0.
+# Runs a query in the smoke test's PostgreSQL container and prints the rows, one per line, without decoration.
+psql_rows() {
+  docker exec "$1" psql --username postgres --dbname "$2" --tuples-only --no-align --quiet --command "$3"
+}
+
+# Every table, column, index and constraint outside the system schemas, sorted: what a migration changes.
+schema_query="
+select 'column ' || table_schema || '.' || table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable
+  from information_schema.columns where table_schema not in ('pg_catalog', 'information_schema')
+union all
+select 'index ' || schemaname || '.' || indexname || ' ' || indexdef
+  from pg_indexes where schemaname not in ('pg_catalog', 'information_schema')
+union all
+select 'constraint ' || connamespace::regnamespace || '.' || conname || ' ' || pg_get_constraintdef(oid)
+  from pg_constraint where connamespace::regnamespace::text not in ('pg_catalog', 'information_schema')
+order by 1"
+
+# A migrator, run the way the Container Apps job runs it before a deployment (#59): with only its connection string,
+# against an empty PostgreSQL database. It must exit with 0 and leave the schema and the EF Core migration history
+# behind. A second run against the migrated database, which is what every later deployment does, must also exit with 0
+# and change nothing.
 smoke_migrator() {
   local group database connection password postgres status=0
   group="${name%-migrator}"
@@ -267,19 +287,43 @@ smoke_migrator() {
   [ "$ready" = true ] || smoke_fail "PostgreSQL did not become ready after $attempt attempts"
 
   connection="Host=$postgres;Port=5432;Database=$database;Username=postgres;Password=$password"
-  echo "Running $image against an empty database on a read-only root filesystem..."
-  local migrator="carebridge-smoke-$name-$$"
-  smoke_containers+=("$migrator")
-  docker run --name "$migrator" --network "$smoke_network" "${hardened[@]}" \
-    --env "ConnectionStrings__$group-db=$connection" "$image" || status=$?
-  [ "$status" -eq 0 ] || smoke_fail "the migrator exited with $status"
+  local run migrator
+  for run in 1 2; do
+    if [ "$run" = 1 ]; then
+      echo "Run 1: $image against an empty database, on a read-only root filesystem..."
+    else
+      echo "Run 2: $image against the migrated database (idempotency)..."
+    fi
+    migrator="carebridge-smoke-$name-$$-$run"
+    smoke_containers+=("$migrator")
+    status=0
+    docker run --name "$migrator" --network "$smoke_network" "${hardened[@]}" \
+      --env "ConnectionStrings__$group-db=$connection" "$image" || status=$?
+    [ "$status" -eq 0 ] || smoke_fail "run $run of the migrator exited with $status"
 
-  local tables
-  tables="$(docker exec "$postgres" psql --username postgres --dbname "$database" --tuples-only --no-align \
-    --command "select count(*) from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema')")"
-  [ "$tables" -gt 0 ] || smoke_fail "the migrator exited with 0 but created no tables"
-  echo "The migrator applied its migrations ($tables tables) and exited with 0."
-  summary "Smoke test (read-only root filesystem, tmpfs /tmp, no capabilities): migrated an empty PostgreSQL database ($tables tables), exit code 0."
+    if [ "$run" = 1 ]; then
+      local tables history schema
+      tables="$(psql_rows "$postgres" "$database" \
+        "select count(*) from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema')")"
+      [ "$tables" -gt 0 ] || smoke_fail "the migrator exited with 0 but created no tables"
+      [ "$(psql_rows "$postgres" "$database" "select to_regclass('public.\"__EFMigrationsHistory\"') is not null")" = t ] ||
+        smoke_fail "the migrator exited with 0 but there is no __EFMigrationsHistory table"
+      history="$(psql_rows "$postgres" "$database" 'select migration_id from "__EFMigrationsHistory" order by 1')"
+      [ -n "$history" ] || smoke_fail "the migrator exited with 0 but recorded no migration in __EFMigrationsHistory"
+      schema="$(psql_rows "$postgres" "$database" "$schema_query")"
+      echo "Run 1 exited with 0: $tables tables, migrations applied: $(printf '%s' "$history" | tr '\n' ' ')"
+    else
+      local history_after schema_after
+      history_after="$(psql_rows "$postgres" "$database" 'select migration_id from "__EFMigrationsHistory" order by 1')"
+      schema_after="$(psql_rows "$postgres" "$database" "$schema_query")"
+      [ "$history_after" = "$history" ] ||
+        smoke_fail "run 2 changed the migration history:"$'\n'"$(diff <(echo "$history") <(echo "$history_after") || true)"
+      [ "$schema_after" = "$schema" ] ||
+        smoke_fail "run 2 changed the schema:"$'\n'"$(diff <(echo "$schema") <(echo "$schema_after") || true)"
+      echo "Run 2 exited with 0 and changed nothing: the same $(grep -c . <<<"$schema") columns, indexes and constraints, and the same migration history."
+    fi
+  done
+  summary "Smoke test (read-only root filesystem, tmpfs /tmp, no capabilities): migrated an empty PostgreSQL database ($tables tables, $(grep -c . <<<"$history") migrations), exit code 0; a second run exited with 0 and changed neither the schema nor the migration history."
 }
 
 # An HTTP app: starts without its database (the probes and the SPA do not need it) and answers /health/live; the BFF

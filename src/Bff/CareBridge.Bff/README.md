@@ -174,8 +174,9 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
 
 - **SignalR** (ADR-018 §1 lists it under the BFF) arrives with the first real-time feature; it will need the same
   session and an equivalent of the CSRF header for the WebSocket handshake.
-- **Entra External ID in a real tenant**: the code path and `infra/entra` exist (#60) but have not run against Azure
-  yet; see [identity](../../../docs/architecture/identity.md#what-is-not-verified).
+- **Entra External ID in a real tenant**: the code path and `infra/entra` exist (#60) as a reference and are verified
+  locally; this project does not deploy to Azure, so they have not run against a real tenant (out of scope); see
+  [identity](../../../docs/architecture/identity.md#not-verified-against-real-azure-out-of-scope).
 - **Deployment** and migrators as Container Apps jobs: #59. The container image, with the SPA in `wwwroot`, its SBOM
   and provenance are built by #58 ([container images](../../../docs/deployment/container-images.md)).
 - **End-to-end tests** in a browser (Playwright): #56.

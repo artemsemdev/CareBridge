@@ -118,7 +118,8 @@ jobs:
         run: scripts/ci/container-images.sh build "$IMAGE_NAME"
 
       # A read-only root filesystem with a tmpfs on /tmp, no capabilities, no privilege escalation: the BFF answers
-      # /health/live and serves the SPA with the strict CSP; a migrator migrates an empty PostgreSQL database.
+      # /health/live and serves the SPA with the strict CSP; a migrator migrates an empty PostgreSQL database, as its
+      # Container Apps job would before a deployment, and a second run must exit with 0 and change nothing.
       - name: Smoke test on a read-only root filesystem
         run: scripts/ci/container-images.sh smoke "$IMAGE_NAME"
 

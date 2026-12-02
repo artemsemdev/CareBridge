@@ -6,7 +6,7 @@ The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https:
 
 ## Now
 
-- **[M2 · Walking Skeleton](https://github.com/artemsemdev/CareBridge/milestone/3)** ([#13](https://github.com/artemsemdev/CareBridge/issues/13)): real OIDC login with demo personas, YARP BFF, new SPA foundation, Azure dev environment deployed by the pipeline.
+- **[M2 · Walking Skeleton](https://github.com/artemsemdev/CareBridge/milestone/3)** ([#13](https://github.com/artemsemdev/CareBridge/issues/13)): real OIDC login with demo personas, YARP BFF, new SPA foundation, and the Azure templates and deploy pipeline, provided as a reference and verified locally (the project is not deployed to Azure).
 
 ## Next
 

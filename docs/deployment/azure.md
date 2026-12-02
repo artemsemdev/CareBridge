@@ -1,7 +1,7 @@
 # Azure Landing Zone
 
 **Document type:** Deployment reference
-**Status:** Living document. The Bicep is generated and validated in CI; **no environment has been deployed yet** (see [What is not verified yet](#what-is-not-verified-yet)).
+**Status:** Living document. The Bicep is generated and validated in CI. **This project does not deploy it**: the templates, the deploy workflow and the scripts are a reference for anyone who wants to apply CareBridge to their own subscription (see [A reference, not a deployment](#a-reference-not-a-deployment) and [How it is verified locally](#how-it-is-verified-locally)).
 **Last updated:** 2026-12-02
 **Related:** [ADR-017](../decisions/017-azure-container-apps-hosting.md) (hosting, environments, cost), [ADR-018](../decisions/018-identity-oidc-bff.md) (identity), [Identity and Access](../architecture/identity.md) (managed identities, Key Vault, Entra External ID), [#57](https://github.com/artemsemdev/CareBridge/issues/57), [#60](https://github.com/artemsemdev/CareBridge/issues/60)
 
@@ -12,6 +12,22 @@ CareBridge v2 runs in Azure Container Apps. The Azure resources of an environmen
 Bicep, which is committed under [`infra/azure`](../../infra/azure) for the `dev` environment and checked for drift in
 CI. `aspire deploy` provisions an environment from the same model. Nothing in this setup is written or changed by hand
 in the portal.
+
+## A reference, not a deployment
+
+CareBridge is a portfolio reference implementation and is **never deployed to Azure** from this repository. What this
+page describes is provided so that someone else can apply it to their own subscription and tenant:
+
+- the Aspire-generated Bicep in [`infra/azure`](../../infra/azure);
+- the deploy workflow [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml), which stays inert here: its
+  `config` job skips the deployment because the repository's Azure variables are not set, and they never will be. In a
+  fork or copy, setting them turns it on ([one-time setup](ci-cd.md#one-time-setup));
+- the scripts in [`scripts/azure`](../../scripts/azure) (deploy, migration jobs, revisions and rollback, post-deployment
+  smoke, teardown) and [`infra/entra`](../../infra/entra/README.md) (Microsoft Entra External ID).
+
+Everything that can be checked without a subscription is checked locally and on every pull request, with Docker and
+fakes ([How it is verified locally](#how-it-is-verified-locally)). What only a real subscription could show is listed as
+out of scope in [Not verified against real Azure](#not-verified-against-real-azure).
 
 ## Local and Azure from one AppHost
 
@@ -33,9 +49,9 @@ starts the same containers as before and never contacts Azure. `AppHostRunModeMo
 ### What is deployed, and what is not
 
 Only v2 workloads go to Azure. During the strangler phase the legacy v0.6 services keep running **locally only**,
-on SQL Server and RabbitMQ, until each is deleted at its context's cutover (rewrite plan §4, ADR-013). The rewrite plan
-deploys the v2 walking skeleton (BFF, identity, SPA shell) to Azure dev in M2, not the legacy stack, and porting
-SQL Server and RabbitMQ to Azure would cost money for code that is being deleted. `ExcludeFromAzure` therefore
+on SQL Server and RabbitMQ, until each is deleted at its context's cutover (rewrite plan §4, ADR-013). The landing
+zone models the v2 walking skeleton of M2 (BFF, identity, SPA shell), not the legacy stack: porting SQL Server and
+RabbitMQ to Azure would add cost for code that is being deleted. `ExcludeFromAzure` therefore
 excludes every resource whose name starts with `legacy-`, plus:
 
 - `keycloak`: in Azure, Microsoft Entra External ID is the identity provider (ADR-018, #60);
@@ -211,6 +227,9 @@ checkout untouched, prints a reviewable diff and adds the Bicep lint, so CareBri
 
 ## Deploy
 
+The steps for applying the templates to your own subscription. This project does not run them (see
+[A reference, not a deployment](#a-reference-not-a-deployment)).
+
 ### First deployment of an environment
 
 The BFF's client secret has to be in the environment's Key Vault before the BFF is deployed, and the vault belongs to
@@ -266,29 +285,36 @@ group with everything in it; and then **purges** every soft-deleted Key Vault ta
 the vault and its secrets are really gone. PostgreSQL keeps a deleted server's backups for five days at no charge;
 there is nothing to purge. The data is synthetic and reseeded, so nothing of value is lost (ADR-010, ADR-013).
 
-## What is not verified yet
+## How it is verified locally
 
-No Azure subscription was available when this landing zone was built (#57), so it is validated only as far as
-possible without one:
+Every check below runs without Azure credentials, on a developer machine with Docker and in CI on every pull request:
 
-| Verified | Not verified until a subscription exists |
-|---|---|
-| `aspire publish --environment dev` generates the Bicep, deterministically | `aspire deploy --environment dev` creating the environment from scratch (#57 acceptance criterion) |
-| `bicep build` and `bicep lint` are clean apart from the documented Aspire warning | `scripts/azure/teardown.sh` removing it cleanly (#57 acceptance criterion) |
-| The drift check fails on a manual edit of `infra/azure` | ARM validation (`what-if`): quotas, PostgreSQL 18 and B1ms availability in the region and zone, name collisions |
-| `aspire run` and the AppHost smoke test are unchanged | The budget's `startDate` handling on redeploys in a later month, and how budgets behave on a resource group with no spend history |
-| Topics, subscriptions and per-context databases are emitted when declared (checked with a throwaway context) | The Aspire dashboard component's cost and access in ACA |
-| `deploy.sh`/`teardown.sh` pass shellcheck; their argument handling and the order of the `az` calls were exercised with a fake `az` (for the #59 scripts, in CI: `scripts/azure/tests/cd-scripts.test.sh`) | Permissions of the deploying identity, the real `az` responses; the whole deploy workflow ([what is not verified](ci-cd.md#what-is-verified-and-what-is-not)) |
+| Check | Where | What it proves |
+|---|---|---|
+| Drift, `bicep build`, `bicep lint` | [`scripts/ci/verify-azure-infra.sh`](../../scripts/ci/verify-azure-infra.sh), CI job `azure-infra` ([drift check](#drift-check)) | `infra/azure` is exactly what `aspire publish --environment dev` generates from the AppHost, compiles, and lints clean apart from the documented Aspire warnings |
+| Trivy's Azure checks | the same script, with the Trivy pinned in [`install-trivy`](../../.github/actions/install-trivy/action.yml) | Every module, compiled to an ARM template, passes Trivy's `azure-arm` misconfiguration checks apart from the two reviewed Key Vault exceptions in [`.trivyignore.yaml`](../../.trivyignore.yaml) (no network ACL and no purge protection, both explained under [Security notes](#security-notes)). Trivy's Azure checks cover few of the resource types used here (Key Vault, today); a trial of checkov found no more coverage and only findings that restate these design choices, so it is not used |
+| AppHost publish tests | `AppHostAzurePublishTests`, `AppHostRunModeModelTests` in `tests/CareBridge.AppHost.Tests`, CI job `unit-tests` | No `@secure()` parameter, password, SAS or account key in the Bicep; PostgreSQL with Entra authentication only; Service Bus without local authentication; the BFF's client secret as a Key Vault reference read with its own identity; every migrator a manually triggered Container Apps job that runs once without retries; the BFF in multiple-revision mode; `aspire run` never touching Azure |
+| Deployment scripts against a fake `az` | [`scripts/azure/tests/cd-scripts.test.sh`](../../scripts/azure/tests/cd-scripts.test.sh) with [`fake-az`](../../scripts/azure/tests/fake-az), after ShellCheck, CI job `azure-infra` ([testing the deployment scripts](ci-cd.md#testing-the-deployment-scripts)) | The exact `az` and `aspire` calls of `deploy.sh`, `run-migration-jobs.sh`, `revisions.sh` (capture, switch, health wait, rollback, retire), `post-deploy-smoke.sh` and `teardown.sh`: its `--dry-run` deletes nothing, it refuses to delete without `--yes` when there is no terminal to confirm on, and it deletes the budget, the workspace (with `--force`) and the resource group, then purges the vault, in that order and always in the named subscription |
+| Entra setup against a fake Microsoft Graph | [`scripts/ci/verify-entra-setup.ps1`](../../scripts/ci/verify-entra-setup.ps1), CI job `azure-infra` ([checking the script](../../infra/entra/README.md#checking-the-script)) | `setup-entra.ps1` passes PSScriptAnalyzer; `-PlanOnly` derives the APIs, roles and personas from the realm file and invalid input is rejected; against in-memory fakes of Graph and Key Vault, a first run creates everything without printing a secret, a second run changes nothing, a recreated vault gets a new client secret and new persona passwords, `-RotateClientSecret` keeps one previous secret, and `-WhatIf` writes nothing |
+| Migrator container | `scripts/ci/container-images.sh smoke bff-migrator`, `images.yml` ([container images](container-images.md#non-root-and-read-only-root-filesystem)) | The `carebridge-bff-migrator` image, run as its Container Apps job runs it (only its connection string, read-only root filesystem, no capabilities), migrates an empty PostgreSQL 18 container and exits with `0`; a second run exits with `0` and changes neither the schema nor the migration history |
+| End to end, against Aspire | CI job `e2e-smoke` ([end-to-end tests](ci-cd.md#end-to-end-tests)) | The same Playwright `@smoke` suite that `post-deploy-smoke.sh` runs after a deployment passes against the AppHost, with every persona signing in through Keycloak, which carries the same roles, audiences and personas as `infra/entra` (both read `infra/keycloak/carebridge-realm.json`) |
 
-#60 (passwordless access, Entra External ID) was also written without a subscription or an external tenant:
+### Not verified against real Azure
 
-| Verified (#60) | Not verified until a subscription and an external tenant exist |
-|---|---|
-| PostgreSQL with an Entra token: a connection string without a password signs in with the credential's token, through EF Core and a plain data source, against a real PostgreSQL 18 container (the fake credential hands out the container's password as its "token") | Sign-in with a real managed identity: the user name taken from the token (`xms_mirid`) equals the principal Aspire registers |
-| Service Bus: a namespace endpoint configures Wolverine with the namespace and the host's credential; the emulator connection string is unchanged | Wolverine with Data Sender/Receiver only (no Manage) at start-up and for dead letters |
-| The Bicep: no `@secure()` parameter, no password, SAS or account key; the BFF's client secret is a Key Vault reference; the platform Data Protection setting is off; the BFF has only Secrets User and Crypto Service Encryption User | The Key Vault reference resolving on the first deployment (role assignment and container app in one deployment); `aspire do provision-keyvault` in non-interactive mode |
-| The BFF's Entra path: `offline_access`, one refresh-token redemption per API scope, cached; the key ring wrapped through Key Vault with the host's credential (against a fake provider and a fake credential) | **Demo personas logging in on the dev environment (#60 acceptance criterion)**; the claims Entra actually issues |
-| `infra/entra/setup-entra.ps1`: PSScriptAnalyzer clean, `-PlanOnly` output from the realm file | Every Graph and Key Vault call of the script, the user flow body, the script's Graph permissions |
+Out of scope, because this project does not deploy: these need a subscription and an external tenant, and are left to
+whoever applies the templates.
+
+- `aspire deploy` and `aspire do deploy-<migrator>` creating an environment from scratch, and `teardown.sh` removing
+  it; ARM validation (`what-if`): quotas, PostgreSQL 18 and B1ms availability in the region, name collisions.
+- The real `az` responses and the deploying identity's permissions; the deploy workflow on GitHub (OIDC token exchange,
+  environment approval) and how ARM treats traffic of a multiple-revision app on a redeployment
+  ([deploy workflow](ci-cd.md#what-is-verified-locally-and-what-is-out-of-scope)).
+- Managed identities signing in to PostgreSQL (the user name taken from the token) and Wolverine with Service Bus Data
+  Sender and Receiver only; the Key Vault reference resolving on the first deployment; `aspire do provision-keyvault`
+  in non-interactive mode.
+- Microsoft Graph accepting `setup-entra.ps1`'s request bodies (the user flow in particular) and its Graph permissions;
+  the claims Entra issues; the personas signing in through Entra External ID's pages.
+- The budget's `startDate` on redeploys in a later month, and the Aspire dashboard component's cost and access in ACA.
 
 ## Security notes
 
@@ -304,15 +330,17 @@ possible without one:
 - **Network.** The PostgreSQL firewall rule "Allow Azure services" (`0.0.0.0`) is Aspire's default for public access;
   combined with Entra-only authentication it is acceptable for `dev` and `demo`. Private endpoints would add a fixed
   monthly cost per endpoint and the ACA management charge (ADR-017).
-- **Key Vault** uses RBAC; no access policies. Purge protection is off so that teardown can free the name; turn it on
-  for anything that is not throwaway.
+- **Key Vault** uses RBAC; no access policies. Its network ACL allows all networks, because the container apps reach it
+  through its public endpoint (no virtual network in the Consumption environment, no private endpoint for the reason
+  above). Purge protection is off so that teardown can free the name; turn it on for anything that is not throwaway.
+  Both are the reviewed Trivy exceptions in `.trivyignore.yaml` ([How it is verified locally](#how-it-is-verified-locally)).
 
 ## Follow-up issues
 
 | Issue | What it adds on top of this landing zone |
 |---|---|
 | [#58](https://github.com/artemsemdev/CareBridge/issues/58) | Done: container images (SDK container publishing, chiseled, non-root, SBOM, provenance), including the BFF image with the SPA build in `wwwroot`, pushed to GHCR. Pushing them to this landing zone's registry is part of #59 ([container images](container-images.md#azure-container-registry-59)) |
-| [#59](https://github.com/artemsemdev/CareBridge/issues/59) | Code done, not yet run in Azure: `deploy.yml` with GitHub OIDC (federated credential, no secret), migrators as Container Apps jobs run before `aspire deploy`, the non-secret `CAREBRIDGE_*` values as environment variables, health probes and Playwright `@smoke` with a persona sign-in, automatic rollback to the previous revisions ([deploy workflow](ci-cd.md#deploy-workflow)). Open: promoting the GHCR images instead of building them in the deploy job |
-| [#60](https://github.com/artemsemdev/CareBridge/issues/60) | Code done, not yet run in Azure: Entra connection to PostgreSQL and Service Bus in the building blocks, operator administrator group, least-privilege roles, Key Vault reference for the BFF's client secret, Key Vault-wrapped Data Protection keys, `infra/entra` ([Identity and Access](../architecture/identity.md)). Open: per-database PostgreSQL roles instead of Aspire's per-app administrators |
+| [#59](https://github.com/artemsemdev/CareBridge/issues/59) | Done as a reference, verified locally and not deployed by this project: `deploy.yml` with GitHub OIDC (federated credential, no secret), migrators as Container Apps jobs run before `aspire deploy`, the non-secret `CAREBRIDGE_*` values as environment variables, health probes and Playwright `@smoke` with a persona sign-in, automatic rollback to the previous revisions ([deploy workflow](ci-cd.md#deploy-workflow)). Open: promoting the GHCR images instead of building them in the deploy job |
+| [#60](https://github.com/artemsemdev/CareBridge/issues/60) | Done as a reference, verified locally and not deployed by this project: Entra connection to PostgreSQL and Service Bus in the building blocks, operator administrator group, least-privilege roles, Key Vault reference for the BFF's client secret, Key Vault-wrapped Data Protection keys, `infra/entra` ([Identity and Access](../architecture/identity.md)). Open: per-database PostgreSQL roles instead of Aspire's per-app administrators |
 | [#97](https://github.com/artemsemdev/CareBridge/issues/97) | Scale-to-zero review, PostgreSQL stop schedule, `teardown.yml` and `spin-up.yml` around the scripts here |
 | [#116](https://github.com/artemsemdev/CareBridge/issues/116) | Kubernetes (stretch): `deploy/kubernetes` from the Aspire Kubernetes integration |

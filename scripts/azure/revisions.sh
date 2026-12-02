@@ -29,8 +29,9 @@
 # Requires the Azure CLI with the containerapp extension, signed in (azure/login with OIDC in CI), with Contributor (or
 # Owner) on the resource group.
 #
-# Status: written for #59 but NOT yet run against Azure (no subscription was available); exercised with a fake 'az'
-# by scripts/azure/tests/cd-scripts.test.sh.
+# Status: a reference for your own subscription. This project does not deploy to Azure, so the script has never run
+# against it (out of scope); it is tested against a fake 'az' (scripts/azure/tests/cd-scripts.test.sh). See
+# docs/deployment/azure.md, "How it is verified locally".
 set -euo pipefail
 
 usage() {

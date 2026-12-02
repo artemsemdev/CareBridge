@@ -40,8 +40,9 @@
 # OpenID Connect (CI, #59). The signed-in identity needs Owner (or Contributor + User Access Administrator) on the
 # subscription: the deployment creates the resource group and role assignments for the managed identities.
 #
-# Status: written for #57, #59 and #60 but NOT yet run against Azure (no subscription was available); see
-# docs/deployment/azure.md, "What is not verified yet".
+# Status: a reference for your own subscription. This project does not deploy to Azure, so the script has never run
+# against it (out of scope); it is tested against a fake 'aspire' (scripts/azure/tests/cd-scripts.test.sh). See
+# docs/deployment/azure.md, "How it is verified locally".
 set -euo pipefail
 
 usage() {

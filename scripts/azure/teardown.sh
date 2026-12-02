@@ -18,8 +18,9 @@
 # the resource group and purge Key Vaults (Owner or Contributor on the subscription; purging needs
 # Microsoft.KeyVault/locations/deletedVaults/purge/action, which Contributor includes).
 #
-# Status: written for #57 but NOT yet run against Azure (no subscription was available); see docs/deployment/azure.md,
-# "What is not verified yet".
+# Status: a reference for your own subscription. This project does not deploy to Azure, so the script has never run
+# against it (out of scope); it is tested against a fake 'az' (scripts/azure/tests/cd-scripts.test.sh). See
+# docs/deployment/azure.md, "How it is verified locally".
 set -euo pipefail
 
 usage() {

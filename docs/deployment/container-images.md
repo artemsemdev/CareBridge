@@ -114,8 +114,11 @@ met by keeping images framework-dependent and untrimmed.
   `--read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cap-drop ALL --security-opt no-new-privileges`:
   - `bff`: starts without its database (an unreachable address, no EF Core retries), answers `/health/live` with
     `200` and serves the SPA as described above. `/health/ready` needs the database and is not probed.
-  - `bff-migrator`: runs against an empty `postgres:18` container with a password generated for the run, applies the
-    migrations (3 tables) and exits with `0`.
+  - `bff-migrator`: runs the way its Container Apps job runs before a deployment (#59), with only
+    `ConnectionStrings__bff-db`, against an empty `postgres:18` container with a password generated for the run. It
+    must exit with `0` and leave its tables (3) and the EF Core migration history behind. It then runs a second time
+    against the migrated database, as every later deployment does: it must exit with `0` again and change neither the
+    schema (every column, index and constraint) nor `__EFMigrationsHistory`.
 - Azure Container Apps has no read-only root filesystem setting; the property matters for the Kubernetes validation
   (M9, `readOnlyRootFilesystem: true`) and keeps the images honest about where they write.
 
@@ -151,7 +154,7 @@ Trivy SARIF report (skipped for pull requests from forks, whose token is read-on
 | Size | Compressed layers of 120 MB or more |
 | User | No user, `root` or `0` |
 | Labels | Missing `org.opencontainers.image.source` or `.revision` |
-| Smoke test | The app does not start, answer `/health/live` or serve the SPA (BFF), or the migrator does not exit with `0`, on a read-only root filesystem |
+| Smoke test | The app does not start, answer `/health/live` or serve the SPA (BFF), or the migrator does not exit with `0`, creates no schema or migration history, or changes anything on a second run, on a read-only root filesystem |
 | Trivy | A **CRITICAL** vulnerability with a fixed version, or a secret in the image. **HIGH** findings are reported in the job summary and the Security tab (category `trivy-image-<name>`) without failing. Vulnerabilities without a fixed version are left out (`--ignore-unfixed`): no change in this repository can fix them. |
 
 **Trivy** is the binary pinned in [`install-trivy`](../../.github/actions/install-trivy/action.yml) (v0.76.2, the same
