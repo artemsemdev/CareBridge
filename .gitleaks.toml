@@ -1,0 +1,56 @@
+# Gitleaks configuration for CareBridge.
+#
+# Used automatically by `gitleaks git` / `gitleaks dir` when run from the repo root
+# (and by the lefthook pre-commit hook in lefthook.yml). It extends the upstream
+# default ruleset; it never disables a default rule.
+#
+# Allowlist policy: an entry may only exempt a value that is genuinely public (for
+# example a vendor-documented emulator key). Never allowlist a real credential, even
+# a local-only one. Historical findings that were reviewed and accepted are tracked
+# by fingerprint in .gitleaksignore and explained in docs/security/secret-scan-2026-12.md.
+
+title = "CareBridge gitleaks config"
+
+[extend]
+useDefault = true
+
+# -----------------------------------------------------------------------------------
+# Custom rule: literal passwords in connection strings and *_PASSWORD assignments.
+#
+# Why: the default ruleset did NOT flag the SQL SA password that was committed to
+# .env.example (see docs/security/secret-scan-2026-12.md). This rule closes that gap.
+#
+# Scope: limited to config/docs-style files (.env*, json, yaml, md, toml, ini,
+# config, properties, txt, shell scripts) so that C# expressions such as
+# `Password = configuration["RabbitMQ:Password"]` are not reported.
+# Values starting with < { $ (placeholders, interpolation, env references) never
+# match; the literal PLACEHOLDER convention from CLAUDE.md is allowlisted below.
+# -----------------------------------------------------------------------------------
+[[rules]]
+id = "carebridge-literal-password"
+description = "Literal password in a connection string or *_PASSWORD=value assignment"
+regex = '''(?i)(?:\b|_)(?:password|passwd|pwd)\s*=\s*["']?([^\s;"'<>{}$]{4,})'''
+secretGroup = 1
+keywords = ["password", "passwd", "pwd"]
+path = '''(?i)(?:^|/)(?:\.env[^/]*|[^/]+\.(?:json|ya?ml|md|toml|ini|config|properties|txt|sh|ps1))$'''
+
+  [[rules.allowlists]]
+  description = "Repository placeholder convention (CLAUDE.md): Password=PLACEHOLDER is not a secret."
+  regexTarget = "secret"
+  # Optional trailing Markdown/prose punctuation, e.g. `Password=PLACEHOLDER` in docs.
+  regexes = ['''^PLACEHOLDER[`.,)]*$''']
+
+# -----------------------------------------------------------------------------------
+# Global allowlists (apply to every rule)
+# -----------------------------------------------------------------------------------
+
+# Azurite well-known development account key for "devstoreaccount1".
+# It is fixed, identical for every Azurite install, published by Microsoft, and only
+# accepted by the local storage emulator:
+# https://learn.microsoft.com/azure/storage/common/storage-use-azurite#http-connection-strings
+# It appears in older commits of .env.example and docs/delivery/epics/epic-1-foundation.md.
+# Matching is exact (anchored), so no other base64 value is exempted.
+[[allowlists]]
+description = "Azurite public well-known emulator account key"
+regexTarget = "secret"
+regexes = ['''^Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==$''']

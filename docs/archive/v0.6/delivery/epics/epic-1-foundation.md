@@ -255,15 +255,15 @@ Configuration:
 - Custom bridge network `carebridge-network`
 
 Supporting files:
-- `.env.example` with all connection strings and default values:
+- `.env.example` with all connection strings and placeholder values (real values live only in the gitignored `.env`; see `docs/security/secret-scan-2026-12.md`):
   ```
-  SQL_SA_PASSWORD=CareBridge_Dev_2026!
-  SQL_CONNECTION_STRING=Server=localhost,1433;User Id=sa;Password=CareBridge_Dev_2026!;TrustServerCertificate=True
+  SQL_SA_PASSWORD=<generate-a-strong-local-password>
+  SQL_CONNECTION_STRING=Server=localhost,1433;User Id=sa;Password=<same-as-SQL_SA_PASSWORD>;TrustServerCertificate=True
   RABBITMQ_HOST=localhost
   RABBITMQ_PORT=5672
-  RABBITMQ_USER=guest
-  RABBITMQ_PASSWORD=guest
-  AZURITE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1
+  RABBITMQ_USER=<local-rabbitmq-user>
+  RABBITMQ_PASSWORD=<generate-a-strong-local-password>
+  AZURITE_CONNECTION_STRING=UseDevelopmentStorage=true
   ```
 - `.env` in `.gitignore` (copy `.env.example` to `.env` for local use)
 

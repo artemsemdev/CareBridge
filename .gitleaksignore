@@ -1,0 +1,49 @@
+# Gitleaks ignore list: reviewed and accepted findings, by fingerprint.
+#
+# A fingerprint is commit:file:rule:line (history scans) or file:rule:line
+# (working-tree and pre-commit scans). It contains no secret value.
+# Every entry is triaged in docs/security/secret-scan-2026-12.md. Do not add an
+# entry without recording its classification in that report (or a newer one).
+#
+# History entries are bound to existing commit SHAs, so they never hide a secret
+# in a new commit or in staged changes.
+
+# --- Accepted: retired local-only SQL Server SA dev password (rotated; history kept) ---
+131331efe3dcc9b48d0d7263d26de4aff42804d9:src/services/caregap-engine/CareBridge.CareGapEngine/appsettings.Development.json:carebridge-literal-password:3
+131331efe3dcc9b48d0d7263d26de4aff42804d9:src/services/case-service/CareBridge.CaseService/appsettings.Development.json:carebridge-literal-password:3
+131331efe3dcc9b48d0d7263d26de4aff42804d9:src/services/observation-service/CareBridge.ObservationService/appsettings.Development.json:carebridge-literal-password:3
+2788fe1d83e1c6782e260d826f0884f78cbd09c9:src/services/caregap-engine/CareBridge.CareGapEngine/appsettings.Development.json:carebridge-literal-password:3
+2788fe1d83e1c6782e260d826f0884f78cbd09c9:src/services/case-service/CareBridge.CaseService/appsettings.Development.json:carebridge-literal-password:3
+2788fe1d83e1c6782e260d826f0884f78cbd09c9:src/services/observation-service/CareBridge.ObservationService/appsettings.Development.json:carebridge-literal-password:3
+27f48c9e42d4735740844e2fb3c6cc593faaf344:src/services/careplan-service/CareBridge.CarePlanService/appsettings.Development.json:carebridge-literal-password:3
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:.env.example:carebridge-literal-password:1
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:.env.example:carebridge-literal-password:2
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:src/services/case-service/CareBridge.CaseService/appsettings.Development.json:carebridge-literal-password:3
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:tools/db-migrator/CareBridge.DbMigrator/appsettings.json:carebridge-literal-password:3
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:tools/db-migrator/CareBridge.DbMigrator/appsettings.json:carebridge-literal-password:4
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:tools/db-migrator/CareBridge.DbMigrator/appsettings.json:carebridge-literal-password:5
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:tools/db-migrator/CareBridge.DbMigrator/appsettings.json:carebridge-literal-password:6
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:tools/db-migrator/CareBridge.DbMigrator/appsettings.json:carebridge-literal-password:7
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:tools/db-migrator/CareBridge.DbMigrator/appsettings.json:carebridge-literal-password:8
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:tools/db-migrator/CareBridge.DbMigrator/appsettings.json:carebridge-literal-password:9
+5147ba62485430850d51a5607f17c15ed3662292:docs/delivery/epics/epic-1-foundation.md:carebridge-literal-password:260
+5147ba62485430850d51a5607f17c15ed3662292:docs/delivery/epics/epic-1-foundation.md:carebridge-literal-password:261
+7347b421aaf3e1b310c5a4d1c13c6863297495ce:.env.example:carebridge-literal-password:9
+7347b421aaf3e1b310c5a4d1c13c6863297495ce:.env.example:carebridge-literal-password:10
+7347b421aaf3e1b310c5a4d1c13c6863297495ce:.env.example:carebridge-literal-password:11
+9daf92dfcd1e0cb715384f4865b3d2dceae29bea:.env.example:carebridge-literal-password:9
+9daf92dfcd1e0cb715384f4865b3d2dceae29bea:.env.example:carebridge-literal-password:10
+9daf92dfcd1e0cb715384f4865b3d2dceae29bea:.env.example:carebridge-literal-password:11
+ae4d8defb021785dbc528aecfcc6e74ce3469fee:.env.example:carebridge-literal-password:7
+
+# --- Accepted: RabbitMQ built-in default credential (public vendor default) ---
+3616d8ac5a0e7abfb89809af1734d1cc67a2e849:.env.example:carebridge-literal-password:6
+5147ba62485430850d51a5607f17c15ed3662292:docs/delivery/epics/epic-1-foundation.md:carebridge-literal-password:265
+ae4d8defb021785dbc528aecfcc6e74ce3469fee:.env.example:carebridge-literal-password:11
+
+# --- Accepted: generic sample password from Microsoft SQL Server docs, never used here ---
+c062e4a5c90ee5e676c083911aec2748c3a550be:docs/developer/local-development.md:carebridge-literal-password:121
+
+# --- False positive: example Idempotency-Key header value in API docs (history + tree) ---
+c062e4a5c90ee5e676c083911aec2748c3a550be:docs/architecture/api-and-event-contracts.md:generic-api-key:154
+docs/architecture/api-and-event-contracts.md:generic-api-key:154
