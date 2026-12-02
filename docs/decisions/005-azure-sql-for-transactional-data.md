@@ -1,6 +1,6 @@
 # ADR-005: Azure SQL for Transactional Service Databases
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-015](015-technology-stack-and-version-policy.md)
 **Date:** 2026-03-27
 **Deciders:** Solution architect
 
