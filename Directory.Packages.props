@@ -85,8 +85,8 @@
       11 brings Roslyn 5.9.0, and NuGet rejects the mix (NU1608). A host that has both references these two packages
       directly to lift Roslyn to the version EF Core 11 uses.
     -->
-    <PackageVersion Include="Microsoft.CodeAnalysis" Version="5.9.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.Scripting" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Scripting" Version="5.12.0" />
   </ItemGroup>
 
   <ItemGroup Label="Messaging and health checks">
