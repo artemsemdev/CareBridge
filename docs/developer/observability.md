@@ -261,6 +261,18 @@ necessary; [security-and-compliance.md](../architecture/security-and-compliance.
 | The exception with its stack trace in a log record | Exception messages in span attributes or metric tags |
 | | Client-supplied keys (`Idempotency-Key`) and tokens |
 | | Ids as metric tags (section 4) |
+| The trace id (`traceId`) and correlation id in an error response | Exception messages, types or stack traces in a v0.6 error response, in any environment |
+
+**v0.6 error responses.** The legacy `ExceptionHandlerMiddleware` used to return the exception message as the
+ProblemDetails `detail` in Development, and the AppHost runs the legacy services in Development. Exception messages can
+echo request data (EF Core and SqlClient include parameter values), so since
+[#169](https://github.com/artemsemdev/CareBridge/issues/169) every environment gets the same RFC 9457 problem: the v0.6
+status mapping (`ValidationException` 400, `KeyNotFoundException` 404, `InvalidOperationException` and EF Core's
+`DbUpdateException` 409, anything else 500) with a fixed title and detail per status, `instance` (the path),
+`correlationId` and `traceId` (the 32-hex-digit W3C trace id, or `HttpContext.TraceIdentifier` without a trace, as in
+`CareBridge.BuildingBlocks.Api`). The exception, with its message and stack trace, goes only to the log record
+(`Unhandled exception, answered with status {StatusCode}`), which carries the same trace id; search the dashboard's
+**Structured logs** or **Traces** by it. `ExceptionHandlerMiddlewareTests` checks both environments.
 
 The #42 audit removed these from the v0.6 code: the notification service logged recipient, subject and body; the
 care-gap engine logged the observation value and the alert title; the observation service logged the client's
