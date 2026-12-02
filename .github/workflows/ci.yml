@@ -109,6 +109,38 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The legacy v0.6 SPA (src/web/carebridge-ui) is replaced in the frontend milestone (#51, #55), which brings its
+  # own test suite. Until then this job keeps dependency updates honest: a clean install, ESLint and the production
+  # build (tsc -b && vite build) must pass.
+  legacy-web:
+    name: legacy-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/web/carebridge-ui
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: src/web/carebridge-ui/package-lock.json
+
+      - name: Install dependencies (npm ci)
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Build (tsc -b && vite build)
+        run: npm run build
+
   # EF Core migration bundles are what the deployment runs to migrate each context's database (#38, #59). This job
   # proves they build: for every context with migrations (none until M3) and for the data building block's sample.
   migration-bundles:
