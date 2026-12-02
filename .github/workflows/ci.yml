@@ -475,8 +475,11 @@ jobs:
 
   # The Azure Bicep in infra/azure is generated from the AppHost (#57, ADR-017). This job regenerates it with
   # 'aspire publish --environment dev' into a temporary folder, fails on any difference with the committed files, and
-  # builds and lints the result with the pinned, checksum-verified Bicep CLI. Publishing only writes files, so the job
-  # needs no Azure credentials and no token permissions beyond reading the repository.
+  # builds and lints the result with the pinned, checksum-verified Bicep CLI, then scans it with Trivy's Azure checks.
+  # It also tests the deployment scripts against a fake Azure CLI and the Entra setup script against a fake Microsoft
+  # Graph. The project never deploys these templates (docs/deployment/azure.md); this job is how they are verified.
+  # Publishing only writes files, so the job needs no Azure credentials and no token permissions beyond reading the
+  # repository.
   azure-infra:
     name: azure-infra
     runs-on: ubuntu-latest
@@ -493,15 +496,34 @@ jobs:
       - name: Prepare .NET and the Aspire CLI
         uses: ./.github/actions/prepare-dotnet
 
-      - name: Verify infra/azure against the AppHost (drift, bicep build, bicep lint)
+      # The pinned, checksum-verified Trivy for the security scan of the compiled templates.
+      - name: Install Trivy
+        uses: ./.github/actions/install-trivy
+
+      - name: Verify infra/azure against the AppHost (drift, bicep build, bicep lint, Trivy)
+        env:
+          AZURE_INFRA_REQUIRE_TRIVY: "true"
         run: scripts/ci/verify-azure-infra.sh
 
-      # The deploy workflow's scripts (#59) against a fake Azure CLI: migration jobs, revision capture, rollback,
-      # post-deployment smoke. No Azure credentials. ShellCheck is preinstalled on the runner.
+      # The deploy workflow's scripts (#59) and teardown.sh (#57) against a fake Azure CLI: migration jobs, revision
+      # capture, rollback, post-deployment smoke, teardown. No Azure credentials. ShellCheck is preinstalled on the runner.
       - name: Test the deployment scripts (fake az)
         run: |
           shellcheck scripts/azure/*.sh scripts/azure/tests/*
           scripts/azure/tests/cd-scripts.test.sh
+
+      # infra/entra/setup-entra.ps1 (#60) without a tenant, a subscription or a network call, with the runner's
+      # PowerShell 7. The script pins PSScriptAnalyzer to an exact version and installs it only if the runner image
+      # does not ship that version.
+      - name: Analyze the Entra setup script (PSScriptAnalyzer)
+        run: pwsh -NoProfile -File scripts/ci/verify-entra-setup.ps1 -Check Analyzer
+
+      - name: Check the Entra setup script's plan and input validation (-PlanOnly)
+        run: pwsh -NoProfile -File scripts/ci/verify-entra-setup.ps1 -Check Plan
+
+      # First run, second run, recreated vault, rotation and -WhatIf against in-memory fakes of Graph and Key Vault.
+      - name: Test the Entra setup script (fake Microsoft Graph and Key Vault)
+        run: pwsh -NoProfile -File scripts/ci/verify-entra-setup.ps1 -Check Fake
 
   unit-tests:
     name: unit-tests

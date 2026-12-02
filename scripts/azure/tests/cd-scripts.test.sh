@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests of the deploy workflow's scripts (#59) against a fake Azure CLI (scripts/azure/tests/fake-az), a fake Aspire
 # CLI, curl and pnpm: the migration jobs, the revision capture, the switch to the new revisions, the health wait, the
-# rollback and the clean-up, the post-deployment smoke script and deploy.sh --migration-jobs. Nothing here talks to
-# Azure. Run by the azure-infra job in .github/workflows/ci.yml.
+# rollback and the clean-up, the post-deployment smoke script, deploy.sh --migration-jobs and teardown.sh (#57). Nothing
+# here talks to Azure. Run by the azure-infra job in .github/workflows/ci.yml.
 #
 #   scripts/azure/tests/cd-scripts.test.sh
 set -euo pipefail
@@ -385,6 +385,119 @@ end
 
 begin "deploy.sh refuses --key-vault-only together with --migration-jobs"
 run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev --key-vault-only --migration-jobs
+expect_status 2
+end
+
+# --- teardown.sh ----------------------------------------------------------------------------------------------------
+
+# teardown.sh calls 'az' from PATH, so the fake gets that name in a directory of its own.
+az_bin="$work/az-bin"
+mkdir -p "$az_bin"
+ln -s "$AZ" "$az_bin/az"
+subscription=00000000-0000-0000-0000-000000000000
+sub="--subscription $subscription"
+vault_query="[?tags.app=='carebridge' && tags.env=='dev'].name"
+deleted_vault_query="[?properties.tags.app=='carebridge' && properties.tags.env=='dev'].[name, properties.location]"
+
+# An environment with everything teardown.sh deletes: the budget, a workspace, the resource group and its Key Vault.
+teardown_state() {
+  echo "CareBridge Test" >"$FAKE_AZ_STATE/subscription"
+  echo true >"$FAKE_AZ_STATE/group-exists"
+  printf 'Name        Type\ncb-dev-cae  Microsoft.App/managedEnvironments\n' >"$FAKE_AZ_STATE/resources"
+  : >"$FAKE_AZ_STATE/budget"
+  echo cb-dev-log >"$FAKE_AZ_STATE/workspaces"
+  echo cb-dev-kv-abc123 >"$FAKE_AZ_STATE/vault"
+  printf 'cb-dev-kv-abc123\tswedencentral\n' >"$FAKE_AZ_STATE/deleted-vaults"
+}
+
+teardown() {
+  run env PATH="$az_bin:$PATH" AZURE_SUBSCRIPTION_ID="$subscription" "$scripts/teardown.sh" "$@"
+}
+
+begin "teardown --dry-run lists the resources and the soft-deleted vaults and deletes nothing"
+teardown_state
+teardown dev --dry-run
+expect_status 0
+expect_output "Resource group:  cb-dev-rg"
+expect_output "cb-dev-cae"
+expect_output "Dry run: nothing was deleted."
+expect_call "resource list --resource-group cb-dev-rg --query [].{name:name, type:type} --output table $sub"
+expect_call "keyvault list-deleted --resource-type vault --query $deleted_vault_query --output tsv $sub"
+expect_no_call " delete | purge "
+end
+
+begin "teardown refuses to delete without --yes when there is no terminal to confirm on"
+teardown_state
+teardown dev </dev/null
+expect_status 2
+expect_output "Refusing to delete without confirmation"
+expect_no_call " delete | purge "
+end
+
+begin "teardown --yes deletes the budget, the workspace (permanently) and the resource group, then purges the vault"
+teardown_state
+teardown dev --yes
+expect_status 0
+budget_call="consumption budget delete --budget-name cb-dev-budget --resource-group cb-dev-rg $sub"
+workspace_call="monitor log-analytics workspace delete --resource-group cb-dev-rg --workspace-name cb-dev-log --force true --yes $sub"
+group_call="group delete --name cb-dev-rg --yes $sub"
+purge_call="keyvault purge --name cb-dev-kv-abc123 --location swedencentral $sub"
+expect_call "consumption budget show --budget-name cb-dev-budget --resource-group cb-dev-rg $sub"
+expect_call "$budget_call"
+expect_call "$workspace_call"
+expect_call "keyvault list --resource-group cb-dev-rg --query $vault_query --output tsv $sub"
+expect_call "$group_call"
+expect_call "$purge_call"
+expect_order "$budget_call" "$workspace_call"
+expect_order "$workspace_call" "$group_call"
+expect_order "$group_call" "$purge_call"
+[ "$(grep -c -E ' delete | purge ' "$FAKE_AZ_LOG")" -eq 4 ] || fail "expected exactly four deletions. Calls:"$'\n'"$(cat "$FAKE_AZ_LOG")"
+if grep -v -q -F -- " $sub" "$FAKE_AZ_LOG"; then
+  fail "a call did not name the subscription. Calls:"$'\n'"$(cat "$FAKE_AZ_LOG")"
+fi
+expect_output "Environment dev is torn down."
+end
+
+begin "teardown --yes skips the budget when there is none"
+teardown_state
+rm "$FAKE_AZ_STATE/budget"
+teardown dev --yes
+expect_status 0
+expect_no_call "consumption budget delete"
+expect_call "group delete --name cb-dev-rg --yes $sub"
+end
+
+begin "teardown --yes without the resource group only purges the vaults that an earlier teardown left soft-deleted"
+teardown_state
+echo false >"$FAKE_AZ_STATE/group-exists"
+teardown dev --yes
+expect_status 0
+expect_output "Resource group cb-dev-rg does not exist"
+expect_no_call "resource list|consumption budget|log-analytics|group delete"
+expect_call "keyvault purge --name cb-dev-kv-abc123 --location swedencentral $sub"
+end
+
+begin "teardown deletes the resource group named in AZURE_RESOURCE_GROUP"
+teardown_state
+run env PATH="$az_bin:$PATH" AZURE_RESOURCE_GROUP=my-carebridge-rg "$scripts/teardown.sh" dev --yes
+expect_status 0
+expect_call "group delete --name my-carebridge-rg --yes"
+end
+
+begin "teardown stops before deleting anything when az is not signed in"
+teardown_state
+rm "$FAKE_AZ_STATE/subscription"
+teardown dev --yes
+expect_status 2
+expect_output "Not signed in to Azure"
+expect_no_call " delete | purge "
+end
+
+begin "teardown rejects an invalid environment name without calling az"
+teardown Prod --yes
+expect_status 2
+[ ! -s "$FAKE_AZ_LOG" ] || fail "az was called: $(cat "$FAKE_AZ_LOG")"
+teardown dev --force
 expect_status 2
 end
 

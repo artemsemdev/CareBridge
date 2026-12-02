@@ -37,8 +37,10 @@
     'scripts/azure/deploy.sh <env> --key-vault-only', the Key Vault Secrets Officer role on that vault, and the modules
     Microsoft.Graph.Authentication, Az.Accounts and Az.KeyVault.
 
-    Status: written for #60 without an external tenant or a subscription; validated with PSScriptAnalyzer and -PlanOnly
-    only. See docs/deployment/azure.md, "What is not verified yet".
+    Status: a reference for applying CareBridge to your own external tenant; this project does not deploy to Azure, so
+    the script has never run against Microsoft Graph or Key Vault (out of scope). It is verified with PSScriptAnalyzer,
+    -PlanOnly and against in-memory fakes of Graph and Key Vault (scripts/ci/verify-entra-setup.ps1); see
+    docs/deployment/azure.md, "How it is verified locally".
 
 .PARAMETER TenantId
     The external tenant's ID.
@@ -84,7 +86,8 @@ param(
     [string] $TenantId,
 
     [Parameter(Mandatory)]
-    [ValidatePattern('^[a-z][a-z0-9]{1,7}$')]
+    # Case-sensitive (ValidatePattern ignores case by default): the Aspire environment name is lowercase, as in deploy.sh.
+    [ValidatePattern('^[a-z][a-z0-9]{1,7}$', Options = 'None')]
     [string] $Environment,
 
     [Parameter(Mandatory)]

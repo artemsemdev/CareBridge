@@ -1,9 +1,14 @@
 # Continuous deployment to Azure Container Apps (#59, ADR-017). See docs/deployment/ci-cd.md, "Deploy workflow".
 #
+# A reference, not used by this project: CareBridge is never deployed to Azure from this repository, and its Azure
+# variables are never set, so every run skips the deploy job. The workflow is here for anyone who applies it in their
+# own fork or copy with their own subscription; its scripts are verified locally and in CI (docs/deployment/azure.md,
+# "How it is verified locally").
+#
 #   config   decides the environment (a push to master deploys dev; a manual run deploys the chosen one) and whether
 #            Azure is configured at all. Without the repository variables AZURE_CLIENT_ID, AZURE_TENANT_ID and
 #            AZURE_SUBSCRIPTION_ID it writes "Azure not configured, deploy skipped" to the job summary and the deploy
-#            job is skipped, so the workflow stays green until a subscription exists. For demo it also checks that
+#            job is skipped, so the workflow stays green where Azure is not set up. For demo it also checks that
 #            the commit has passed a deployment to dev.
 #   deploy   in the GitHub Environment of that name (demo requires a reviewer's approval, set in the repository
 #            settings): signs in to Azure with OpenID Connect (a federated credential, no secret), records the revisions
@@ -87,7 +92,7 @@ jobs:
               echo "### Azure not configured, deploy skipped"
               echo
               echo "The repository variables ${missing[*]} are not set, so nothing was deployed to \`$environment\`."
-              echo "Set them as described in [docs/deployment/ci-cd.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/master/docs/deployment/ci-cd.md#one-time-setup) to turn on continuous deployment."
+              echo "This is expected in the CareBridge repository, which does not deploy to Azure. In a fork or copy with its own subscription, set them as described in [docs/deployment/ci-cd.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/master/docs/deployment/ci-cd.md#one-time-setup) to turn on continuous deployment."
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Deploying to $environment (smoke tests: $smoke)."

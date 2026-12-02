@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
-# Checks that the committed Azure Bicep (infra/azure) is exactly what the AppHost generates, and that it compiles and
-# lints cleanly (#57, ADR-017). Needs no Azure credentials: 'aspire publish' only writes files.
+# Checks that the committed Azure Bicep (infra/azure) is exactly what the AppHost generates, that it compiles and
+# lints cleanly (#57, ADR-017), and that Trivy's Azure checks find nothing beyond the reviewed exceptions. Needs no
+# Azure credentials: 'aspire publish' only writes files.
 #
-#   scripts/ci/verify-azure-infra.sh            # regenerate into a temp directory, diff, then bicep build + lint
-#   scripts/ci/verify-azure-infra.sh --update   # regenerate infra/azure in place (commit the result), then lint
+#   scripts/ci/verify-azure-infra.sh            # regenerate into a temp directory, diff, bicep build + lint, Trivy
+#   scripts/ci/verify-azure-infra.sh --update   # regenerate infra/azure in place (commit the result), then check it
 #
 # Requirements: the .NET SDK and the Aspire CLI ('aspire' on PATH, or installed in ~/.aspire/bin or ~/.dotnet/tools;
 # CI installs it with scripts/ci/install-aspire-cli.sh). The Bicep CLI is downloaded at the pinned version below and
-# verified against its SHA-256 unless BICEP points at a binary.
+# verified against its SHA-256 unless BICEP points at a binary. The security scan needs Trivy at the version pinned in
+# .github/actions/install-trivy (CI installs it with that action); without it the scan is skipped with a notice, unless
+# AZURE_INFRA_REQUIRE_TRIVY=true.
 #
 # Environment:
 #   AZURE_INFRA_ENVIRONMENT   Aspire environment that infra/azure is generated for (default: dev)
 #   BICEP                     Path of a Bicep CLI to use instead of the pinned download
+#   TRIVY                     Path of the Trivy binary (default: trivy on PATH)
+#   AZURE_INFRA_REQUIRE_TRIVY true: fail instead of skipping the scan when the pinned Trivy is missing (set in CI)
 #
-# Exit codes: 0 clean, 1 drift or Bicep diagnostics, 2 usage or missing tools.
+# Exit codes: 0 clean, 1 drift, Bicep diagnostics or Trivy findings, 2 usage or missing tools.
 set -euo pipefail
 
 # Pinned Bicep CLI (https://github.com/Azure/bicep/releases). To update: change the version and the four checksums
@@ -203,3 +208,37 @@ if [ -s "$work/unique.txt" ]; then
   cat "$work/unique.txt"
 fi
 echo "Bicep build and lint passed: no unexpected diagnostics."
+
+# Security scan. Trivy has no Bicep parser, so every module is compiled to an ARM template, in the same folder layout
+# (infra/azure/<module>/<module>.json), and scanned with Trivy's azure-arm misconfiguration checks. The checks embedded
+# in the pinned Trivy binary are used (--skip-check-update), so the result changes only when the pin does. Every
+# finding, of every severity, fails, except the reviewed exceptions under "misconfigurations" in .trivyignore.yaml,
+# which name the module they apply to. Trivy's Azure checks cover few of the resource types used here (Key Vault,
+# today); Bicep lint and the AppHost publish tests cover the rest.
+trivy_version="$(sed -n '/^  version:/,/default:/ s/.*default: "\(.*\)"/\1/p' .github/actions/install-trivy/action.yml)"
+trivy="${TRIVY:-trivy}"
+if ! command -v "$trivy" >/dev/null 2>&1 || ! "$trivy" --version 2>/dev/null | grep -q "^Version: $trivy_version\$"; then
+  if [ "${AZURE_INFRA_REQUIRE_TRIVY:-false}" = true ]; then
+    echo "Trivy $trivy_version (.github/actions/install-trivy) is required for the security scan of infra/azure." >&2
+    exit 2
+  fi
+  echo "Skipped the security scan: Trivy $trivy_version (.github/actions/install-trivy) is not installed; set TRIVY to its path."
+  exit 0
+fi
+
+echo "Scanning the compiled templates with Trivy $trivy_version (azure-arm checks)..."
+arm="$work/arm"
+while IFS= read -r file; do
+  mkdir -p "$arm/$(dirname "$file")"
+  "$bicep" build "$file" --outfile "$arm/${file%.bicep}.json" 2>/dev/null
+done < <(find "$committed" -mindepth 2 -name '*.bicep' | LC_ALL=C sort)
+# --config: an empty file, so the repository's trivy.yaml (the filesystem scan's scanners) does not apply here.
+: >"$work/trivy-empty.yaml"
+if ! "$trivy" config --config "$work/trivy-empty.yaml" --misconfig-scanners azure-arm --skip-check-update \
+  --ignorefile "$repo_root/.trivyignore.yaml" --exit-code 1 --quiet --format table "$arm" >"$work/trivy.txt" 2>&1; then
+  cat "$work/trivy.txt" >&2
+  echo "Trivy found misconfigurations in infra/azure (above; the paths are the modules' compiled ARM templates). Fix the" >&2
+  echo "AppHost, or accept a deliberate design choice in .trivyignore.yaml with its reason (docs/deployment/azure.md)." >&2
+  exit 1
+fi
+echo "Trivy: no misconfigurations in infra/azure beyond the reviewed exceptions in .trivyignore.yaml."

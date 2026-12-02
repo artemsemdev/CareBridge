@@ -1,9 +1,9 @@
 # Identity and Access
 
 **Document type:** Architecture reference
-**Status:** Living document. Local identity (Keycloak) runs in every `aspire run` and CI; the Azure side (#60) is
-written and validated locally but **has not run against Azure or an external tenant yet** (see
-[What is not verified](#what-is-not-verified)).
+**Status:** Living document. Local identity (Keycloak) runs in every `aspire run` and CI; the Azure side (#60) is a
+reference that this project does not deploy: it is validated locally and in CI, and **never run against Azure or an
+external tenant** (see [Not verified against real Azure](#not-verified-against-real-azure-out-of-scope)).
 **Last updated:** 2026-12-02
 **Related:** [ADR-018](../decisions/018-identity-oidc-bff.md) (identity), [ADR-017](../decisions/017-azure-container-apps-hosting.md)
 (hosting), [ADR-016](../decisions/016-messaging-wolverine-outbox.md) (messaging), [Azure landing zone](../deployment/azure.md),
@@ -179,14 +179,15 @@ and steps: [deploy workflow](../deployment/ci-cd.md#deploy-workflow).
    if step 3 has not run.
 5. Run `setup-entra.ps1` again with `-BffUrl https://<BFF's FQDN>` to register the redirect URIs.
 
-## What is not verified
+## Not verified against real Azure (out of scope)
 
-Everything on the Azure side was written without a subscription or an external tenant (owner decision for #60):
+This project is not deployed to Azure (owner decision): the Azure side is a reference, verified locally and in CI
+([how](../deployment/azure.md#how-it-is-verified-locally)). What only a subscription and an external tenant could show:
 
 - Sign-in of the personas on the dev environment (#60 acceptance criterion) and the Entra token contents (`roles` in
   the ID token, `aud`/`azp` in the API tokens).
-- `setup-entra.ps1` against Microsoft Graph and Key Vault (checked with PSScriptAnalyzer and `-PlanOnly` only), including
-  the user flow body and the permissions its sign-in needs.
+- `setup-entra.ps1` against the real Microsoft Graph and Key Vault (checked with PSScriptAnalyzer, `-PlanOnly` and
+  in-memory fakes of both), including the user flow body and the permissions its sign-in needs.
 - The Key Vault reference and role assignment timing on the first deployment (the role assignment and the container app
   are created in the same deployment), and `aspire do provision-keyvault` in non-interactive mode before the Entra values
   exist.

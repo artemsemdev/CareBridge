@@ -178,7 +178,7 @@ A `docs/testing/test-strategy.md` describes the pyramid, naming (`Method_State_E
 
 1. **Freeze and tag the legacy version.** Tag `v0.6-legacy`, publish a GitHub release, and keep the code reachable.
 2. **Build the platform beside the legacy code.** The Aspire AppHost initially orchestrates the legacy services too, so the app keeps working throughout.
-3. **Walking skeleton first.** The BFF, identity and SPA shell are deployed to Azure dev **before** domain work starts (milestone M2).
+3. **Walking skeleton first.** The BFF, identity and SPA shell, with their Azure templates and deploy pipeline, are in place **before** domain work starts (milestone M2). The Azure part is provided as a reference and verified locally and in CI; the project itself is not deployed to Azure ([Azure landing zone](../deployment/azure.md#a-reference-not-a-deployment)).
 4. **Strangle one context at a time (M3 → M6).** Each context milestone ends with a *cutover* issue that switches the BFF routes to the v2 service and **deletes** the corresponding legacy projects and tests.
 5. **Delete the remaining legacy code at launch (M8).** Remove the legacy shared libraries, compose file and archived docs, then cut **v2.0.0**.
 
@@ -194,7 +194,7 @@ Sizes (AI-assisted ideal days): **S** ≤ 0.5 · **M** ≈ 1–2 · **L** ≈ 2�
 |---|---|---|---|---|
 | **M0 · Discovery & Decisions** | Legacy tagged, credential fixed, positioning, ADRs 013–019, ruleset, board, baseline Archify | 14 | ≈ 10 | 2026-12-18 |
 | **M1 · Platform Foundation** | .NET 11 + Aspire, data/messaging/API/telemetry/test building blocks, CI + security gates, release automation | 13 | ≈ 23 | 2027-02-12 |
-| **M2 · Walking Skeleton** | OIDC personas → BFF → SPA shell → service, all test harnesses, deployed to Azure dev by the pipeline | 13 | ≈ 25.5 | 2027-03-26 |
+| **M2 · Walking Skeleton** | OIDC personas → BFF → SPA shell → service, all test harnesses, Azure templates and deploy pipeline (a reference, verified locally, not deployed) | 13 | ≈ 25.5 | 2027-03-26 |
 | **M3 · Care Management** | Intake and care plans end-to-end; legacy Case/CarePlan deleted | 8 | ≈ 12.5 | 2027-04-16 |
 | **M4 · Monitoring & Care Gaps** | Observations, rules + trend rule, alerts, simulator; legacy Observation/CareGap deleted | 8 | ≈ 12.5 | 2027-05-07 |
 | **M5 · Coordination & Notifications** | Tasks, appointments, notifications, real-time UI; legacy services deleted | 7 | ≈ 10 | 2027-05-28 |
