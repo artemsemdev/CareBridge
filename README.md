@@ -59,7 +59,7 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 | Delivery status | [Delivery Dashboard](docs/delivery/README.md), [Delivery Plan](docs/delivery/delivery-plan.md), [Epic Files](docs/delivery/epics/) |
 | Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Architecture Overview for Developers](docs/developer/architecture-overview-for-developers.md), [Coding Boundaries](docs/developer/coding-boundaries.md) |
 | Deployment design | [Deployment Strategy](docs/deployment/deployment-strategy.md), [CI/CD Pipeline](docs/deployment/ci-cd.md), [Environment Strategy](docs/deployment/environments.md) |
-| Decisions and operations | [ADRs](docs/adr/), [Runbooks](docs/runbooks/) |
+| Decisions and operations | [ADRs](docs/decisions/), [Runbooks](docs/runbooks/) |
 
 ## Roadmap
 
