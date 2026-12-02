@@ -163,8 +163,8 @@ scripts/release.sh github-release --title "Platform Foundation"
 ## Switching to beta, rc and 2.0.0
 
 `Release-As: <version>` is a commit footer that sets the next version once. The repository squash merges with the
-commit messages as the body, so put the footer at the end of a commit message in the pull request that starts the
-new phase:
+pull request title as the subject and the pull request body as the message, so put the footer on the last line of the
+body of the pull request that starts the new phase (or pass it in `gh pr merge --body`):
 
 ```text
 chore(release): start the beta phase
