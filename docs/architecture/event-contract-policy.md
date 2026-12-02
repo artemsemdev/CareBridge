@@ -35,22 +35,23 @@ envelope, `IntegrationEventEnvelope<TEvent>`. The event record is the CloudEvent
 metadata. `IntegrationEventEnvelope.Create(event, time, subject, traceParent)` fills `type`, `dataversion` and
 `source` from the event's attribute, so a producer cannot get them wrong.
 
-| CloudEvents attribute | Envelope property | Value | On Azure Service Bus (#39, proposed) |
+| CloudEvents attribute | Envelope property | Value | On Azure Service Bus (#39) |
 |---|---|---|---|
-| `specversion` | `SpecVersion` | `1.0` | Not sent; implied |
-| `id` | `Id` | A GUID, by default time-ordered (version 7) | `MessageId`, which is the Wolverine envelope id and the inbox de-duplication key (ADR-016) |
-| `source` | `Source` | `/carebridge/<context>`, derived from the type name | Application property |
-| `type` | `Type` | `carebridge.<context>.<event>` | With `dataversion`, the versioned message type alias `<type>.v<version>` (ADR-016 §4) |
-| `time` | `Time` | When the event occurred, in UTC | Application property (Wolverine also records `sent-at`) |
-| `subject` | `Subject` | The id of the aggregate the event is about, for example the case id. Never a name. | `Subject` |
-| `datacontenttype` | `DataContentType` | `application/json` | `ContentType` |
-| `dataversion` (extension) | `DataVersion` | The payload version from the attribute | Part of the message type alias |
-| `traceparent` ([distributed tracing extension](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/extensions/distributed-tracing.md)) | `TraceParent` | The W3C `traceparent` of the producing activity | `parent-id`, continued by the consumer span (ADR-016 §5) |
+| `specversion` | `SpecVersion` | `1.0` | Implemented: application property `cloudEvents:specversion` |
+| `id` | `Id` | A GUID, by default time-ordered (version 7) | Implemented: `MessageId`, which is the Wolverine envelope id and the inbox de-duplication key (ADR-016) |
+| `source` | `Source` | `/carebridge/<context>`, derived from the type name | Implemented: application property `cloudEvents:source` |
+| `type` | `Type` | `carebridge.<context>.<event>` | Implemented: application property `cloudEvents:type`; with `dataversion`, the versioned message type alias `<type>.v<version>` in `Subject`, where Wolverine carries the message type (ADR-016 §4) |
+| `time` | `Time` | When the event occurred, in UTC | Implemented: application property `cloudEvents:time`, the publish time (Wolverine also records `sent-at`) |
+| `subject` | `Subject` | The id of the aggregate the event is about, for example the case id. Never a name. | Not sent yet: the Service Bus `Subject` holds the message type alias. To be mapped to an application property when the first event needs it |
+| `datacontenttype` | `DataContentType` | `application/json` | Implemented: `ContentType` |
+| `dataversion` (extension) | `DataVersion` | The payload version from the attribute | Implemented: application property `cloudEvents:dataversion` and part of the message type alias |
+| `traceparent` ([distributed tracing extension](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/extensions/distributed-tracing.md)) | `TraceParent` | The W3C `traceparent` of the producing activity | Implemented: `parent-id`, continued by the consumer span (ADR-016 §5) |
 
 Serialized with `IntegrationEventJson.Options`, an envelope is a structured-mode CloudEvent; see the snapshot in
 `tests/Contracts.Tests/Snapshots/IntegrationEventEnvelopeTests.Serialize_WritesStructuredModeCloudEvent.verified.json`.
 On the bus, the messaging building block (#39) sends the payload as the message body and the metadata as message
-properties (binary mode). The library has no dependency on Wolverine or Azure; it is plain .NET.
+properties (binary mode); [messaging.md](../developer/messaging.md#9-wire-format-scheduling-and-tracing) shows a message
+as sent. The library has no dependency on Wolverine or Azure; it is plain .NET.
 
 ### Wire format
 

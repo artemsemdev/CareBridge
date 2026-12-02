@@ -56,6 +56,29 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Messaging (v2, Wolverine; #39, ADR-016)">
+    <!--
+      Verified on nuget.org on 2026-12-02. 6.67.0 is the latest stable WolverineFx (MIT); 7.0.0 is still a release
+      candidate (7.0.0-rc.4) and ADR-015 allows stable versions only. Wolverine 6 is built against EF Core 10 and runs
+      on EF Core 11 for the outbox and inbox; its own EF Core migrations do not, so CareBridge never uses them
+      (docs/developer/messaging.md, "Storage").
+      WolverineFx.RuntimeCompilation (Roslyn) is referenced by every host that runs Wolverine with TypeLoadMode.Dynamic
+      (the default); Wolverine 6 refuses to start without it, even in a host that only publishes.
+    -->
+    <PackageVersion Include="WolverineFx" Version="6.67.0" />
+    <PackageVersion Include="WolverineFx.AzureServiceBus" Version="6.67.0" />
+    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.67.0" />
+    <PackageVersion Include="WolverineFx.Postgresql" Version="6.67.0" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.67.0" />
+    <!--
+      WolverineFx.RuntimeCompilation brings Roslyn 5.0.0 (JasperFx.RuntimeCompiler), Microsoft.EntityFrameworkCore.Design
+      11 brings Roslyn 5.9.0, and NuGet rejects the mix (NU1608). A host that has both references these two packages
+      directly to lift Roslyn to the version EF Core 11 uses.
+    -->
+    <PackageVersion Include="Microsoft.CodeAnalysis" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Scripting" Version="5.9.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Messaging and health checks">
     <PackageVersion Include="AspNetCore.HealthChecks.Rabbitmq" Version="9.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />

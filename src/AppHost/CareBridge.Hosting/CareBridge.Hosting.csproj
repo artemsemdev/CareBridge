@@ -1,18 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Shared Aspire AppHost building blocks (#38): the PostgreSQL 18 server and the AddCareBridgeContext helper that
-    wires a bounded context's database, migrator and API. A plain library, not an AppHost, so that
-    src/AppHost/CareBridge.AppHost and test AppHosts such as tests/Data.Sample/Data.Sample.AppHost share one
-    definition. See docs/developer/data-access.md.
+    Shared Aspire AppHost building blocks: the PostgreSQL 18 server and the AddCareBridgeContext helper that wires a
+    bounded context's database, migrator and API (#38), and the Service Bus namespace and topology helpers (#39).
+    A plain library, not an AppHost, so that src/AppHost/CareBridge.AppHost and test AppHosts such as
+    tests/Data.Sample/Data.Sample.AppHost share one definition. See docs/developer/data-access.md and
+    docs/developer/messaging.md.
   -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Plain .NET: the topology helpers name topics after the events' [IntegrationEvent] identity (#39). -->
+    <ProjectReference Include="..\..\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

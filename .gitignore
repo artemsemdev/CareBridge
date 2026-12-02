@@ -28,6 +28,7 @@ launchSettings.json
 # The Aspire AppHosts need their launch profiles (dashboard URLs, no secrets) for `aspire run` / `dotnet run`.
 !src/AppHost/CareBridge.AppHost/Properties/launchSettings.json
 !tests/Data.Sample/Data.Sample.AppHost/Properties/launchSettings.json
+!tests/Messaging.Sample/Messaging.Sample.AppHost/Properties/launchSettings.json
 *.http
 appsettings.Local.json
 appsettings.Development.Local.json

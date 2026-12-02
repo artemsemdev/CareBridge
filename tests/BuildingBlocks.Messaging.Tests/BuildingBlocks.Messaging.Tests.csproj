@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests for the messaging building block (#39, ADR-016, ADR-019 layers 4 and 5): the outbox, the inbox, the error
+    policy, scheduling, trace propagation, the wire format and the topology. They run the sample producer and consumer
+    (tests/Messaging.Sample) in this process against PostgreSQL 18 and the Azure Service Bus emulator (Testcontainers),
+    and start the sample AppHost through Aspire.Hosting.Testing. Docker-dependent tests are [IntegrationFact]
+    (Category=Integration); the rest need no Docker.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- The sample AppHost runs in the test process; its SQL Server health check needs ICU (see the AppHost project). -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <!--
+      WolverineFx.EntityFrameworkCore brings EF Core Design 10 transitively; the samples reference Design 11 privately,
+      so this project lifts it too, and Roslyn with it, as the consumer does (Directory.Packages.props).
+    -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Messaging\CareBridge.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\Messaging.Sample\Messaging.Sample.Producer\Messaging.Sample.Producer.csproj" />
+    <ProjectReference Include="..\Messaging.Sample\Messaging.Sample.Consumer\Messaging.Sample.Consumer.csproj" />
+    <!-- Aspire generates Projects.Messaging_Sample_AppHost for the topology and end-to-end tests. -->
+    <ProjectReference Include="..\Messaging.Sample\Messaging.Sample.AppHost\Messaging.Sample.AppHost.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

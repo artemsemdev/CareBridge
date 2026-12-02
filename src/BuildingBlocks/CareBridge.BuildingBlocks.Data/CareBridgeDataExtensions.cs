@@ -68,6 +68,23 @@ public static partial class CareBridgeDataExtensions
     }
 
     /// <summary>
+    /// Reads the connection string <c>ConnectionStrings:{connectionName}</c> exactly as
+    /// <see cref="AddCareBridgeDbContext{TContext}"/> does, for other components that connect to the same database,
+    /// such as the messaging building block's message store (#39).
+    /// </summary>
+    /// <param name="configuration">The configuration.</param>
+    /// <param name="connectionName">The connection name, for example <c>care-management-db</c>.</param>
+    /// <returns>The connection string.</returns>
+    /// <exception cref="InvalidOperationException">The connection string is missing.</exception>
+    public static string GetCareBridgeConnectionString(this IConfiguration configuration, string connectionName)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionName);
+
+        return GetConnectionString(configuration, connectionName);
+    }
+
+    /// <summary>
     /// Reads <c>ConnectionStrings:{connectionName}</c>. Aspire also injects a portable alias for names that are not
     /// valid in environment variables (<c>care-management-db</c> becomes <c>care_management_db</c>), which is tried
     /// second.

@@ -37,6 +37,7 @@ internal sealed partial class MigrationWorker<TContext>(
             var context = scope.ServiceProvider.GetRequiredService<TContext>();
 
             await MigrateAsync(context, activity, stoppingToken);
+            await RunStepsAsync(context, scope.ServiceProvider, stoppingToken);
             await SeedAsync(context, scope.ServiceProvider, stoppingToken);
 
             activity?.SetStatus(ActivityStatusCode.Ok);
@@ -78,6 +79,20 @@ internal sealed partial class MigrationWorker<TContext>(
         await context.Database.MigrateAsync(cancellationToken);
     }
 
+    private async Task RunStepsAsync(TContext context, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        foreach (var step in services.GetServices<IMigrationStep<TContext>>())
+        {
+            var stepName = step.GetType().Name.Split('`')[0];
+            using var activity = MigrationTelemetry.Source.StartActivity($"migrate-step {ContextName}");
+            activity?.SetTag(MigrationTelemetry.StepTag, stepName);
+
+            await step.MigrateAsync(context, cancellationToken);
+
+            LogStepApplied(ContextName, stepName);
+        }
+    }
+
     private async Task SeedAsync(TContext context, IServiceProvider services, CancellationToken cancellationToken)
     {
         foreach (var seeder in services.GetServices<ISeeder<TContext>>())
@@ -105,6 +120,9 @@ internal sealed partial class MigrationWorker<TContext>(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Context}: applying {Count} migration(s): {Migrations}")]
     private partial void LogApplying(string context, int count, IReadOnlyList<string> migrations);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Context}: migration step {Step} applied")]
+    private partial void LogStepApplied(string context, string step);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Context}: seeder {Seeder} finished")]
     private partial void LogSeeded(string context, string seeder);

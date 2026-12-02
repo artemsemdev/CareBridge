@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Messaging building block (#39, ADR-016): Wolverine over Azure Service Bus with the EF Core transactional outbox,
+    the durable inbox, the error policy (retry, then dead-letter), versioned message type aliases, the topology
+    convention, dead-letter monitoring, and the IIntegrationEventPublisher / IUnitOfWork seam that keeps Wolverine
+    types out of application code. See docs/developer/messaging.md.
+    WolverineFx.RuntimeCompilation is deliberately not referenced here: only hosts that generate handler code at run
+    time need Roslyn (docs/developer/messaging.md, "Code generation").
+  -->
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BuildingBlocks.Messaging.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Messaging.ServiceBus" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="WolverineFx" />
+    <PackageReference Include="WolverineFx.AzureServiceBus" />
+    <PackageReference Include="WolverineFx.EntityFrameworkCore" />
+    <PackageReference Include="WolverineFx.Postgresql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
+    <ProjectReference Include="..\CareBridge.BuildingBlocks.Data\CareBridge.BuildingBlocks.Data.csproj" />
+  </ItemGroup>
+
+</Project>

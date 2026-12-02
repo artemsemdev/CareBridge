@@ -23,6 +23,7 @@
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Contracts/CareBridge.BuildingBlocks.Contracts.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Testing/CareBridge.BuildingBlocks.Testing.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Data/CareBridge.BuildingBlocks.Data.csproj" />
+    <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridge.BuildingBlocks.Messaging.csproj" />
   </Folder>
   <Folder Name="/src/Contexts/">
     <File Path="src/Contexts/README.md" />
@@ -57,6 +58,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BuildingBlocks.Data.Tests/BuildingBlocks.Data.Tests.csproj" />
+    <Project Path="tests/BuildingBlocks.Messaging.Tests/BuildingBlocks.Messaging.Tests.csproj" />
     <Project Path="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/acceptance-cases/">
@@ -73,6 +75,14 @@
     <Project Path="tests/Data.Sample/Data.Sample.AppHost/Data.Sample.AppHost.csproj" />
     <Project Path="tests/Data.Sample/Data.Sample.Migrator/Data.Sample.Migrator.csproj" />
     <Project Path="tests/Data.Sample/Data.Sample.Persistence/Data.Sample.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/tests/Messaging.Sample/">
+    <Project Path="tests/Messaging.Sample/Messaging.Sample.AppHost/Messaging.Sample.AppHost.csproj" />
+    <Project Path="tests/Messaging.Sample/Messaging.Sample.Consumer/Messaging.Sample.Consumer.csproj" />
+    <Project Path="tests/Messaging.Sample/Messaging.Sample.Consumer.Migrator/Messaging.Sample.Consumer.Migrator.csproj" />
+    <Project Path="tests/Messaging.Sample/Messaging.Sample.Contracts/Messaging.Sample.Contracts.csproj" />
+    <Project Path="tests/Messaging.Sample/Messaging.Sample.Producer/Messaging.Sample.Producer.csproj" />
+    <Project Path="tests/Messaging.Sample/Messaging.Sample.Producer.Migrator/Messaging.Sample.Producer.Migrator.csproj" />
   </Folder>
   <Folder Name="/tests/architecture/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />

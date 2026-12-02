@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    Test-only migrator of the sample consumer (#39): applies the EF Core migrations, then creates Wolverine's message
+    store (AddMessageStore). The AppHost runs it to completion before the consumer API starts.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Messaging.Sample.Consumer\Messaging.Sample.Consumer.csproj" />
+  </ItemGroup>
+
+</Project>

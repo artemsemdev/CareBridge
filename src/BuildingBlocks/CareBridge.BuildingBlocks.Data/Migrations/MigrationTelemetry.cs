@@ -11,6 +11,7 @@ public static class MigrationTelemetry
     internal const string ContextTag = "carebridge.db_context";
     internal const string PendingMigrationsTag = "carebridge.migrations.pending";
     internal const string SeederTag = "carebridge.seeder";
+    internal const string StepTag = "carebridge.migration_step";
 
     internal static readonly ActivitySource Source = new(ActivitySourceName);
 }
