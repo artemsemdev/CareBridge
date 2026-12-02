@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- DELIBERATE VIOLATION: a building block that depends on a context. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\ArchFixture.Alpha.Domain\ArchFixture.Alpha.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

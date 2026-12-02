@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DELIBERATE VIOLATIONS: a Domain project that uses ASP.NET Core and EF Core, depends on its own Api,
+    reaches into another context's Domain, and references legacy v0.6 code.
+  -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ArchFixture.Alpha.Domain\ArchFixture.Alpha.Domain.csproj" />
+    <ProjectReference Include="..\ArchFixture.Beta.Api\ArchFixture.Beta.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\shared\CareBridge.Shared.Contracts\CareBridge.Shared.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

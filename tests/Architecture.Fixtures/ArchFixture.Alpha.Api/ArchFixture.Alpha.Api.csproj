@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Clean fixture: an Api project may use ASP.NET Core and its own Domain and Contracts. -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ArchFixture.Alpha.Domain\ArchFixture.Alpha.Domain.csproj" />
+    <ProjectReference Include="..\ArchFixture.Alpha.Contracts\ArchFixture.Alpha.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

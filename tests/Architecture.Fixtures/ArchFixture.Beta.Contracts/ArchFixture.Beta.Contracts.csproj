@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- DELIBERATE VIOLATION: a Contracts project that leaks its own Domain types. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
+    <ProjectReference Include="..\ArchFixture.Beta.Domain\ArchFixture.Beta.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

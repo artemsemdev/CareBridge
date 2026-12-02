@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Architecture rules for the v2 code (ADR-014, ADR-019 layer 7), checked with ArchUnitNET.
+    See docs/developer/solution-structure.md for the rules and how they find the assemblies to check.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!--
+    Every v2 production project is referenced through a wildcard, so a context scaffolded under src/Contexts
+    or a block added under src/BuildingBlocks is built, copied next to the tests and checked without editing
+    this file. V2AssemblyCatalog discovers the same projects at run time and fails if one was not built.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)src/Contexts/*/*/*.csproj" />
+    <ProjectReference Include="$(RepoRoot)src/BuildingBlocks/*/*.csproj" />
+  </ItemGroup>
+
+  <!--
+    Fixture assemblies for the rule self-tests: one clean context (Alpha) and one that breaks every rule (Beta).
+    They are test data, not production code, and live outside src/ so the discovery above never sees them.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Architecture.Fixtures\*\*.csproj" />
+  </ItemGroup>
+
+</Project>

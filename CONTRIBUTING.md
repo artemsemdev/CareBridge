@@ -10,6 +10,7 @@ Even as a mostly solo project, every change follows the same visible workflow: *
 - Read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before participating.
 - Read [SECURITY.md](SECURITY.md) before reporting vulnerabilities or handling sensitive material.
 - Read the [test strategy](docs/testing/test-strategy.md) and the [architecture decision records](docs/decisions/README.md) for the area you are changing.
+- Read the [solution structure guide](docs/developer/solution-structure.md) before adding or changing v2 code. It covers the layout, the dependency rules between contexts, vertical slices, the `carebridge-context` template and the architecture tests.
 - Search existing issues and pull requests before starting duplicate work.
 
 ## Scope and Guardrails

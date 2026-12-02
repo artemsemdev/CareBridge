@@ -10,6 +10,13 @@
     <File Path="global.json" />
   </Folder>
   <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <File Path="src/BuildingBlocks/README.md" />
+    <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Contracts/CareBridge.BuildingBlocks.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Contexts/">
+    <File Path="src/Contexts/README.md" />
+  </Folder>
   <Folder Name="/src/gateway/">
     <Project Path="src/gateway/CareBridge.Gateway/CareBridge.Gateway.csproj" />
   </Folder>
@@ -28,7 +35,23 @@
     <Project Path="src/shared/CareBridge.Shared.Contracts/CareBridge.Shared.Contracts.csproj" />
     <Project Path="src/shared/CareBridge.Shared.Infrastructure/CareBridge.Shared.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/templates/">
+    <File Path="templates/carebridge-context/.template.config/template.json" />
+  </Folder>
   <Folder Name="/tests/" />
+  <Folder Name="/tests/architecture/">
+    <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/architecture/fixtures/">
+    <File Path="tests/Architecture.Fixtures/Directory.Build.props" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.Alpha.Api/ArchFixture.Alpha.Api.csproj" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.Alpha.Contracts/ArchFixture.Alpha.Contracts.csproj" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.Alpha.Domain/ArchFixture.Alpha.Domain.csproj" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Api/ArchFixture.Beta.Api.csproj" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Contracts/ArchFixture.Beta.Contracts.csproj" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Domain/ArchFixture.Beta.Domain.csproj" />
+    <Project Path="tests/Architecture.Fixtures/ArchFixture.BuildingBlocks.Leaky/ArchFixture.BuildingBlocks.Leaky.csproj" />
+  </Folder>
   <Folder Name="/tests/unit/">
     <Project Path="tests/unit/CareBridge.AppointmentService.UnitTests/CareBridge.AppointmentService.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.AuditService.UnitTests/CareBridge.AuditService.UnitTests.csproj" />

@@ -1,0 +1,58 @@
+using Architecture.Tests.Catalog;
+using Architecture.Tests.Rules;
+using ArchUnitNET.Fluent;
+using ArchUnitNET.xUnitV3;
+
+namespace Architecture.Tests;
+
+/// <summary>
+/// Runs every architecture rule against the real v2 code. The data comes from <see cref="V2Catalog.Repository"/>,
+/// which scans src/Contexts and src/BuildingBlocks, so new contexts and blocks are covered automatically.
+/// Per-context theories are skipped while no context exists (real contexts arrive in M3).
+/// </summary>
+public sealed class V2ArchitectureTests
+{
+    private static V2Catalog Catalog => V2Catalog.Repository;
+
+    public static TheoryData<string> Contexts => [.. Catalog.Contexts];
+
+    public static TheoryData<string> V2Assemblies => [.. Catalog.AllAssemblies.Select(assembly => assembly.GetName().Name!)];
+
+    public static TheoryData<string> BuildingBlocks => [.. Catalog.BuildingBlocks.Select(assembly => assembly.GetName().Name!)];
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(Contexts))]
+    public void Domain_DoesNotDependOnInfrastructure(string context) =>
+        Check(ArchitectureRules.DomainIsInfrastructureFree(Catalog, context));
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(Contexts))]
+    public void Domain_DoesNotDependOnApi(string context) =>
+        Check(ArchitectureRules.DomainDoesNotDependOnApi(Catalog, context));
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(Contexts))]
+    public void Context_DoesNotReachIntoOtherContexts(string context) =>
+        Check(ArchitectureRules.ContextDoesNotReachIntoOtherContexts(Catalog, context));
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(Contexts))]
+    public void Contracts_HoldIntegrationEventsOnly(string context) =>
+        Check(ArchitectureRules.ContractsArePure(Catalog, context));
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(V2Assemblies))]
+    public void V2Code_DoesNotDependOnLegacyCode(string assembly) =>
+        Check(ArchitectureRules.NoLegacyDependencies(Catalog, Catalog.Assembly(assembly)));
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(BuildingBlocks))]
+    public void BuildingBlock_DoesNotDependOnContexts(string buildingBlock) =>
+        Check(ArchitectureRules.BuildingBlockIsContextAgnostic(Catalog, Catalog.Assembly(buildingBlock)));
+
+    private static void Check(IArchRule? rule)
+    {
+        // A null rule means there is nothing to compare against yet, for example only one context exists.
+        rule?.Check(Catalog.Architecture);
+    }
+}
