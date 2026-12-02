@@ -1,10 +1,11 @@
+using CareBridge.BuildingBlocks.Testing.Time;
 using SampleContext.Domain.ExampleItems;
 
 namespace SampleContext.Domain.Tests.ExampleItems;
 
 public sealed class ExampleItemTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 1, 15, 9, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Now = TestClock.DefaultStart;
 
     [Fact]
     public void Open_WithValidTitle_CreatesOpenItem()
@@ -37,8 +38,9 @@ public sealed class ExampleItemTests
     [Fact]
     public void Close_WhenOpen_ClosesItem()
     {
-        var item = ExampleItem.Open("Follow-up call", Now);
-        var closedAt = Now.AddHours(2);
+        var clock = TestClock.Create();
+        var item = ExampleItem.Open("Follow-up call", clock.GetUtcNow());
+        var closedAt = clock.AdvanceHours(2);
 
         item.Close(closedAt);
 

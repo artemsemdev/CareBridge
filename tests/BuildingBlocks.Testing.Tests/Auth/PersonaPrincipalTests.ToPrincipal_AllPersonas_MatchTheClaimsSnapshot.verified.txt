@@ -1,0 +1,22 @@
+﻿{
+  ava: [
+    sub: synthetic-persona-ava,
+    name: Ava,
+    roles: Auditor
+  ],
+  cora: [
+    sub: synthetic-persona-cora,
+    name: Cora,
+    roles: CareCoordinator
+  ],
+  dr-lee: [
+    sub: synthetic-persona-dr-lee,
+    name: Dr. Lee,
+    roles: Clinician
+  ],
+  omar: [
+    sub: synthetic-persona-omar,
+    name: Omar,
+    roles: OpsManager
+  ]
+}

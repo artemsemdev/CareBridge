@@ -30,7 +30,8 @@ launchSettings.json
 appsettings.Local.json
 appsettings.Development.Local.json
 
-# .NET test coverage
+# .NET test coverage (scripts/test-coverage.sh writes to artifacts/coverage)
+artifacts/
 coverage/
 coverage-report/
 *.coverage

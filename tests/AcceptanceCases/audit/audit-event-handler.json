@@ -1,0 +1,274 @@
+{
+  "$schema": "../acceptance-catalog.schema.json",
+  "catalog": "audit/audit-event-handler",
+  "title": "Audit event handling",
+  "description": "How the audit consumer turns received integration events into stored records, ported from the legacy AuditEventHandler tests. 'given.events' are the received events in the format of audit/audit-event-mapper ('type' and 'data'; an event without 'data' has any valid values). 'when' says how often each event is handled. 'then' lists the expected store state: a record found by event ID or by record ID with its fields, or a query result ('itemCount', 'totalCount' and fields of the single item). Data only: these cases are not executed against the legacy handler.",
+  "legacySource": "tests/unit/CareBridge.AuditService.UnitTests/AuditEventHandlerTests.cs",
+  "consumedBy": [
+    "#84 Audit context: the cases become the audit consumer's handler and messaging integration tests (tests/Audit.Integration.Tests)"
+  ],
+  "cases": [
+    {
+      "id": "AH-01",
+      "legacyTest": "HandleAsync_CaseCreated_CreatesAuditRecord",
+      "description": "Handling an event appends one audit record, findable by the event ID, with the event type and case.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated",
+            "data": {
+              "eventId": "00000000-0000-4000-8000-000000002001",
+              "caseId": "00000000-0000-4000-8000-000000002002",
+              "patientId": "SYN-000020",
+              "patientName": "Avery Test-Cole",
+              "diagnosisCode": "I50",
+              "diagnosisDescription": "HF",
+              "dischargeDate": "2026-01-14T15:00:00+00:00",
+              "status": "Active"
+            }
+          }
+        ]
+      },
+      "when": {
+        "operation": "handle",
+        "times": 1
+      },
+      "then": {
+        "getByEventId": {
+          "eventId": "00000000-0000-4000-8000-000000002001",
+          "eventType": "CaseCreated",
+          "caseId": "00000000-0000-4000-8000-000000002002"
+        }
+      }
+    },
+    {
+      "id": "AH-02",
+      "legacyTest": "HandleAsync_DuplicateEvent_DoesNotCreateSecondRecord",
+      "description": "Handling the same event twice (a redelivery) stores one record.",
+      "notes": "v2: covered by the Wolverine inbox (ADR-016) and the unique event ID in the audit table.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated",
+            "data": {
+              "eventId": "00000000-0000-4000-8000-000000002101",
+              "caseId": "00000000-0000-4000-8000-000000002102",
+              "patientId": "SYN-000021",
+              "patientName": "Avery Test-Cole",
+              "diagnosisCode": "I50",
+              "diagnosisDescription": "HF",
+              "dischargeDate": "2026-01-14T15:00:00+00:00",
+              "status": "Active"
+            }
+          }
+        ]
+      },
+      "when": {
+        "operation": "handle",
+        "times": 2
+      },
+      "then": {
+        "query": {
+          "filter": {},
+          "itemCount": 1
+        }
+      }
+    },
+    {
+      "id": "AH-03",
+      "legacyTest": "HandleAsync_AllEventTypes_CreateRecords",
+      "description": "One event of each of the 14 legacy event types gives 14 records.",
+      "notes": "Each event has valid values for all required fields; see audit/audit-event-mapper AM-19 for a complete example of each. v2: one record per v2 event type from #40.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated"
+          },
+          {
+            "type": "CaseUpdated"
+          },
+          {
+            "type": "CarePlanActivated"
+          },
+          {
+            "type": "MilestoneCompleted"
+          },
+          {
+            "type": "ObservationReceived"
+          },
+          {
+            "type": "AlertRaised"
+          },
+          {
+            "type": "AlertAcknowledged"
+          },
+          {
+            "type": "AlertResolved"
+          },
+          {
+            "type": "TaskCreated"
+          },
+          {
+            "type": "TaskCompleted"
+          },
+          {
+            "type": "AppointmentBooked"
+          },
+          {
+            "type": "AppointmentCompleted"
+          },
+          {
+            "type": "AppointmentMissed"
+          },
+          {
+            "type": "NotificationSent"
+          }
+        ]
+      },
+      "when": {
+        "operation": "handle",
+        "times": 1
+      },
+      "then": {
+        "query": {
+          "filter": {
+            "limit": 200
+          },
+          "totalCount": 14
+        }
+      }
+    },
+    {
+      "id": "AH-04",
+      "legacyTest": "HandleAsync_RecordIncludesFullPayload",
+      "description": "The stored record's payload is the serialized event, with camelCase enum values.",
+      "given": {
+        "events": [
+          {
+            "type": "AlertRaised",
+            "data": {
+              "eventId": "00000000-0000-4000-8000-000000002401",
+              "alertId": "00000000-0000-4000-8000-000000002402",
+              "caseId": "00000000-0000-4000-8000-000000002403",
+              "alertType": "AbnormalReading",
+              "severity": "Critical",
+              "title": "High BP",
+              "description": "Blood pressure above threshold",
+              "createdAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "when": {
+        "operation": "handle",
+        "times": 1
+      },
+      "then": {
+        "getByEventId": {
+          "eventId": "00000000-0000-4000-8000-000000002401",
+          "payloadContains": [
+            "High BP",
+            "abnormalReading"
+          ]
+        }
+      }
+    },
+    {
+      "id": "AH-05",
+      "legacyTest": "HandleAsync_DefaultActorForSystemEvents",
+      "description": "A system-originated event is recorded with the system actor and role.",
+      "given": {
+        "events": [
+          {
+            "type": "ObservationReceived",
+            "data": {
+              "observationId": "00000000-0000-4000-8000-000000002501",
+              "caseId": "00000000-0000-4000-8000-000000002502",
+              "type": "SpO2",
+              "value": 98,
+              "unit": "%",
+              "recordedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "when": {
+        "operation": "handle",
+        "times": 1
+      },
+      "then": {
+        "query": {
+          "filter": {},
+          "itemCount": 1,
+          "actorId": "system",
+          "actorRole": "System"
+        }
+      }
+    },
+    {
+      "id": "AH-06",
+      "legacyTest": "HandleAsync_ListResponse_ExcludesPayload",
+      "description": "The store keeps the payload of every record; only the API list response leaves it out.",
+      "notes": "The legacy test name promises more than it checks: it asserts only that the store keeps the payload. v2 (#84): the list endpoint omits the payload and the detail endpoint returns it; test that at the API level.",
+      "given": {
+        "events": [
+          {
+            "type": "CaseCreated",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000002601",
+              "patientId": "SYN-000026",
+              "patientName": "Avery Test-Cole",
+              "diagnosisCode": "I50",
+              "diagnosisDescription": "HF",
+              "dischargeDate": "2026-01-14T15:00:00+00:00",
+              "status": "Active"
+            }
+          }
+        ]
+      },
+      "when": {
+        "operation": "handle",
+        "times": 1
+      },
+      "then": {
+        "query": {
+          "filter": {},
+          "itemCount": 1,
+          "payloadNotEmpty": true
+        }
+      }
+    },
+    {
+      "id": "AH-07",
+      "legacyTest": "HandleAsync_DetailResponse_IncludesPayload",
+      "description": "Reading a handled event's record by its ID returns the full payload.",
+      "given": {
+        "events": [
+          {
+            "type": "TaskCreated",
+            "data": {
+              "eventId": "00000000-0000-4000-8000-000000002701",
+              "taskId": "00000000-0000-4000-8000-000000002702",
+              "caseId": "00000000-0000-4000-8000-000000002703",
+              "title": "Follow up call",
+              "priority": "High",
+              "createdAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ]
+      },
+      "when": {
+        "operation": "handle",
+        "times": 1
+      },
+      "then": {
+        "getById": {
+          "of": "the record found by event ID 00000000-0000-4000-8000-000000002701",
+          "payloadContains": [
+            "Follow up call"
+          ]
+        }
+      }
+    }
+  ]
+}

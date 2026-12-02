@@ -31,7 +31,8 @@ CareBridge/
 │   ├── AppHost/                      v2  Aspire AppHost (#37)
 │   ├── ServiceDefaults/              v2  Aspire ServiceDefaults: telemetry, health, resilience (#37)
 │   ├── BuildingBlocks/               v2  Shared libraries, one folder per block (see README.md there)
-│   │   └── CareBridge.BuildingBlocks.Contracts/
+│   │   ├── CareBridge.BuildingBlocks.Contracts/
+│   │   └── CareBridge.BuildingBlocks.Testing/      Test harness, referenced by test projects only (#43)
 │   ├── Contexts/                     v2  One folder per bounded context (empty until M3)
 │   │   └── <Context>/
 │   │       ├── <Context>.Domain/
@@ -51,7 +52,10 @@ CareBridge/
 ├── tests/
 │   ├── <Context>.Domain.Tests/       v2  Unit and property-based tests (xUnit v3)
 │   ├── <Context>.Api.Tests/          v2  Component and API tests (WebApplicationFactory)
-│   ├── <Context>.Integration.Tests/  v2  Messaging and migration tests (#43)
+│   ├── <Context>.Integration.Tests/  v2  PostgreSQL, messaging and migration tests (Docker, Category=Integration)
+│   ├── AcceptanceCases/              v2  Acceptance-case catalogs ported from the legacy tests (JSON, #43)
+│   ├── AcceptanceCases.Tests/        v2  Runs the catalogs against the legacy code until the cutovers
+│   ├── BuildingBlocks.Testing.Tests/ v2  Self-tests of the test harness (with BuildingBlocks.Testing.SampleAppHost)
 │   ├── Architecture.Tests/           v2  ArchUnitNET rules (this guide, section 5)
 │   ├── Architecture.Fixtures/        v2  Deliberately good and bad assemblies for the rule self-tests
 │   ├── Contracts.Tests/              v2  Event schema snapshots, compatibility check and PHI guard (#40)
@@ -83,7 +87,7 @@ CareBridge/
 | Context host | `<Context>.Api` | `src/Contexts/<Context>/<Context>.Api/` | `<Context>.Api` |
 | Context events | `<Context>.Contracts` | `src/Contexts/<Context>/<Context>.Contracts/` | `<Context>.Contracts` |
 | Building block | `CareBridge.BuildingBlocks.<Block>` | `src/BuildingBlocks/CareBridge.BuildingBlocks.<Block>/` | same as the project |
-| Tests | `<Context>.Domain.Tests`, `<Context>.Api.Tests` | `tests/<Project>/` | same as the project |
+| Tests | `<Context>.Domain.Tests`, `<Context>.Api.Tests`, `<Context>.Integration.Tests` | `tests/<Project>/` | same as the project |
 
 `<Context>` is PascalCase, for example `CareManagement`, `Monitoring`, `Coordination`, `Notifications`, `Audit` or
 `Insights` ([ADR-014](../decisions/014-right-sized-service-decomposition.md)). The architecture tests derive the
@@ -211,8 +215,9 @@ It generates:
 | `src/Contexts/<Name>/<Name>.Domain/` | `ExampleItems/ExampleItem.cs`: a sample aggregate with a factory that enforces invariants and a state transition that rejects an invalid move. No package references. |
 | `src/Contexts/<Name>/<Name>.Contracts/` | `ExampleItemOpened.cs`: a sample integration event implementing `IIntegrationEvent`, with its wire identity `[IntegrationEvent("carebridge.<name-in-kebab-case>.example-item-opened", version: 1)]` and a PHI-free payload. References `CareBridge.BuildingBlocks.Contracts` only. See the [event contract policy](../architecture/event-contract-policy.md). |
 | `src/Contexts/<Name>/<Name>.Api/` | Minimal API host with two vertical slices, `POST /api/v1/example-items` (`OpenExampleItem`) and `GET /api/v1/example-items/{id}` (`GetExampleItem`), each with endpoint, validator and handler. An in-memory store in `Infrastructure/` stands in for EF Core until #38. `Program.cs` has the `// TODO(#37): builder.AddServiceDefaults()` marker. |
-| `tests/<Name>.Domain.Tests/` | xUnit v3 and Shouldly tests for the aggregate (6 tests). |
+| `tests/<Name>.Domain.Tests/` | xUnit v3 and Shouldly tests for the aggregate, using `TestClock` from `CareBridge.BuildingBlocks.Testing` (6 tests). |
 | `tests/<Name>.Api.Tests/` | `WebApplicationFactory` tests for both endpoints, including the validation problem and 404 paths (5 tests). |
+| `tests/<Name>.Integration.Tests/` | One `[IntegrationFact]` on a fresh PostgreSQL 18 database from `PostgresFixture` (needs Docker; `Category=Integration`). |
 
 After generating, replace `ExampleItem` with the context's real aggregates and features, and adjust the route
 group in `FeatureRegistration.cs`. Replace `ExampleItemOpened` with the context's events from the
@@ -297,13 +302,18 @@ dotnet test tests/Architecture.Tests --filter "FullyQualifiedName~RuleSelfTests"
 ## 6. Test projects and xUnit v3
 
 New v2 test projects use xUnit v3 ([ADR-019](../decisions/019-test-strategy-and-quality-gates.md)), Shouldly and,
-for API tests, `Microsoft.AspNetCore.Mvc.Testing`. The legacy `tests/unit` projects stay on xUnit v2 until #43.
+for API tests, `Microsoft.AspNetCore.Mvc.Testing`. The legacy `tests/unit` projects stay on xUnit v2 until they are
+deleted at the cutovers.
 
 Because both kinds of project run under one `dotnet test`, the v2 projects use the `xunit.v3.mtp-off` package with
 `xunit.runner.visualstudio` and `Microsoft.NET.Test.Sdk`. That is xUnit v3 without its Microsoft Testing Platform
 runner: the default `xunit.v3` 4.x package brings Microsoft Testing Platform v2, which the .NET 11 SDK refuses to
-run in the VSTest mode that the legacy projects need. #43 switches `dotnet test` to Microsoft Testing Platform
-(the `test` runner setting in `global.json`) and the v2 projects to the default `xunit.v3` package.
+run in the VSTest mode that the legacy projects need. The switch of `dotnet test` to Microsoft Testing Platform
+(the `test` runner setting in `global.json`) and of the v2 projects to the default `xunit.v3` package waits until the
+last legacy test project is deleted at the cutovers (#68, #76, #83, #89); #43 decided to stay on VSTest until then.
+
+The shared test harness, test categories and coverage are described in
+[How to write tests](../testing/how-to-write-tests.md).
 
 `tests/Directory.Build.props` suppresses CA1707 so test methods can use the `Method_Scenario_ExpectedResult`
 naming convention.

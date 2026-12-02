@@ -13,6 +13,7 @@ A building block never depends on a context. Context `*.Domain` projects may not
 | `CareBridge.BuildingBlocks.Contracts` | `IIntegrationEvent`, the `[IntegrationEvent(type, version)]` wire identity, the CloudEvents envelope and the JSON wire format. Plain .NET, no infrastructure. | [#40](https://github.com/artemsemdev/CareBridge/issues/40) | Done |
 | `CareBridge.BuildingBlocks.Api` | Endpoint groups, `/api/v{n}` versioning, validation, ProblemDetails, OpenAPI + Scalar, cursor pagination, `Idempotency-Key` ([guide](../../docs/developer/api-conventions.md)) | [#41](https://github.com/artemsemdev/CareBridge/issues/41) | Done |
 | `CareBridge.BuildingBlocks.Observability` | OpenTelemetry logs, metrics and traces through messages | [#42](https://github.com/artemsemdev/CareBridge/issues/42) | Planned |
+| `CareBridge.BuildingBlocks.Testing` | Test harness for test projects only: container and Aspire fixtures, time, builders, personas, polling, acceptance catalogs | [#43](https://github.com/artemsemdev/CareBridge/issues/43) | Done ([how to write tests](../../docs/testing/how-to-write-tests.md)) |
 
 `CareBridge.BuildingBlocks.Contracts` is the only block a context `*.Contracts` project may reference. Its rules
 (naming, versioning, PHI minimization) and the contract tests that enforce them are described in

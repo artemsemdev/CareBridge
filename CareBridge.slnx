@@ -9,6 +9,9 @@
     <File Path="Directory.Packages.props" />
     <File Path="aspire.config.json" />
     <File Path="global.json" />
+    <File Path=".config/dotnet-tools.json" />
+    <File Path="coverage.runsettings" />
+    <File Path="scripts/test-coverage.sh" />
   </Folder>
   <Folder Name="/contracts/">
     <File Path="contracts/events/README.md" />
@@ -18,6 +21,7 @@
     <File Path="src/BuildingBlocks/README.md" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Api/CareBridge.BuildingBlocks.Api.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Contracts/CareBridge.BuildingBlocks.Contracts.csproj" />
+    <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Testing/CareBridge.BuildingBlocks.Testing.csproj" />
   </Folder>
   <Folder Name="/src/Contexts/">
     <File Path="src/Contexts/README.md" />
@@ -52,6 +56,15 @@
   <Folder Name="/tests/">
     <Project Path="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/acceptance-cases/">
+    <File Path="tests/AcceptanceCases/README.md" />
+    <File Path="tests/AcceptanceCases/acceptance-catalog.schema.json" />
+    <File Path="tests/AcceptanceCases/audit/audit-event-handler.json" />
+    <File Path="tests/AcceptanceCases/audit/audit-event-mapper.json" />
+    <File Path="tests/AcceptanceCases/audit/in-memory-audit-store.json" />
+    <File Path="tests/AcceptanceCases/caregap/threshold-evaluator.json" />
+    <Project Path="tests/AcceptanceCases.Tests/AcceptanceCases.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/architecture/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
   </Folder>
@@ -77,6 +90,8 @@
   <Folder Name="/tests/building-blocks/">
     <Project Path="tests/BuildingBlocks.Api.SampleApi/BuildingBlocks.Api.SampleApi.csproj" />
     <Project Path="tests/BuildingBlocks.Api.Tests/BuildingBlocks.Api.Tests.csproj" />
+    <Project Path="tests/BuildingBlocks.Testing.SampleAppHost/BuildingBlocks.Testing.SampleAppHost.csproj" />
+    <Project Path="tests/BuildingBlocks.Testing.Tests/BuildingBlocks.Testing.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/unit/">
     <Project Path="tests/unit/CareBridge.AppointmentService.UnitTests/CareBridge.AppointmentService.UnitTests.csproj" />

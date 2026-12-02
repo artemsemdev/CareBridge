@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/artemsemdev/CareBridge/tests/AcceptanceCases/acceptance-catalog.schema.json",
+  "title": "CareBridge acceptance-case catalog",
+  "description": "A legacy behavior catalog: behaviors ported from v0.6 tests as data, with the legacy test name for traceability (docs/testing/test-strategy.md §9). The shape of 'given', 'when' and 'then' is specific to each catalog and described in its 'description'.",
+  "type": "object",
+  "required": [ "catalog", "title", "description", "legacySource", "consumedBy", "cases" ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "catalog": {
+      "description": "The catalog name: its path under tests/AcceptanceCases without .json, for example caregap/threshold-evaluator.",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+(/[a-z0-9-]+)*$"
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "description": {
+      "description": "What the catalog covers and how to read the given, when and then sections of its cases.",
+      "type": "string",
+      "minLength": 1
+    },
+    "legacySource": {
+      "description": "The legacy test file the cases came from, relative to the repository root.",
+      "type": "string",
+      "pattern": "^tests/unit/.+\\.cs$"
+    },
+    "consumedBy": {
+      "description": "The v2 issues and test projects that run the cases.",
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "required": [ "id", "legacyTest", "description" ],
+      "properties": {
+        "id": {
+          "description": "A stable ID: a catalog prefix and a two-digit number, for example TE-03. Never reuse or renumber.",
+          "type": "string",
+          "pattern": "^[A-Z]{2}-[0-9]{2}$"
+        },
+        "legacyTest": {
+          "description": "The legacy test method name in legacySource.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$"
+        },
+        "description": { "description": "The behavior, in one sentence.", "type": "string", "minLength": 1 },
+        "status": {
+          "description": "active (default): v2 must pass the case. superseded: replaced by a different v2 rule; still true of the legacy code.",
+          "enum": [ "active", "superseded" ]
+        },
+        "supersededReason": { "description": "Why the case no longer applies to v2 and what replaces it.", "type": "string" },
+        "notes": { "description": "Notes for the v2 implementer.", "type": "string" },
+        "examples": { "description": "Input and expected outcome pairs (threshold catalog).", "type": "array", "minItems": 1 },
+        "given": { "description": "The starting state and inputs.", "type": "object" },
+        "when": { "description": "The action, when it is not implied by the catalog.", "type": "object" },
+        "then": { "description": "The expected outcome.", "type": "object" }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "status": { "const": "superseded" } }, "required": [ "status" ] },
+      "then": { "required": [ "supersededReason" ] },
+      "anyOf": [
+        { "required": [ "examples" ] },
+        { "required": [ "given", "then" ] }
+      ]
+    }
+  }
+}
