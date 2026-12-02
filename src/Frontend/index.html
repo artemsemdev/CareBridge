@@ -7,7 +7,12 @@
       name="description"
       content="CareBridge post-discharge care coordination (synthetic data only)"
     />
+    <meta name="color-scheme" content="light dark" />
     <title>CareBridge</title>
+    <!-- Sets the dark class on <html> from the stored theme before the first paint. A file, not an inline script, so
+         the Content Security Policy needs no 'unsafe-inline' (README.md, "Theming"). Classic and render-blocking on
+         purpose: a module or deferred script would run after the first paint. -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

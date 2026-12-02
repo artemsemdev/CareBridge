@@ -1,25 +1,79 @@
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig, mergeConfig } from "vitest/config";
+import type { TestProjectInlineConfiguration } from "vitest/config";
 import { coverageThresholds } from "./coverage-thresholds.ts";
 import viteConfig from "./vite.config.ts";
 
+/**
+ * A Storybook test project (#52): every story is a test, run in headless Chromium (Vitest browser mode through
+ * Playwright). A story passes when it renders, its play function (the interaction test) passes and axe reports no
+ * violation (parameters.a11y.test in .storybook/preview.tsx). Color contrast is checked too: this is a real browser.
+ */
+function storybookProject(
+  name: string,
+  theme: "light" | "dark",
+): TestProjectInlineConfiguration {
+  return {
+    extends: true,
+    plugins: [
+      storybookTest({
+        configDir: ".storybook",
+        storybookScript: "pnpm storybook --no-open",
+        // The theme global of .storybook/preview.tsx: the same stories run once per theme.
+        initialGlobals: { theme },
+      }),
+    ],
+    test: {
+      name,
+      browser: {
+        enabled: true,
+        headless: true,
+        provider: playwright(),
+        instances: [{ browser: "chromium" }],
+        // Same viewport as the visual tests (playwright.config.ts): wide enough for the desktop sidebar.
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+  };
+}
+
 // Vitest reuses the app's Vite config (plugins, the "@" alias), so components are tested as the app compiles them,
-// React Compiler included. See README.md, "Tests".
+// React Compiler included. See README.md, "Tests" and "Storybook".
+//
+// Three projects: "unit" (jsdom; `pnpm test`, `pnpm test:coverage`) and "storybook" and "storybook-dark" (Chromium;
+// `pnpm test:storybook`). The scripts in package.json pick the projects, so the coverage gates measure the unit tests
+// only, as before.
 export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      // jsdom rather than happy-dom: it is the DOM that React Testing Library, user-event and axe-core are tested
-      // against, and it implements the APIs axe-core relies on. Layout, paint and real CSS are out of reach of both;
-      // the Storybook and Playwright checks (#52, #56) cover those in a real browser.
-      environment: "jsdom",
-      // The app's tests, and the tests of the build scripts (scripts/api: the API client generator), which choose
-      // the Node environment with a `@vitest-environment node` comment.
-      include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
-      setupFiles: ["./src/test/setup.ts"],
-      // Every test starts with fresh mocks and stubs; a test never depends on what an earlier one left behind.
-      restoreMocks: true,
-      unstubEnvs: true,
-      unstubGlobals: true,
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: "unit",
+            // jsdom rather than happy-dom: it is the DOM that React Testing Library, user-event and axe-core are
+            // tested against, and it implements the APIs axe-core relies on. Layout, paint and real CSS are out of
+            // reach of both; the Storybook projects below and Playwright (#56) cover those in a real browser.
+            environment: "jsdom",
+            // The app's tests, and the tests of the build scripts (scripts/api: the API client generator), which
+            // choose the Node environment with a `@vitest-environment node` comment.
+            include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
+            setupFiles: ["./src/test/setup.ts"],
+            // Every test starts with fresh mocks and stubs; a test never depends on what an earlier one left behind.
+            restoreMocks: true,
+            unstubEnvs: true,
+            unstubGlobals: true,
+          },
+        },
+        storybookProject("storybook", "light"),
+        // Storybook's own test widget (`pnpm storybook`, VITEST_STORYBOOK=true) runs a single project, which it
+        // renames; there the light project is enough.
+        ...(process.env.VITEST_STORYBOOK === "true"
+          ? []
+          : [storybookProject("storybook-dark", "dark")]),
+      ],
       coverage: {
         provider: "v8",
         // Every source file counts, including those no test imports (they count as 0 %), so a new untested file

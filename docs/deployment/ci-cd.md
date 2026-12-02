@@ -49,6 +49,7 @@ graph LR
     T --> I[integration-tests]
     T --> S[apphost-smoke]
     T --> WEB[web]
+    T --> WV[web-visual]
     T --> W[legacy-web]
     T --> R[release-config]
     T --> Z[azure-infra]
@@ -60,8 +61,8 @@ graph LR
     WEB --> WC[web-coverage-comment]
 ```
 
-All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test jobs, and `web-coverage-comment` for
-`web`. The workflow targets **under 12 minutes** ([test strategy](../testing/test-strategy.md) principle 2). Each
+All jobs run in parallel on `ubuntu-latest`, except `web-visual` on `ubuntu-24.04-arm`; only `coverage` waits for
+the test jobs, and `web-coverage-comment` for `web`. The workflow targets **under 12 minutes** ([test strategy](../testing/test-strategy.md) principle 2). Each
 .NET job:
 
 1. checks out the repository without persisting the token (`persist-credentials: false`);
@@ -85,7 +86,8 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 | `azure-infra` | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI. No Azure credentials ([Azure landing zone](azure.md#drift-check)) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
-| `web` | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check`, `pnpm test:coverage` (Vitest with the coverage gates, #55; writes the coverage summary and uploads `web-coverage`) and `pnpm build`. The Storybook build and visual snapshots (#52) are to be added before the build | 10 min |
+| `web` | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check`, `pnpm test:coverage` (Vitest with the coverage gates, #55; writes the coverage summary and uploads `web-coverage`), `playwright install --with-deps chromium` and `pnpm test:storybook` (every story as an interaction and axe test in Chromium, light and dark, #52), and `pnpm build` | 10 min |
+| `web-visual` (to be made required) | On an arm64 runner (`ubuntu-24.04-arm`), in `src/Frontend`: the same setup and install as `web`, `pnpm build-storybook` (uploaded as `storybook-static`), then `pnpm test:visual`: Playwright screenshots of the stories tagged `visual`, light and dark, compared with the committed baselines in the official Playwright container (`linux/arm64`, the platform of the baselines, #52). On failure it uploads `visual-test-report` (HTML report, expected, actual and diff images) and `visual-baselines` (the screenshots of the run, written as baselines, for an intended change; [src/Frontend/README.md](../../src/Frontend/README.md#visual-regression-tests)) | 10 min |
 | `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until the frontend cutover) | 10 min |
 | `release-config` | Validates `release-please-config.json` and `.release-please-manifest.json` against the schemas of the pinned release-please, then runs `scripts/release.sh release-pr --dry-run --preview-ref HEAD` and writes the next version and changelog entry to the job summary ([releasing](../developer/releasing.md#ci-checks)) | 10 min |
 | `coverage` (not required) | Downloads the test results, merges coverage with ReportGenerator, writes the summary and uploads `coverage-report` | 10 min |
@@ -172,7 +174,8 @@ The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)
 `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
 `context-template`, `azure-infra`, `web`, `legacy-web`, `release-config` and `pr-title` from these workflows, plus
 `dependency-review`, `gitleaks` and `trivy-fs` ([Security workflows](#security-workflows)); CodeQL gates through the
-ruleset's code scanning rule. `coverage` and `web-coverage-comment` only report and are not required.
+ruleset's code scanning rule. `coverage` and `web-coverage-comment` only report and are not required. `web-visual`
+(#52) is new and should be added to the ruleset.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 
@@ -344,7 +347,6 @@ schemas). These parts can only be proven on GitHub:
 
 | Capability | Issue |
 |---|---|
-| Frontend visual regression (Storybook build, Playwright screenshots) and axe on every story, in the `web` job | [#52](https://github.com/artemsemdev/CareBridge/issues/52) |
 | Container images with SBOM and provenance attestations | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
 | CD: GitHub OIDC to Azure, `aspire deploy` to Azure Container Apps, migration jobs, post-deploy smoke tests | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
 | Nightly and weekly gates (E2E, k6, ZAP, mutation testing) | [Test strategy §4.1](../testing/test-strategy.md#41-gates) |

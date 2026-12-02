@@ -366,13 +366,18 @@ Summary - CareBridge
 
 The v2 SPA in `src/Frontend` is tested with **Vitest 5** in **jsdom**, **React Testing Library**,
 **user-event**, **jest-dom** matchers, **MSW** for the API and **axe-core** for accessibility
-([#55](https://github.com/artemsemdev/CareBridge/issues/55)). Run everything from `src/Frontend`:
+([#55](https://github.com/artemsemdev/CareBridge/issues/55)), and through **Storybook**: every story is an
+interaction and axe test in Chromium, and the stories tagged `visual` have screenshot baselines
+([#52](https://github.com/artemsemdev/CareBridge/issues/52), see [Stories and visual tests](#stories-and-visual-tests)).
+Run everything from `src/Frontend`:
 
 ```bash
-pnpm test             # every test once (vitest run)
+pnpm test             # every unit and component test once (the Vitest "unit" project, jsdom)
 pnpm test:watch       # watch mode: re-runs the tests affected by each change
-pnpm test:coverage    # every test with V8 coverage and the coverage gates, as the web CI job runs it
-pnpm exec vitest run src/app/App.test.tsx   # one file
+pnpm test:coverage    # every unit and component test with V8 coverage and the coverage gates, as CI runs it
+pnpm exec vitest run --project unit src/app/App.test.tsx   # one file
+pnpm test:storybook   # every story in Chromium, light and dark: render, play function, axe
+pnpm build-storybook && pnpm test:visual   # the visual regression tests, in the Playwright container
 ```
 
 Vitest also runs the tests of the build scripts (`scripts/**/*.test.ts`, the API client generator, in the Node
@@ -407,6 +412,7 @@ A test sits next to the file it tests and is named after it: `CaseList.tsx` → 
 | `createQueryWrapper()`, `createTestQueryClient()` | Testing a hook with `renderHook(() => useQuery(...), { wrapper: createQueryWrapper() })`. The test cache has the app's defaults but no retries, so an error state shows at once. |
 | `server` | The MSW server. `server.use(handler)` changes the API for one test. |
 | `axe(element, options?)` | Runs axe-core on a rendered element; assert with `expect(results).toHaveNoViolations()`. |
+| `stubMatchMedia()`, `stubLayoutApis()` (`@/shared/testing/browser-apis`) | Components built on Radix UI or cmdk (menus, dialogs, the sidebar, the command palette) call `matchMedia`, `ResizeObserver` and `scrollIntoView`, which jsdom lacks. Call both in a `beforeEach`; `stubMatchMedia(query => ...)` returns `setMatches` to simulate a change of the system theme or the viewport. |
 
 ### Writing a component test
 
@@ -481,7 +487,8 @@ describe("CaseList", () => {
 
 Every component test file that renders UI includes an axe check. `toHaveNoViolations` fails on any violation, whatever
 its impact, and the message lists each rule, its help link and the offending elements. `color-contrast` is off in
-jsdom, which cannot compute colors; the Storybook and Playwright axe checks (#52, #56) cover it. If a rule does not
+jsdom, which cannot compute colors; the Storybook tests run axe with it in Chromium, in both themes (and the
+Playwright tests of #56 will on whole pages). If a rule does not
 apply to a component rendered on its own (for example `region` for a component outside any landmark), turn it off for
 that call only and say why in a comment:
 
@@ -489,6 +496,42 @@ that call only and say why in a comment:
 // Rendered on its own, outside the page's landmarks.
 expect(await axe(container, { rules: { region: { enabled: false } } })).toHaveNoViolations();
 ```
+
+### Stories and visual tests
+
+A shared component gets a story next to it (`Button.tsx` → `button.stories.tsx`, `AppShell.stories.tsx`), written in
+CSF 3 with `satisfies Meta<typeof Component>`. Every story is a test (`pnpm test:storybook`, the `storybook` and
+`storybook-dark` Vitest projects): it fails when the story throws, when its `play` function fails, or when axe
+reports any violation, `color-contrast` included, in the light or the dark theme.
+
+- **Interaction tests** go in `play`. Use the `canvas` and `userEvent` it receives and `expect` from `storybook/test`;
+  query by role and name as in component tests. Menus, dialogs and toasts render in a portal outside the canvas:
+  find them with `screen`. Wait for animated content with `findBy*` or `waitFor`, and before the story ends wait for
+  a closing menu or dialog to be gone, or axe sees its half-hidden content.
+
+  ```tsx
+  export const SignOut: Story = {
+    args: { onSignOut: fn() },
+    play: async ({ canvas, userEvent, args }) => {
+      await userEvent.click(canvas.getByRole("button", { name: "Cora Care coordinator" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+      await expect(args.onSignOut).toHaveBeenCalledOnce();
+    },
+  };
+  ```
+
+- **Personas.** Stories of screens use the demo personas (`demoPersonas.cora`, `.drLee`, `.omar`, `.ava` from
+  `@/shared/auth/demo-personas`), shaped like `/bff/user`, with the ADR-018 permissions of their role.
+- **Accessibility exceptions** are per story and need a reason: `parameters: { a11y: { config: { rules: [{ id:
+  "region", enabled: false }] } } }` with a comment. Never set `a11y.test` to `"todo"` or `"off"` to get a story green.
+- **Visual baselines.** Tag a story `tags: ["visual"]` to give it a screenshot baseline in both themes
+  (`tests/visual/__screenshots__`). Keep the set small, one story per component family or shell state, and make the
+  story deterministic: synthetic data, no dates relative to today, no random values, animations finished in `play`.
+  After an intended change, update the baselines with `pnpm test:visual:update` on Apple silicon, or from the
+  `visual-baselines` artifact of a failed `web-visual` CI run, and review every image before committing it
+  ([src/Frontend/README.md, "Visual regression tests"](../../src/Frontend/README.md#visual-regression-tests)).
+- A failed Storybook test in CI shows the story's name and the failed assertion or axe rule; run
+  `pnpm storybook` and open the story's Accessibility and Interactions panels to see it.
 
 ### Coverage gates
 
@@ -510,5 +553,5 @@ expect(await axe(container, { rules: { region: { enabled: false } } })).toHaveNo
 
 ### Pre-commit
 
-The lefthook `test-web` job runs `vitest related --run` on the staged TypeScript files of `src/Frontend`: the tests
-that import them, directly or not. It is skipped, with a message, until `pnpm install` has created `node_modules`.
+The lefthook `test-web` job runs `vitest related --run --project unit` on the staged TypeScript files of
+`src/Frontend`: the unit tests that import them, directly or not. The Storybook and visual tests run in CI. It is skipped, with a message, until `pnpm install` has created `node_modules`.

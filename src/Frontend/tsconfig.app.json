@@ -29,11 +29,13 @@
     "noUncheckedSideEffectImports": true
   },
   "include": ["src"],
-  // The tests and the test utilities are type-checked by tsconfig.test.json, with the test-only types.
+  // The tests and the test utilities are type-checked by tsconfig.test.json, with the test-only types; the stories by
+  // tsconfig.storybook.json.
   "exclude": [
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/test",
-    "src/**/testing"
+    "src/**/testing",
+    "src/**/*.stories.tsx"
   ]
 }

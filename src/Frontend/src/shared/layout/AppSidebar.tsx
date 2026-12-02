@@ -1,0 +1,113 @@
+import { HeartHandshakeIcon } from "lucide-react";
+import { groupNavigation } from "@/shared/layout/navigation";
+import type { NavCounts, NavItem } from "@/shared/layout/navigation";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from "@/shared/ui/sidebar";
+
+interface AppSidebarProps {
+  items: readonly NavItem[];
+  activeId: NavItem["id"] | undefined;
+  counts: NavCounts;
+}
+
+/** Formats a counter for the badge: 120 shows as "99+". */
+function formatCount(count: number): string {
+  return count > 99 ? "99+" : String(count);
+}
+
+/**
+ * The sidebar: the app's name and the navigation the user may see, grouped, with counters. It collapses to icons on
+ * desktop (the header's toggle button, or ⌘B / Ctrl+B) and becomes a sheet on small screens.
+ */
+export function AppSidebar({ items, activeId, counts }: AppSidebarProps) {
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" asChild>
+              <a href="/">
+                <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                  <HeartHandshakeIcon aria-hidden="true" className="size-4" />
+                </span>
+                <span className="flex flex-col leading-tight">
+                  <span className="font-semibold">CareBridge</span>
+                  <span className="text-xs text-muted-foreground">
+                    Care coordination
+                  </span>
+                </span>
+              </a>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label="Main">
+          {groupNavigation(items).map(({ group, label, items: groupItems }) => (
+            <SidebarGroup key={group}>
+              <SidebarGroupLabel className="text-muted-foreground">
+                {label}
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {groupItems.map((item) => {
+                    const count = counts[item.id];
+                    const isActive = item.id === activeId;
+                    return (
+                      <SidebarMenuItem key={item.id}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={isActive}
+                          tooltip={item.label}
+                        >
+                          <a
+                            href={item.href}
+                            aria-current={isActive ? "page" : undefined}
+                          >
+                            <item.icon aria-hidden="true" />
+                            <span>
+                              {item.label}
+                              {count !== undefined && count > 0 && (
+                                <span className="sr-only"> ({count})</span>
+                              )}
+                            </span>
+                          </a>
+                        </SidebarMenuButton>
+                        {count !== undefined && count > 0 && (
+                          <SidebarMenuBadge
+                            aria-hidden="true"
+                            className="bg-sidebar-accent"
+                          >
+                            {formatCount(count)}
+                          </SidebarMenuBadge>
+                        )}
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+        </nav>
+      </SidebarContent>
+      <SidebarFooter>
+        <p className="px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+          Synthetic data only
+        </p>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}

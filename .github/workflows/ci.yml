@@ -116,9 +116,10 @@ jobs:
           retention-days: 7
 
   # The v2 SPA (src/Frontend, #51): a frozen pnpm install (the committed pnpm-lock.yaml, with the supply-chain settings
-  # in pnpm-workspace.yaml), the generated API client up to date (#53), ESLint with zero warnings, TypeScript 7, Prettier, the Vitest tests with the coverage
-  # gates (#55) and the production build. The coverage summary goes to the job summary and, on pull requests, to the
-  # comment that the web-coverage-comment job writes.
+  # in pnpm-workspace.yaml), the generated API client up to date (#53), ESLint with zero warnings, TypeScript 7,
+  # Prettier, the Vitest tests with the coverage gates (#55), the Storybook interaction and axe tests (#52) and the
+  # production build. The coverage summary goes to the job summary and, on pull requests, to the comment that the
+  # web-coverage-comment job writes.
   web:
     name: web
     runs-on: ubuntu-latest
@@ -189,12 +190,93 @@ jobs:
           path: src/Frontend/coverage
           retention-days: 14
 
-      # Storybook (#52) goes here, before the production build: build the stories, then compare their Playwright
-      # screenshots with the committed baselines (visual regression) and run axe on every story.
+      # Storybook (#52). Every story is a test: it must render, pass its play function (the interaction test) and
+      # have no axe violation, color contrast included, in Chromium and in both themes (Vitest browser mode,
+      # @storybook/addon-vitest). The Storybook tests need Playwright's Chromium on the runner. The static Storybook
+      # and the visual regression tests run in the web-visual job, on arm64.
+      - name: Install Chromium for the Storybook tests (Playwright)
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Test the stories (interactions and axe, light and dark)
+        run: pnpm test:storybook
 
       # `pnpm build` type-checks again (tsc -b, incremental, so it is quick) and then runs vite build.
       - name: Build (vite build)
         run: pnpm build
+
+  # The static Storybook and the visual regression tests of the v2 SPA (#52): Playwright screenshots of the stories
+  # tagged "visual", light and dark, compared pixel for pixel with the committed baselines (tests/visual/__screenshots__)
+  # in the official Playwright container (scripts/visual-tests.ts). Chromium's rendering can differ between CPU
+  # architectures, so the baselines, the container and this runner are all linux/arm64: the platform Apple silicon
+  # runs natively (src/Frontend/README.md, "Visual regression tests").
+  web-visual:
+    name: web-visual
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/Frontend
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/Frontend/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: src/Frontend/pnpm-lock.yaml
+
+      - name: Install dependencies (pnpm install --frozen-lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Storybook
+        run: pnpm build-storybook
+
+      # The static Storybook, to browse the design system of this commit without checking it out.
+      - name: Upload the Storybook build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: storybook-static
+          path: src/Frontend/storybook-static
+          retention-days: 14
+
+      - name: Visual regression tests (Playwright container)
+        run: pnpm test:visual
+
+      # The HTML report and, for each failed story, the expected, actual and diff images.
+      - name: Upload the visual test report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-test-report
+          path: |
+            src/Frontend/playwright-report
+            src/Frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # After a failure, the screenshots of this run written as baselines. For a change that is meant to look
+      # different, download the visual-baselines artifact, review every image and commit them to
+      # src/Frontend/tests/visual/__screenshots__: the way to update the baselines without an arm64 machine.
+      - name: Write new baselines
+        if: ${{ failure() && hashFiles('src/Frontend/storybook-static/index.json') != '' }}
+        run: pnpm test:visual:update
+
+      - name: Upload the new baselines
+        if: ${{ failure() && hashFiles('src/Frontend/storybook-static/index.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-baselines
+          path: src/Frontend/tests/visual/__screenshots__
+          retention-days: 14
 
   # Posts the coverage summary of the web job as a pull request comment, and updates that comment on every later push
   # instead of adding a new one. It is the only job whose token may write anything, and it only writes the comment: it

@@ -120,6 +120,10 @@ updates:
       interval: weekly
       day: monday
     groups:
+      # The Playwright packages move together, majors included: each bump changes the Docker image the visual tests
+      # run in (src/Frontend/scripts/visual-tests.ts), so the baselines are regenerated in the same pull request (#52).
+      playwright:
+        patterns: ["playwright", "@playwright/*"]
       web-minor-and-patch:
         update-types: [minor, patch]
     cooldown:

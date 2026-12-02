@@ -26,8 +26,12 @@ peerDependencyRules:
     openapi-typescript>typescript: "6"
 
 # Dependency lifecycle scripts (preinstall, install, postinstall) are blocked by default in pnpm 12: only packages
-# approved here may run them, and an unapproved one fails the install (strictDepBuilds). None needs to today.
-allowBuilds: {}
+# approved here may run them, and an unapproved one fails the install (strictDepBuilds). None needs to today; a
+# package listed with `false` is denied explicitly, so its script never runs and the install does not fail.
+allowBuilds:
+  # Storybook (#52) depends on esbuild. Its postinstall script only checks the platform binary, which pnpm already
+  # installs as an optional dependency (@esbuild/<platform>), and esbuild works without it.
+  esbuild: false
 
 # pnpm itself is pinned by "packageManager" in package.json, with the SHA-512 of its npm tarball, which corepack checks
 # when it downloads pnpm (CI's pnpm/action-setup and Aspire also read the version from there). With pnpm's default

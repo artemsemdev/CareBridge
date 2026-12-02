@@ -31,15 +31,21 @@ through the BFF at https://localhost:7100, which proxies the dev server (hot rel
 | `pnpm preview`                      | Serves `dist/` locally                                                                                                                               |
 | `pnpm lint`                         | ESLint (typescript-eslint `strict-type-checked` + `stylistic-type-checked`, React Hooks, React Compiler and TanStack Query rules); any warning fails |
 | `pnpm typecheck`                    | `tsc -b` with TypeScript 7                                                                                                                           |
-| `pnpm test`                         | Vitest: every test once                                                                                                                              |
+| `pnpm test`                         | Vitest: every unit and component test once (the `unit` project, jsdom)                                                                               |
 | `pnpm test:watch`                   | Vitest in watch mode: re-runs the tests affected by each change                                                                                      |
-| `pnpm test:coverage`                | Every test with V8 coverage and the coverage gates; reports in `coverage/`                                                                           |
+| `pnpm test:coverage`                | Every unit and component test with V8 coverage and the coverage gates; reports in `coverage/`                                                        |
+| `pnpm storybook`                    | Storybook on http://localhost:6006, with the Accessibility panel and the test widget                                                                 |
+| `pnpm build-storybook`              | The static Storybook into `storybook-static/`                                                                                                        |
+| `pnpm test:storybook`               | Every story as a test in headless Chromium, light and dark: render, play function, axe (see "Storybook")                                             |
+| `pnpm test:visual`                  | The visual regression tests in the Playwright container, against `storybook-static/` (see "Visual regression tests")                                 |
+| `pnpm test:visual:update`           | Writes new visual baselines; review them before committing                                                                                           |
 | `pnpm format` / `pnpm format:check` | Prettier (with the Tailwind CSS class sorter) writes / checks every file                                                                             |
 | `pnpm api:generate`                 | Regenerates the typed API client and its MSW handlers from the OpenAPI documents in `openapi.config.ts` (see "API client")                           |
 | `pnpm api:check`                    | Regenerates into a temporary folder and fails if the committed client is out of date                                                                 |
 
-CI runs `pnpm install --frozen-lockfile`, `api:check`, `lint`, `typecheck`, `format:check`, `test:coverage` and
-`build` in the `web` job, a required check.
+CI runs `pnpm install --frozen-lockfile`, `api:check`, `lint`, `typecheck`, `format:check`, `test:coverage`,
+`test:storybook` and `build` in the `web` job, a required check, and `build-storybook` and `test:visual` in the
+`web-visual` job, on an arm64 runner.
 
 ## Layout
 
@@ -52,7 +58,7 @@ src/
 └── test/               Test utilities and the Vitest setup, used by tests only (see "Tests")
 ```
 
-Tests sit next to the code they test (`App.tsx` → `App.test.tsx`).
+Tests and stories sit next to the code they test (`AppShell.tsx` → `AppShell.test.tsx`, `AppShell.stories.tsx`).
 
 Import from `src` with the `@/` alias (`import { App } from "@/app/App"`). It is defined twice and must stay in sync:
 `paths` in `tsconfig.app.json` and `resolve.alias` in `vite.config.ts`.
@@ -94,7 +100,14 @@ Choices worth knowing:
   `testing/` folders, stories, type-only files and the generated API client; files no test imports count as 0 %. Until
   `src/features` holds a file, its gate matches nothing and Vitest checks nothing for it; the CI summary says so.
   Branch numbers include the React Compiler's memoization branches, which is why the gates are on lines.
-- **Pre-commit.** lefthook's `test-web` job runs `vitest related --run` on the staged `.ts`/`.tsx` files.
+- **Projects.** `vitest.config.ts` defines three Vitest projects: `unit` (jsdom: the tests above, with the coverage
+  gates) and `storybook` and `storybook-dark` (the stories in Chromium, see "Storybook"). The scripts select them with
+  `--project`, so the coverage gates measure the unit tests only.
+- **Browser APIs in jsdom.** Components built on Radix UI and cmdk call `matchMedia`, `ResizeObserver` and
+  `scrollIntoView`, which jsdom lacks: call `stubMatchMedia()` and `stubLayoutApis()` from
+  `src/shared/testing/browser-apis.ts` in a `beforeEach` (Vitest removes the stubs after each test).
+- **Pre-commit.** lefthook's `test-web` job runs `vitest related --run --project unit` on the staged `.ts`/`.tsx`
+  files.
 
 ## API client
 
@@ -131,6 +144,170 @@ mutations, errors) in [src/features/README.md](src/features/README.md).
 
 Until the first context exists (M3), the pipeline runs on the `carebridge-context` template's sample API
 (`src/shared/api/__fixtures__/sample-context.v1.json`, marked as an example everywhere it appears).
+
+## Design system
+
+The design system ([#52](https://github.com/artemsemdev/CareBridge/issues/52)) is [shadcn/ui](https://ui.shadcn.com)
+on Radix UI, owned in the repository: the components are source files in `src/shared/ui`, added with the shadcn CLI
+(`pnpm dlx shadcn@4.23.0 add <component>`, configured by `components.json`) and then maintained like our own code.
+
+| Folder              | Holds                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `src/shared/ui`     | The shadcn/ui primitives (button, dialog, dropdown menu, sidebar, command, ...) and `status-badge.tsx`       |
+| `src/shared/layout` | The app shell: `AppShell`, sidebar, header, user menu, breadcrumbs, command palette, and `navigation.ts`     |
+| `src/shared/states` | Loading skeletons, empty states, the error boundary and `ProblemDetailsAlert`                                |
+| `src/shared/theme`  | `ThemeProvider`, `useTheme`, `ThemeToggle`, and the contrast check of the tokens                             |
+| `src/shared/auth`   | The `/bff/user` shape (`CurrentUser`), the ADR-018 permissions and the four demo personas (Storybook, tests) |
+
+Rules for components:
+
+- **Semantic tokens only.** Use `bg-background`, `text-muted-foreground`, `bg-status-critical` and so on, never raw
+  colors (`bg-red-600`, hex values): only the tokens switch with the theme and are checked for contrast.
+- **Edits to shadcn files** are marked with a `CareBridge:` comment, so that a later `shadcn add --overwrite` can be
+  reviewed against them. So far: no cookie in `sidebar.tsx` (the sidebar state is not persisted), `SidebarInset`
+  renders a `<div>` (the shell owns the `<main>` landmark), a fixed skeleton width instead of `Math.random()` (stable
+  screenshots), the toaster reads our `useTheme` instead of `next-themes`, and `useIsMobile` uses
+  `useSyncExternalStore` (React Compiler rules).
+- **Accessibility.** Icons next to text are `aria-hidden`; an icon-only button has an `aria-label`. Status never
+  depends on color alone: every `StatusBadge` tone has its own icon and a text label.
+
+### Design tokens
+
+Every token is a CSS custom property in `src/app/index.css`: the light theme on `:root`, the dark theme on `.dark`.
+`@theme inline` maps them to Tailwind utilities.
+
+| Tokens                                                                                                  | Use                                                                  |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `foreground` | Surfaces, and the text on them (`*-foreground`)                      |
+| `border`, `input`, `ring`                                                                               | Borders, form control outlines, focus rings                          |
+| `chart-1` to `chart-5`                                                                                  | Data series: distinct hues, each at least 3:1 against the background |
+| `status-critical`, `status-high`, `status-medium`, `status-info`, `status-success`                      | Alert severities and success, each with `-foreground` and `-muted`   |
+| `sidebar-*`                                                                                             | The sidebar's own surfaces                                           |
+| `--radius` (and the derived `radius-sm` to `radius-4xl`)                                                | Corner radius                                                        |
+| `--spacing` (Tailwind's 4 px grid), `--header-height`                                                   | Spacing and the shell's fixed sizes                                  |
+| `font-sans` (Geist, self-hosted through @fontsource), `font-mono`                                       | Typography, with Tailwind's type scale (`text-xs` to `text-4xl`)     |
+
+A status color is the strong color (text and icons on the page, or a solid fill: `bg-status-critical`), its
+`-foreground` is the text on that fill, and its `-muted` a tinted surface that the strong color sits on as text.
+`SeverityBadge` maps the alert severities (critical, high, medium, informational) to them.
+
+Contrast (WCAG 2.2 AA) is checked twice. `src/shared/theme/tokens.test.ts` computes the ratio of every token pair the
+components use, from the values in `index.css`: 4.5:1 for text, 3:1 for `input`, `ring` and the chart colors, in both
+themes. The Storybook tests run axe, `color-contrast` included, on every story in a real browser, in both themes. To
+change a color, change it in `index.css` and run `pnpm test` and `pnpm test:storybook`. The story "Foundations/Design
+tokens" shows them all.
+
+### Theming and dark mode
+
+Dark mode is class-based: the `dark` class on `<html>` switches the tokens. The preference is light, dark or system,
+the default, which follows `prefers-color-scheme`, including changes while the page is open. The theme menu (in the
+header when signed out, in the user menu when signed in) stores the choice in `localStorage` (`carebridge-theme`).
+
+There is no flash of the wrong theme, and no inline script:
+
+1. `index.html` loads `public/theme-init.js` with a classic `<script src>` in `<head>`. It is render-blocking, so it
+   runs before the first paint: it reads the stored preference (or the system setting) and sets the class.
+2. It is a file served from the app's origin, so the BFF's Content Security Policy (#49) can say `script-src 'self'`,
+   with no `'unsafe-inline'`, no nonce and no hash to keep in step with the script.
+3. `<meta name="color-scheme" content="light dark">` lets the browser paint its canvas and form controls in the right
+   scheme before the stylesheet arrives.
+4. Once React runs, `ThemeProvider` (`src/shared/theme`) takes over the class and the preference.
+
+`theme-init.js` is plain JavaScript (it is not built) and must agree with `src/shared/theme/theme.ts`:
+`theme-init.test.ts` runs it against the same key, values and class, and checks that `index.html` has no inline
+script. For the CSP of #49: Radix UI and Sonner insert `<style>` elements at run time, so `style-src` needs
+`'unsafe-inline'` or a nonce passed to them.
+
+### The app shell
+
+`AppShell` (`src/shared/layout/AppShell.tsx`) is the frame of every screen. Render it inside a `ThemeProvider`.
+
+```tsx
+<AppShell
+  user={user} // CurrentUser from /bff/user ({ sub, name, roles, permissions }), or null when signed out
+  currentPath={pathname} // selects the active navigation item and the default breadcrumb
+  counts={{ alerts: 4, inbox: 2 }} // optional counters next to navigation items
+  breadcrumbs={[{ label: "Cases", href: "/cases" }, { label: "CB-1042" }]} // optional; default: the active item
+  onNavigate={navigate} // where command palette choices go; default: a full page load
+  onSignIn={signIn} // optional: a Sign in button when user is null
+  onSignOut={signOut} // optional: the Sign out item of the user menu
+>
+  {page}
+</AppShell>
+```
+
+- **Navigation** comes from `src/shared/layout/navigation.ts`: one entry per top-level screen, with the ADR-018
+  permission it needs (`null`: any signed-in user). `visibleNavigation(user)` filters it; the sidebar and the command
+  palette show the result, grouped. The route guards of #54 use the same entries, so a link and its screen always
+  need the same permission.
+- **Header:** the sidebar toggle (also ⌘B / Ctrl+B), the breadcrumbs, the command palette button and the user menu
+  (name, role, theme, sign out).
+- **Command palette:** ⌘K / Ctrl+K, or the header button. It lists the screens the user may open and matches their
+  names and keywords ("triage" finds Alerts).
+- **Accessibility:** a "Skip to content" link first in the tab order, then the `banner`, `navigation` ("Main",
+  "Breadcrumb") and `main` landmarks. The page renders inside an error boundary in `main`, so a failing page leaves
+  the navigation usable.
+- **Signed out** (`user` is `null`): no navigation and no command palette; the app name, the theme menu and, with
+  `onSignIn`, a Sign in button.
+- **Toasts:** call `toast(...)` from `sonner`; the shell renders the toaster.
+
+Until #54 fetches `/bff/user`, `src/app/App.tsx` renders the shell with `devFixtureUser` (`src/app/dev-user.ts`): the
+demo persona Cora in development builds and `null` (the signed-out shell) in production builds. It is a fixture, not
+a sign-in.
+
+### Loading, empty and error states
+
+- `LoadingSkeleton` (`list`, `table`, `cards`): a placeholder in the shape of the content, announced once as a status.
+- `EmptyState`: an icon, a title (heading level 2 to 4), a description and a next step.
+- `ErrorBoundary` and `ProblemDetailsAlert`: a render error becomes an RFC 9457 problem with its title, status,
+  detail, validation errors and trace ID. An `ApiError` (#53) is worded by `toErrorNotice`, as in toasts: a `4xx`
+  shows the API's title and detail, a `5xx` a generic message with the trace ID. Other errors show their message in
+  development builds only.
+
+## Storybook
+
+Storybook 10 with the Vite builder (`.storybook/`): stories for every shared component, the states, the tokens and
+the shell for each persona (Cora, Dr. Lee, Omar, Ava) and signed out. The toolbar switches the theme. Storybook 11
+was released on 1 December 2026 and is still inside the 7-day cooldown (`minimumReleaseAge`).
+
+Every story is a test (`pnpm test:storybook`), run by
+[`@storybook/addon-vitest`](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon) in headless
+Chromium (Vitest browser mode with Playwright), once per theme: the `storybook` and `storybook-dark` projects in
+`vitest.config.ts`. A story passes when it renders, its `play` function passes and axe reports no violation
+(`parameters.a11y.test` is `"error"` in `.storybook/preview.tsx`); in a real browser `color-contrast` runs too. The
+same tests run from Storybook's test widget. The addon was chosen over the test-runner because it needs no running
+Storybook, shares the Vitest configuration and is the integration Storybook develops now.
+
+How to write stories: [how to write tests, "Stories and visual tests"](../../docs/testing/how-to-write-tests.md#stories-and-visual-tests).
+
+## Visual regression tests
+
+`pnpm test:visual` takes a Playwright screenshot of every story tagged `visual` (`tags: ["visual"]`), in the light and
+the dark theme, and compares it pixel for pixel with its baseline in `tests/visual/__screenshots__`
+(`playwright.config.ts`, `tests/visual/stories.spec.ts`). It tests the static Storybook, so build it first.
+
+Screenshots depend on the browser build, the fonts, the font rendering and the CPU architecture, so the tests always
+run in the official Playwright image, `mcr.microsoft.com/playwright:v<version>-noble` with the installed
+`@playwright/test` version, as `linux/arm64`. `scripts/visual-tests.ts` starts the container (Docker is required).
+arm64 runs natively on Apple silicon and on CI's arm64 runner (the `web-visual` job). On an x86-64 machine Docker
+would have to emulate arm64, which is slow and may not run Chromium reliably; there, take the baselines from CI
+(below). The amd64 image is no alternative on Apple silicon: under emulation (QEMU), its Chromium crashes.
+
+To update the baselines after an intended visual change, on Apple silicon:
+
+```bash
+pnpm build-storybook
+pnpm test:visual:update
+git status tests/visual   # then look at every changed image before committing it
+```
+
+Without an arm64 machine, push the change: when `web-visual` fails, it uploads the screenshots it took as the
+`visual-baselines` artifact. Review them and commit them to `tests/visual/__screenshots__`.
+
+A failed run writes the expected, actual and diff images to `test-results/` and an HTML report to `playwright-report/`
+(CI uploads both as `visual-test-report`). Keep the set small: tag a story `visual` only when it shows something no
+other visual story does (one overview per component family, the shell per persona). An update of Playwright changes
+the image, so expect to update the baselines with it.
 
 ## TypeScript 7 and typescript-eslint
 
@@ -169,8 +346,10 @@ pnpm 12 reads its settings from `pnpm-workspace.yaml` (each one is explained the
 - `trustPolicy: no-downgrade`: a version published with weaker trust evidence than its predecessors fails the install.
 - `strictPeerDependencies: true`: peer dependency mismatches fail the install. The one accepted mismatch,
   `peerDependencyRules`, lets openapi-typescript 7.13 (which declares `typescript: ^5.x`) use TypeScript 6.
-- `allowBuilds: {}`: no dependency may run install scripts. pnpm 12 blocks them by default and fails on any package
-  that has one and is not approved here.
+- `allowBuilds`: no dependency may run install scripts. pnpm 12 blocks them by default and fails on any package that
+  has one and is not listed here. The one entry, `esbuild: false` (a Storybook dependency), denies esbuild's
+  postinstall explicitly so that the install does not fail: the script only checks the platform binary, which pnpm
+  installs as an optional dependency anyway.
 - `pmOnFail: ignore`: keeps `pnpm-lock.yaml` a single YAML document, which GitHub's dependency graph (and so the
   `dependency-review` check) can read. pnpm's default would add a second document that records pnpm's own version.
   pnpm is pinned instead by `packageManager` in `package.json`, with the SHA-512 of its tarball, which corepack
