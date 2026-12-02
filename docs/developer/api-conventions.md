@@ -179,6 +179,32 @@ therefore checks for `GetDocument.Insider`. When the generator is running, it su
 strings that are never opened, and it calls `DisableAllWolverineMessagePersistence()` and
 `DisableAllExternalWolverineTransports()`. A normal start is unchanged.
 
+### OpenAPI snapshots for the SPA
+
+The SPA generates its typed API client, and the MSW handlers of its tests, from each context's OpenAPI document
+([#53](https://github.com/artemsemdev/CareBridge/issues/53), `src/Frontend/src/shared/api/README.md`). It needs
+the document in the repository, because `artifacts/` is not committed and the frontend CI job does not build .NET:
+
+| What | Where |
+|---|---|
+| The canonical snapshot of a context's `v1` document | `contracts/openapi/<context>.v1.json`, committed (`<context>` in kebab-case, the BFF route segment: `care-management`) |
+| Later versions | `contracts/openapi/<context>.v2.json`, and so on |
+| Where it comes from | The build-time document above (`artifacts/openapi/<Context>.json`), copied unchanged |
+| Who reads it | `src/Frontend/openapi.config.ts` (one line per context), then `pnpm api:generate` in `src/Frontend` |
+
+Next to the event schemas in `contracts/events`, the folder holds every contract a context publishes. A change to a
+context's API is therefore one pull request: the endpoint, the new snapshot, the regenerated client
+(`src/Frontend/src/shared/api/generated`) and whatever the type check then asks the SPA to change. `pnpm api:check`
+fails the `web` job when the generated client does not match the snapshots.
+
+The first context (M3) wires the copy into its build and adds a check that the committed snapshot equals the
+build-time document, as the event schemas have (`CAREBRIDGE_EXPORT_EVENT_SCHEMAS`). Until then, the SPA proves the
+pipeline on the template's own document: `src/Frontend/src/shared/api/__fixtures__/sample-context.v1.json`, which
+`scripts/ci/verify-context-template.sh` compares with the document of the context it generates.
+
+The document has no `example` values yet, so the generated MSW handlers derive deterministic values from the schemas.
+Examples added to the document later (for instance through a schema transformer) are used as they are.
+
 ## 7. Cursor pagination
 
 ```csharp

@@ -116,7 +116,7 @@ jobs:
           retention-days: 7
 
   # The v2 SPA (src/Frontend, #51): a frozen pnpm install (the committed pnpm-lock.yaml, with the supply-chain settings
-  # in pnpm-workspace.yaml), ESLint with zero warnings, TypeScript 7, Prettier, the Vitest tests with the coverage
+  # in pnpm-workspace.yaml), the generated API client up to date (#53), ESLint with zero warnings, TypeScript 7, Prettier, the Vitest tests with the coverage
   # gates (#55) and the production build. The coverage summary goes to the job summary and, on pull requests, to the
   # comment that the web-coverage-comment job writes.
   web:
@@ -150,6 +150,11 @@ jobs:
 
       - name: Install dependencies (pnpm install --frozen-lockfile)
         run: pnpm install --frozen-lockfile
+
+      # The typed API client (#53): regenerates the types, clients and MSW handlers of src/shared/api/generated from
+      # the OpenAPI documents in openapi.config.ts into a temporary folder, and fails if the committed files differ.
+      - name: Check the generated API client (pnpm api:check)
+        run: pnpm api:check
 
       - name: Lint (ESLint)
         run: pnpm lint

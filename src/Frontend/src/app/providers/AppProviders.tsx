@@ -1,13 +1,20 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { createQueryClient } from "@/shared/api";
 
 interface AppProvidersProps {
   children: ReactNode;
+  /** The server-state cache. Default: one `createQueryClient()` per mounted app. Tests pass a fresh one per test. */
+  queryClient?: QueryClient;
 }
 
 /**
- * The app-wide context providers, in one place. Empty for now: the API client and server-state cache (#53) and the
- * router (#54) add theirs here.
+ * The app-wide context providers, in one place: the TanStack Query cache for the API client (#53). The router (#54)
+ * adds its provider here, and passes its login redirect to `createQueryClient({ onUnauthorized })`.
  */
-export function AppProviders({ children }: AppProvidersProps) {
-  return children;
+export function AppProviders({ children, queryClient }: AppProvidersProps) {
+  const [client] = useState(() => queryClient ?? createQueryClient());
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
