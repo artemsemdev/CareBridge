@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    Test-only migrator for the sample context (#38): the shape every context's migrator takes. The AppHost runs it
+    to completion before the sample API starts.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Data.Sample.Persistence\Data.Sample.Persistence.csproj" />
+  </ItemGroup>
+
+</Project>

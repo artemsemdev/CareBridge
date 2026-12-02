@@ -28,4 +28,9 @@
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.MailPit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- A library, not a resource: AddCareBridgePostgres and AddCareBridgeContext (#38). -->
+    <ProjectReference Include="..\CareBridge.Hosting\CareBridge.Hosting.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+
 </Project>

@@ -8,7 +8,7 @@ A building block never depends on a context. Context `*.Domain` projects may not
 
 | Block | Purpose | Issue | Status |
 |---|---|---|---|
-| `CareBridge.BuildingBlocks.Data` | PostgreSQL 18 and EF Core 11 conventions, migration workers | [#38](https://github.com/artemsemdev/CareBridge/issues/38) | Planned |
+| `CareBridge.BuildingBlocks.Data` | PostgreSQL 18 and EF Core 11 conventions, migration workers | [#38](https://github.com/artemsemdev/CareBridge/issues/38) | Done: `AddCareBridgeDbContext`, `ApplyCareBridgeConventions`, `MigrationWorker`, `ISeeder`; see [data-access.md](../../docs/developer/data-access.md) |
 | `CareBridge.BuildingBlocks.Messaging` | Wolverine, transactional outbox and inbox, retries, dead-lettering | [#39](https://github.com/artemsemdev/CareBridge/issues/39) | Planned |
 | `CareBridge.BuildingBlocks.Contracts` | `IIntegrationEvent`, the `[IntegrationEvent(type, version)]` wire identity, the CloudEvents envelope and the JSON wire format. Plain .NET, no infrastructure. | [#40](https://github.com/artemsemdev/CareBridge/issues/40) | Done |
 | `CareBridge.BuildingBlocks.Api` | Endpoint groups, `/api/v{n}` versioning, validation, ProblemDetails, OpenAPI + Scalar, cursor pagination, `Idempotency-Key` ([guide](../../docs/developer/api-conventions.md)) | [#41](https://github.com/artemsemdev/CareBridge/issues/41) | Done |

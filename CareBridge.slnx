@@ -22,12 +22,14 @@
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Api/CareBridge.BuildingBlocks.Api.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Contracts/CareBridge.BuildingBlocks.Contracts.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Testing/CareBridge.BuildingBlocks.Testing.csproj" />
+    <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Data/CareBridge.BuildingBlocks.Data.csproj" />
   </Folder>
   <Folder Name="/src/Contexts/">
     <File Path="src/Contexts/README.md" />
   </Folder>
   <Folder Name="/src/AppHost/">
     <Project Path="src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj" />
+    <Project Path="src/AppHost/CareBridge.Hosting/CareBridge.Hosting.csproj" />
   </Folder>
   <Folder Name="/src/gateway/">
     <Project Path="src/gateway/CareBridge.Gateway/CareBridge.Gateway.csproj" />
@@ -54,6 +56,7 @@
     <File Path="templates/carebridge-context/.template.config/template.json" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/BuildingBlocks.Data.Tests/BuildingBlocks.Data.Tests.csproj" />
     <Project Path="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/acceptance-cases/">
@@ -64,6 +67,12 @@
     <File Path="tests/AcceptanceCases/audit/in-memory-audit-store.json" />
     <File Path="tests/AcceptanceCases/caregap/threshold-evaluator.json" />
     <Project Path="tests/AcceptanceCases.Tests/AcceptanceCases.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Data.Sample/">
+    <Project Path="tests/Data.Sample/Data.Sample.Api/Data.Sample.Api.csproj" />
+    <Project Path="tests/Data.Sample/Data.Sample.AppHost/Data.Sample.AppHost.csproj" />
+    <Project Path="tests/Data.Sample/Data.Sample.Migrator/Data.Sample.Migrator.csproj" />
+    <Project Path="tests/Data.Sample/Data.Sample.Persistence/Data.Sample.Persistence.csproj" />
   </Folder>
   <Folder Name="/tests/architecture/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
@@ -101,6 +110,9 @@
     <Project Path="tests/unit/CareBridge.Contracts.UnitTests/CareBridge.Contracts.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.ReportingService.UnitTests/CareBridge.ReportingService.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.TaskService.UnitTests/CareBridge.TaskService.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/scripts/">
+    <File Path="scripts/build-migration-bundles.sh" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/db-migrator/CareBridge.DbMigrator/CareBridge.DbMigrator.csproj" />
