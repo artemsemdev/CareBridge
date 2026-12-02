@@ -1,0 +1,27 @@
+<Project>
+  <!--
+    Targeted analyzer suppressions for the v0.6 legacy code only (src/gateway, src/services, src/shared),
+    imported by the Directory.Build.props in those three folders. New v2 projects elsewhere under src/ do not get them. This code is replaced service by
+    service during the strangler rewrite (ADR-013), so these rules are not worth a mass refactor here.
+    New v2 code must not rely on them.
+  -->
+  <PropertyGroup>
+    <!--
+      CA1848 (use LoggerMessage delegates) and CA1873 (avoid expensive logging arguments): about 135 call
+      sites use ILogger extension methods. Converting them to [LoggerMessage] source-generated methods is a
+      rewrite of every handler and endpoint.
+    -->
+    <NoWarn>$(NoWarn);CA1848;CA1873</NoWarn>
+    <!--
+      CA1716 (identifiers should not match keywords): flags the CareBridge.Shared.* namespaces ('Shared' is a
+      Visual Basic keyword) and the '@event' parameter of IEventHandler<T> and IEventPublisher. Renaming them
+      touches every project, and the libraries are never consumed from Visual Basic.
+    -->
+    <NoWarn>$(NoWarn);CA1716</NoWarn>
+    <!--
+      CA1711 (identifiers should not have incorrect suffix): IEventHandler<T> and its *EventHandler
+      implementations are the legacy event bus convention (see CLAUDE.md, "Event handling").
+    -->
+    <NoWarn>$(NoWarn);CA1711</NoWarn>
+  </PropertyGroup>
+</Project>

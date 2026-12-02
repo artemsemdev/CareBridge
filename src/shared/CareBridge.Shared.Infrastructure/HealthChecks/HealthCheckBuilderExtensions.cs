@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using RabbitMQ.Client;
 
 namespace CareBridge.Shared.Infrastructure.HealthChecks;
 
@@ -29,9 +30,17 @@ public static class HealthCheckBuilderExtensions
         string user,
         string password)
     {
-        var connectionString = $"amqp://{user}:{password}@{host}:{port}/";
+        var connectionFactory = new ConnectionFactory
+        {
+            HostName = host,
+            Port = port,
+            UserName = user,
+            Password = password
+        };
+        builder.Services.AddSingleton(_ => new RabbitMqHealthCheckConnection(connectionFactory));
+
         return builder.AddRabbitMQ(
-            new Uri(connectionString),
+            sp => sp.GetRequiredService<RabbitMqHealthCheckConnection>().GetConnectionAsync(),
             name: "rabbitmq",
             failureStatus: HealthStatus.Unhealthy,
             tags: ["ready"]);

@@ -72,5 +72,6 @@ public class RabbitMqEventPublisher : IEventPublisher, IAsyncDisposable
     {
         await _channel.CloseAsync();
         await _connection.CloseAsync();
+        GC.SuppressFinalize(this);
     }
 }

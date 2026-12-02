@@ -114,5 +114,5 @@ public static class AuditEventMapper
         _ => Guid.Empty
     };
 
-    private record EventMapping(string EventType, string Action, string EntityType, string ServiceSource);
+    private sealed record EventMapping(string EventType, string Action, string EntityType, string ServiceSource);
 }

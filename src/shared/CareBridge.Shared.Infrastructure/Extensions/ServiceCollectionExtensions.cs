@@ -63,7 +63,7 @@ public static class ServiceCollectionExtensions
                     tracing
                         .AddAspNetCoreInstrumentation()
                         .AddHttpClientInstrumentation()
-                        .AddEntityFrameworkCoreInstrumentation();
+                        .AddSqlClientInstrumentation();
 
                     if (builder.Configuration.GetValue("OpenTelemetry:ConsoleExporter", false))
                     {

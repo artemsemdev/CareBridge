@@ -24,6 +24,10 @@ csharp_style_expression_bodied_properties = true:suggestion
 csharp_prefer_braces = true:suggestion
 csharp_style_namespace_declarations = file_scoped:suggestion
 
+# EF Core migrations are scaffolded by `dotnet ef`; analyzers treat them as generated code.
+[**/Data/Migrations/*.cs]
+generated_code = true
+
 [*.{json,yml,yaml}]
 indent_size = 2
 

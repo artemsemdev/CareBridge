@@ -166,9 +166,9 @@ static MilestoneResponse ToMilestoneResponse(MilestoneEntity m)
         m.Status == MilestoneStatus.Pending && m.DueAt < now);
 }
 
-record UpdateMilestoneRequest(MilestoneStatus Status);
+sealed record UpdateMilestoneRequest(MilestoneStatus Status);
 
-record MilestoneResponse(
+sealed record MilestoneResponse(
     Guid Id,
     string Name,
     string Description,
@@ -177,9 +177,9 @@ record MilestoneResponse(
     DateTimeOffset? CompletedAt,
     bool IsOverdue);
 
-record ProgressSummary(int Completed, int Total, int PercentComplete);
+sealed record ProgressSummary(int Completed, int Total, int PercentComplete);
 
-record CarePlanResponse(
+sealed record CarePlanResponse(
     Guid Id,
     Guid CaseId,
     string TemplateName,

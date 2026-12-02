@@ -230,18 +230,18 @@ static AppointmentResponse ToResponse(Appointment appointment) => new(
     appointment.CompletedAt,
     appointment.Status == AppointmentStatus.Booked && appointment.ScheduledAt < DateTimeOffset.UtcNow);
 
-record CreateAppointmentRequest(
+sealed record CreateAppointmentRequest(
     Guid CaseId,
     AppointmentType? Type,
     DateTimeOffset ScheduledAt,
     AppointmentStatus? Status,
     string? Notes);
 
-record UpdateAppointmentRequest(
+sealed record UpdateAppointmentRequest(
     AppointmentStatus? Status,
     string? Notes);
 
-record AppointmentResponse(
+sealed record AppointmentResponse(
     Guid Id,
     Guid CaseId,
     string Type,
@@ -253,4 +253,4 @@ record AppointmentResponse(
     DateTimeOffset? CompletedAt,
     bool IsOverdue);
 
-record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
