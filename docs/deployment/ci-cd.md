@@ -126,7 +126,7 @@ job and superseded pull request runs cancelled. Results go to the job summaries 
 | `codeql.yml` | `codeql (csharp)`, `codeql (javascript-typescript)`, `codeql (actions)` | GitHub's `CodeQL` check run fails when a pull request adds alerts at or above the code scanning threshold (Settings → Code security) | `security-events: write` (analyze job) | Security tab, categories `/language:<language>` |
 | `dependency-review.yml` | `dependency-review` | Fails on an added dependency with a high or critical vulnerability (runtime or development scope) or a denied license | none | Job summary |
 | `gitleaks.yml` | `gitleaks` | Fails on any finding not accepted in `.gitleaks.toml` or `.gitleaksignore` | none | Job summary (redacted) |
-| `trivy.yml` | `trivy-fs` | Fails on HIGH or CRITICAL findings not accepted in `.trivyignore.yaml` | `security-events: write` | Security tab (category `trivy-fs`, every severity), job summary (HIGH and CRITICAL), `trivy-fs` artifact |
+| `trivy.yml` | `trivy-fs` | Fails on HIGH or CRITICAL findings not accepted in `.trivyignore.yaml`; vulnerabilities without a fixed version are reported but do not fail | `security-events: write` | Security tab (category `trivy-fs`, every severity), job summary (HIGH and CRITICAL), `trivy-fs` artifact |
 | `scorecard.yml` | `scorecard` | Not a gate; fails only when the Scorecard API rejects the results | `security-events: write`, `id-token: write` | Security tab (category `scorecard`), [badge](https://scorecard.dev/viewer/?uri=github.com/artemsemdev/CareBridge), job summary |
 
 CodeQL runs as **advanced setup** (this workflow). GitHub's CodeQL **default setup** must stay disabled

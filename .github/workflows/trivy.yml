@@ -64,16 +64,19 @@ jobs:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
 
-      - name: Fail on HIGH or CRITICAL findings
+      # The gate rescans (the vulnerability database is already cached) because only `trivy fs` can skip
+      # vulnerabilities without a fixed version: those cannot be acted on in a pull request, so they are reported in
+      # the Security tab above but do not fail the build. Secrets and misconfigurations always count.
+      - name: Fail on fixable HIGH or CRITICAL findings
         run: |
           status=0
-          trivy convert --format table --scanners vuln,secret,misconfig --severity HIGH,CRITICAL \
-            --exit-code 1 --output trivy-fs.txt trivy-fs.json || status=$?
+          trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --format table --output trivy-fs.txt . || status=$?
           {
             echo "### Trivy filesystem scan"
             echo
             if [ "${status}" -eq 0 ]; then
-              echo "No HIGH or CRITICAL vulnerabilities, secrets or misconfigurations."
+              echo "No fixable HIGH or CRITICAL vulnerabilities, and no HIGH or CRITICAL secrets or misconfigurations."
             else
               echo "HIGH or CRITICAL findings. Fix them, or accept them with a reason in \`.trivyignore.yaml\`."
             fi
