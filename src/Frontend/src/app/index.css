@@ -1,3 +1,221 @@
-/* Tailwind CSS 4 is configured here, in CSS (no tailwind.config.js). Design tokens arrive with the design system (#52)
-   in an @theme block. */
+/* The design system's global stylesheet (#52). Tailwind CSS 4 is configured here, in CSS (no tailwind.config.js).
+
+   - Design tokens are CSS custom properties: the light theme on :root, the dark theme on .dark (set on <html>).
+     @theme inline maps them to Tailwind utilities (bg-background, text-muted-foreground, bg-status-critical, ...), so
+     components use semantic names and never raw colors.
+   - Every text token pair meets WCAG 2.2 AA (4.5:1) and every non-text token (ring, input, charts) 3:1 in both themes:
+     src/shared/theme/tokens.test.ts checks the values below, and the Storybook axe checks (color-contrast) check the
+     rendered stories in a real browser, in both themes.
+   - Theming and the CSP-safe dark mode: src/Frontend/README.md, "Design system". */
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "./shadcn-variants.css";
+
+/* Dark mode is class-based: public/theme-init.js (before the first paint) and the ThemeProvider set .dark on <html>. */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* Typography: Geist (self-hosted through @fontsource, so no third-party font request and no CSP exception), with the
+     system stack as fallback. The type scale is Tailwind's (text-xs ... text-4xl). */
+  --font-sans:
+    "Geist Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji";
+  --font-heading: var(--font-sans);
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    monospace;
+
+  /* Spacing: Tailwind's 4 px grid (p-4 = 1rem), plus the shell's fixed sizes. */
+  --spacing: 0.25rem;
+  --spacing-header: var(--header-height);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Status colors: alert severities (critical, high, medium, informational; docs/product/domain-overview.md) and
+     success. --status-x is the strong color (text and icons on the page, or a solid fill), --status-x-foreground the
+     text on that fill, --status-x-muted a tinted surface that --status-x text sits on. */
+  --color-status-critical: var(--status-critical);
+  --color-status-critical-foreground: var(--status-critical-foreground);
+  --color-status-critical-muted: var(--status-critical-muted);
+  --color-status-high: var(--status-high);
+  --color-status-high-foreground: var(--status-high-foreground);
+  --color-status-high-muted: var(--status-high-muted);
+  --color-status-medium: var(--status-medium);
+  --color-status-medium-foreground: var(--status-medium-foreground);
+  --color-status-medium-muted: var(--status-medium-muted);
+  --color-status-info: var(--status-info);
+  --color-status-info-foreground: var(--status-info-foreground);
+  --color-status-info-muted: var(--status-info-muted);
+  --color-status-success: var(--status-success);
+  --color-status-success-foreground: var(--status-success-foreground);
+  --color-status-success-muted: var(--status-success-muted);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Radius: one base value, the rest derived from it. */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Light theme (the default). */
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --header-height: 3.5rem;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0.03 257);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.03 257);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.03 257);
+  --primary: oklch(0.47 0.1 222);
+  --primary-foreground: oklch(0.985 0.005 222);
+  --secondary: oklch(0.96 0.012 222);
+  --secondary-foreground: oklch(0.27 0.05 228);
+  --muted: oklch(0.967 0.006 250);
+  --muted-foreground: oklch(0.47 0.025 257);
+  --accent: oklch(0.95 0.02 222);
+  --accent-foreground: oklch(0.27 0.05 228);
+  --destructive: oklch(0.52 0.2 27);
+  --destructive-foreground: oklch(0.985 0.005 27);
+  --border: oklch(0.91 0.008 250);
+  --input: oklch(0.62 0.02 255);
+  --ring: oklch(0.55 0.11 222);
+
+  --chart-1: oklch(0.55 0.11 222);
+  --chart-2: oklch(0.6 0.13 165);
+  --chart-3: oklch(0.6 0.15 55);
+  --chart-4: oklch(0.55 0.17 300);
+  --chart-5: oklch(0.58 0.18 15);
+
+  --status-critical: oklch(0.51 0.2 27);
+  --status-critical-foreground: oklch(0.985 0.005 27);
+  --status-critical-muted: oklch(0.96 0.02 27);
+  --status-high: oklch(0.52 0.15 45);
+  --status-high-foreground: oklch(0.985 0.005 45);
+  --status-high-muted: oklch(0.965 0.025 60);
+  --status-medium: oklch(0.5 0.1 85);
+  --status-medium-foreground: oklch(0.985 0.005 85);
+  --status-medium-muted: oklch(0.97 0.035 95);
+  --status-info: oklch(0.5 0.14 255);
+  --status-info-foreground: oklch(0.985 0.005 255);
+  --status-info-muted: oklch(0.96 0.02 255);
+  --status-success: oklch(0.5 0.11 155);
+  --status-success-foreground: oklch(0.985 0.005 155);
+  --status-success-muted: oklch(0.96 0.03 155);
+
+  --sidebar: oklch(0.98 0.004 250);
+  --sidebar-foreground: oklch(0.21 0.03 257);
+  --sidebar-primary: oklch(0.47 0.1 222);
+  --sidebar-primary-foreground: oklch(0.985 0.005 222);
+  --sidebar-accent: oklch(0.94 0.02 222);
+  --sidebar-accent-foreground: oklch(0.21 0.03 257);
+  --sidebar-border: oklch(0.91 0.008 250);
+  --sidebar-ring: oklch(0.55 0.11 222);
+}
+
+/* Dark theme. */
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.17 0.015 257);
+  --foreground: oklch(0.96 0.006 250);
+  --card: oklch(0.21 0.018 257);
+  --card-foreground: oklch(0.96 0.006 250);
+  --popover: oklch(0.21 0.018 257);
+  --popover-foreground: oklch(0.96 0.006 250);
+  --primary: oklch(0.78 0.11 215);
+  --primary-foreground: oklch(0.2 0.04 230);
+  --secondary: oklch(0.27 0.025 250);
+  --secondary-foreground: oklch(0.96 0.006 250);
+  --muted: oklch(0.26 0.02 257);
+  --muted-foreground: oklch(0.74 0.02 255);
+  --accent: oklch(0.29 0.03 230);
+  --accent-foreground: oklch(0.96 0.006 250);
+  --destructive: oklch(0.72 0.17 22);
+  --destructive-foreground: oklch(0.2 0.04 22);
+  --border: oklch(0.32 0.02 257);
+  --input: oklch(0.55 0.02 257);
+  --ring: oklch(0.72 0.11 215);
+
+  --chart-1: oklch(0.72 0.11 215);
+  --chart-2: oklch(0.72 0.13 165);
+  --chart-3: oklch(0.75 0.14 65);
+  --chart-4: oklch(0.7 0.15 300);
+  --chart-5: oklch(0.7 0.16 15);
+
+  --status-critical: oklch(0.72 0.17 22);
+  --status-critical-foreground: oklch(0.2 0.04 22);
+  --status-critical-muted: oklch(0.27 0.06 22);
+  --status-high: oklch(0.76 0.14 55);
+  --status-high-foreground: oklch(0.2 0.04 55);
+  --status-high-muted: oklch(0.28 0.05 55);
+  --status-medium: oklch(0.82 0.12 90);
+  --status-medium-foreground: oklch(0.2 0.04 90);
+  --status-medium-muted: oklch(0.28 0.04 90);
+  --status-info: oklch(0.75 0.11 250);
+  --status-info-foreground: oklch(0.2 0.04 250);
+  --status-info-muted: oklch(0.27 0.05 250);
+  --status-success: oklch(0.76 0.12 155);
+  --status-success-foreground: oklch(0.2 0.04 155);
+  --status-success-muted: oklch(0.27 0.04 155);
+
+  --sidebar: oklch(0.2 0.017 257);
+  --sidebar-foreground: oklch(0.96 0.006 250);
+  --sidebar-primary: oklch(0.78 0.11 215);
+  --sidebar-primary-foreground: oklch(0.2 0.04 230);
+  --sidebar-accent: oklch(0.29 0.03 230);
+  --sidebar-accent-foreground: oklch(0.96 0.006 250);
+  --sidebar-border: oklch(0.32 0.02 257);
+  --sidebar-ring: oklch(0.72 0.11 215);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}

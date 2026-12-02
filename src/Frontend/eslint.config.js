@@ -3,6 +3,7 @@ import js from "@eslint/js";
 import pluginQuery from "@tanstack/eslint-plugin-query";
 import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
+import storybook from "eslint-plugin-storybook";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -75,12 +76,27 @@ export const apiContractRules = {
   ],
 };
 
+// eslint-plugin-storybook 10 types its configs against an older ESLint rule API than ESLint 10's defineConfig expects;
+// the configs themselves work unchanged.
+const storybookRecommended = /** @type {import("eslint").Linter.Config[]} */ (
+  /** @type {unknown} */ (storybook.configs["flat/recommended"])
+);
+
 export default defineConfig([
-  // src/shared/api/generated holds only generated code (pnpm api:generate), which pnpm api:check keeps in sync.
-  globalIgnores(["dist", "coverage", "src/shared/api/generated"]),
+  globalIgnores([
+    "dist",
+    "coverage",
+    // Only generated code (pnpm api:generate), which pnpm api:check keeps in sync.
+    "src/shared/api/generated",
+    // The Storybook build and the visual tests' output (#52).
+    "storybook-static",
+    "playwright-report",
+    "test-results",
+  ]),
   {
-    // Every file is type-checked: src through tsconfig.app.json, the tests through tsconfig.test.json, the config
-    // files and scripts through tsconfig.node.json.
+    // Every file is type-checked: src through tsconfig.app.json, the tests through tsconfig.test.json, the stories
+    // and .storybook through tsconfig.storybook.json, the config files, scripts and visual tests through
+    // tsconfig.node.json.
     files: ["**/*.{js,ts,tsx}"],
     extends: [
       js.configs.recommended,
@@ -89,13 +105,17 @@ export default defineConfig([
     ],
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        projectService: {
+          // public/theme-init.js is served as is (no build step) and belongs to no tsconfig project: it is checked
+          // with the default compiler options.
+          allowDefaultProject: ["public/*.js"],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
   },
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}", ".storybook/**/*.{ts,tsx}"],
     extends: [
       // The Rules of Hooks plus the React Compiler rules (purity, refs, immutability, ...).
       reactHooks.configs.flat["recommended-latest"],
@@ -116,6 +136,29 @@ export default defineConfig([
     },
   },
   {
+    // The shadcn/ui components (#52) export their variant helpers and hooks next to the components, as shadcn/ui
+    // generates them. Fast Refresh reloads such a file in full instead of hot-swapping it; nothing else changes.
+    files: ["src/shared/ui/**/*.tsx"],
+    rules: {
+      "react-refresh/only-export-components": [
+        "error",
+        {
+          allowConstantExport: true,
+          allowExportNames: ["badgeVariants", "buttonVariants", "useSidebar"],
+        },
+      ],
+    },
+  },
+  {
+    // The stories (#52): Component Story Format rules, and play functions that await their interactions.
+    files: ["src/**/*.stories.{ts,tsx}", ".storybook/**/*.{ts,tsx}"],
+    extends: [storybookRecommended],
+    rules: {
+      // Stories and the Storybook preview are not hot-reloaded modules of the app.
+      "react-refresh/only-export-components": "off",
+    },
+  },
+  {
     // The tests and the test utilities. They import Vitest's functions explicitly (no globals), so the type-aware
     // rules see their real types.
     files: [
@@ -129,9 +172,15 @@ export default defineConfig([
     },
   },
   {
-    files: ["*.{js,ts}", "scripts/**/*.ts"],
+    files: ["*.{js,ts}", "scripts/**/*.ts", "tests/**/*.ts"],
     languageOptions: {
       globals: globals.node,
+    },
+  },
+  {
+    files: ["public/*.js"],
+    languageOptions: {
+      globals: globals.browser,
     },
   },
 ]);

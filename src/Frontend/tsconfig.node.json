@@ -31,6 +31,8 @@
     "coverage-thresholds.ts",
     "openapi.config.ts",
     "eslint.config.js",
-    "scripts"
+    "playwright.config.ts",
+    "scripts",
+    "tests"
   ]
 }

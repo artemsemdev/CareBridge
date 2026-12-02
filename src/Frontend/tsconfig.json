@@ -1,8 +1,16 @@
 {
   "files": [],
+  // The shadcn CLI (components.json) reads the "@/" alias from this file, not from the referenced projects. It
+  // compiles nothing; keep it in sync with "paths" in tsconfig.app.json.
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" },
-    { "path": "./tsconfig.test.json" }
+    { "path": "./tsconfig.test.json" },
+    { "path": "./tsconfig.storybook.json" }
   ]
 }

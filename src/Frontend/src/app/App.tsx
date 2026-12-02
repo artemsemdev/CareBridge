@@ -1,17 +1,29 @@
+import { toast } from "sonner";
+import { devFixtureUser } from "@/app/dev-user";
+import { HomePage } from "@/app/HomePage";
 import { AppProviders } from "@/app/providers/AppProviders";
+import { AppShell } from "@/shared/layout/AppShell";
+import { ThemeProvider } from "@/shared/theme/ThemeProvider";
 
 /**
- * Root component. A placeholder until the app shell (#52) and the routes (#54) replace the page content.
+ * Root component: the app shell (#52) around a placeholder home page. #54 replaces `devFixtureUser` with the user
+ * from `/bff/user`, wires sign-in and sign-out to the BFF, and renders the routes in the shell.
  */
 export function App() {
+  const user = devFixtureUser;
   return (
     <AppProviders>
-      <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-3 px-6 py-16">
-        <h1 className="text-4xl font-semibold tracking-tight text-slate-900">
-          CareBridge
-        </h1>
-        <p className="text-lg text-slate-700">v2 walking skeleton</p>
-      </main>
+      <ThemeProvider>
+        <AppShell
+          user={user}
+          currentPath={window.location.pathname}
+          onSignOut={() => {
+            toast.info("Sign-out arrives with the BFF session (#54).");
+          }}
+        >
+          <HomePage user={user} />
+        </AppShell>
+      </ThemeProvider>
     </AppProviders>
   );
 }

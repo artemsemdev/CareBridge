@@ -1,0 +1,11 @@
+{
+  // The Storybook configuration (.storybook) and the stories (*.stories.tsx, next to the components they show). Same
+  // compiler options as the app; kept apart so the app's build never type-checks Storybook code, and the stories'
+  // types (Storybook, its test utilities) never reach the app code.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.storybook.tsbuildinfo"
+  },
+  "include": [".storybook/*.ts", ".storybook/*.tsx", "src/**/*.stories.tsx"],
+  "exclude": []
+}
