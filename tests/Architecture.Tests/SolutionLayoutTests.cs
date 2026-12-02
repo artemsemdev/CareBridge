@@ -6,10 +6,13 @@ namespace Architecture.Tests;
 /// <summary>
 /// Checks the project layout conventions that the architecture rules rely on: context projects are named
 /// <c>&lt;Context&gt;.Domain|Api|Contracts|Migrator</c> inside <c>src/Contexts/&lt;Context&gt;/</c>, no project references a
-/// Migrator, every Api references the security building block, and building blocks are named <c>CareBridge.BuildingBlocks.*</c>.
+/// Migrator, every Api references the security building block, building blocks are named <c>CareBridge.BuildingBlocks.*</c>,
+/// and the BFF's projects (src/Bff) reference only building blocks and ServiceDefaults.
 /// </summary>
 public sealed class SolutionLayoutTests
 {
+    private static readonly string[] HostReferenceFolders = ["BuildingBlocks", "ServiceDefaults", "Bff"];
+
     public static TheoryData<string> ContextProjects => [.. RepositoryLayout.ContextProjects().Select(project => project.Path)];
 
     public static TheoryData<string> ContextFolders =>
@@ -20,6 +23,8 @@ public sealed class SolutionLayoutTests
     ];
 
     public static TheoryData<string> BuildingBlockProjects => [.. RepositoryLayout.BuildingBlockProjects().Select(project => project.Name)];
+
+    public static TheoryData<string> HostProjects => [.. RepositoryLayout.HostProjects().Select(project => project.Path)];
 
     [Fact]
     public void LegacyProjects_AreFound()
@@ -107,6 +112,26 @@ public sealed class SolutionLayoutTests
         references.ShouldContain(
             "CareBridge.BuildingBlocks.Security",
             $"{Path.GetFileName(projectPath)} must reference CareBridge.BuildingBlocks.Security and call AddCareBridgeSecurity() (ADR-018 §3).");
+    }
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(HostProjects))]
+    public void HostProject_ReferencesOnlyBuildingBlocksServiceDefaultsAndItsOwnProjects(string projectPath)
+    {
+        // The BFF (#49) and its migrator may use the building blocks and ServiceDefaults, never a context project or
+        // legacy code (ADR-014, ADR-018). This also catches a ProjectReference that uses no type yet.
+        var allowed = HostReferenceFolders
+            .Select(folder => Path.Combine(RepositoryLayout.Root, "src", folder) + Path.DirectorySeparatorChar)
+            .ToList();
+        var projectFolder = Path.GetDirectoryName(projectPath)!;
+
+        var forbidden = XDocument.Load(projectPath).Descendants("ProjectReference")
+            .Select(reference => Path.GetFullPath((reference.Attribute("Include")?.Value ?? string.Empty).Replace('\\', Path.DirectorySeparatorChar), projectFolder))
+            .Where(reference => !allowed.Any(folder => reference.StartsWith(folder, StringComparison.Ordinal)))
+            .Select(reference => Path.GetRelativePath(RepositoryLayout.Root, reference))
+            .ToList();
+
+        forbidden.ShouldBeEmpty($"{Path.GetFileName(projectPath)} may reference only src/BuildingBlocks, src/ServiceDefaults and src/Bff.");
     }
 
     [Theory(SkipTestWithoutData = true)]

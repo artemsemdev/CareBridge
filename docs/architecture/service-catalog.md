@@ -35,6 +35,12 @@ All services run as containers on AKS. All inter-service communication uses Azur
 
 ## 1. API Gateway / BFF (Backend for Frontend)
 
+> **v2 (#49, ADR-018 §1):** the v2 BFF (`src/Bff/CareBridge.Bff`) replaces this gateway. It is an OIDC client with a
+> server-side session, not a JWT validator: the browser holds a cookie, the BFF exchanges the session's token for one
+> per context audience and forwards it, and every context validates that token itself. It propagates no identity in
+> internal headers and aggregates nothing yet. The legacy gateway runs behind it until the cutovers. See the
+> [BFF README](../../src/Bff/CareBridge.Bff/README.md) and [Security and compliance](security-and-compliance.md#the-bff-session-csrf-and-browser-hardening).
+
 ### Purpose
 
 Edge entry point for the React UI. Aggregates downstream service responses into shapes the frontend needs, propagates authentication context, and shields internal services from direct internet exposure.

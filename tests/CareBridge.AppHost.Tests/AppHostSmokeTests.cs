@@ -6,7 +6,8 @@ namespace CareBridge.AppHost.Tests;
 
 /// <summary>
 /// Starts the real AppHost (containers and services) and checks that every resource becomes healthy,
-/// or, for run-to-completion resources such as the legacy database migrator, finishes with exit code 0.
+/// or, for run-to-completion resources such as the database migrators, finishes with exit code 0; then checks the
+/// legacy gateway, the Keycloak realm and that the BFF starts a sign-in against that realm.
 /// </summary>
 public sealed class AppHostSmokeTests(ITestOutputHelper output)
 {
@@ -16,10 +17,11 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
     private static readonly HashSet<string> RunToCompletionResources = new(StringComparer.OrdinalIgnoreCase)
     {
         "legacy-db-migrator",
+        "bff-migrator",
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_And_KeycloakImportsTheRealm()
+    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_And_TheBffSignsInThere()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -74,6 +76,21 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
             new Uri("/realms/carebridge/.well-known/openid-configuration", UriKind.Relative), startup.Token);
         output.WriteLine($"GET carebridge realm discovery -> {(int)discovery.StatusCode}");
         Assert.Equal(HttpStatusCode.OK, discovery.StatusCode);
+
+        // The BFF (#49) starts the sign-in at its fixed HTTPS URL: /bff/login redirects the browser to the realm's
+        // authorization endpoint. That needs the BFF to read the realm's discovery document over its backchannel and
+        // Keycloak to accept the pushed authorization request, whose redirect URI must be the registered BffUrl.
+        using var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            // The ASP.NET Core development certificate; the test accepts it on loopback only, trusted or not.
+            ServerCertificateCustomValidationCallback = (request, _, _, _) => request.RequestUri is { IsLoopback: true },
+        };
+        using var bff = new HttpClient(handler) { BaseAddress = app.GetEndpoint("bff", "https") };
+        using var login = await bff.GetAsync(new Uri("/bff/login", UriKind.Relative), startup.Token);
+        output.WriteLine($"GET /bff/login -> {(int)login.StatusCode} {login.Headers.Location?.GetLeftPart(UriPartial.Path)}");
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        Assert.Contains("/realms/carebridge/protocol/openid-connect/auth", login.Headers.Location?.AbsolutePath, StringComparison.Ordinal);
     }
 
     private static async Task WaitUntilReadyAsync(DistributedApplication app, string name, CancellationToken cancellationToken)

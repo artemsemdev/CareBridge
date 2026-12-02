@@ -3,7 +3,8 @@
 Shared v2 libraries that every bounded context may reference. Each block is named
 `CareBridge.BuildingBlocks.<Block>` and lives in `src/BuildingBlocks/CareBridge.BuildingBlocks.<Block>/`.
 
-A building block never depends on a context. Context `*.Domain` projects may not use the infrastructure blocks
+A building block never depends on a context. The BFF (`src/Bff`, [#49](https://github.com/artemsemdev/CareBridge/issues/49)) is
+not a context: it may reference the building blocks and ServiceDefaults only. Context `*.Domain` projects may not use the infrastructure blocks
 (Api, Data, Messaging, Observability, Security). `tests/Architecture.Tests` enforces both rules.
 
 | Block | Purpose | Issue | Status |
@@ -14,7 +15,7 @@ A building block never depends on a context. Context `*.Domain` projects may not
 | `CareBridge.BuildingBlocks.Api` | Endpoint groups, `/api/v{n}` versioning, validation, ProblemDetails, OpenAPI + Scalar, cursor pagination, `Idempotency-Key` ([guide](../../docs/developer/api-conventions.md)) | [#41](https://github.com/artemsemdev/CareBridge/issues/41) | Done |
 | `CareBridge.BuildingBlocks.Observability` | OpenTelemetry logs, metrics and traces through messages | [#42](https://github.com/artemsemdev/CareBridge/issues/42) | Done: `CareBridgeTelemetry` (`CareBridge.*` names), `MetricConventions`, `CreateCareBridgeMeter`, `CreateCareBridgeCounter`, `MetricTagKey`, `MessageTraceContext`, `MessagingAttributes`; ServiceDefaults registers the sources and meters; see [observability.md](../../docs/developer/observability.md) |
 | `CareBridge.BuildingBlocks.Security` | Zero-trust JWT validation of every request, the ADR-018 permissions and role matrix, one authorization policy per permission, deny by default, `RequirePermission`, `ICurrentActor` | [#50](https://github.com/artemsemdev/CareBridge/issues/50) | Done: `AddCareBridgeSecurity`, `UseCareBridgeSecurity`, `Permissions`, `Roles`, `RolePermissions`; see [README](CareBridge.BuildingBlocks.Security/README.md) and [security.md](../../docs/developer/security.md) |
-| `CareBridge.BuildingBlocks.Testing` | Test harness for test projects only: container (PostgreSQL, Service Bus emulator, RabbitMQ for the legacy bus) and Aspire fixtures, time, builders, personas, test tokens and the authorization-matrix kit, polling, acceptance catalogs | [#43](https://github.com/artemsemdev/CareBridge/issues/43), [#42](https://github.com/artemsemdev/CareBridge/issues/42), [#50](https://github.com/artemsemdev/CareBridge/issues/50) | Done ([how to write tests](../../docs/testing/how-to-write-tests.md)) |
+| `CareBridge.BuildingBlocks.Testing` | Test harness for test projects only: container (PostgreSQL, Service Bus emulator, RabbitMQ for the legacy bus) and Aspire fixtures, time, builders, personas, test tokens and the authorization-matrix kit, polling, acceptance catalogs, and real-Keycloak sign-in (`Identity/OidcLoginClient`, which drives the login form with the authorization code flow and PKCE, and `Identity/JwtClaims`, moved from `tests/Identity.Integration.Tests` for the BFF tests) | [#43](https://github.com/artemsemdev/CareBridge/issues/43), [#42](https://github.com/artemsemdev/CareBridge/issues/42), [#50](https://github.com/artemsemdev/CareBridge/issues/50), [#49](https://github.com/artemsemdev/CareBridge/issues/49) | Done ([how to write tests](../../docs/testing/how-to-write-tests.md)) |
 
 `CareBridge.BuildingBlocks.Contracts` is the only block a context `*.Contracts` project may reference. Its rules
 (naming, versioning, PHI minimization) and the contract tests that enforce them are described in

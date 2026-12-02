@@ -21,7 +21,8 @@ pnpm dev            # Vite dev server on http://localhost:5173
 ```
 
 Or run it with the whole stack from the repository root with `aspire run`: the AppHost starts it as the `web`
-resource and installs the packages first ([local development](../../docs/developer/local-development.md)).
+resource and installs the packages first ([local development](../../docs/developer/local-development.md)). Open it
+through the BFF at https://localhost:7100, which proxies the dev server (hot reload included) and adds the sign-in.
 
 | Script                              | What it does                                                                                                                                         |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -182,4 +183,22 @@ lockfile does not match `package.json`. Dependabot proposes updates weekly (`.gi
 
 In production the BFF ([ADR-018](../../docs/decisions/018-identity-oidc-bff.md), [#49](https://github.com/artemsemdev/CareBridge/issues/49))
 serves the `pnpm build` output from the same origin as the API, so the browser needs no CORS and keeps only the BFF's
-session cookie. Locally, Aspire runs the Vite dev server instead.
+session cookie. Locally, Aspire runs the Vite dev server instead, and the BFF proxies it.
+
+- **How the build gets there.** `aspire publish`/`deploy` builds this project (`pnpm build`) and copies `dist/` into
+  the BFF's container image under `wwwroot` (`PublishWithContainerFiles` in the AppHost). There is no separate web
+  app or static-site host in Azure.
+- **Caching.** Files under `/assets/` carry a content hash in their name and are served with
+  `Cache-Control: public, max-age=31536000, immutable`. `index.html` and every other file are served with
+  `Cache-Control: no-cache`, so a deployment is picked up on the next navigation.
+- **Client-side routes.** Any path without a file extension that is not `/api`, `/bff` or a health endpoint returns
+  `index.html`, so React Router handles deep links. A missing file (a path with an extension) is `404`, never
+  `index.html`.
+- **Content Security Policy.** `default-src 'self'; script-src 'self'; style-src 'self'`, and no inline scripts or
+  styles. Vite's production build emits none; keep it that way: no inline `<script>`, no `style` attributes set from
+  HTML strings, no third-party origins. Images and fonts may be `data:` URLs (Vite inlines small assets). See the
+  [BFF README](../Bff/CareBridge.Bff/README.md) for the full policy.
+- **Calling the BFF.** Use relative URLs (`/api/{context}/...`, `/bff/user`), send `X-CSRF: 1` on every request and
+  `credentials: 'same-origin'` (the default). On `401`, navigate to `/bff/login?returnUrl=<current path>`; never
+  follow it with `fetch`. Sign out with `POST /bff/logout` (with `X-CSRF: 1`), then navigate to the `logoutUrl` in its
+  JSON response, which ends the session at the identity provider too. The API client in #53 wraps this.

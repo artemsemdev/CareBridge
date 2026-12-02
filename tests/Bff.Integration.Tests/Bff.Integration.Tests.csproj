@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Integration tests of the v2 BFF (#49, ADR-018, ADR-019) against the real identity provider and database: Keycloak
+    with the realm from infra/keycloak, started through the AppHost's AddCareBridgeKeycloak helper, and PostgreSQL 18
+    (Testcontainers), migrated with the BFF's migrations. Every persona signs in through /bff/login, Keycloak's login
+    form and /signin-oidc; /bff/user, the exchanged tokens of the proxied calls, logout and the session store are
+    checked. Needs Docker; the tests are [IntegrationFact]/[IntegrationTheory], skipped without it (CI requires it).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Testing" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AppHost\CareBridge.Hosting\CareBridge.Hosting.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\src\Bff\CareBridge.Bff\CareBridge.Bff.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The realm the AppHost imports. -->
+    <None Include="..\..\infra\keycloak\carebridge-realm.json" Link="carebridge-realm.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The downstream API stand-in and the SPA's request helpers, shared with the component tests. -->
+    <Compile Include="..\Bff.Tests\Infrastructure\EchoApi.cs" Link="Infrastructure\EchoApi.cs" />
+    <Compile Include="..\Bff.Tests\Infrastructure\BrowserRequests.cs" Link="Infrastructure\BrowserRequests.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

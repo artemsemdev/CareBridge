@@ -91,3 +91,61 @@ module budget 'budget/budget.bicep' = {
     alertEmail: budget_alert_email
   }
 }
+
+module bff_migrator_identity 'bff-migrator-identity/bff-migrator-identity.bicep' = {
+  name: 'bff-migrator-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module bff_migrator_roles_postgres 'bff-migrator-roles-postgres/bff-migrator-roles-postgres.bicep' = {
+  name: 'bff-migrator-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: bff_migrator_identity.outputs.principalId
+    principalName: bff_migrator_identity.outputs.principalName
+  }
+}
+
+module bff_identity 'bff-identity/bff-identity.bicep' = {
+  name: 'bff-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module bff_roles_postgres 'bff-roles-postgres/bff-roles-postgres.bicep' = {
+  name: 'bff-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: bff_identity.outputs.principalId
+    principalName: bff_identity.outputs.principalName
+  }
+}
+
+output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
+
+output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_ID
+
+output aca_AZURE_CONTAINER_REGISTRY_ENDPOINT string = aca.outputs.AZURE_CONTAINER_REGISTRY_ENDPOINT
+
+output aca_AZURE_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID string = aca.outputs.AZURE_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID
+
+output bff_migrator_identity_id string = bff_migrator_identity.outputs.id
+
+output postgres_connectionString string = postgres.outputs.connectionString
+
+output postgres_hostName string = postgres.outputs.hostName
+
+output bff_migrator_identity_clientId string = bff_migrator_identity.outputs.clientId
+
+output bff_identity_id string = bff_identity.outputs.id
+
+output bff_identity_clientId string = bff_identity.outputs.clientId

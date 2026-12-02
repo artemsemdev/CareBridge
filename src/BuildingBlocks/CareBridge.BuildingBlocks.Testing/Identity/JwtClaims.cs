@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Identity.Integration.Tests.Infrastructure;
+namespace CareBridge.BuildingBlocks.Testing.Identity;
 
 /// <summary>
 /// The payload of a JWT, read without validating the signature. The tests check what Keycloak issues; the services

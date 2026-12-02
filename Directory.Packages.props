@@ -71,6 +71,18 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
   </ItemGroup>
 
+  <ItemGroup Label="BFF (v2, #49, ADR-018)">
+    <!--
+      Verified on nuget.org on 2026-12-02. The OpenID Connect handler and the EF Core Data Protection key store ship
+      with ASP.NET Core 11 as separate packages. Yarp.ReverseProxy 2.3.0 is the latest stable YARP;
+      Microsoft.Extensions.ServiceDiscovery.Yarp resolves the Aspire service names of the YARP destinations.
+    -->
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery.Yarp" Version="11.0.1" />
+    <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Messaging (v2, Wolverine; #39, ADR-016)">
     <!--
       Verified on nuget.org on 2026-12-02. 6.67.0 is the latest stable WolverineFx (MIT); 7.0.0 is still a release

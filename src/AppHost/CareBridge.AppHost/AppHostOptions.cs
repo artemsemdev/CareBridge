@@ -53,6 +53,9 @@ internal static class LegacyPorts
     public const int Audit = 5080;
     public const int Reporting = 5090;
 
-    /// <summary>The Vite dev server port; the legacy gateway's CORS policy allows only this origin.</summary>
+    /// <summary>The legacy Vite dev server port. The browser reaches it through the BFF only.</summary>
     public const int Ui = 3000;
+
+    /// <summary>The path under which the BFF serves the legacy SPA.</summary>
+    public const string UiPathBase = "/legacy";
 }

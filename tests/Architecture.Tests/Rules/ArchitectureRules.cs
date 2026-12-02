@@ -48,6 +48,23 @@ internal static class ArchitectureRules
     /// <summary>The test harness building block: the only v2 assembly that may create principals (persona principals, test tokens).</summary>
     internal const string TestingBuildingBlock = "CareBridge.BuildingBlocks.Testing";
 
+    /// <summary>The BFF (#49), the one v2 host that is an OpenID Connect client and keeps server-side sessions.</summary>
+    internal const string BffAssembly = "CareBridge.Bff";
+
+    /// <summary>
+    /// The BFF's namespaces that handle the session the OIDC handler creates: <c>Authentication</c> trims the validated ID
+    /// token's identity to the claims the BFF keeps, and <c>Sessions</c> stores and reads the cookie handler's tickets
+    /// (<c>ITicketStore</c>). Only these may use <see cref="BffSessionTypes"/>.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> BffSessionNamespaces = ["CareBridge.Bff.Authentication", "CareBridge.Bff.Sessions"];
+
+    /// <summary>The principal types the BFF's session code may use: the identity it trims and the tickets it stores.</summary>
+    internal static readonly IReadOnlyList<string> BffSessionTypes =
+    [
+        "System.Security.Claims.ClaimsIdentity",
+        "Microsoft.AspNetCore.Authentication.AuthenticationTicket",
+    ];
+
     /// <summary>
     /// Types whose use means code builds an authenticated identity or ticket itself instead of receiving one from the
     /// JwtBearer handler: claims identities, generic identities and principals, authentication tickets and custom
@@ -194,11 +211,48 @@ internal static class ArchitectureRules
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(assembly);
 
-        return assembly.GetName().Name == TestingBuildingBlock
-            ? null
-            : TypesIn(assembly)
+        var name = assembly.GetName().Name;
+        if (name == TestingBuildingBlock)
+        {
+            return null;
+        }
+
+        if (name != BffAssembly)
+        {
+            return TypesIn(assembly)
                 .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(TypeNamePattern(PrincipalFactoryTypes))
-                .Because($"{assembly.GetName().Name} must take the user only from the validated token: no mock authentication (ADR-018 §3)");
+                .Because($"{name} must take the user only from the validated token: no mock authentication (ADR-018 §3)");
+        }
+
+        // The BFF takes the user from the ID token that the OpenID Connect handler has validated and keeps it in the
+        // cookie handler's server-side ticket. Its session code handles that identity and those tickets; nothing else
+        // in it may, and none of it may create generic principals or implement an authentication handler.
+        var everywhere = PrincipalFactoryTypes.Except(BffSessionTypes, StringComparer.Ordinal);
+        return TypesIn(assembly)
+            .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(TypeNamePattern(everywhere))
+            .Because($"{name} takes the user only from the OIDC handler's validated ID token: no mock authentication (ADR-018 §3)")
+            .And(Types().That().ResideInAssembly(assembly)
+                .And().DoNotResideInNamespaceMatching(NamespacePattern(BffSessionNamespaces.Concat(GeneratedNamespaces)))
+                .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(TypeNamePattern(BffSessionTypes))
+                .Because($"only {string.Join(" and ", BffSessionNamespaces)} handle the session's identity and tickets (ADR-018 §1)"));
+    }
+
+    /// <summary>
+    /// Rule 9: a host outside the contexts (the BFF, its migrator) does not depend on any context's Domain, Api or
+    /// Migrator. It reaches a context only over HTTP through its route table (ADR-018 §1), and may use the building
+    /// blocks, ServiceDefaults and, if ever needed, a context's Contracts.
+    /// </summary>
+    public static IArchRule? HostDoesNotReachIntoContexts(V2Catalog catalog, Assembly host)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(host);
+
+        var internals = AssembliesOf(catalog.Modules.Where(module => module.Layer is not ContextLayer.Contracts));
+        return internals.Length == 0
+            ? null
+            : TypesIn(host)
+                .Should().NotDependOnAnyTypesThat().ResideInAssembly(internals[0], internals[1..])
+                .Because($"{host.GetName().Name} talks to the contexts over HTTP only, never through their Domain, Api or Migrator (ADR-014, ADR-018)");
     }
 
     /// <summary>

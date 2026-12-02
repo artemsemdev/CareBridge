@@ -1,0 +1,200 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using Bff.Tests.Infrastructure;
+using CareBridge.BuildingBlocks.Testing.Auth;
+
+namespace Bff.Tests;
+
+/// <summary>
+/// The YARP routes (ADR-018 §3, #49): <c>/api/{context}/{**rest}</c> with an exchanged token for the context's
+/// audience, the legacy prefixes to the legacy gateway with no token, and what is and is not forwarded (F13).
+/// </summary>
+public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
+{
+    [Fact]
+    public async Task AContextRoute_ForwardsToTheApiPrefix_WithABearerForTheContextAudience()
+    {
+        using var session = await host.Factory.SignInAsync(Personas.DrLee);
+
+        using var response = await session.Browser.GetApiAsync($"/api/{BffFactory.ContextName}/cases/42/plan?include=goals&page=2");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var echo = await response.ReadEchoAsync();
+        echo.Path.ShouldBe("/api/cases/42/plan");
+        echo.Query.ShouldBe("?include=goals&page=2");
+        echo.Audience.ShouldBe(BffFactory.ContextAudience);
+        echo.Subject.ShouldBe(Personas.DrLee.Subject);
+    }
+
+    [Fact]
+    public async Task EachContext_GetsATokenForItsOwnAudience()
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Omar);
+
+        using var first = await session.Browser.GetApiAsync($"/api/{BffFactory.ContextName}/x");
+        using var second = await session.Browser.GetApiAsync($"/api/{BffFactory.SecondContextName}/x");
+
+        (await first.ReadEchoAsync()).Audience.ShouldBe(BffFactory.ContextAudience);
+        (await second.ReadEchoAsync()).Audience.ShouldBe(BffFactory.SecondContextAudience);
+    }
+
+    [Fact]
+    public async Task TheTokenExchange_SendsTheAudienceAsBothAudienceAndScope_AndIsCachedPerAudience()
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Ava);
+        var before = host.Provider.Exchanges.Count;
+
+        for (var call = 0; call < 3; call++)
+        {
+            using var response = await session.Browser.GetApiAsync($"/api/{BffFactory.SecondContextName}/x");
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        var exchanges = host.Provider.Exchanges.Skip(before).ToList();
+        var exchange = exchanges.ShouldHaveSingleItem("one exchange, then the cached token until shortly before expiry");
+        exchange.Audience.ShouldBe(BffFactory.SecondContextAudience);
+        exchange.Scope.ShouldBe(BffFactory.SecondContextAudience);
+        exchange.SubjectTokenType.ShouldBe("urn:ietf:params:oauth:token-type:access_token");
+        exchange.RequestedTokenType.ShouldBe("urn:ietf:params:oauth:token-type:access_token");
+    }
+
+    [Fact]
+    public async Task TheBrowsersCookieCsrfAndAuthorizationHeaders_NeverReachTheApi_OtherHeadersDo()
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/{BffFactory.ContextName}/tasks", UriKind.Relative))
+        {
+            Content = new StringContent("""{"title":"Call patient"}""", Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("X-CSRF", "1");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "forged-by-the-browser");
+        request.Headers.Add("X-Correlation-Id", "corr-123");
+        request.Headers.Add("Idempotency-Key", "idem-456");
+        request.Headers.Accept.ParseAdd("application/json");
+        using var response = await session.Browser.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var echo = await response.ReadEchoAsync();
+        echo.Method.ShouldBe("POST");
+        echo.Header("Cookie").ShouldBeNull();
+        echo.Header("X-CSRF").ShouldBeNull();
+        echo.Header("Authorization").ShouldNotBeNull().ShouldNotContain("forged-by-the-browser");
+        echo.Audience.ShouldBe(BffFactory.ContextAudience);
+        echo.Header("X-Correlation-Id").ShouldBe("corr-123");
+        echo.Header("Idempotency-Key").ShouldBe("idem-456");
+        echo.Header("Accept").ShouldBe("application/json");
+        echo.Header("Content-Type").ShouldNotBeNull().ShouldStartWith("application/json");
+        echo.BodyLength.ShouldBe(Encoding.UTF8.GetByteCount("""{"title":"Call patient"}"""));
+        echo.Header("X-Forwarded-Proto").ShouldBe("https");
+        echo.Header("X-Forwarded-Host").ShouldBe(BffFactory.BaseAddress.Authority);
+    }
+
+    [Theory]
+    [InlineData("/api/cases?status=Active")]
+    [InlineData("/api/alerts/7/acknowledge")]
+    [InlineData("/api/dashboard/summary")]
+    public async Task LegacyPaths_GoToTheLegacyGatewayUnchanged_WithNoTokenAndNoIdentity(string path)
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var response = await session.Browser.GetApiAsync(path);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var echo = await response.ReadEchoAsync();
+        (echo.Path + echo.Query).ShouldBe(path);
+        echo.Header("Authorization").ShouldBeNull();
+        echo.Header("Cookie").ShouldBeNull();
+        echo.Header("X-CSRF").ShouldBeNull();
+        echo.Headers.Keys.ShouldNotContain(key => key.StartsWith("X-User", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task ABodyLargerThanTheLimit_Gets413ProblemDetails_BeforeItIsProxied()
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var content = new ByteArrayContent(new byte[(1024 * 1024) + 1]);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        using var response = await session.Browser.SendApiAsync(HttpMethod.Post, $"/api/{BffFactory.ContextName}/upload", content);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+    }
+
+    [Fact]
+    public async Task ABodyWithinTheLimit_IsProxied()
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var content = new ByteArrayContent(new byte[1024 * 1024]);
+        using var response = await session.Browser.SendApiAsync(HttpMethod.Put, $"/api/{BffFactory.ContextName}/upload", content);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.ReadEchoAsync()).BodyLength.ShouldBe(1024 * 1024);
+    }
+}
+
+/// <summary>Aspire run mode: the SPA's Vite dev server behind the BFF, anonymous, with the dev-server CSP.</summary>
+public sealed class DevServerTests : IAsyncLifetime
+{
+    private FakeOidcProvider? _provider;
+    private EchoApi? _devServer;
+    private BffFactory? _factory;
+
+    private BffFactory Factory => _factory!;
+
+    /// <inheritdoc />
+    public async ValueTask InitializeAsync()
+    {
+        _provider = await FakeOidcProvider.StartAsync();
+        _devServer = await EchoApi.StartAsync();
+        _factory = new BffFactory(_provider, _devServer, new Dictionary<string, string?>
+        {
+            ["Bff:Spa:DevServerAddress"] = _devServer.Address.ToString(),
+        });
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await _factory!.DisposeAsync();
+        await _devServer!.DisposeAsync();
+        await _provider!.DisposeAsync();
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/src/main.tsx")]
+    [InlineData("/@vite/client")]
+    [InlineData("/cases/42")]
+    public async Task EveryOtherPath_IsProxiedToTheDevServer_Anonymously_WithoutTheCookie(string path)
+    {
+        using var browser = Factory.CreateBrowser();
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
+        request.Headers.Add("Cookie", "__Host-carebridge-session=whatever");
+
+        using var response = await browser.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var echo = await response.ReadEchoAsync();
+        echo.Path.ShouldBe(path);
+        echo.Header("Cookie").ShouldBeNull();
+        response.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("script-src 'self' 'unsafe-inline'");
+    }
+
+    [Fact]
+    public async Task TheBffsOwnPaths_StillWin_OverTheDevServer()
+    {
+        using var browser = Factory.CreateBrowser();
+
+        using var user = await browser.GetApiAsync("/bff/user");
+        using var api = await browser.GetApiAsync($"/api/{BffFactory.ContextName}/x");
+        using var health = await browser.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        user.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        api.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        health.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+}

@@ -5,36 +5,48 @@ import type {
   AuditListResponse, AuditRecordDetail, AuditQueryParams,
 } from './types';
 
-// Security: All API calls route through the BFF gateway which handles authentication
-// and authorization. The frontend never calls backend microservices directly.
+// Security: All API calls route through the BFF, which handles authentication and authorization. Behind the v2 BFF
+// (#49, ADR-018) the calls are same-origin (VITE_API_URL=""), carry the session cookie and send the X-CSRF header;
+// a 401 means there is no session (or it has ended), so the page goes to the BFF's sign-in. The frontend never calls
+// backend microservices directly.
 // PHI: API responses may contain patient-identifiable data — components rendering this
 // data should only be mounted inside role-gated routes.
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000';
+const BEHIND_BFF = BASE_URL === '';
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`);
+function signIn(): never {
+  const returnUrl = `${window.location.pathname}${window.location.search}`;
+  window.location.assign(`/bff/login?returnUrl=${encodeURIComponent(returnUrl)}`);
+  throw new Error('HTTP 401');
+}
+
+async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set('X-CSRF', '1');
+  const res = await fetch(`${BASE_URL}${path}`, { ...init, headers, credentials: 'same-origin' });
+  if (res.status === 401 && BEHIND_BFF) signIn();
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json() as Promise<T>;
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+function get<T>(path: string): Promise<T> {
+  return send<T>(path);
+}
+
+function post<T>(path: string, body: unknown): Promise<T> {
+  return send<T>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json() as Promise<T>;
 }
 
-async function patch<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+function patch<T>(path: string, body?: unknown): Promise<T> {
+  return send<T>(path, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json() as Promise<T>;
 }
 
 export const api = {

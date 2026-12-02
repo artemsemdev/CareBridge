@@ -28,7 +28,8 @@ CareBridge/
 │   └── events/                       v2  Committed JSON Schema per integration event version (#40)
 │
 ├── infra/
-│   └── keycloak/                     v2  carebridge-realm.json: local Keycloak realm as code (#48, ADR-018)
+│   ├── keycloak/                     v2  carebridge-realm.json: local Keycloak realm as code (#48, ADR-018)
+│   └── azure/                        v2  Bicep generated from the AppHost (#57); never edited by hand
 │
 ├── src/
 │   ├── AppHost/                      v2  Aspire AppHost (#37) and CareBridge.Hosting, its shared helpers (#38)
@@ -45,10 +46,12 @@ CareBridge/
 │   │       ├── <Context>.Api/
 │   │       ├── <Context>.Contracts/
 │   │       └── <Context>.Migrator/
-│   ├── Bff/                          v2  OIDC session, YARP, SignalR (M2, not created yet)
+│   ├── Bff/                          v2  The BFF (#49): OIDC cookie session, YARP, CSRF, SPA hosting (README.md there)
+│   │   ├── CareBridge.Bff/                   The host
+│   │   └── CareBridge.Bff.Migrator/          Applies the BFF's session-store migrations, then exits
 │   ├── Frontend/                     v2  React SPA: pnpm, Vite, React, TypeScript, Tailwind (#51)
 │   │
-│   ├── gateway/                      legacy  CareBridge.Gateway
+│   ├── gateway/                      legacy  CareBridge.Gateway, now behind the BFF (no mock user)
 │   ├── services/                     legacy  9 CareBridge.*Service / CareGapEngine projects
 │   ├── shared/                       legacy  CareBridge.Shared.Contracts, CareBridge.Shared.Infrastructure
 │   └── web/                          legacy  carebridge-ui (React 18)
@@ -72,6 +75,9 @@ CareBridge/
 │   ├── BuildingBlocks.Security.Tests/  v2  Role matrix against ADR-018, startup validation, tokens over HTTP, matrix kit (#50)
 │   ├── Data.Sample/                  v2  Test-only sample context, migrator, API and AppHost (#38)
 │   ├── Identity.Integration.Tests/   v2  Keycloak realm: persona sign-in with PKCE, roles, token exchange (#48); services trust its tokens (#50)
+│   ├── Bff.Tests/                    v2  BFF component tests against a fake OIDC provider and an echo API (#49)
+│   ├── Bff.Integration.Tests/        v2  BFF against real Keycloak and PostgreSQL (Docker, #49)
+│   ├── CareBridge.AppHost.Tests/     v2  AppHost model tests and the smoke test (#37, #49)
 │   └── unit/                         legacy  7 xUnit v2 projects, 140 tests
 │
 ├── scripts/
@@ -102,7 +108,9 @@ CareBridge/
   be the same folder as the legacy `src/web/` on a case-insensitive file system, for the same reason as
   `src/Contexts`. Its own layout (`src/app`, `src/features/<context>`, `src/shared`) is described in
   [its README](../../src/Frontend/README.md).
-- **`src/Bff` is created in M2** (#49). It is listed here so the layout is complete.
+- **`src/Bff` holds two projects** (#49): the BFF host and its migrator, which creates the session store and the
+  Data Protection key ring in the BFF's own PostgreSQL database (`bff`). The BFF is not a context, so it has no
+  Domain, Api or Contracts project; [its README](../../src/Bff/CareBridge.Bff/README.md) describes it.
 
 ### Naming
 
@@ -113,6 +121,7 @@ CareBridge/
 | Context events | `<Context>.Contracts` | `src/Contexts/<Context>/<Context>.Contracts/` | `<Context>.Contracts` |
 | Context migrator | `<Context>.Migrator` | `src/Contexts/<Context>/<Context>.Migrator/` | `<Context>.Migrator` |
 | Building block | `CareBridge.BuildingBlocks.<Block>` | `src/BuildingBlocks/CareBridge.BuildingBlocks.<Block>/` | same as the project |
+| BFF | `CareBridge.Bff`, `CareBridge.Bff.Migrator` | `src/Bff/<Project>/` | same as the project |
 | Tests | `<Context>.Domain.Tests`, `<Context>.Api.Tests`, `<Context>.Integration.Tests` | `tests/<Project>/` | same as the project |
 
 `<Context>` is PascalCase, for example `CareManagement`, `Monitoring`, `Coordination`, `Notifications`, `Audit` or
@@ -160,6 +169,7 @@ In words:
 | `<Context>.Contracts` | The base class library, `CareBridge.BuildingBlocks.Contracts` | Any `*.Domain` or `*.Api` (its own included), infrastructure, legacy code |
 | `<Context>.Migrator` | Its own Api (for the `DbContext` and its migrations), Domain and Contracts, other contexts' `*.Contracts`, `CareBridge.BuildingBlocks.*`, ServiceDefaults | Another context's `*.Domain` or `*.Api`, legacy code. No project under `src/` may depend on a Migrator; test projects may. |
 | `CareBridge.BuildingBlocks.*` | Infrastructure packages, other building blocks | Any context project, legacy code |
+| `CareBridge.Bff`, `CareBridge.Bff.Migrator` | `CareBridge.BuildingBlocks.*`, ServiceDefaults, each other (the migrator uses the BFF's `DbContext`), infrastructure packages | Any context project (it reaches the contexts over HTTP through its YARP routes only), legacy code |
 
 Two consequences of these rules are worth calling out:
 
@@ -305,14 +315,16 @@ installed from, as listed by `dotnet new uninstall`).
 | `Contracts_HoldIntegrationEventsOnly` | A Contracts project does not use types from any `*.Domain` or `*.Api` project, or from infrastructure. | Each context |
 | `V2Code_DoesNotDependOnLegacyCode` | No v2 assembly uses types from a legacy project (`src/services`, `src/gateway`, `src/shared`, `tools`). | Each context project and building block |
 | `BuildingBlock_DoesNotDependOnContexts` | A building block does not use types from any context project. | Each building block |
-| `V2Code_DoesNotCreatePrincipals` | No v2 assembly creates a principal or an authentication handler: no `ClaimsIdentity`, `CaseSensitiveClaimsIdentity`, `GenericIdentity`, `GenericPrincipal`, `AuthenticationTicket` or `AuthenticationHandler<T>` (ADR-018 §3, no mock authentication). Principals come only from validated tokens. The Testing building block is exempt. | Each context project and building block |
+| `V2Code_DoesNotCreatePrincipals` | No v2 assembly creates a principal or an authentication handler: no `ClaimsIdentity`, `CaseSensitiveClaimsIdentity`, `GenericIdentity`, `GenericPrincipal`, `AuthenticationTicket` or `AuthenticationHandler<T>` (ADR-018 §3, no mock authentication). Principals come only from validated tokens. The Testing building block is exempt. In the BFF, only the `CareBridge.Bff.Authentication` and `CareBridge.Bff.Sessions` namespaces may use `ClaimsIdentity` and `AuthenticationTicket`: they trim the identity of the validated ID token and store the cookie handler's tickets. | Each context project, building block and BFF project |
+| `Host_DoesNotReachIntoContexts` | The BFF and its migrator use no type from a context's `*.Domain`, `*.Api` or `*.Migrator` (ADR-014, ADR-018 §1). | Each project under `src/Bff` |
 
 `SolutionLayoutTests` adds structural checks that the rules rely on: context projects are named
 `<Context>.Domain|Api|Contracts|Migrator` and sit in `src/Contexts/<Context>/`, every context has the Domain, Api
 and Contracts projects (the Migrator is optional), no project under `src/` has a `ProjectReference` to a Migrator,
 Domain projects use `Microsoft.NET.Sdk` without a `FrameworkReference`, every Api project references
 `CareBridge.BuildingBlocks.Security` (#50), building blocks are named
-`CareBridge.BuildingBlocks.*`, and the legacy project scan finds the legacy code.
+`CareBridge.BuildingBlocks.*`, the projects under `src/Bff` reference only `src/BuildingBlocks`, `src/ServiceDefaults`
+and `src/Bff` (#49), and the legacy project scan finds the legacy code.
 
 The rules leave out the `JasperFx.Generated` namespace. JasperFx's source generator adds a type with the same full
 name to every assembly that references Wolverine, so ArchUnitNET would see a dependency between any two such
@@ -321,11 +333,11 @@ namespace, and the `GeneratedTypeStandIn.cs` fixtures prove that the filter is n
 
 ### How new code is covered automatically
 
-- `Architecture.Tests.csproj` references `src/Contexts/*/*/*.csproj` and `src/BuildingBlocks/*/*.csproj` through
-  wildcards, so every v2 project is built and copied next to the tests without editing the test project.
+- `Architecture.Tests.csproj` references `src/Contexts/*/*/*.csproj`, `src/BuildingBlocks/*/*.csproj` and
+  `src/Bff/*/*.csproj` through wildcards, so every v2 project is built and copied next to the tests without editing the test project.
 - At run time, `RepositoryLayout` scans the same folders, and the legacy folders, and `V2Catalog` loads each
   project's assembly by name. The rules are xUnit theories over that catalog: one row per context, per v2
-  assembly or per building block.
+  assembly, per building block or per BFF project.
 - A project that was not built next to the tests fails the run with an explanation instead of being skipped.
 
 While `src/Contexts/` is empty (until M3), the per-context theories have no data and are reported as skipped
@@ -344,7 +356,7 @@ A rule that matches nothing passes silently, so `RuleSelfTests` runs every rule 
 | `ArchFixture.Beta.Api` | Uses `ArchFixture.Alpha.Api` (forbidden), `ArchFixture.Alpha.Contracts` (allowed) and its own Migrator (forbidden), and creates a `ClaimsIdentity` (`BetaImpersonation`, forbidden). |
 | `ArchFixture.Beta.Migrator` | Uses `ArchFixture.Alpha.Api` (forbidden). |
 | `ArchFixture.Beta.Contracts` | An event that carries a `BetaGadget` domain aggregate. |
-| `ArchFixture.BuildingBlocks.Leaky` | A building block that uses `ArchFixture.Alpha.Domain`. |
+| `ArchFixture.BuildingBlocks.Leaky` | A building block that uses `ArchFixture.Alpha.Domain`. The host rule uses it as a BFF that reached into a context. |
 
 For each deliberate violation the self-test asserts that the same `rule.Check(...)` call the real tests use
 throws `FailedArchRuleException`, and that the report names both the offending type and the forbidden dependency.

@@ -171,17 +171,17 @@ The CLI builds the AppHost and prints the dashboard URL with a one-time login to
 Dashboard:  https://localhost:17000/login?t=<token>
 ```
 
-Open it to see every resource, its state, health, endpoints, console logs and telemetry. The first start pulls about 4 GB of container images and installs the packages of both SPAs (`pnpm install`, `npm install`), so it takes a few minutes; later starts take well under a minute.
+Open it to see every resource, its state, health, endpoints, console logs and telemetry. **The application itself is at https://localhost:7100** (`AppHost:BffUrl`): the BFF serves the v2 SPA there, the legacy UI under https://localhost:7100/legacy/, and signs you in with Keycloak ([Signing in](#signing-in-keycloak-and-the-demo-personas)). The first start pulls about 4 GB of container images and installs the packages of both SPAs (`pnpm install`, `npm install`), so it takes a few minutes; later starts take well under a minute.
 
 Stop with `Ctrl+C` (or `aspire stop` from another terminal). Aspire removes the containers it started; named data volumes are kept.
 
-Without a trusted ASP.NET Core development certificate, use the HTTP launch profile: `aspire run --launch-profile http` (dashboard on http://localhost:15000). Aspire offers to trust the certificate on first run; you can also run `dotnet dev-certs https --trust`.
+Without a trusted ASP.NET Core development certificate, use the HTTP launch profile: `aspire run --launch-profile http` (dashboard on http://localhost:15000). Aspire offers to trust the certificate on first run; you can also run `dotnet dev-certs https --trust`. The BFF always listens on HTTPS with that certificate, whatever the launch profile: its session cookie is `__Host-` prefixed and `Secure`, which browsers accept over HTTPS only.
 
 ### Useful CLI commands
 
 ```bash
 aspire describe                     # every resource with state, health and URLs
-aspire wait legacy-gateway          # block until a resource is healthy
+aspire wait bff                     # block until a resource is healthy
 aspire logs legacy-case             # console logs of one resource
 aspire resource legacy-case restart # restart one resource
 aspire stop                         # stop the running AppHost
@@ -199,7 +199,9 @@ aspire stop                         # stop the running AppHost
 | `messaging` | Azure Service Bus emulator | ADR-016. Topics and subscriptions are declared in the AppHost as contexts are built. Uses its own SQL container, `messaging-mssql`. |
 | `keycloak` | Keycloak 26 (local OIDC provider) | ADR-018. Imports the `carebridge` realm from `infra/keycloak/carebridge-realm.json` on every start: roles, the BFF client, the context audiences and the four demo personas ([below](#signing-in-keycloak-and-the-demo-personas)). Admin user `admin`, password in the parameters (below). |
 | `mailpit` | Mailpit SMTP server and web inbox | Notification e-mails during development. |
-| `web` | The v2 React SPA (`src/Frontend`) on the Vite dev server | Installs its packages first with `pnpm install --frozen-lockfile` (`web-installer`). Open its URL from the dashboard. The BFF (#49) will serve it from its own origin; see [The v2 SPA](#the-v2-spa). |
+| `web` | The v2 React SPA (`src/Frontend`) on the Vite dev server | Installs its packages first with `pnpm install --frozen-lockfile` (`web-installer`). Open it through the BFF, https://localhost:7100, not on its own port; see [The v2 SPA](#the-v2-spa). |
+| `bff` | The BFF (`src/Bff/CareBridge.Bff`, #49) on https://localhost:7100 | ADR-018 §1: the OIDC client of the realm, the server-side session (cookie `__Host-carebridge-session`), the YARP routes to the context APIs and the legacy gateway, and the SPA host. Fixed port: the realm's redirect URIs are built from `AppHost:BffUrl`. See [its README](../../src/Bff/CareBridge.Bff/README.md). |
+| `bff-db`, `bff-migrator` | The BFF's database on `postgres`, and its migrator | The sessions and the Data Protection key ring. `bff-migrator` applies the migrations and exits with code 0; the BFF waits for it. |
 
 These ports are assigned by Aspire; read them from the dashboard or `aspire describe`.
 
@@ -213,7 +215,7 @@ monitoring, budget), but only for `aspire publish` and `aspire deploy`; `aspire 
 
 | Resource | Port | Notes |
 |---|---|---|
-| `legacy-gateway` | 5000 | BFF/API gateway. Its downstream URLs (`Services:*`) are injected by the AppHost. |
+| `legacy-gateway` | 5000 | API gateway, now behind the BFF: the BFF routes the legacy API paths (`/api/cases`, `/api/alerts`, `/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit`) to it for signed-in users. Its mock user is switched off (`Auth__UseMockAuth=false`). Its downstream URLs (`Services:*`) are injected by the AppHost. |
 | `legacy-case` | 5010 | |
 | `legacy-careplan` | 5020 | |
 | `legacy-observation` | 5030 | |
@@ -223,14 +225,14 @@ monitoring, budget), but only for `aspire publish` and `aspire deploy`; `aspire 
 | `legacy-notification` | 5070 | |
 | `legacy-audit` | 5080 | In-memory store, RabbitMQ only |
 | `legacy-reporting` | 5090 | In-memory read models, RabbitMQ only |
-| `legacy-ui` | 3000 | React SPA on the Vite dev server; `VITE_API_URL` points at the gateway. Installs packages first (`legacy-ui-installer`). |
+| `legacy-ui` | 3000 | React SPA on the Vite dev server, served by the BFF under https://localhost:7100/legacy/ (Vite `base` `/legacy/`). Its API calls are same-origin and go through the BFF with the session cookie and `X-CSRF: 1`; a `401` sends the browser to `/bff/login`. Installs packages first (`legacy-ui-installer`). |
 | `legacy-sql` | assigned | SQL Server with seven databases (`legacy-case-db`, …). Data volume. |
 | `legacy-rabbitmq` | assigned | RabbitMQ with the management UI (link in the dashboard). |
 | `legacy-db-migrator` | – | Runs `tools/db-migrator` once per start to apply the EF Core migrations, then exits with code 0. The services wait for it. |
 
 Each service gets the configuration keys it already reads (`ConnectionStrings:CaseDb`, …, `RabbitMQ:Host`, `RabbitMQ:Port`, `RabbitMQ:User`, `RabbitMQ:Password`) as environment variables, so their `appsettings*.json` files keep `Password=PLACEHOLDER`. Their health checks (`/ready`) decide when they show as healthy.
 
-Open http://localhost:3000 for the UI, or call the gateway directly:
+Open https://localhost:7100/legacy/ for the legacy UI and sign in as a persona. Port 3000 still answers, but its API calls only work through the BFF. The gateway itself is still reachable directly, without authentication, for local debugging:
 
 ```bash
 curl http://localhost:5000/api/cases
@@ -246,7 +248,7 @@ Use synthetic data only (ADR-010).
 
 The v2 React SPA lives in `src/Frontend` ([#51](https://github.com/artemsemdev/CareBridge/issues/51); not `src/Web`, which would be the same folder as the legacy `src/web` on case-insensitive file systems). It uses pnpm, Vite 8, React 19 with the React Compiler, TypeScript 7 and Tailwind CSS 4; its [README](../../src/Frontend/README.md) has the details, including why ESLint runs on TypeScript 6.
 
-**With Aspire:** `aspire run` starts it as the `web` resource. Aspire runs `pnpm install --frozen-lockfile` (`web-installer`) and then `pnpm dev`, and assigns the port; open the `web` URL from the dashboard or `aspire describe`. Start the stack without it with `aspire run -- --AppHost:IncludeWeb=false`.
+**With Aspire:** `aspire run` starts it as the `web` resource. Aspire runs `pnpm install --frozen-lockfile` (`web-installer`) and then `pnpm dev`. Open it through the BFF at **https://localhost:7100**: the BFF proxies every path that is not `/api`, `/bff`, a health endpoint or `/legacy` to the dev server, the HMR WebSocket included, so hot reload works on the BFF's origin. Start the stack without it with `aspire run -- --AppHost:IncludeWeb=false`.
 
 **On its own:**
 
@@ -257,7 +259,7 @@ pnpm dev              # http://localhost:5173
 pnpm build            # type-check and production build into dist/
 ```
 
-It calls no API yet: the BFF ([#49](https://github.com/artemsemdev/CareBridge/issues/49)) and the API client ([#53](https://github.com/artemsemdev/CareBridge/issues/53)) come next. The BFF will serve the SPA from its own origin ([ADR-018](../decisions/018-identity-oidc-bff.md)): in production the `pnpm build` output, in Aspire the `web` resource behind it.
+It calls no API yet; the API client is [#53](https://github.com/artemsemdev/CareBridge/issues/53). The BFF ([#49](https://github.com/artemsemdev/CareBridge/issues/49), [ADR-018](../decisions/018-identity-oidc-bff.md)) serves it from its own origin: the `web` dev server behind it in Aspire, and the `pnpm build` output from the BFF's `wwwroot` when published. The SPA signs in by navigating to `/bff/login?returnUrl=...`, reads the user from `GET /bff/user` and calls `/api/{context}/...`, always with the header `X-CSRF: 1`; see [the BFF README](../../src/Bff/CareBridge.Bff/README.md).
 
 pnpm installs only package versions that are at least 7 days old (`minimumReleaseAge` in `src/Frontend/pnpm-workspace.yaml`). If `pnpm add` fails because the version you asked for is too new, wait until it is 7 days old or pick an older one.
 
@@ -272,7 +274,7 @@ Every credential is an Aspire **parameter**. Nothing is stored in the repository
 | `postgres-password` | PostgreSQL superuser `postgres` | Generated on first run |
 | `messaging-sql-pwd` | SQL container of the Service Bus emulator | Generated on first run |
 | `keycloak-password` | Keycloak admin user `admin` | Generated on first run |
-| `keycloak-bff-secret` | Client secret of `carebridge-bff` in the realm (the BFF, #49) | Generated on first run |
+| `keycloak-bff-secret` | Client secret of `carebridge-bff` in the realm, passed to the BFF as `Bff__ClientSecret` (#49) | Generated on first run |
 | `keycloak-cora-password`, `keycloak-dr-lee-password`, `keycloak-omar-password`, `keycloak-ava-password` | Demo persona passwords in the realm | Generated on first run |
 | `legacy-sql-password` | SQL Server `sa` (services and migrator) | Generated on first run |
 | `legacy-rabbitmq-user` | RabbitMQ user | `carebridge` (not a secret, set in `AppHost.cs`) |
@@ -343,7 +345,16 @@ Names and e-mail addresses (`cora@example.com`, …) are synthetic. The subjects
   The scope makes the audience available and `audience` limits the new token to it: `aud` is exactly `carebridge-audit`, with the same `sub`, `name` and `roles`. Without the scope Keycloak answers `Requested audience not available`.
 - **Claims.** The realm defines its own client scopes (`basic`, `profile`, `email`, `carebridge-roles`), so a token carries `sub`, `name`, `preferred_username`, `email`, `email_verified` and `roles`, and nothing else from the user. The user profile makes the last name optional, so the single-name personas never see an "update your profile" page.
 
-`tests/Identity.Integration.Tests` starts Keycloak with the same helper and realm file and signs every persona in through the real login form; see [Running tests](#running-tests). For the BFF (#49), `AddCareBridgeKeycloak` returns the authority (`{keycloak}/realms/carebridge`) and the client secret parameter.
+`tests/Identity.Integration.Tests` starts Keycloak with the same helper and realm file and signs every persona in through the real login form; see [Running tests](#running-tests). The BFF (#49) references the authority (`{keycloak}/realms/carebridge`) and the client secret parameter that `AddCareBridgeKeycloak` returns (`bff.WithKeycloak(identity)`).
+
+### Signing in through the BFF
+
+1. Open https://localhost:7100 (or https://localhost:7100/legacy/).
+2. The SPA, or a direct visit to https://localhost:7100/bff/login, redirects to the Keycloak login page.
+3. Sign in as `cora`, `dr.lee`, `omar` or `ava` with the password from `aspire secret get Parameters:keycloak-cora-password` (or the dashboard).
+4. Keycloak redirects back to `/signin-oidc`, and the BFF creates the session and returns you to the page you started from.
+
+`https://localhost:7100/bff/user` (with the header `X-CSRF: 1`) shows who you are: `sub`, `name`, `roles` and the permissions of your role. It never returns a token. Sign out with a `POST /bff/logout` from the SPA; the BFF revokes the refresh token and ends the Keycloak session too.
 
 ---
 
@@ -393,9 +404,11 @@ dotnet test CareBridge.slnx --filter "FullyQualifiedName!~CareBridge.AppHost.Tes
 dotnet test CareBridge.slnx
 ```
 
-This adds `tests/CareBridge.AppHost.Tests`, an Aspire.Hosting.Testing smoke test that starts the whole AppHost (without the two SPAs and without data volumes), waits until every resource is healthy and the migrator has exited with code 0, then calls the gateway's list endpoints and checks that Keycloak imported the `carebridge` realm. `AppHostModelTests` in the same project checks how the v2 SPA is wired without starting anything. The smoke test **needs a running Docker engine** and takes a few minutes on a cold image cache (it pulls the same images as `aspire run`).
+This adds `tests/CareBridge.AppHost.Tests`, an Aspire.Hosting.Testing smoke test that starts the whole AppHost (without the two SPAs and without data volumes), waits until every resource is healthy and the two migrators have exited with code 0, then calls the gateway's list endpoints, checks that Keycloak imported the `carebridge` realm and that `GET https://localhost:7100/bff/login` redirects to the realm's authorization endpoint. It needs the ASP.NET Core development certificate (`dotnet dev-certs https`) for the BFF's HTTPS endpoint, so stop a running `aspire run` first: both use port 7100. `AppHostModelTests` and `AppHostBffModelTests` in the same project check how the v2 SPA and the BFF are wired without starting anything. The smoke test **needs a running Docker engine** and takes a few minutes on a cold image cache (it pulls the same images as `aspire run`).
 
 The identity tests need Docker as well, but start only Keycloak (about 30 seconds): `dotnet test tests/Identity.Integration.Tests`. They import the realm file with generated secrets, sign each persona in through the login form with the authorization code flow and PKCE, check the `roles`, `sub` and `name` claims and the token exchange to every context audience, and check that a wrong password, a request without PKCE and the password grant are refused. Without Docker they are skipped; in CI they run in the `integration-tests` job.
+
+The BFF has two test projects. `dotnet test tests/Bff.Tests` needs nothing: it runs the BFF in memory against a fake OIDC provider and an echo API, and covers the session cookie, login, logout, refresh, CSRF, the YARP routes and the headers they forward, security headers, rate limits, SPA hosting and the authorization audit. `dotnet test tests/Bff.Integration.Tests` needs Docker: it signs the four personas in to the BFF through the real Keycloak login form, with the sessions and Data Protection keys in a PostgreSQL container, and checks the token exchange per context audience and the logout at Keycloak.
 
 Format and code style (the same check the pull request has to pass; the pre-commit hook covers whitespace only):
 
@@ -499,7 +512,9 @@ Run the AppHost and stop the resource you want to debug (dashboard → resource 
 | A service is stuck in **Waiting** | It waits for its database, RabbitMQ and `legacy-db-migrator`. Open the migrator's console logs: a non-zero exit code blocks every SQL-backed service. |
 | Login failed for `sa` / RabbitMQ `ACCESS_REFUSED` after changing a password | The data volume still holds the old password. Delete the volume (`docker volume ls`, then `docker volume rm carebridge.apphost-<hash>-legacy-sql-data`) or restore the old parameter value. |
 | Port 5000 in use | On macOS, the AirPlay Receiver listens on `*:5000`. Aspire binds `localhost:5000` explicitly and wins for local requests, but if the gateway fails to start, turn off AirPlay Receiver (System Settings → General → AirDrop & Handoff) or set `AppHost__LegacyGatewayPort=5100`. |
-| Port 3000 in use | Stop the other process; the gateway's CORS policy only allows `http://localhost:3000`, so the SPA must use that port. |
+| Port 3000 in use | Stop the other process, or let the legacy UI run elsewhere: the BFF reaches it by its Aspire endpoint, and the browser uses https://localhost:7100/legacy/. |
+| Port 7100 in use | Another `aspire run` (or the AppHost smoke test) is running; stop it. To move the BFF, set `AppHost:BffUrl`, for example `aspire run -- --AppHost:BffUrl=https://localhost:7200`; the realm's redirect URIs follow it. |
+| Keycloak says `Invalid parameter: redirect_uri` | The BFF is not on `AppHost:BffUrl`. Open the app at that URL; the realm accepts redirect URIs on it only. |
 | `web-installer` fails | Check Node.js and pnpm (`node -v`, then `pnpm -v` in `src/Frontend`), then run `pnpm install --frozen-lockfile` in `src/Frontend` to see the error. `ERR_PNPM_OUTDATED_LOCKFILE` means `package.json` changed without `pnpm install`: run `pnpm install` and commit `pnpm-lock.yaml`. Or start without the SPA: `aspire run -- --AppHost:IncludeWeb=false`. |
 | `legacy-ui-installer` fails | Check Node.js/npm (`node -v`), then run `npm install` in `src/web/carebridge-ui` to see the error. Or start without the SPA: `aspire run -- --AppHost:IncludeLegacyUi=false`. |
 | Dashboard asks for a token | Use the login URL printed by `aspire run` (it contains `?t=`). |

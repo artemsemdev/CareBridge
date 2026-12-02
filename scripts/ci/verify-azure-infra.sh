@@ -51,6 +51,12 @@ hand_written="README.md"
 known_diagnostics=(
   # Aspire 17 declares userPrincipalId in the Container Apps environment module (for azd) without using it.
   'infra/azure/aca/aca\.bicep\([0-9]+,[0-9]+\) : Warning no-unused-params: Parameter "userPrincipalId" is declared but never used\.'
+  # Every project's container app module takes the environment's default domain, used only when the app references
+  # another app's endpoint; the BFF (#49) and the migrators do not.
+  'infra/azure/[a-z0-9-]+/[a-z0-9-]+\.bicep\([0-9]+,[0-9]+\) : Warning no-unused-params: Parameter "aca_outputs_azure_container_apps_environment_default_domain" is declared but never used\.'
+  # Every PostgreSQL role-assignment module (one per project that references a database) declares location without
+  # using it: it creates only a database role, not a regional resource.
+  'infra/azure/[a-z0-9-]+-roles-postgres/[a-z0-9-]+-roles-postgres\.bicep\([0-9]+,[0-9]+\) : Warning no-unused-params: Parameter "location" is declared but never used\.'
 )
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/carebridge-azure-infra.XXXXXX")"
