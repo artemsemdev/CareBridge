@@ -140,7 +140,7 @@ For CareBridge, use one of these:
 
 Recommended default for meaningful new feature work:
 
-- Create a new epic file under [`docs/delivery/epics/`](/Users/artemsemenov/Desktop/Github/CareBridge/docs/delivery/epics)
+- Create a new epic file under [`docs/delivery/epics/`](epics/)
 
 ### Step 4: Define the work before coding
 
@@ -161,8 +161,8 @@ This keeps implementation from drifting and makes later verification possible.
 
 If the work is officially added, update the summary documents:
 
-- [`docs/delivery/delivery-plan.md`](/Users/artemsemenov/Desktop/Github/CareBridge/docs/delivery/delivery-plan.md)
-- [`docs/delivery/README.md`](/Users/artemsemenov/Desktop/Github/CareBridge/docs/delivery/README.md)
+- [`docs/delivery/delivery-plan.md`](delivery-plan.md)
+- [`docs/delivery/README.md`](README.md)
 
 Update these only after the new scope has a clear home. The dashboard should summarize scope, not invent it.
 
@@ -170,9 +170,9 @@ Update these only after the new scope has a clear home. The dashboard should sum
 
 If the new work changes service responsibilities, APIs, events, storage, security posture, or deployment assumptions, also update the relevant architecture docs, such as:
 
-- [`docs/architecture/solution-architecture.md`](/Users/artemsemenov/Desktop/Github/CareBridge/docs/architecture/solution-architecture.md)
-- [`docs/architecture/service-catalog.md`](/Users/artemsemenov/Desktop/Github/CareBridge/docs/architecture/service-catalog.md)
-- ADRs in [`docs/decisions/`](../decisions/)
+- [`docs/architecture/solution-architecture.md`](../../../architecture/solution-architecture.md)
+- [`docs/architecture/service-catalog.md`](../../../architecture/service-catalog.md)
+- ADRs in [`docs/decisions/`](../../../decisions/)
 
 ### Step 7: Implement and verify
 

@@ -31,7 +31,7 @@ Most healthcare portfolio projects are either too shallow to be technically cred
 | What works today | Intake, care plans, monitoring, alerts, tasks, appointments, notifications, dashboard, timeline, audit, and service hardening |
 | Next | Dockerfiles, Helm charts, Terraform, GitHub Actions CI/CD, and synthetic data generation tooling |
 
-Detailed progress lives in [Delivery Dashboard](docs/delivery/README.md) and [Delivery Plan](docs/delivery/delivery-plan.md).
+Progress is tracked in GitHub Issues: see [ROADMAP.md](ROADMAP.md) and the [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10). The v0.6 delivery documents are archived in [docs/archive/v0.6](docs/archive/v0.6/).
 
 ## Quickstart
 
@@ -58,7 +58,7 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 |---|---|
 | Product intent and scope | [PRD](docs/product/prd.md), [Domain Overview](docs/product/domain-overview.md), [Core Workflows](docs/product/core-workflows.md) |
 | Architecture | [Solution Architecture](docs/architecture/solution-architecture.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md) |
-| Delivery status | [Delivery Dashboard](docs/delivery/README.md), [Delivery Plan](docs/delivery/delivery-plan.md), [Epic Files](docs/delivery/epics/) |
+| Delivery status | [ROADMAP.md](ROADMAP.md), [Rewrite plan](docs/v2/rewrite-plan.md), [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10), [v0.6 archive](docs/archive/v0.6/) |
 | Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Architecture Overview for Developers](docs/developer/architecture-overview-for-developers.md), [Coding Boundaries](docs/developer/coding-boundaries.md) |
 | Deployment design | [Deployment Strategy](docs/deployment/deployment-strategy.md), [CI/CD Pipeline](docs/deployment/ci-cd.md), [Environment Strategy](docs/deployment/environments.md) |
 | Decisions and operations | [ADRs](docs/decisions/), [Runbooks](docs/runbooks/) |
@@ -68,7 +68,7 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 - `v0.7 Cloud-Deployed`: multi-stage Dockerfiles, Helm charts, Terraform, and GitHub Actions pipelines
 - `v1.0 Demo-Ready`: synthetic data generator and a guided end-to-end walkthrough
 
-See [Delivery Dashboard](docs/delivery/README.md) and [Epic 7: Infrastructure and Cloud Deployment](docs/delivery/epics/epic-7-infrastructure.md) for the remaining scope.
+The v2 roadmap supersedes the v0.6 milestones above. See [ROADMAP.md](ROADMAP.md).
 
 ## Project Standards
 
