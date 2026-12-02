@@ -18,9 +18,17 @@ dotnet sln CareBridge.slnx add --include-references false \
   src/Contexts/CareManagement/*/*.csproj \
   tests/CareManagement.*.Tests/*.csproj
 
+dotnet restore CareBridge.slnx
 dotnet build CareBridge.slnx
 dotnet test CareBridge.slnx
 ```
+
+The template ships no NuGet lock files: package versions move on, so the context's lock files are written by its
+first restore. `dotnet restore CareBridge.slnx` writes a `packages.lock.json` next to each new project and updates
+those of `tests/Architecture.Tests` and `tests/Contracts.Tests`, which reference every context. Commit all of them
+with the context; CI restores in locked mode and fails with NU1004 without them
+([CONTRIBUTING.md](../../CONTRIBUTING.md#adding-or-updating-a-nuget-package)). If you wire the context into the
+AppHost (below), restore again and commit the AppHost's updated lock file too.
 
 Always use `-o .`. The template writes to `src/Contexts/<Name>/`, `tests/` and `contracts/events/`, and its
 project references are relative to those folders. `-n` is the context name in PascalCase. The template also derives
@@ -80,6 +88,7 @@ scripts/ci/verify-context-template.sh
 ```
 
 The script installs the template into a private template hive. It generates `TemplateCheck` into a throwaway copy of
-the repository and builds it with `-warnaserror`. It checks formatting, then runs the generated tests, the
+the repository, writes the lock files of the generated projects and checks that no other lock file changed, then
+builds it with a locked restore and `-warnaserror`. It checks formatting, then runs the generated tests, the
 architecture tests (no skips allowed) and the contract tests. The repository itself is never written to. See
 [solution-structure.md, section 4](../../docs/developer/solution-structure.md#4-scaffolding-a-context).

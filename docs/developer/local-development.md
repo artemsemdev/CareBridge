@@ -147,6 +147,10 @@ lefthook install      # once per clone
 
 `lefthook install` writes the `pre-commit` and `commit-msg` hooks into `.git/hooks`; see [Git hooks](#git-hooks). The dev container runs it for you.
 
+### NuGet lock files
+
+Every project commits a `packages.lock.json` that pins its whole package graph, with content hashes (#172). A local `dotnet restore` or `dotnet build` uses the lock files and only rewrites one when its project's packages changed. After you add or update a package in `Directory.Packages.props`, run `dotnet restore CareBridge.slnx` and commit the changed lock files ([CONTRIBUTING.md](../../CONTRIBUTING.md#adding-or-updating-a-nuget-package)). CI restores in locked mode and fails with NU1004 when a lock file is out of date; `CI=true dotnet restore CareBridge.slnx` runs the same check locally. The dev container's `post-create.sh` restores with `--locked-mode` too. The lock files do not depend on the operating system, so a restore on macOS, Linux or Windows leaves `git status` clean.
+
 ---
 
 ## 3. Run everything

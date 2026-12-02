@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "archfixture.alpha.api": {
+        "type": "Project",
+        "dependencies": {
+          "ArchFixture.Alpha.Contracts": "[1.0.0, )",
+          "ArchFixture.Alpha.Domain": "[1.0.0, )"
+        }
+      },
+      "archfixture.alpha.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "archfixture.alpha.domain": {
+        "type": "Project"
+      },
+      "archfixture.beta.migrator": {
+        "type": "Project",
+        "dependencies": {
+          "ArchFixture.Alpha.Api": "[1.0.0, )"
+        }
+      },
+      "carebridge.buildingblocks.contracts": {
+        "type": "Project"
+      }
+    }
+  }
+}

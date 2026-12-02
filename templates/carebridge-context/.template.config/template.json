@@ -32,7 +32,7 @@
     {
       "modifiers": [
         {
-          "exclude": [ "README.md", "**/bin/**", "**/obj/**", "**/*.user", "**/TestResults/**" ]
+          "exclude": [ "README.md", "**/bin/**", "**/obj/**", "**/*.user", "**/TestResults/**", "**/packages.lock.json" ]
         }
       ]
     }

@@ -17,4 +17,46 @@
   <PropertyGroup Condition="'$(CI)' == 'true'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
+
+  <!--
+    NuGet lock files (#172): every project commits a packages.lock.json that records the whole package graph,
+    transitive packages included, with the content hash of each package. Directory.Packages.props pins the direct
+    versions; the lock file pins the rest and lets NuGet verify what it downloads.
+    In CI (CI or GITHUB_ACTIONS is true) the restore runs in locked mode: a lock file that no longer matches the
+    projects fails the restore (NU1004) instead of being rewritten. Locally the restore updates the lock files, which
+    are committed with the change (CONTRIBUTING.md, "Adding or updating a NuGet package").
+    The spikes have their own Directory.Build.props and no lock files.
+  -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(RestoreLockedMode)' == '' And ('$(CI)' == 'true' Or '$(GITHUB_ACTIONS)' == 'true')">
+    <RestoreLockedMode>true</RestoreLockedMode>
+  </PropertyGroup>
+
+  <!--
+    EF Core migration bundles (scripts/build-migration-bundles.sh) are executables built for a runtime: the one given
+    in BUNDLE_RUNTIME (linux-x64 in CI) or, without it, the runtime of the machine. That restore runs for the bundled
+    project and every project it references, and a lock file only accepts the runtimes it was written for (NU1004
+    otherwise). So the projects a bundle can contain declare every runtime that bundles are built for, in
+    development and in CI: the contexts, the building blocks and ServiceDefaults they reference, and the data
+    building block's sample. RuntimeIdentifiers only adds the runtime-specific graphs to restore and to the lock
+    file; it does not change what `dotnet build` produces. Without the two Enable*PackDownload properties every
+    restore would also download the runtime and apphost packs of all six runtimes (about 1.2 GB). With them, a
+    restore without a RuntimeIdentifier downloads none, and a restore for one runtime downloads that runtime's packs
+    plus the small apphost packs of the others (an executable in the bundle needs its own apphost). The packs are
+    not in the lock files either way.
+    A context that references a project outside these folders adds that folder here.
+  -->
+  <PropertyGroup>
+    <CareBridgeProjectPath>$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/'))/</CareBridgeProjectPath>
+    <CareBridgeBundleRuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64</CareBridgeBundleRuntimeIdentifiers>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(CareBridgeProjectPath.StartsWith('src/Contexts/')) Or $(CareBridgeProjectPath.StartsWith('src/BuildingBlocks/')) Or $(CareBridgeProjectPath.StartsWith('src/ServiceDefaults/')) Or $(CareBridgeProjectPath.StartsWith('tests/Data.Sample/Data.Sample.Persistence/'))">
+    <RuntimeIdentifiers>$(CareBridgeBundleRuntimeIdentifiers)</RuntimeIdentifiers>
+    <EnableRuntimePackDownload>false</EnableRuntimePackDownload>
+    <EnableAppHostPackDownload Condition="'$(RuntimeIdentifier)' == ''">false</EnableAppHostPackDownload>
+  </PropertyGroup>
 </Project>

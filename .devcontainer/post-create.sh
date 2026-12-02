@@ -21,7 +21,8 @@ else
 fi
 
 echo "==> .NET packages"
-dotnet restore CareBridge.slnx
+# Locked mode: the committed packages.lock.json files decide every package version and content hash (#172).
+dotnet restore CareBridge.slnx --locked-mode
 
 echo "==> legacy SPA packages (npm)"
 npm ci --prefix src/web/carebridge-ui --no-audit --no-fund

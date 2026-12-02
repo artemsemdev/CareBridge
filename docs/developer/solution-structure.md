@@ -250,16 +250,21 @@ It generates:
 After generating, replace `ExampleItem` with the context's real aggregates and features, and adjust the route
 group in `FeatureRegistration.cs`. Replace `ExampleItemOpened` with the context's events from the
 [planned catalog](../architecture/event-contract-policy.md#7-planned-v2-event-catalog), export their schemas and
-delete the sample's schema and snapshot files. Replace the initial migration with one for the real model. Nothing
-else needs registering: the architecture tests (section 5) and the contract tests (`tests/Contracts.Tests`) find
-the new context on their own.
+delete the sample's schema and snapshot files. Replace the initial migration with one for the real model. Run
+`dotnet restore CareBridge.slnx` and commit the new `packages.lock.json` files, plus the updated ones of
+`tests/Architecture.Tests` and `tests/Contracts.Tests` (CI restores in locked mode). Nothing else needs
+registering: the architecture tests (section 5) and the contract tests (`tests/Contracts.Tests`) find the new
+context on their own.
 
 ### How the template is verified
 
 `scripts/ci/verify-context-template.sh`, run by the `context-template` CI job, installs the template into a private
 template hive and generates a `TemplateCheck` context into a throwaway copy of the repository. In that copy it checks
-that every expected file exists and that no `SampleContext` name or TODO for #37, #38, #39 or #42 is left. It then
-builds the generated projects, `Architecture.Tests` and `Contracts.Tests` with `-warnaserror` and runs
+that every expected file exists and that no `SampleContext` name or TODO for #37, #38, #39 or #42 is left. The
+template ships no NuGet lock files, so the script writes them as a developer's first restore does: it restores the
+generated projects, `Architecture.Tests` and `Contracts.Tests` without locked mode and fails if any other lock file
+changed. It then builds the generated projects, `Architecture.Tests` and `Contracts.Tests` with a locked restore and
+`-warnaserror` and runs
 `dotnet format --verify-no-changes`. Last, it runs the generated tests with Docker required, the architecture tests
 with the skip policy (none may be skipped once a context exists) and the contract tests. The repository itself is
 never written to. Run it locally the same way; it needs Docker:

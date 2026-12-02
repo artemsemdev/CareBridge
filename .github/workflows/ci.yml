@@ -52,9 +52,13 @@ jobs:
         with:
           save-nuget-cache: "true"
 
-      - name: Restore packages and local tools
+      # Locked mode (#172): every project's packages.lock.json must match its package references, and each package
+      # must match the content hash recorded there. A drifted lock file fails here with NU1004 instead of being
+      # rewritten (CONTRIBUTING.md, "Adding or updating a NuGet package"). The implicit restores of the other jobs
+      # are locked too: Directory.Build.props sets RestoreLockedMode when CI or GITHUB_ACTIONS is true.
+      - name: Restore packages (locked mode) and local tools
         run: |
-          dotnet restore CareBridge.slnx
+          dotnet restore CareBridge.slnx --locked-mode
           dotnet tool restore
 
       # TreatWarningsAsErrors is already set for C# warnings (Directory.Build.props); -warnaserror also fails the

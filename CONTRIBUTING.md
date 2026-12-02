@@ -49,6 +49,33 @@ npm run build
 
 For additional setup details, see [docs/developer/local-development.md](docs/developer/local-development.md).
 
+## Adding or updating a NuGet package
+
+Package versions are pinned centrally in [`Directory.Packages.props`](Directory.Packages.props), and every project commits a NuGet lock file, `packages.lock.json`, next to its `.csproj` (#172). The lock file records the whole package graph, transitive packages included, with the content hash of every package. CI restores in **locked mode**: it installs exactly what the lock files say, checks each package against its hash, and fails instead of resolving a different graph.
+
+To add, update or remove a package:
+
+1. Change the `<PackageVersion>` in `Directory.Packages.props`, and the `<PackageReference>` (without a version) in the `.csproj` if a project gains or loses the package.
+2. Restore the solution. Locally the restore is not locked, so it rewrites the lock files that changed:
+
+   ```bash
+   dotnet restore CareBridge.slnx
+   ```
+
+   A restore normally keeps a lock file that still matches its project, even when a newer transitive version exists. To re-resolve a project's whole graph, for example to pick up a fixed transitive version, add `--force-evaluate`.
+3. Commit the changed `packages.lock.json` files with the props and project changes. `git status` shows which ones changed; usually several, because a package reaches every project that references it directly or through a project reference.
+
+The same applies to a new project: its first restore writes its lock file, which is committed with it. A new context from the `carebridge-context` template is a new set of projects: after `dotnet new`, run `dotnet restore CareBridge.slnx` and commit the new lock files together with the updated lock files of `tests/Architecture.Tests` and `tests/Contracts.Tests`, which reference every context ([template README](templates/carebridge-context/README.md#use-it)).
+
+**"NU1004: The packages lock file is inconsistent with the project dependencies" in CI** means a lock file no longer matches its project: a package or project reference changed without a restore, or the lock file was not committed. Run `dotnet restore CareBridge.slnx` and commit the lock files. To reproduce CI's check locally, run `CI=true dotnet restore CareBridge.slnx` (or `dotnet restore CareBridge.slnx --locked-mode`). A **NU1403** (package content hash validation failed) means a downloaded package differs from the one recorded in the lock file. Do not regenerate the lock file to make it pass: find out where the different package came from (a package source or a cache), as it can be a tampered package.
+
+Two details to know:
+
+- The projects that EF Core migration bundles are built from (`src/Contexts`, `src/BuildingBlocks`, `src/ServiceDefaults` and `tests/Data.Sample/Data.Sample.Persistence`) declare the bundle runtimes (`CareBridgeBundleRuntimeIdentifiers` in [`Directory.Build.props`](Directory.Build.props)), so their lock files also hold one section per runtime. `scripts/build-migration-bundles.sh` builds only for those runtimes.
+- The lock files do not depend on the operating system or the processor (checked on macOS arm64, Linux arm64 and Linux x64): a restore on any machine must leave them unchanged. Never make a package reference conditional on the platform. The spikes under `spikes/` have their own build settings and no lock files.
+
+Dependabot's NuGet updates change `Directory.Packages.props` and the lock files in the same pull request.
+
 ## Secret hygiene
 
 - After cloning, install [gitleaks](https://github.com/gitleaks/gitleaks#installing) and [lefthook](https://lefthook.dev), then run `lefthook install` once (see [Git hooks](#git-hooks)). The `pre-commit` hook runs `gitleaks git --pre-commit --staged --redact` and blocks commits that contain secrets. The `gitleaks` [CI check](#continuous-integration) runs the same rules on every pull request's commits, and Trivy's secret scanner runs on the whole tree.
@@ -162,7 +189,7 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 
 | Check (job) | What it proves | Reproduce locally |
 |---|---|---|
-| `build` | The solution restores and builds in Release with zero warnings (`-warnaserror`). Uploads `artifacts/openapi/*.json` once contexts exist. | `dotnet build CareBridge.slnx -c Release -warnaserror` |
+| `build` | The solution restores in locked mode (the committed `packages.lock.json` files, see [Adding or updating a NuGet package](#adding-or-updating-a-nuget-package)) and builds in Release with zero warnings (`-warnaserror`). Uploads `artifacts/openapi/*.json` once contexts exist. | `CI=true dotnet restore CareBridge.slnx && dotnet build CareBridge.slnx -c Release -warnaserror` |
 | `format` | The code follows `.editorconfig`. On failure it uploads a `format-report` artifact. | `dotnet format CareBridge.slnx --verify-no-changes` (drop `--verify-no-changes` to fix) |
 | `migration-bundles` | The EF Core migration bundles build: one per context with migrations, plus the data building block's sample. | `BUNDLE_RUNTIME=linux-x64 scripts/build-migration-bundles.sh` and `scripts/build-migration-bundles.sh tests/Data.Sample/Data.Sample.Persistence` |
 | `unit-tests` | Legacy unit tests, acceptance-case catalogs, building-block tests and context domain and API tests: everything with `Category!=Integration`. | `scripts/ci/run-tests.sh unit` |
