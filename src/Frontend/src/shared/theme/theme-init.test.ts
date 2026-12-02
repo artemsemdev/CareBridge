@@ -74,21 +74,25 @@ describe("public/theme-init.js", () => {
 });
 
 describe("index.html", () => {
-  const head = indexHtml.slice(0, indexHtml.indexOf("</head>"));
+  const document_ = new DOMParser().parseFromString(indexHtml, "text/html");
 
   it("loads theme-init.js as a classic script in <head>, before the first paint", () => {
-    expect(head).toMatch(/<script src="\/theme-init\.js"><\/script>/);
+    const script = document_.head.querySelector('script[src="/theme-init.js"]');
+
+    expect(script).not.toBeNull();
+    // Classic and render-blocking: no module type, no async, no defer.
+    expect(script?.getAttribute("type")).toBeNull();
+    expect(script?.hasAttribute("async")).toBe(false);
+    expect(script?.hasAttribute("defer")).toBe(false);
   });
 
   it("has no inline script, so the Content Security Policy can forbid them", () => {
-    const scripts = [
-      ...indexHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g),
-    ];
+    const scripts = [...document_.querySelectorAll("script")];
 
     expect(scripts.length).toBeGreaterThan(0);
-    for (const [, attributes, body] of scripts) {
-      expect(attributes).toMatch(/\bsrc=/);
-      expect(body?.trim()).toBe("");
+    for (const script of scripts) {
+      expect(script.getAttribute("src")).toBeTruthy();
+      expect(script.textContent.trim()).toBe("");
     }
   });
 });
