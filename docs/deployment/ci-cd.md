@@ -16,7 +16,7 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 
 | Workflow | Trigger | Purpose | Issue |
 |---|---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -57,10 +57,12 @@ graph LR
     C --> V
     I --> V
     S --> V
+    WEB --> WC[web-coverage-comment]
 ```
 
-All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test jobs. The workflow targets **under
-12 minutes** ([test strategy](../testing/test-strategy.md) principle 2). Each job:
+All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test jobs, and `web-coverage-comment` for
+`web`. The workflow targets **under 12 minutes** ([test strategy](../testing/test-strategy.md) principle 2). Each
+.NET job:
 
 1. checks out the repository without persisting the token (`persist-credentials: false`);
 2. runs the shared [`prepare-dotnet`](../../.github/actions/prepare-dotnet/action.yml) composite action: the .NET SDK
@@ -79,14 +81,15 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 | `unit-tests` | `scripts/ci/run-tests.sh unit`: every test project except the dedicated suites, `Category!=Integration` | 15 min |
 | `architecture-tests` | `scripts/ci/run-tests.sh architecture`, then `scripts/ci/check-architecture-skips.sh` ([skip policy](../testing/test-strategy.md#44-the-pr-gate-today-and-skipped-tests)) | 15 min |
 | `contract-tests` | `scripts/ci/run-tests.sh contract` (`tests/Contracts.Tests`) | 15 min |
-| `context-template` (not yet required) | `scripts/ci/verify-context-template.sh`: generates a context from `templates/carebridge-context` into a throwaway copy of the repository, then in that copy builds it with `-warnaserror`, checks its formatting, runs its tests with `CAREBRIDGE_REQUIRE_DOCKER=true`, the architecture tests with the skip policy and the contract tests ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)) | 20 min |
-| `azure-infra` (not yet required) | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI. No Azure credentials ([Azure landing zone](azure.md#drift-check)) | 15 min |
+| `context-template` | `scripts/ci/verify-context-template.sh`: generates a context from `templates/carebridge-context` into a throwaway copy of the repository, then in that copy builds it with `-warnaserror`, checks its formatting, runs its tests with `CAREBRIDGE_REQUIRE_DOCKER=true`, the architecture tests with the skip policy and the contract tests ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)) | 20 min |
+| `azure-infra` | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI. No Azure credentials ([Azure landing zone](azure.md#drift-check)) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
-| `web` (not yet required) | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check` and `pnpm build`. #55 adds the frontend tests | 10 min |
+| `web` | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check`, `pnpm test:coverage` (Vitest with the coverage gates, #55; writes the coverage summary and uploads `web-coverage`) and `pnpm build`. The Storybook build and visual snapshots (#52) are to be added before the build | 10 min |
 | `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until the frontend cutover) | 10 min |
 | `release-config` | Validates `release-please-config.json` and `.release-please-manifest.json` against the schemas of the pinned release-please, then runs `scripts/release.sh release-pr --dry-run --preview-ref HEAD` and writes the next version and changelog entry to the job summary ([releasing](../developer/releasing.md#ci-checks)) | 10 min |
 | `coverage` (not required) | Downloads the test results, merges coverage with ReportGenerator, writes the summary and uploads `coverage-report` | 10 min |
+| `web-coverage-comment` (not required) | On pull requests from branches of this repository: posts the `web` coverage summary as a pull request comment, or updates the one it posted before ([Test results and coverage](#test-results-and-coverage)) | 5 min |
 
 ### Test results and coverage
 
@@ -96,11 +99,23 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
   messages and skipped tests with their reasons.
 - The `coverage` job merges the coverage of all test jobs into `MarkdownSummaryGithub` (job summary), Cobertura and
   HTML (`coverage-report` artifact).
+- The `web` job runs the SPA's Vitest suite with V8 coverage (`pnpm test:coverage`). Vitest fails the step when line
+  coverage is below a gate (70 % in `src/features`, 60 % in all of `src`; `src/Frontend/coverage-thresholds.ts`).
+  [`scripts/coverage-summary.ts`](../../src/Frontend/scripts/coverage-summary.ts) turns `coverage-summary.json` into
+  a Markdown table for the job summary, which also says when a gate matches no files yet (`src/features` until M3).
+  The reports, HTML included, are uploaded as `web-coverage`.
 - None of this needs a token permission, so pull requests from forks get the same summaries.
+- On pull requests from branches of this repository, `web-coverage-comment` also posts the `web` coverage summary as
+  a comment, marked with `<!-- carebridge-web-coverage -->`, and edits that comment on later pushes instead of adding
+  new ones. It is the only job with a write permission (`pull-requests: write`), and it checks out nothing and runs
+  no code from the pull request: it downloads the summary and calls the GitHub API with `gh`. Pull requests from forks
+  and from Dependabot get a read-only token, so the job is skipped for them; the same table is in the `web` job
+  summary.
 
 ### Security posture
 
-- **Least privilege.** The workflow sets `permissions: contents: read` at the top level, and no job asks for more.
+- **Least privilege.** The workflow sets `permissions: contents: read` at the top level. Only `web-coverage-comment`
+  asks for more, `pull-requests: write` to post the coverage comment, and it runs no code from the pull request.
 - **Pinned actions.** Every action is pinned to a full commit SHA with a `# vX.Y.Z` comment; Dependabot updates both.
 - **Pinned NuGet packages.** Every restore in CI is locked to the committed `packages.lock.json` files, transitive
   packages and content hashes included ([NuGet lock files](#nuget-lock-files-and-locked-restores)).
@@ -155,8 +170,9 @@ spikes under `spikes/` have their own `Directory.Build.props`, are not built by 
 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
 `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
-`legacy-web`, `release-config` and `pr-title`. `context-template` (#174) and `web` (#51) are to be added to the
-ruleset once they have run on `master`.
+`context-template`, `azure-infra`, `web`, `legacy-web`, `release-config` and `pr-title` from these workflows, plus
+`dependency-review`, `gitleaks` and `trivy-fs` ([Security workflows](#security-workflows)); CodeQL gates through the
+ruleset's code scanning rule. `coverage` and `web-coverage-comment` only report and are not required.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 
@@ -321,22 +337,14 @@ schemas). These parts can only be proven on GitHub:
 - the CodeQL C# extraction with the .NET 11 SDK and the Aspire CLI;
 - the Scorecard publication (OIDC-signed) and the badge, after the first run on `master`;
 - dependency review, which needs a pull request and the dependency graph;
-- the Dependabot labels, groups and cooldown, on the next weekly run.
-
-### Recommended required checks
-
-Add `dependency-review`, `gitleaks` and `trivy-fs` to the `master` ruleset. Gate CodeQL with the ruleset's "Require
-code scanning results" rule for the `CodeQL` tool rather than by requiring the three `codeql (...)` jobs by name. Do
-not require `scorecard`: it does not run on pull requests.
+- the Dependabot labels, groups and cooldown, on the next weekly run;
+- the `web-coverage-comment` pull request comment (posted, then updated in place) on the first pull request.
 
 ## Planned
 
 | Capability | Issue |
 |---|---|
-| Security and supply-chain workflows (CodeQL, dependency review, gitleaks, Trivy, OpenSSF Scorecard) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
-
-| Release automation (release-please, changelog, milestone pre-releases) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
-| Frontend lint, typecheck and tests; pre-commit hooks | [#47](https://github.com/artemsemdev/CareBridge/issues/47) and the frontend issues |
+| Frontend visual regression (Storybook build, Playwright screenshots) and axe on every story, in the `web` job | [#52](https://github.com/artemsemdev/CareBridge/issues/52) |
 | Container images with SBOM and provenance attestations | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
 | CD: GitHub OIDC to Azure, `aspire deploy` to Azure Container Apps, migration jobs, post-deploy smoke tests | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
 | Nightly and weekly gates (E2E, k6, ZAP, mutation testing) | [Test strategy §4.1](../testing/test-strategy.md#41-gates) |

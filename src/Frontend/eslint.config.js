@@ -7,9 +7,10 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["dist"]),
+  globalIgnores(["dist", "coverage"]),
   {
-    // Every file is type-checked: src through tsconfig.app.json, the config files through tsconfig.node.json.
+    // Every file is type-checked: src through tsconfig.app.json, the tests through tsconfig.test.json, the config
+    // files and scripts through tsconfig.node.json.
     files: ["**/*.{js,ts,tsx}"],
     extends: [
       js.configs.recommended,
@@ -35,7 +36,20 @@ export default defineConfig([
     },
   },
   {
-    files: ["*.{js,ts}"],
+    // The tests and the test utilities. They import Vitest's functions explicitly (no globals), so the type-aware
+    // rules see their real types.
+    files: [
+      "src/**/*.test.{ts,tsx}",
+      "src/test/**/*.{ts,tsx}",
+      "src/**/testing/**/*.{ts,tsx}",
+    ],
+    rules: {
+      // Fast Refresh does not apply to tests, which may define small components next to the tests.
+      "react-refresh/only-export-components": "off",
+    },
+  },
+  {
+    files: ["*.{js,ts}", "scripts/**/*.ts"],
     languageOptions: {
       globals: globals.node,
     },

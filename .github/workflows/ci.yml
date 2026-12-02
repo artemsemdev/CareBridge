@@ -16,9 +16,10 @@ on:
     branches: [master]
   workflow_dispatch:
 
-# Least privilege: the token can only read the repository. No job needs more. Test results and coverage go to the
-# job summaries and artifacts, which need no token permissions, so pull requests from forks (read-only tokens)
-# get the same checks and summaries.
+# Least privilege: the token can only read the repository. Test results and coverage go to the job summaries and
+# artifacts, which need no token permissions, so pull requests from forks (read-only tokens) get the same checks and
+# summaries. The one exception is web-coverage-comment, which may write pull request comments and nothing else, and
+# runs no code from the pull request.
 permissions:
   contents: read
 
@@ -115,8 +116,9 @@ jobs:
           retention-days: 7
 
   # The v2 SPA (src/Frontend, #51): a frozen pnpm install (the committed pnpm-lock.yaml, with the supply-chain settings
-  # in pnpm-workspace.yaml), ESLint with zero warnings, TypeScript 7, Prettier and the production build. The frontend
-  # tests (#55) are added to this job.
+  # in pnpm-workspace.yaml), ESLint with zero warnings, TypeScript 7, Prettier, the Vitest tests with the coverage
+  # gates (#55) and the production build. The coverage summary goes to the job summary and, on pull requests, to the
+  # comment that the web-coverage-comment job writes.
   web:
     name: web
     runs-on: ubuntu-latest
@@ -124,6 +126,8 @@ jobs:
     defaults:
       run:
         working-directory: src/Frontend
+    outputs:
+      coverage-summary: ${{ steps.coverage-summary.outputs.written }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,9 +160,84 @@ jobs:
       - name: Check formatting (Prettier)
         run: pnpm format:check
 
+      # Unit and component tests (Vitest, React Testing Library, MSW, axe-core) with V8 coverage. A coverage threshold
+      # below its gate (coverage-thresholds.ts: 70 % of the lines in src/features, 60 % in all of src) fails the step.
+      - name: Test with coverage (Vitest)
+        run: pnpm test:coverage
+
+      # Vitest writes the reports even when a test fails (reportOnFailure), so the summary is there for a red run too.
+      - name: Write the coverage summary
+        id: coverage-summary
+        if: ${{ !cancelled() && hashFiles('src/Frontend/coverage/coverage-summary.json') != '' }}
+        env:
+          COVERAGE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node scripts/coverage-summary.ts > coverage/summary.md
+          cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "written=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the coverage report
+        if: ${{ !cancelled() && steps.coverage-summary.outputs.written == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-coverage
+          path: src/Frontend/coverage
+          retention-days: 14
+
+      # Storybook (#52) goes here, before the production build: build the stories, then compare their Playwright
+      # screenshots with the committed baselines (visual regression) and run axe on every story.
+
       # `pnpm build` type-checks again (tsc -b, incremental, so it is quick) and then runs vite build.
       - name: Build (vite build)
         run: pnpm build
+
+  # Posts the coverage summary of the web job as a pull request comment, and updates that comment on every later push
+  # instead of adding a new one. It is the only job whose token may write anything, and it only writes the comment: it
+  # checks out nothing and runs no code from the pull request, only reads the summary the web job uploaded.
+  # Pull requests from forks and from Dependabot get a read-only token, so for them the job is skipped; their summary
+  # is in the web job's summary. Not a required check: it is skipped on pushes and for those pull requests.
+  web-coverage-comment:
+    name: web-coverage-comment
+    needs: web
+    if: >-
+      ${{ !cancelled()
+      && needs.web.outputs.coverage-summary == 'true'
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download the coverage report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-coverage
+          path: coverage
+
+      # The comment is found by the marker that scripts/coverage-summary.ts writes on the first line of the summary.
+      - name: Post or update the coverage comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          marker="<!-- carebridge-web-coverage -->"
+          if [ "$(head -n 1 coverage/summary.md)" != "$marker" ]; then
+            echo "::error::coverage/summary.md does not start with $marker (scripts/coverage-summary.ts)"
+            exit 1
+          fi
+          comment_id="$(gh api --paginate "repos/$REPOSITORY/issues/$PULL_REQUEST/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" \
+            | head -n 1)"
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$REPOSITORY/issues/comments/$comment_id" -F body=@coverage/summary.md --silent
+            echo "Updated the coverage comment $comment_id."
+          else
+            gh api --method POST "repos/$REPOSITORY/issues/$PULL_REQUEST/comments" -F body=@coverage/summary.md --silent
+            echo "Posted the coverage comment."
+          fi
 
   # The legacy v0.6 SPA (src/web/carebridge-ui) is replaced in the frontend milestone (#51, #55), which brings its
   # own test suite. Until then this job keeps dependency updates honest: a clean install, ESLint and the production

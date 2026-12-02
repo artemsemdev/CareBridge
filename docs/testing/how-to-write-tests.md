@@ -6,7 +6,8 @@
 This guide is the practical companion to the [test strategy](test-strategy.md) ([ADR-019](../decisions/019-test-strategy-and-quality-gates.md)).
 It shows how to run the .NET suites, how to use the shared harness in `CareBridge.BuildingBlocks.Testing`, how to
 work with the acceptance-case catalogs, and how to measure coverage. It was introduced by
-[#43](https://github.com/artemsemdev/CareBridge/issues/43).
+[#43](https://github.com/artemsemdev/CareBridge/issues/43). The SPA's tests (Vitest, React Testing Library, MSW,
+axe-core) are in [section 8](#8-frontend-tests-the-v2-spa).
 
 ---
 
@@ -348,3 +349,131 @@ Summary - CareBridge
   Branch coverage: 55.3% (175 of 316)
   Method coverage: 55.2% (79 of 143)
 ```
+
+## 8. Frontend tests (the v2 SPA)
+
+The v2 SPA in `src/Frontend` is tested with **Vitest 5** in **jsdom**, **React Testing Library**,
+**user-event**, **jest-dom** matchers, **MSW** for the API and **axe-core** for accessibility
+([#55](https://github.com/artemsemdev/CareBridge/issues/55)). Run everything from `src/Frontend`:
+
+```bash
+pnpm test             # every test once (vitest run)
+pnpm test:watch       # watch mode: re-runs the tests affected by each change
+pnpm test:coverage    # every test with V8 coverage and the coverage gates, as the web CI job runs it
+pnpm exec vitest run src/app/App.test.tsx   # one file
+```
+
+`pnpm test:coverage` writes `coverage/` (gitignored): `lcov-report/index.html` (HTML), `lcov.info` and
+`coverage-summary.json`. `node scripts/coverage-summary.ts` prints the Markdown table that CI shows.
+
+### How the tests run
+
+- `vitest.config.ts` reuses `vite.config.ts`, so the tests compile the components as the app does: the React
+  Compiler, Tailwind CSS and the `@/` alias included.
+- **jsdom, not happy-dom:** jsdom is the DOM that React Testing Library, user-event and axe-core are developed and
+  tested against, and it is the more complete implementation of the standards; happy-dom is faster but has gaps that
+  axe-core and user-event run into. Neither has layout or paint: what depends on them (color contrast, screenshots)
+  is checked in a real browser by Storybook and Playwright (#52, #56).
+- Tests import `describe`, `it`, `expect` and `vi` from `vitest` explicitly; there are no globals. That keeps the
+  type-aware ESLint rules accurate and makes every dependency of a test visible.
+- `src/test/setup.ts` runs before every test file: it adds the jest-dom matchers (`toBeVisible`, `toHaveAttribute`,
+  ...) and `toHaveNoViolations`, starts the MSW server, and after every test unmounts what was rendered and resets
+  the MSW handlers. Mocks, stubbed globals and environment variables are restored after every test
+  (`restoreMocks`, `unstubGlobals`, `unstubEnvs`).
+- Tests are type-checked by `tsconfig.test.json` (`pnpm typecheck`), apart from the app code, so the test-only types
+  never reach the app.
+
+### Where tests go
+
+A test sits next to the file it tests and is named after it: `CaseList.tsx` → `CaseList.test.tsx`, `useCase.ts` →
+`useCase.test.ts`. The shared test utilities live in `src/test` and are imported from `@/test`:
+
+| Utility | Use it for |
+|---|---|
+| `renderWithProviders(ui)` | Rendering a component inside `AppProviders` (the query cache and router once #53 and #54 add them). Returns React Testing Library's result plus `user`, a user-event instance. |
+| `server` | The MSW server. `server.use(handler)` changes the API for one test. |
+| `axe(element, options?)` | Runs axe-core on a rendered element; assert with `expect(results).toHaveNoViolations()`. |
+
+### Writing a component test
+
+Query the way a user finds things: by role and accessible name (`getByRole`, `getByLabelText`), then by text.
+`data-testid` is a last resort ([strategy §5.2](test-strategy.md#52-writing-tests)). Drive the component with the
+`user` that `renderWithProviders` returns, and wait with `findBy*` or `waitFor`, never with a timer.
+
+```tsx
+import { screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+import { axe, renderWithProviders, server } from "@/test";
+import { CaseList } from "./CaseList";
+
+describe("CaseList", () => {
+  it("shows an empty state when there are no cases", async () => {
+    server.use(http.get("/api/cases", () => HttpResponse.json({ items: [] })));
+
+    renderWithProviders(<CaseList />);
+
+    expect(await screen.findByText("No cases yet")).toBeVisible();
+  });
+
+  it("has no axe violations", async () => {
+    // No server.use here: the default handlers (src/test/msw/handlers.ts) answer GET /api/cases.
+    const { container } = renderWithProviders(<CaseList />);
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+```
+
+(`CaseList` is an illustration; the first feature screens arrive in M3.) `src/app/App.test.tsx` and the self-tests in
+`src/test` are the working examples today.
+
+### Mocking the API with MSW
+
+- MSW intercepts `fetch` at the network level, so the component's real API code runs. Mock the BFF with relative
+  paths (`/api/...`), as the SPA calls it from its own origin.
+- **A request no handler answers fails the test** (`onUnhandledFrame: "error"`, MSW 3's name for MSW 2's
+  `onUnhandledRequest`): the request rejects and MSW logs the method and URL. Add a handler; never let a test reach
+  the network.
+- **Default handlers** are listed in `src/test/msw/handlers.ts`, the handlers every test starts with. A feature keeps
+  its handlers and their synthetic data factories in its `testing/` folder (`src/features/<context>/testing/`), which
+  holds test-only code: it is type-checked with the tests and excluded from coverage. The feature adds its handlers
+  to that list. The handlers generated from the OpenAPI documents (#53) are added the same way.
+- **Per-test changes** go through `server.use(...)` in the test; the setup resets them after every test, so tests do
+  not depend on each other.
+- Test data is synthetic, like everywhere else ([strategy §8](test-strategy.md#8-synthetic-test-data-policy)).
+
+### Accessibility checks
+
+Every component test file that renders UI includes an axe check. `toHaveNoViolations` fails on any violation, whatever
+its impact, and the message lists each rule, its help link and the offending elements. `color-contrast` is off in
+jsdom, which cannot compute colors; the Storybook and Playwright axe checks (#52, #56) cover it. If a rule does not
+apply to a component rendered on its own (for example `region` for a component outside any landmark), turn it off for
+that call only and say why in a comment:
+
+```ts
+// Rendered on its own, outside the page's landmarks.
+expect(await axe(container, { rules: { region: { enabled: false } } })).toHaveNoViolations();
+```
+
+### Coverage gates
+
+| Scope | Gate | Where |
+|---|---|---|
+| `src/features/**` | ≥ 70 % lines ([ADR-019](../decisions/019-test-strategy-and-quality-gates.md)) | `coverage-thresholds.ts`, enforced by Vitest |
+| All of `src` | ≥ 60 % lines (floor) | same |
+
+- Every file under `src` counts, including files no test imports (they count as 0 %). Excluded: `src/main.tsx`, the
+  tests, `src/test`, the features' `testing/` folders, stories and type-only files.
+- While `src/features` is empty, its gate matches no file and Vitest checks nothing for it. The CI coverage summary
+  says so ("not active yet"); the gate applies from the first feature file on.
+- Branch coverage is measured on the compiled components and includes the React Compiler's memoization branches, so
+  it reads lower than the source suggests; the gates use lines.
+- In CI the `web` job fails when a gate is missed, writes the summary to its job summary and uploads `web-coverage`.
+  On pull requests from branches of this repository, `web-coverage-comment` posts the same summary as a comment and
+  updates it on every push ([CI/CD Pipeline](../deployment/ci-cd.md#test-results-and-coverage)).
+
+### Pre-commit
+
+The lefthook `test-web` job runs `vitest related --run` on the staged TypeScript files of `src/Frontend`: the tests
+that import them, directly or not. It is skipped, with a message, until `pnpm install` has created `node_modules`.

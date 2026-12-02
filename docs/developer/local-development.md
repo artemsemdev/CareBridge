@@ -412,6 +412,7 @@ pnpm install --frozen-lockfile
 pnpm lint
 pnpm typecheck
 pnpm format:check               # pnpm format fixes it
+pnpm test:coverage              # Vitest with the coverage gates; pnpm test runs the tests without coverage
 pnpm build
 
 cd src/web/carebridge-ui        # legacy SPA
@@ -474,6 +475,7 @@ If you open a **git worktree** in a dev container, its `.git` file points to the
 | `pre-commit` | gitleaks on the staged changes | Blocks commits that contain secrets. |
 | `pre-commit` | `dotnet format whitespace` on staged `*.cs` files | Whitespace and formatting only, about two seconds. Fix with `dotnet format whitespace --folder --include <files>`. |
 | `pre-commit` | Prettier and ESLint on staged files in `src/Frontend` (`lint-web`) | Skipped, with a message, until `pnpm install` has created `node_modules`. Fix formatting with `pnpm format`. |
+| `pre-commit` | The Vitest tests related to staged TypeScript files in `src/Frontend` (`test-web`, `vitest related --run`) | A few seconds. Skipped, with a message, until `pnpm install` has created `node_modules`. |
 | `pre-commit` | ESLint on staged files in `src/web/carebridge-ui` | Skipped, with a message, until `npm install` has created `node_modules`. |
 | `commit-msg` | Conventional Commits header (`scripts/check-commit-msg.sh`) | `<type>(<scope>)!: <subject>`; merge, `git revert` and `fixup!` commits pass. |
 
@@ -507,7 +509,7 @@ Run the AppHost and stop the resource you want to debug (dashboard → resource 
 | Containers are slow, restart, or get `OOMKilled` | Docker needs at least 6 GB of memory, 8 GB recommended (Docker Desktop → Settings → Resources; on Windows also the `memory=` limit in `.wslconfig`). Check free disk with `docker system df` and reclaim space with `docker system prune` (it removes stopped containers and dangling images; add `--volumes` only if you want to lose the data volumes). |
 | `A compatible .NET SDK was not found` (build, tests or the pre-commit format check) | `global.json` needs SDK 11.0.100 or a later 11.0 feature band. Check `dotnet --list-sdks`; if the SDK lives in `~/.dotnet`, put it first on `PATH` (the hook uses the same `dotnet` as your shell, and GUI git clients use the login `PATH`). |
 | The pre-commit `dotnet-format` job fails on every line of a file (Windows) | Git converted line endings to CRLF. Set `git config --global core.autocrlf input`, then re-checkout the file (`git checkout -- <file>`), or work in WSL2. |
-| The pre-commit `lint-web` job says "Skipping the web lint" | Run `pnpm install` in `src/Frontend` once. |
+| The pre-commit `lint-web` or `test-web` job says "Skipping the web lint" or "Skipping the web tests" | Run `pnpm install` in `src/Frontend` once. |
 | The pre-commit `eslint-legacy-ui` job says "Skipping ESLint" | Run `npm install` in `src/web/carebridge-ui` once. |
 | The `commit-msg` hook rejects the message | Use `<type>(<optional scope>): <subject>` with a type from [CONTRIBUTING.md](../../CONTRIBUTING.md#3-conventional-commits), for example `fix(bff): forward correlation id on retries`. Your message is kept in `.git/COMMIT_EDITMSG`. |
 | Codespace or dev container runs out of memory or disk | Use a machine with at least 4 cores and 16 GB (the `hostRequirements`). Inside the container, `docker system df` and `docker system prune` work on its own Docker engine. |
