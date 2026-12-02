@@ -32,7 +32,8 @@ public sealed class SchedulingTests(MessagingFixture fixture, ITestOutputHelper 
             CancellationToken);
 
         var followUp = all.Single(handled => handled.MessageType == FollowUpType);
-        followUp.DueAt.ShouldBe(dueAt);
+        // PostgreSQL stores microseconds; .NET clocks on Linux tick in 100 ns, so the round trip may drop the last digit.
+        followUp.DueAt.ShouldNotBeNull().ShouldBe(dueAt, TimeSpan.FromMilliseconds(1));
         followUp.HandledAt.ShouldBeGreaterThanOrEqualTo(dueAt - TimeSpan.FromMilliseconds(500), "the broker may round the scheduled time");
         output.WriteLine($"Registered {intake.RegisteredAt:O}; follow-up due {dueAt:O}; handled {followUp.HandledAt:O} ({(followUp.HandledAt - intake.RegisteredAt).TotalSeconds:F1} s later).");
     }
