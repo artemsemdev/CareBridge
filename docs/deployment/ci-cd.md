@@ -35,6 +35,7 @@ graph LR
     T --> C[contract-tests]
     T --> I[integration-tests]
     T --> S[apphost-smoke]
+    T --> W[legacy-web]
     U --> V[coverage]
     A --> V
     C --> V
@@ -64,6 +65,7 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 | `contract-tests` | `scripts/ci/run-tests.sh contract` (`tests/Contracts.Tests`) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
+| `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until #51 replaces it) | 10 min |
 | `coverage` (not required) | Downloads the test results, merges coverage with ReportGenerator, writes the summary and uploads `coverage-report` | 10 min |
 
 ### Test results and coverage
@@ -89,7 +91,8 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 ### Required checks
 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
-`migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests` and `apphost-smoke`.
+`migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke` and
+`legacy-web`.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 

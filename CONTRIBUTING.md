@@ -163,6 +163,7 @@ Mark breaking changes with `!` after the type or scope (`feat(monitoring)!: …`
 | `contract-tests` | Event schema snapshots, schema compatibility and the PHI guard. | `scripts/ci/run-tests.sh contract` |
 | `integration-tests` | `Category=Integration` tests and `*.Integration.Tests` projects against real containers, with `CAREBRIDGE_REQUIRE_DOCKER=true`. Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh integration` |
 | `apphost-smoke` | The whole AppHost starts and every resource becomes healthy (`tests/CareBridge.AppHost.Tests`). Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh apphost` |
+| `legacy-web` | The v0.6 SPA installs cleanly, passes ESLint and builds (`tsc -b && vite build`). Replaced by the frontend suite of #55. | `cd src/web/carebridge-ui && npm ci && npm run lint && npm run build` |
 | `coverage` (not required) | Merges the coverage of all test jobs into one report. | `scripts/test-coverage.sh` |
 
 A second workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`, weekly and on demand, and is not a required check.
