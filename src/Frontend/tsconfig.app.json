@@ -28,5 +28,12 @@
     "noUnusedParameters": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // The tests and the test utilities are type-checked by tsconfig.test.json, with the test-only types.
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/test",
+    "src/**/testing"
+  ]
 }

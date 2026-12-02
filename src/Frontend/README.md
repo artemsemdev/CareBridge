@@ -30,9 +30,13 @@ resource and installs the packages first ([local development](../../docs/develop
 | `pnpm preview`                      | Serves `dist/` locally                                                                                                               |
 | `pnpm lint`                         | ESLint (typescript-eslint `strict-type-checked` + `stylistic-type-checked`, React Hooks and React Compiler rules); any warning fails |
 | `pnpm typecheck`                    | `tsc -b` with TypeScript 7                                                                                                           |
+| `pnpm test`                         | Vitest: every test once                                                                                                              |
+| `pnpm test:watch`                   | Vitest in watch mode: re-runs the tests affected by each change                                                                      |
+| `pnpm test:coverage`                | Every test with V8 coverage and the coverage gates; reports in `coverage/`                                                           |
 | `pnpm format` / `pnpm format:check` | Prettier (with the Tailwind CSS class sorter) writes / checks every file                                                             |
 
-CI runs `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `format:check` and `build` in the `web` job.
+CI runs `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `format:check`, `test:coverage` and `build` in the
+`web` job, a required check.
 
 ## Layout
 
@@ -41,13 +45,52 @@ src/
 ├── main.tsx            Entry point: mounts <App /> into #root
 ├── app/                The app itself: root component, providers, global CSS (Tailwind)
 ├── features/           One folder per bounded context (see features/README.md)
-└── shared/             Code shared by features: ui, api, lib (see shared/README.md)
+├── shared/             Code shared by features: ui, api, lib (see shared/README.md)
+└── test/               Test utilities and the Vitest setup, used by tests only (see "Tests")
 ```
+
+Tests sit next to the code they test (`App.tsx` → `App.test.tsx`).
 
 Import from `src` with the `@/` alias (`import { App } from "@/app/App"`). It is defined twice and must stay in sync:
 `paths` in `tsconfig.app.json` and `resolve.alias` in `vite.config.ts`.
 
 Tailwind CSS 4 is configured in CSS (`src/app/index.css`); there is no `tailwind.config.js` or PostCSS config.
+
+## Tests
+
+Vitest 5 runs the unit and component tests in jsdom, with React Testing Library, user-event, the jest-dom matchers,
+MSW for the API and axe-core for accessibility ([#55](https://github.com/artemsemdev/CareBridge/issues/55)). How to
+write them: [how to write tests §8](../../docs/testing/how-to-write-tests.md#8-frontend-tests-the-v2-spa).
+
+| File                                                 | Role                                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `vitest.config.ts`                                   | Extends `vite.config.ts` (so the React Compiler and the `@` alias apply in tests), jsdom, coverage       |
+| `coverage-thresholds.ts`                             | The line coverage gates: 70 % on `src/features/**` (ADR-019), 60 % on all of `src`                       |
+| `tsconfig.test.json`                                 | Type-checks the tests and `src/test` apart from the app, so the test-only types never reach the app code |
+| `src/test/setup.ts`                                  | Runs before every test file: jest-dom and axe matchers, MSW server lifecycle, cleanup after every test   |
+| `src/test/render.tsx`                                | `renderWithProviders`: renders inside `AppProviders` and returns a user-event `user`                     |
+| `src/test/msw/handlers.ts`, `src/test/msw/server.ts` | The default MSW handlers (features and the generated client of #53 add theirs) and the Node server       |
+| `src/test/axe.ts`                                    | `axe()` and the `toHaveNoViolations` matcher                                                             |
+| `scripts/coverage-summary.ts`                        | Markdown coverage summary for CI (`node scripts/coverage-summary.ts` after `pnpm test:coverage`)         |
+
+Choices worth knowing:
+
+- **Explicit imports, no globals.** Tests import `describe`, `it`, `expect` and `vi` from `vitest`, so ESLint's
+  type-aware rules see real types. Testing Library's automatic cleanup needs globals, so `src/test/setup.ts` calls
+  `cleanup()` itself.
+- **jsdom, not happy-dom.** jsdom is what React Testing Library, user-event and axe-core are developed and tested
+  against. Neither has layout: color contrast and screenshots are checked in a real browser (Storybook, #52;
+  Playwright, #56).
+- **MSW 3.** A request without a handler fails the test (`onUnhandledFrame: "error"`; MSW 2 called the option
+  `onUnhandledRequest`).
+- **axe-core directly, not `vitest-axe`.** `vitest-axe` has had no stable release since 0.1.0 (2022); its 1.0
+  pre-releases date from January 2025 and pull in Vitest 3 packages. The matcher is twenty lines in `src/test/axe.ts`.
+  `color-contrast` is off in jsdom, which cannot compute colors.
+- **Coverage.** V8 coverage of every file under `src` except `main.tsx`, the tests, `src/test`, the features'
+  test-only `testing/` folders, stories and type-only files; files no test imports count as 0 %. Until
+  `src/features` holds a file, its gate matches nothing and Vitest checks nothing for it; the CI summary says so.
+  Branch numbers include the React Compiler's memoization branches, which is why the gates are on lines.
+- **Pre-commit.** lefthook's `test-web` job runs `vitest related --run` on the staged `.ts`/`.tsx` files.
 
 ## TypeScript 7 and typescript-eslint
 

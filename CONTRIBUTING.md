@@ -47,6 +47,8 @@ pnpm dev              # Vite dev server
 pnpm lint             # ESLint, zero warnings
 pnpm typecheck        # TypeScript 7
 pnpm format:check     # Prettier; `pnpm format` fixes
+pnpm test             # Vitest, every test once; `pnpm test:watch` re-runs on change
+pnpm test:coverage    # the tests with coverage and the coverage gates, as in CI
 pnpm build            # type-check + production build
 ```
 
@@ -105,6 +107,7 @@ Dependabot's NuGet updates change `Directory.Packages.props` and the lock files 
 | `pre-commit` | `gitleaks` | Staged changes contain no secrets (see [Secret hygiene](#secret-hygiene)). |
 | `pre-commit` | `dotnet-format` | Staged `*.cs` files match `.editorconfig` whitespace and formatting rules (`dotnet format whitespace --folder`, about two seconds, no restore). |
 | `pre-commit` | `lint-web` | Staged files under `src/Frontend` pass Prettier and ESLint (zero warnings). Skipped with a message when `node_modules` is missing. |
+| `pre-commit` | `test-web` | The Vitest tests related to the staged TypeScript files under `src/Frontend` pass (`vitest related --run`, a few seconds, no coverage). Skipped with a message when `node_modules` is missing. |
 | `pre-commit` | `eslint-legacy-ui` | Staged files under `src/web/carebridge-ui` pass ESLint. Skipped with a message when `node_modules` is missing. |
 | `commit-msg` | `conventional-commits` | The message follows [Conventional Commits](#3-conventional-commits), checked by [`scripts/check-commit-msg.sh`](scripts/check-commit-msg.sh). Merge, `git revert` and `fixup!`/`squash!`/`amend!` commits pass unchecked. |
 
@@ -198,7 +201,7 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 
 ## Continuous integration
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request, on every push to `master` and on manual dispatch. A new push to a pull request cancels the run it supersedes. The jobs run in parallel and the workflow targets **under 12 minutes**. The workflow token is read-only (`permissions: contents: read`), every action is pinned to a full commit SHA, and [Dependabot](.github/dependabot.yml) keeps the pins, the NuGet and npm packages and the dev container current.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request, on every push to `master` and on manual dispatch. A new push to a pull request cancels the run it supersedes. The jobs run in parallel and the workflow targets **under 12 minutes**. The workflow token is read-only (`permissions: contents: read`), except in `web-coverage-comment`, which may only write pull request comments; every action is pinned to a full commit SHA, and [Dependabot](.github/dependabot.yml) keeps the pins, the NuGet and npm packages and the dev container current.
 
 | Check (job) | What it proves | Reproduce locally |
 |---|---|---|
@@ -212,10 +215,11 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 | `azure-infra` | `infra/azure` is exactly the Bicep that `aspire publish --environment dev` generates from the AppHost, and it passes `bicep build` and `bicep lint`. No Azure account needed. After an AppHost change that alters the Azure model, regenerate with `scripts/ci/verify-azure-infra.sh --update` and commit `infra/azure`. | `scripts/ci/verify-azure-infra.sh` |
 | `integration-tests` | `Category=Integration` tests and `*.Integration.Tests` projects against real containers, with `CAREBRIDGE_REQUIRE_DOCKER=true`. Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh integration` |
 | `apphost-smoke` | The whole AppHost starts and every resource becomes healthy (`tests/CareBridge.AppHost.Tests`). Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh apphost` |
-| `web` | The v2 SPA installs from its lockfile under pnpm's supply-chain settings, passes ESLint with zero warnings, type-checks with TypeScript 7, is formatted (Prettier) and builds. #55 adds its tests. | `cd src/Frontend && pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm build` |
-| `legacy-web` | The v0.6 SPA installs cleanly, passes ESLint and builds (`tsc -b && vite build`). Replaced by the frontend suite of #55. | `cd src/web/carebridge-ui && npm ci && npm run lint && npm run build` |
+| `web` | The v2 SPA installs from its lockfile under pnpm's supply-chain settings, passes ESLint with zero warnings, type-checks with TypeScript 7, is formatted (Prettier), passes its Vitest tests with the coverage gates (70 % of the lines in `src/features`, 60 % in all of `src`) and builds. Writes the coverage summary to the job summary and uploads `web-coverage`. | `cd src/Frontend && pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm test:coverage && pnpm build` |
+| `legacy-web` | The v0.6 SPA installs cleanly, passes ESLint and builds (`tsc -b && vite build`). Deleted at the frontend cutover. | `cd src/web/carebridge-ui && npm ci && npm run lint && npm run build` |
 | `release-config` | The release-please configuration matches its schemas and a release-please dry run succeeds; the job summary previews the next version and changelog entry ([releasing](docs/developer/releasing.md#ci-checks)). | `scripts/release.sh release-pr --dry-run --preview-ref HEAD` (needs `gh auth login`) |
 | `coverage` (not required) | Merges the coverage of all test jobs into one report. | `scripts/test-coverage.sh` |
+| `web-coverage-comment` (not required) | Posts the `web` coverage summary as a pull request comment and updates it on later pushes. Skipped for pull requests from forks and Dependabot, whose token is read-only. | `cd src/Frontend && pnpm test:coverage && node scripts/coverage-summary.ts` |
 
 [`.github/workflows/pr-title.yml`](.github/workflows/pr-title.yml) runs the `pr-title` check: the pull request title is a Conventional Commit of at most 92 characters (`scripts/check-commit-msg.sh --pr-title`). It is a separate workflow because it also runs when the title is edited. Reproduce it with `printf '%s\n' "<title>" > /tmp/title && scripts/check-commit-msg.sh --pr-title /tmp/title`.
 
@@ -233,7 +237,7 @@ Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/d
 
 A security finding is fixed, not suppressed. If it is a false positive or a deliberate, documented choice, accept it narrowly with its reason: secrets in `.gitleaks.toml` or `.gitleaksignore` (see [Secret hygiene](#secret-hygiene)), Trivy findings in `.trivyignore.yaml` with the path and a statement (and an `expired_at` date for vulnerabilities), CodeQL alerts by dismissing them in the Security tab with a reason.
 
-All `ci.yml` checks except `coverage`, plus `pr-title`, are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
+All `ci.yml` checks except `coverage` and `web-coverage-comment`, plus `pr-title`, are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
 
 Where to read the results:
 

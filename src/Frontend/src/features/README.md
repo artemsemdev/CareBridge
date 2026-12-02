@@ -11,6 +11,7 @@ src/features/
     ├── components/
     ├── hooks/
     ├── api/
+    ├── testing/        Test-only code: MSW handlers and synthetic data factories (see src/test/msw/handlers.ts)
     └── index.ts        The feature's public surface
 ```
 

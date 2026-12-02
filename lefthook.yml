@@ -51,6 +51,20 @@ pre-commit:
         node_modules/.bin/prettier --check --ignore-unknown {staged_files}
         node_modules/.bin/eslint --max-warnings 0 --no-warn-ignored {staged_files}
 
+    # The Vitest tests related to the staged TypeScript files of the v2 SPA: the tests that import them, directly or
+    # not, and the staged tests themselves (`vitest related`, a few seconds; a staged Vite or Vitest config runs them
+    # all). No coverage here: the `web` CI job runs every test with the coverage gates. Skipped with a message when
+    # its packages are not installed.
+    - name: test-web
+      root: "src/Frontend/"
+      glob: "*.{ts,tsx}"
+      run: |
+        if [ ! -x node_modules/.bin/vitest ]; then
+          echo "Skipping the web tests: src/Frontend/node_modules is missing. Run 'pnpm install' in src/Frontend to enable them."
+          exit 0
+        fi
+        node_modules/.bin/vitest related --run --passWithNoTests {staged_files}
+
     # ESLint for the staged files of the legacy React SPA, with its own eslint.config.js. Skipped with a
     # message when its packages are not installed (cd src/web/carebridge-ui && npm install).
     - name: eslint-legacy-ui
