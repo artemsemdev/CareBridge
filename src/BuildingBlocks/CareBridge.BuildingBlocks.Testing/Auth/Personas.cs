@@ -1,41 +1,7 @@
 using System.Security.Claims;
+using CareBridge.BuildingBlocks.Security;
 
 namespace CareBridge.BuildingBlocks.Testing.Auth;
-
-/// <summary>The application roles from ADR-018 §4, as the identity provider emits them in the <c>roles</c> claim.</summary>
-public static class CareBridgeRoles
-{
-    /// <summary>Runs the caseload day to day: outreach, tasks, appointments, alert triage (Cora).</summary>
-    public const string CareCoordinator = "CareCoordinator";
-
-    /// <summary>Clinical review of escalated cases, observations and care plans (Dr. Lee).</summary>
-    public const string Clinician = "Clinician";
-
-    /// <summary>Team workload, SLA dashboards, configuration, demo reset (Omar).</summary>
-    public const string OpsManager = "OpsManager";
-
-    /// <summary>Independent review of the tamper-evident audit log (Ava).</summary>
-    public const string Auditor = "Auditor";
-}
-
-/// <summary>The claim types services read (ADR-018 §2): only <c>sub</c>, <c>name</c>, <c>roles</c> and <c>aud</c>, plus <c>azp</c>.</summary>
-public static class CareBridgeClaimTypes
-{
-    /// <summary>The subject: the actor recorded in audit records and domain events.</summary>
-    public const string Subject = "sub";
-
-    /// <summary>The display name.</summary>
-    public const string Name = "name";
-
-    /// <summary>The application roles.</summary>
-    public const string Roles = "roles";
-
-    /// <summary>The audience: one per context, for example <c>carebridge-care-management</c>.</summary>
-    public const string Audience = "aud";
-
-    /// <summary>The authorized party: the BFF client.</summary>
-    public const string AuthorizedParty = "azp";
-}
 
 /// <summary>A demo persona from ADR-018 §4.</summary>
 /// <param name="Key">The short key used in test names and headers, for example <c>cora</c>.</param>
@@ -51,6 +17,11 @@ public sealed record Persona(string Key, string DisplayName, string Subject, str
     public ClaimsPrincipal ToPrincipal(string authenticationType = PersonaPrincipal.DefaultAuthenticationType) =>
         PersonaPrincipal.Create(this, authenticationType);
 
+    /// <summary>Returns whether the persona's role grants <paramref name="permission"/> in the ADR-018 matrix.</summary>
+    /// <param name="permission">A permission from <see cref="Security.Permissions"/>.</param>
+    /// <returns><see langword="true"/> if <see cref="RolePermissions"/> has a tick for the persona's role.</returns>
+    public bool IsGranted(string permission) => RolePermissions.Grants(Role, permission);
+
     /// <inheritdoc />
     public override string ToString() => Key;
 }
@@ -60,19 +31,19 @@ public static class Personas
 {
     /// <summary>Cora, care coordinator.</summary>
     public static readonly Persona Cora = new(
-        "cora", "Cora", "synthetic-persona-cora", CareBridgeRoles.CareCoordinator, "cora@example.com");
+        "cora", "Cora", "synthetic-persona-cora", Roles.CareCoordinator, "cora@example.com");
 
     /// <summary>Dr. Lee, clinician.</summary>
     public static readonly Persona DrLee = new(
-        "dr-lee", "Dr. Lee", "synthetic-persona-dr-lee", CareBridgeRoles.Clinician, "dr.lee@example.com");
+        "dr-lee", "Dr. Lee", "synthetic-persona-dr-lee", Roles.Clinician, "dr.lee@example.com");
 
     /// <summary>Omar, operations manager.</summary>
     public static readonly Persona Omar = new(
-        "omar", "Omar", "synthetic-persona-omar", CareBridgeRoles.OpsManager, "omar@example.com");
+        "omar", "Omar", "synthetic-persona-omar", Roles.OpsManager, "omar@example.com");
 
     /// <summary>Ava, auditor.</summary>
     public static readonly Persona Ava = new(
-        "ava", "Ava", "synthetic-persona-ava", CareBridgeRoles.Auditor, "ava@example.com");
+        "ava", "Ava", "synthetic-persona-ava", Roles.Auditor, "ava@example.com");
 
     /// <summary>Gets all four personas, in the order of the ADR-018 matrix.</summary>
     public static IReadOnlyList<Persona> All { get; } = [Cora, DrLee, Omar, Ava];

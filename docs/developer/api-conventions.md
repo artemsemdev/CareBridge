@@ -18,11 +18,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddCareBridgeApi();          // ProblemDetails, exception handler, OpenAPI "v1", pagination, idempotency store
 builder.Services.AddValidation();    // must be called in the context's own assembly (see section 4)
+builder.AddCareBridgeSecurity();     // JWT validation and permission policies (docs/developer/security.md)
 
 var app = builder.Build();
 
 app.UseCareBridgeApi();              // exception handler, status-code pages, /openapi + /scalar in Development
-// app.UseAuthentication(); app.UseAuthorization();   (#50)
+app.UseCareBridgeSecurity();         // UseAuthentication(), UseAuthorization()
 app.UseCareBridgeIdempotency();      // after authorization, before the endpoints
 app.MapFeatures();                   // MapApiVersion(1).MapEndpointGroup<...>()
 app.Run();
@@ -69,9 +70,10 @@ app.MapApiVersion(1).MapEndpointGroup<ExampleItemsEndpointGroup>();
 response for every endpoint in it. Each slice declares its own other responses (`ProducesValidationProblem()`,
 `ProducesProblem(404)`, typed `Results<...>`), so the OpenAPI document is complete.
 
-**Authorization (ADR-018, #50).** Every endpoint will declare exactly one permission policy. Add it per slice on the
-builder that `IEndpoint.Map` returns (`.RequireAuthorization(Permissions.Cases.Write)`), or for a whole group in
-`MapEndpoints` (`group.RequireAuthorization(...)`). The conventions here leave both places open.
+**Authorization (ADR-018, #50).** Every endpoint declares exactly one permission, next to its route in `MapEndpoints`:
+`group.MapEndpoint<OpenCaseEndpoint>().RequirePermission(Permissions.Cases.Write)`. The fallback policy denies
+anonymous callers, and the context's authorization-matrix tests fail for an endpoint without a permission or a matrix
+row. See [security.md](security.md).
 
 ## 3. Versioning: `/api/v{n}` route groups
 

@@ -1,3 +1,4 @@
+using CareBridge.BuildingBlocks.Security;
 using CareBridge.BuildingBlocks.Testing.Auth;
 
 namespace BuildingBlocks.Testing.Tests.Auth;
@@ -6,10 +7,10 @@ public sealed class PersonaPrincipalTests
 {
     public static TheoryData<string, string, string> ExpectedPersonas => new()
     {
-        { "cora", "Cora", CareBridgeRoles.CareCoordinator },
-        { "dr-lee", "Dr. Lee", CareBridgeRoles.Clinician },
-        { "omar", "Omar", CareBridgeRoles.OpsManager },
-        { "ava", "Ava", CareBridgeRoles.Auditor },
+        { "cora", "Cora", Roles.CareCoordinator },
+        { "dr-lee", "Dr. Lee", Roles.Clinician },
+        { "omar", "Omar", Roles.OpsManager },
+        { "ava", "Ava", Roles.Auditor },
     };
 
     [Theory]
@@ -36,7 +37,7 @@ public sealed class PersonaPrincipalTests
 
         personas.ShouldSatisfyAllConditions(
             () => personas.Select(p => p.Role).ShouldBe(
-                [CareBridgeRoles.CareCoordinator, CareBridgeRoles.Clinician, CareBridgeRoles.OpsManager, CareBridgeRoles.Auditor]),
+                [Roles.CareCoordinator, Roles.Clinician, Roles.OpsManager, Roles.Auditor]),
             () => personas.ShouldAllBe(p => p.Email.EndsWith("@example.com")));
     }
 
@@ -45,7 +46,7 @@ public sealed class PersonaPrincipalTests
     {
         var principal = Personas.Cora.ToPrincipal();
 
-        principal.IsInRole(CareBridgeRoles.Auditor).ShouldBeFalse();
+        principal.IsInRole(Roles.Auditor).ShouldBeFalse();
     }
 
     [Fact]

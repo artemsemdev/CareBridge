@@ -1,0 +1,205 @@
+# Security: Service Authentication and Authorization
+
+**Document type:** Developer guide
+**Last updated:** 2026-12-02
+
+This guide covers how a v2 bounded context authenticates every request and authorizes it by permission. It implements
+[#50](https://github.com/artemsemdev/CareBridge/issues/50) and follows
+[ADR-018](../decisions/018-identity-oidc-bff.md) §3 (zero trust), §4 (the persona → role → permission matrix) and §5
+(how it is tested). The tokens come from the Keycloak realm in
+[infra/keycloak/carebridge-realm.json](../../infra/keycloak/carebridge-realm.json) (#48). The BFF that obtains them
+is #49.
+
+---
+
+## 1. The pieces
+
+| Piece | Where | What it does |
+|---|---|---|
+| `CareBridge.BuildingBlocks.Security` | `src/BuildingBlocks/CareBridge.BuildingBlocks.Security/` | `AddCareBridgeSecurity()`, `UseCareBridgeSecurity()`, `Permissions`, `Roles`, `RolePermissions`, `RequirePermission()`, `ICurrentActor` ([README](../../src/BuildingBlocks/CareBridge.BuildingBlocks.Security/README.md)) |
+| Test tokens and the matrix kit | `src/BuildingBlocks/CareBridge.BuildingBlocks.Testing/Auth/` | `TestTokenIssuer`, `Personas`, `UseCareBridgeTestTokens()`, `EndpointAuthorizationMatrix`, `EndpointAuthorizationAudit`, `AuthorizationMatrixClient`, `AuthorizationProbe`, `InvalidTokenKind` |
+| AppHost wiring | `src/AppHost/CareBridge.Hosting/CareBridgeIdentityHostingExtensions.cs` | `AddCareBridgeKeycloak()` (#48), `WithCareBridgeIdentity()`, `AudienceFor(context)` |
+| Template | `templates/carebridge-context/` | Every generated context is secured, with its matrix and completeness tests |
+| Tests | `tests/BuildingBlocks.Security.Tests/`, `tests/Identity.Integration.Tests/` | The matrix against the ADR table, startup validation, a secured service over HTTP, the kit itself, and real Keycloak tokens (`ServiceTrustTests`) |
+
+## 2. Securing a context
+
+The template does this already. A context's `Program.cs` adds security after the API building block and uses it before
+the endpoints:
+
+```csharp
+builder.AddCareBridgeApi();
+builder.AddCareBridgeSecurity();
+...
+app.UseCareBridgeApi();
+app.UseCareBridgeSecurity();
+app.UseCareBridgeIdempotency();
+```
+
+`AddCareBridgeSecurity` reads the `CareBridge:Security` section:
+
+| Setting | Meaning | Set by |
+|---|---|---|
+| `Authority` | The OIDC issuer, for example `http://localhost:8080/realms/carebridge`. Its discovery document gives the issuer and the signing keys. | `WithCareBridgeIdentity` |
+| `Audience` | The context's own audience, `carebridge-<context>`. A token for another context is refused. | `WithCareBridgeIdentity` |
+| `AuthorizedParty` | The client the token must have been issued to (`azp`): the BFF, `carebridge-bff`. | `WithCareBridgeIdentity` |
+| `AllowHttpMetadata` | Allows discovery over plain HTTP outside Development. Only for the local Keycloak container. | `WithCareBridgeIdentity` (`true`) |
+| `ClockSkew` | Lifetime tolerance, 30 seconds by default, at most 5 minutes. | Optional |
+
+The service **fails to start** when `Authority`, `Audience` or `AuthorizedParty` is missing, when the authority is not
+an absolute HTTP(S) URL, or when it uses HTTP outside Development without `AllowHttpMetadata`. There is no fallback and
+no development bypass. The values are not secrets; nothing in `CareBridge:Security` is a credential.
+
+Token validation (ADR-018 §3):
+
+- RS256 only. HS256, `none` and other RSA variants are refused.
+- The signature is checked against the keys from the authority's JWKS, and `iss` must equal the discovery document's
+  issuer.
+- `aud` must contain the configured audience.
+- `exp` and `nbf` are checked with the clock skew.
+- There must be exactly one `azp` claim, equal to `AuthorizedParty`.
+- Claims are not remapped (`MapInboundClaims = false`): the name claim is `name` and the role claim is `roles`, exactly
+  as Keycloak and Entra issue them.
+
+### AppHost
+
+The AppHost passes the settings to a context with one call:
+
+```csharp
+var identity = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
+
+builder.AddCareBridgeContext("care-management", apiProjectPath, migratorProjectPath)
+    .WithCareBridgeIdentity(identity);   // audience carebridge-care-management
+```
+
+`WithCareBridgeIdentity` sets `CareBridge__Security__Authority`, `__Audience`, `__AuthorizedParty` and
+`__AllowHttpMetadata`, and makes the context wait for Keycloak. The audience defaults to `AudienceFor(name)`, which is
+`carebridge-<name>`. It must be one of the audiences the realm defines (`CareBridgeIdentityHostingExtensions.Audiences`),
+otherwise the AppHost throws. A new context therefore also adds its audience client to
+`infra/keycloak/carebridge-realm.json` and to `Audiences` (#48).
+
+## 3. Declaring a permission on an endpoint
+
+Every endpoint declares exactly one permission, next to its route:
+
+```csharp
+group.MapEndpoint<OpenCaseEndpoint>().RequirePermission(Permissions.Cases.Write);
+group.MapEndpoint<GetCaseEndpoint>().RequirePermission(Permissions.Cases.Read);
+```
+
+- `Permissions` has one constant per row of the ADR-018 §4 table. An unknown string throws at startup.
+- `RolePermissions` is that table in code. `BuildingBlocks.Security.Tests` parses the ADR's markdown table and fails if
+  the two differ, so a change to the matrix is a change to the ADR first.
+- Each permission is an authorization policy of the same name. It is satisfied when the token's `roles` contain a role
+  that grants the permission. Permissions exist only in code; the identity provider issues roles.
+- The fallback policy and the default policy require an authenticated user. An endpoint without metadata is never
+  anonymous; it fails the completeness test (section 5) instead.
+- `AllowAnonymous()` is allowed only on the health probes, `/health/live` and `/health/ready`, which ServiceDefaults
+  maps. These are the paths ADR-018 calls `/healthz`, `/ready` and `/startup`.
+- A resource-based check (for example "only the assignee completes a task") may narrow access inside the handler. It
+  never widens it.
+
+Why policies and not a claims transformation that adds permission claims: the principal stays exactly what the identity
+provider signed, the policies can be listed and inspected by the completeness test, and no code creates or modifies a
+principal (the no-mock-auth rule, section 7).
+
+## 4. The actor
+
+`ICurrentActor` gives the actor of the current request, taken from the validated token only:
+
+```csharp
+public sealed class CloseCaseHandler(ICurrentActor currentActor, ...)
+{
+    public async Task HandleAsync(...)
+    {
+        var actor = currentActor.GetRequiredActor(); // Subject (sub), DisplayName (name), Roles, Permissions
+        ...
+    }
+}
+```
+
+Request bodies and headers never carry an actor. The template's `CurrentActorAuditAccessor` feeds the subject to the
+Data building block's audit columns (`CreatedBy`, `UpdatedBy`).
+
+## 5. The authorization-matrix tests
+
+Each context has `tests/<Context>.Api.Tests/Security/AuthorizationMatrixTests.cs`. Its `Matrix` lists every endpoint and
+its permission:
+
+```csharp
+public static EndpointAuthorizationMatrix Matrix { get; } = new()
+{
+    { "POST", "/api/v1/cases", Permissions.Cases.Write },
+    { "GET", "/api/v1/cases/{id:guid}", Permissions.Cases.Read },
+};
+```
+
+The class runs against the real API in a `WebApplicationFactory` with the real JwtBearer handler and needs no Docker:
+
+| Test | What it checks |
+|---|---|
+| Completeness | `EndpointAuthorizationAudit` enumerates `EndpointDataSource` and fails, listing every problem, when an endpoint is missing from the matrix (with the row to add), declares no permission or more than one, declares a different permission than the matrix, is anonymous outside the health probes, or carries other authorization data; when a matrix row has no endpoint; when the fallback policy does not deny anonymous callers; or when a permission policy's roles differ from `RolePermissions`. |
+| Persona × endpoint | Every persona (Cora, Dr. Lee, Omar, Ava) against every endpoint. A persona whose role grants the permission must be let through; every other persona must get `403`. |
+| Anonymous | Every endpoint without a token returns `401` with a `Bearer` challenge. |
+| Invalid tokens | Another context's audience, a wrong issuer, an expired token, a token not valid yet, a missing or wrong `azp`, RS512, HS256, no signature and an unknown signing key each return `401`. |
+
+Adding an endpoint is three lines: the endpoint, its `RequirePermission`, and its matrix row. The completeness test
+fails until all three agree.
+
+### How the tokens work
+
+`TestTokenIssuer` holds an RSA key that exists only in the test process. `UseCareBridgeTestTokens(issuer, audience)` sets
+the security settings and gives JwtBearer a static OpenID configuration with that issuer and key. Everything else is the
+production configuration: the same validation parameters, the same `azp` check, the same policies. No code path creates
+a principal; each request carries a signed JWT.
+
+```csharp
+builder.UseCareBridgeTestTokens(Tokens, Audience);
+...
+var client = factory.CreateClient();
+client.DefaultRequestHeaders.Authorization = new("Bearer", Tokens.CreateToken(Personas.Cora, Audience));
+```
+
+### The authorization probe
+
+The persona test must not depend on the endpoint's behavior or a database. `UseCareBridgeTestTokens` registers
+`AuthorizationProbe`, which wraps the authorization result handler. When a request carries the header
+`X-CareBridge-Authorization-Probe` and authorization **succeeds**, it answers `204` with
+`X-CareBridge-Authorization-Probe-Result: authorized` instead of running the endpoint. A `401` or `403` is the real
+challenge or forbid. A request without the header runs normally, so the other API tests are unaffected. The probe exists
+only in the Testing building block.
+
+The authorization factory uses the Production environment, placeholder connection strings and no Wolverine
+persistence or transports, so it starts without Docker.
+
+## 6. Client credentials
+
+No machine-to-machine caller exists today. All synchronous calls are BFF → service with a user token, and messages run
+under each service's own identity. The only expected non-user caller is the synthetic RPM feed (ADR-018 §3). It would
+use the client credentials grant with an application role (`Observations.Ingest`). The monitoring milestone decides
+between that and publishing through Service Bus, because M2M authentication is a billed add-on in Entra External ID.
+When it is added, it gets a new permission and an app-role → permission mapping next to `RolePermissions`, and its own
+rows in the matrix. Until then, `AuthorizedParty` accepts only the BFF.
+
+## 7. Architecture rules
+
+`tests/Architecture.Tests` enforces:
+
+- Security is an infrastructure building block: a context's `*.Domain` project may not use it.
+- Every context `*.Api` project references `CareBridge.BuildingBlocks.Security` (`SolutionLayoutTests`).
+- No v2 code outside the Testing building block creates a principal or an authentication handler: `ClaimsIdentity`,
+  `GenericIdentity`, `GenericPrincipal`, `AuthenticationTicket` and `AuthenticationHandler<T>` are off limits (ADR-018
+  §3, "no mock authentication anywhere").
+
+## 8. Scope and known gaps
+
+- **Legacy v0.6 services are out of scope.** `src/services/*` and `src/gateway` keep their current middleware until
+  the M2 BFF cutover deletes it (ADR-018 §3). Only v2 contexts use this building block.
+- **Building-block sample hosts are not secured.** `tests/BuildingBlocks.Api.SampleApi`, `tests/Data.Sample` and
+  `tests/Messaging.Sample` are test fixtures of the Api, Data and Messaging blocks, not v2 endpoints, and they test
+  those blocks in isolation.
+- **OpenAPI and Scalar in Development** sit behind the fallback policy, so they need a token. The OpenAPI document does
+  not yet declare a bearer security scheme.
+- **The BFF (#49)** reuses `RolePermissions.For(principal)` for the `/bff/user` permissions, `TestTokenIssuer` for its
+  tests and `EndpointAuthorizationAudit` with its own anonymous allow-list (the SPA shell and the login, logout and
+  callback routes).

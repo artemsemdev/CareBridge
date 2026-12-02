@@ -25,12 +25,19 @@ var serviceBus = builder.AddCareBridgeServiceBus(options.UseAzureSqlEdge);
 serviceBus.AddCareBridgeIntegrationEvent<SampleContext.Contracts.ExampleItemOpened>("audit");
 
 // Database sample-context-db, migrator sample-context-migrator, then the API once the migrator has succeeded.
+// WithCareBridgeIdentity: the API accepts only tokens the realm issued to the BFF for carebridge-sample-context.
+// identity is the result of builder.AddCareBridgeKeycloak(...), already in AppHost.cs.
 builder.AddCareBridgeContext(
         "sample-context",
         apiProjectPath: "../../Contexts/SampleContext/SampleContext.Api/SampleContext.Api.csproj",
         migratorProjectPath: "../../Contexts/SampleContext/SampleContext.Migrator/SampleContext.Migrator.csproj")
-    .WithCareBridgeMessaging(serviceBus);
+    .WithCareBridgeMessaging(serviceBus)
+    .WithCareBridgeIdentity(identity);
 ```
+
+The audience `carebridge-sample-context` must be a client in `infra/keycloak/carebridge-realm.json` and listed in
+`CareBridgeIdentityHostingExtensions.Audiences`; the six ADR-018 contexts already are. Without the settings
+`WithCareBridgeIdentity` passes, the API does not start (docs/developer/security.md).
 
 The AppHost needs the Contracts project for the event types, as a library rather than a resource. Add it to
 `CareBridge.AppHost.csproj`:
@@ -41,6 +48,13 @@ The AppHost needs the Contracts project for the event types, as a library rather
 
 The context name, `sample-context`, must match `InfrastructureHostingExtensions.ContextName` in the API. The
 database connection name, `sample-context-db`, must match `SampleContextDbContext.ConnectionName`.
+
+## Add an endpoint
+
+Every endpoint declares one permission next to its route in `Features/FeatureRegistration.cs`
+(`.RequirePermission(Permissions.<Area>.<Action>)`, ADR-018 §4) and has a row in the matrix of
+`tests/SampleContext.Api.Tests/Security/AuthorizationMatrixTests.cs`. The completeness test there fails until both
+are in place.
 
 ## Change the model
 

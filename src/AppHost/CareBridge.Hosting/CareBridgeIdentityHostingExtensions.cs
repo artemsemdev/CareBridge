@@ -33,6 +33,10 @@ public static class CareBridgeIdentityHostingExtensions
     /// </summary>
     public const string BffUrlVariable = "CAREBRIDGE_BFF_URL";
 
+    // The configuration section of the security building block (CareBridgeSecurityOptions.SectionName), as an
+    // environment variable prefix. The AppHost does not reference the service-side building block.
+    private const string SecuritySection = "CareBridge__Security";
+
     /// <summary>
     /// Gets the context audiences (ADR-018 §3). Each is a client in the realm and an optional client scope of the BFF
     /// with an audience mapper, so the BFF can exchange its token for one token per audience.
@@ -103,6 +107,82 @@ public static class CareBridgeIdentityHostingExtensions
         var authority = ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/{RealmName}");
 
         return new CareBridgeIdentityResources(keycloak, authority, bffClientSecret, personaPasswords);
+    }
+
+    /// <summary>
+    /// Makes a bounded context's API trust the CareBridge realm (ADR-018 §3, #50): it accepts only tokens that the realm
+    /// issued to the BFF (<c>azp</c> <see cref="BffClientId"/>) for the context's own audience. The audience is
+    /// <c>carebridge-{name}</c>, where name is the context name given to <c>AddCareBridgeContext</c>, unless
+    /// <paramref name="audience"/> says otherwise.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// var identity = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
+    /// builder.AddCareBridgeContext("care-management", apiProjectPath, migratorProjectPath)
+    ///     .WithCareBridgeIdentity(identity);   // audience carebridge-care-management
+    /// </code>
+    /// </example>
+    /// <param name="context">The context's resources.</param>
+    /// <param name="identity">The identity resources from <see cref="AddCareBridgeKeycloak"/>.</param>
+    /// <param name="audience">The context audience; one of <see cref="Audiences"/>.</param>
+    /// <returns>The same context resources.</returns>
+    /// <exception cref="ArgumentException">The audience is not one of the realm's <see cref="Audiences"/>.</exception>
+    public static CareBridgeContextResources WithCareBridgeIdentity(
+        this CareBridgeContextResources context,
+        CareBridgeIdentityResources identity,
+        string? audience = null)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        context.Api.WithCareBridgeIdentity(identity, audience ?? AudienceFor(context.Api.Resource.Name));
+        return context;
+    }
+
+    /// <summary>
+    /// Passes the trust configuration of the security building block to a v2 service, as environment variables for the
+    /// <c>CareBridge:Security</c> section: the realm's authority, the context audience and the BFF as the only authorized
+    /// party. None of it is secret. Keycloak runs locally over plain HTTP, so HTTP metadata is allowed explicitly
+    /// (<c>AllowHttpMetadata</c>); a deployment to Azure sets an HTTPS authority instead. The service waits for Keycloak.
+    /// </summary>
+    /// <typeparam name="TResource">The service resource.</typeparam>
+    /// <param name="service">The service, for example a context API.</param>
+    /// <param name="identity">The identity resources from <see cref="AddCareBridgeKeycloak"/>.</param>
+    /// <param name="audience">The context audience; one of <see cref="Audiences"/>.</param>
+    /// <returns>The same resource builder.</returns>
+    /// <exception cref="ArgumentException">The audience is not one of the realm's <see cref="Audiences"/>.</exception>
+    public static IResourceBuilder<TResource> WithCareBridgeIdentity<TResource>(
+        this IResourceBuilder<TResource> service,
+        CareBridgeIdentityResources identity,
+        string audience)
+        where TResource : IResourceWithEnvironment, IResourceWithWaitSupport
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentException.ThrowIfNullOrWhiteSpace(audience);
+        if (!Audiences.Contains(audience, StringComparer.Ordinal))
+        {
+            throw new ArgumentException(
+                $"'{audience}' is not an audience of the CareBridge realm, so no token could ever be issued for it. Add a client "
+                + $"and a client scope with an audience mapper for it to infra/keycloak/carebridge-realm.json, and add it to "
+                + $"{nameof(CareBridgeIdentityHostingExtensions)}.{nameof(Audiences)}. Known audiences: {string.Join(", ", Audiences)}.",
+                nameof(audience));
+        }
+
+        return service
+            .WithEnvironment($"{SecuritySection}__Authority", identity.Authority)
+            .WithEnvironment($"{SecuritySection}__Audience", audience)
+            .WithEnvironment($"{SecuritySection}__AuthorizedParty", BffClientId)
+            .WithEnvironment($"{SecuritySection}__AllowHttpMetadata", "true")
+            .WaitFor(identity.Keycloak);
+    }
+
+    /// <summary>Gets the audience of a context: <c>carebridge-{name}</c>, for example <c>carebridge-care-management</c>.</summary>
+    /// <param name="contextName">The context name in kebab case.</param>
+    /// <returns>The audience.</returns>
+    public static string AudienceFor(string contextName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contextName);
+        return $"carebridge-{contextName}";
     }
 
     // Letters and digits only: the value is substituted into the JSON realm file as is, so a quote or backslash

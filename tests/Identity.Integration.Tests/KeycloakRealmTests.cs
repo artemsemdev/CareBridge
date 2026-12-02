@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using CareBridge.BuildingBlocks.Security;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CareBridge.Hosting;
@@ -16,6 +17,7 @@ namespace Identity.Integration.Tests;
 public sealed class KeycloakRealmTests(KeycloakRealmFixture realm) : IClassFixture<KeycloakRealmFixture>
 {
     /// <summary>Gets the Keycloak user name of each persona and its key in the <see cref="Personas"/> Object Mother.</summary>
+    /// <remarks>Also used by <see cref="ServiceTrustTests"/>.</remarks>
     public static TheoryData<string, string> PersonaLogins => new()
     {
         { "cora", Personas.Cora.Key },

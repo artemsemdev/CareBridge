@@ -107,6 +107,7 @@ $context_dir/README.md
 $context_dir/$name.Api/Infrastructure/Persistence/${name}DbContext.cs
 $context_dir/$name.Api/Infrastructure/Persistence/Migrations/${name}DbContextModelSnapshot.cs
 $context_dir/$name.Api/Infrastructure/Telemetry/${name}Telemetry.cs
+tests/$name.Api.Tests/Security/AuthorizationMatrixTests.cs
 contracts/events/carebridge.$kebab.example-item-opened.v1.schema.json
 tests/Contracts.Tests/Snapshots/carebridge.$kebab.example-item-opened.v1.schema.verified.json"
 for file in $generated; do
@@ -119,10 +120,11 @@ generated_dirs="$copy/$context_dir $copy/tests/$name.Domain.Tests $copy/tests/$n
 if grep -rIn -E 'SampleContext|sample-context' $generated_dirs; then
   fail "the generated files still name the template's SampleContext (see above)"
 fi
-# The building blocks the template wires in (#37 ServiceDefaults, #38 data, #39 messaging, #42 observability).
+# The building blocks the template wires in (#37 ServiceDefaults, #38 data, #39 messaging, #42 observability,
+# #50 security).
 # shellcheck disable=SC2086
-if grep -rIn -E 'TODO\(#(37|38|39|42)\)' $generated_dirs; then
-  fail "the generated files still have TODOs for #37, #38, #39 or #42 (see above)"
+if grep -rIn -E 'TODO\(#(37|38|39|42|50)\)' $generated_dirs; then
+  fail "the generated files still have TODOs for #37, #38, #39, #42 or #50 (see above)"
 fi
 
 section "Write the lock files of the generated projects (NuGet lock files, #172)"

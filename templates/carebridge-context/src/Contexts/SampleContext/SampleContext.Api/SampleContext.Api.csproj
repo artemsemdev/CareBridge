@@ -3,7 +3,8 @@
   <!--
     The SampleContext host: vertical-slice features (Features/<Feature>/ with endpoint, handler and validator)
     plus the context's infrastructure: its DbContext and EF Core migrations, messaging through the transactional
-    outbox, and its telemetry (Infrastructure/).
+    outbox, and its telemetry (Infrastructure/). Every endpoint requires a token and a permission (Security building
+    block, ADR-018).
     It may reference its own Domain and Contracts, other contexts' *.Contracts, CareBridge.BuildingBlocks.* and
     CareBridge.ServiceDefaults, but never another context's Domain, Api or Migrator (tests/Architecture.Tests).
   -->
@@ -48,6 +49,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Data\CareBridge.BuildingBlocks.Data.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Messaging\CareBridge.BuildingBlocks.Messaging.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Observability\CareBridge.BuildingBlocks.Observability.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Security\CareBridge.BuildingBlocks.Security.csproj" />
     <ProjectReference Include="..\..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
   </ItemGroup>
 

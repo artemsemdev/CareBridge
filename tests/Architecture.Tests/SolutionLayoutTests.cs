@@ -6,7 +6,7 @@ namespace Architecture.Tests;
 /// <summary>
 /// Checks the project layout conventions that the architecture rules rely on: context projects are named
 /// <c>&lt;Context&gt;.Domain|Api|Contracts|Migrator</c> inside <c>src/Contexts/&lt;Context&gt;/</c>, no project references a
-/// Migrator, and building blocks are named <c>CareBridge.BuildingBlocks.*</c>.
+/// Migrator, every Api references the security building block, and building blocks are named <c>CareBridge.BuildingBlocks.*</c>.
 /// </summary>
 public sealed class SolutionLayoutTests
 {
@@ -88,6 +88,25 @@ public sealed class SolutionLayoutTests
 
         project.Root!.Attribute("Sdk")?.Value.ShouldBe("Microsoft.NET.Sdk");
         project.Descendants("FrameworkReference").ShouldBeEmpty();
+    }
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(ContextProjects))]
+    public void ApiProject_ReferencesTheSecurityBuildingBlock(string projectPath)
+    {
+        // Every v2 service validates tokens itself and authorizes every endpoint (ADR-018 §3, #50). An Api without the
+        // security building block would answer anonymous callers.
+        if (V2Catalog.ParseModuleName(Path.GetFileNameWithoutExtension(projectPath))?.Layer != ContextLayer.Api)
+        {
+            return;
+        }
+
+        var references = XDocument.Load(projectPath).Descendants("ProjectReference")
+            .Select(reference => Path.GetFileNameWithoutExtension((reference.Attribute("Include")?.Value ?? string.Empty).Replace('\\', '/')));
+
+        references.ShouldContain(
+            "CareBridge.BuildingBlocks.Security",
+            $"{Path.GetFileName(projectPath)} must reference CareBridge.BuildingBlocks.Security and call AddCareBridgeSecurity() (ADR-018 §3).");
     }
 
     [Theory(SkipTestWithoutData = true)]

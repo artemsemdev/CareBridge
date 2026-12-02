@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using CareBridge.BuildingBlocks.Contracts;
 using CareBridge.BuildingBlocks.Messaging.Outbox;
+using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CareBridge.BuildingBlocks.Testing.Waiting;
 using SampleContext.Api.Features.OpenExampleItem;
@@ -27,7 +28,7 @@ public sealed class OutboxTests(SampleContextIntegrationFixture fixture, ITestOu
     [IntegrationFact]
     public async Task OpenExampleItem_PublishesExampleItemOpened_AndDrainsTheOutbox()
     {
-        using var client = fixture.CreateClient();
+        using var client = fixture.CreateClient(Personas.Cora);
         using var response = await client.PostAsJsonAsync("/api/v1/example-items", new { title = "Outbox check" }, CancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var item = (await response.Content.ReadFromJsonAsync<OpenExampleItemResponse>(CancellationToken)).ShouldNotBeNull();

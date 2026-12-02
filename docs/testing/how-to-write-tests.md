@@ -88,7 +88,7 @@ must not reference a context or legacy code. Its own tests are in `tests/Buildin
 | `…Testing.DistributedApplications` | `AspireAppFixture<TAppHost>`, `AspireEmulatorWorkarounds` |
 | `…Testing.Time` | `TestClock` and `FakeTimeProvider` extensions |
 | `…Testing.Data` | `Builder<TSelf, T>`, `SyntheticData`, `APatient` builder, `Patients` Object Mother |
-| `…Testing.Auth` | `Personas` (Cora, Dr. Lee, Omar, Ava), `PersonaPrincipal`, `TestAuthHandler`, `TestTokenIssuer` |
+| `…Testing.Auth` | `Personas` (Cora, Dr. Lee, Omar, Ava), `PersonaPrincipal`, `TestTokenIssuer`, `UseCareBridgeTestTokens`, the authorization-matrix kit (`EndpointAuthorizationMatrix`, `EndpointAuthorizationAudit`, `AuthorizationMatrixClient`, `AuthorizationProbe`) |
 | `…Testing.Waiting` | `Eventually.UntilAsync` / `Eventually.ReturnsAsync` |
 | `…Testing.AcceptanceCases` | `AcceptanceCaseCatalog`, `AcceptanceCase`, `CatalogCase<T>` |
 
@@ -217,20 +217,32 @@ and seeded. `SyntheticData` makes every identity obviously fake: family names st
 
 - `persona.ToPrincipal()` gives a `ClaimsPrincipal` with `sub`, `name` and `roles` claims, and `name` / `roles` as
   the name and role claim types, as the services read them.
-- **`TestTokenIssuer`** mints real signed JWTs with a key generated at test start-up, and `ConfigureJwtBearer` points
-  the real `JwtBearer` handler at it. Use it for the authorization matrix and token tests (#50): ADR-018 requires real
-  token validation there.
+- The role names and claim types are `Roles` and `CareBridgeClaimTypes` in `CareBridge.BuildingBlocks.Security`
+  (they were `CareBridgeRoles` and `CareBridgeClaimTypes` in the Testing block before #50).
+  `persona.IsGranted(permission)` answers from `RolePermissions`, the ADR-018 matrix in code.
+- **`TestTokenIssuer`** mints real signed JWTs (RS256, `sub`, `name`, `roles`, `azp` `carebridge-bff`) with a key
+  generated at test start-up. `CreateInvalidToken(kind, persona, audience)` mints each token the services must refuse
+  (`InvalidTokenKind`: another context's audience, wrong issuer, expired, not yet valid, missing or wrong `azp`, RS512,
+  HS256, no signature, unknown key); `InvalidTokens.AllKinds` feeds a theory.
+- **`UseCareBridgeTestTokens(issuer, audience)`** on a `WebApplicationFactory`'s web host builder is how a secured
+  service is tested. It sets the `CareBridge:Security` settings and points the real `JwtBearer` handler, configured by
+  `AddCareBridgeSecurity`, at the issuer's key. ADR-018 requires real token validation in tests:
 
   ```csharp
-  services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
-      options => issuer.ConfigureJwtBearer(options, "carebridge-monitoring"));
+  protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+      builder.UseCareBridgeTestTokens(Tokens, "carebridge-monitoring");
+
   client.DefaultRequestHeaders.Authorization =
-      new("Bearer", issuer.CreateToken(Personas.Cora, "carebridge-monitoring"));
+      new("Bearer", Tokens.CreateToken(Personas.Cora, "carebridge-monitoring"));
   ```
 
-- **`TestAuthHandler`** (`services.AddTestAuthentication()` plus `client.ActAs(Personas.Omar)`) signs in the persona
-  named in the `X-Test-Persona` header. Use it only in component tests where authentication is not what is being
-  tested. Requests without the header stay anonymous, so the deny-by-default policy still answers 401.
+- **The authorization-matrix kit** runs a context's matrix: `EndpointAuthorizationMatrix` (method, route, permission),
+  `EndpointAuthorizationAudit.AssertCompleteAsync` (the completeness test over `EndpointDataSource`) and
+  `AuthorizationMatrixClient` (persona, anonymous and invalid-token assertions through `AuthorizationProbe`, so no
+  database is needed). The template's `Security/AuthorizationMatrixTests` shows the whole pattern; see
+  [docs/developer/security.md](../developer/security.md#5-the-authorization-matrix-tests).
+- There is no fake authentication handler: tests sign in with real tokens from `TestTokenIssuer`, validated by the
+  real `JwtBearer` handler (ADR-018 §3, "no mock authentication anywhere").
 - `Personas.AllKeysAsTheoryData` feeds persona theories; resolve each key with `Personas.ByKey`.
 
 ### Waiting for something asynchronous

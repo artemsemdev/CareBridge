@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Net.Http.Headers;
 using Azure.Messaging.ServiceBus;
 using CareBridge.BuildingBlocks.Data.Migrations;
 using CareBridge.BuildingBlocks.Messaging;
+using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CareBridge.BuildingBlocks.Testing.Containers;
 using Microsoft.AspNetCore.Hosting;
@@ -28,8 +30,12 @@ public sealed class SampleContextIntegrationFixture : IAsyncLifetime
     /// <summary>The test-only subscription on every topic.</summary>
     public const string TapSubscription = "test-tap";
 
+    /// <summary>The audience the context accepts, as the AppHost passes it.</summary>
+    public const string Audience = "carebridge-sample-context";
+
     private readonly PostgresFixture _postgres = new();
     private readonly SampleContextServiceBus _serviceBus = new();
+    private readonly TestTokenIssuer _tokens = new();
     private SampleContextApi? _api;
 
     /// <summary>Gets the topic of <see cref="ExampleItemOpened"/>.</summary>
@@ -52,7 +58,7 @@ public sealed class SampleContextIntegrationFixture : IAsyncLifetime
 
         Database = await _postgres.CreateDatabaseAsync("api", CancellationToken);
         (await MigrateAsync(Database.ConnectionString, CancellationToken)).ShouldBe(0, "the migrator exits with 0");
-        _api = new SampleContextApi(Database.ConnectionString, _serviceBus.ConnectionString);
+        _api = new SampleContextApi(Database.ConnectionString, _serviceBus.ConnectionString, _tokens);
         _api.StartServer();
     }
 
@@ -66,12 +72,18 @@ public sealed class SampleContextIntegrationFixture : IAsyncLifetime
 
         await _serviceBus.DisposeAsync();
         await _postgres.DisposeAsync();
+        _tokens.Dispose();
     }
 
-    /// <summary>Creates an HTTP client for the running API.</summary>
+    /// <summary>Creates an HTTP client for the running API that calls it as <paramref name="persona"/>.</summary>
+    /// <param name="persona">The persona.</param>
     /// <returns>The client.</returns>
-    public HttpClient CreateClient() =>
-        (_api ?? throw new InvalidOperationException("The API is not running. Use the fixture only in [IntegrationFact] tests.")).CreateClient();
+    public HttpClient CreateClient(Persona persona)
+    {
+        var client = (_api ?? throw new InvalidOperationException("The API is not running. Use the fixture only in [IntegrationFact] tests.")).CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _tokens.CreateToken(persona, Audience));
+        return client;
+    }
 
     /// <summary>Creates another empty database on the same server.</summary>
     /// <param name="prefix">The database name prefix.</param>
@@ -149,11 +161,13 @@ public sealed class SampleContextIntegrationFixture : IAsyncLifetime
         throw new TimeoutException($"No message for {id} on {topic}/{TapSubscription}.");
     }
 
-    /// <summary>The real API on the migrated database, publishing to the emulator.</summary>
-    private sealed class SampleContextApi(string databaseConnectionString, string brokerConnectionString) : WebApplicationFactory<Program>
+    /// <summary>The real API on the migrated database, publishing to the emulator, trusting the test token issuer.</summary>
+    private sealed class SampleContextApi(string databaseConnectionString, string brokerConnectionString, TestTokenIssuer tokens)
+        : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.UseCareBridgeTestTokens(tokens, Audience);
             builder.UseSetting($"ConnectionStrings:{SampleContextDbContext.ConnectionName}", databaseConnectionString);
             builder.UseSetting("ConnectionStrings:messaging", brokerConnectionString);
 

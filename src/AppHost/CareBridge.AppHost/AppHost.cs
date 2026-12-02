@@ -28,7 +28,9 @@ var messaging = builder.AddAzureServiceBus("messaging")
 // the realm roles, the BFF client, one audience per context and the four demo personas. The persona passwords, the
 // BFF client secret and the admin password are generated secret parameters. AppHost:BffUrl sets the BFF client's
 // redirect URIs; the returned authority and client secret are for the BFF to reference when it arrives (#49).
-builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
+// Every v2 context trusts the realm through .WithCareBridgeIdentity(identity) on AddCareBridgeContext (#50): the
+// authority, its audience carebridge-<context> and the BFF as the only authorized party. Without them it does not start.
+var identity = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
 
 // Mailpit: local SMTP server with a web inbox, for notification e-mails.
 builder.AddMailPit("mailpit");

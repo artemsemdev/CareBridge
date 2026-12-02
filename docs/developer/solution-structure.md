@@ -37,6 +37,7 @@ CareBridge/
 │   │   ├── CareBridge.BuildingBlocks.Contracts/
 │   │   ├── CareBridge.BuildingBlocks.Data/   PostgreSQL + EF Core conventions, migration worker (#38)
 │   │   ├── CareBridge.BuildingBlocks.Observability/   Telemetry names, metric conventions, trace context in messages (#42)
+│   │   ├── CareBridge.BuildingBlocks.Security/   Zero-trust JWT validation, ADR-018 permissions, deny by default (#50)
 │   │   └── CareBridge.BuildingBlocks.Testing/      Test harness, referenced by test projects only (#43)
 │   ├── Contexts/                     v2  One folder per bounded context (empty until M3)
 │   │   └── <Context>/
@@ -68,8 +69,9 @@ CareBridge/
 │   ├── Contracts.Fixtures/           v2  Breaking-change and PHI-leaking events for the contract self-tests
 │   ├── BuildingBlocks.Data.Tests/    v2  Data block: migration, convention and Aspire tests (#38)
 │   ├── BuildingBlocks.Observability.Tests/  v2  Trace context, metric conventions and export, legacy RabbitMQ spans (#42)
+│   ├── BuildingBlocks.Security.Tests/  v2  Role matrix against ADR-018, startup validation, tokens over HTTP, matrix kit (#50)
 │   ├── Data.Sample/                  v2  Test-only sample context, migrator, API and AppHost (#38)
-│   ├── Identity.Integration.Tests/   v2  Keycloak realm: persona sign-in with PKCE, roles, token exchange (#48)
+│   ├── Identity.Integration.Tests/   v2  Keycloak realm: persona sign-in with PKCE, roles, token exchange (#48); services trust its tokens (#50)
 │   └── unit/                         legacy  7 xUnit v2 projects, 140 tests
 │
 ├── scripts/
@@ -247,16 +249,18 @@ It generates:
 |---|---|
 | `src/Contexts/<Name>/<Name>.Domain/` | `ExampleItems/ExampleItem.cs`: a sample aggregate with a factory that enforces invariants and a state transition that rejects an invalid move. No package references. |
 | `src/Contexts/<Name>/<Name>.Contracts/` | `ExampleItemOpened.cs`: a sample integration event implementing `IIntegrationEvent`, with its wire identity `[IntegrationEvent("carebridge.<name-in-kebab-case>.example-item-opened", version: 1)]` and a PHI-free payload. References `CareBridge.BuildingBlocks.Contracts` only. See the [event contract policy](../architecture/event-contract-policy.md). |
-| `src/Contexts/<Name>/<Name>.Api/` | Minimal API host on `AddServiceDefaults()` and `MapDefaultEndpoints()` with two vertical slices, `POST /api/v1/example-items` (`OpenExampleItem`) and `GET /api/v1/example-items/{id}` (`GetExampleItem`), each with endpoint, validator and handler. `OpenExampleItem` saves the item and publishes `ExampleItemOpened` through the outbox in one transaction, and records a span and a metric. `Infrastructure/` holds `<Name>DbContext` (`ApplyCareBridgeConventions`, Wolverine's tables), its initial migration, the messaging set-up (`AddCareBridgeMessaging`) and the `CareBridge.<Name>` ActivitySource and meter. |
+| `src/Contexts/<Name>/<Name>.Api/` | Minimal API host on `AddServiceDefaults()` and `MapDefaultEndpoints()` with two vertical slices, `POST /api/v1/example-items` (`OpenExampleItem`) and `GET /api/v1/example-items/{id}` (`GetExampleItem`), each with endpoint, validator and handler. Each endpoint requires one permission (`RequirePermission`) and `AddCareBridgeSecurity` validates every request's token ([security guide](security.md)). `OpenExampleItem` saves the item, with the token's subject in its audit columns, and publishes `ExampleItemOpened` through the outbox in one transaction, and records a span and a metric. `Infrastructure/` holds `<Name>DbContext` (`ApplyCareBridgeConventions`, Wolverine's tables), its initial migration, the messaging set-up (`AddCareBridgeMessaging`) and the `CareBridge.<Name>` ActivitySource and meter. |
 | `src/Contexts/<Name>/<Name>.Migrator/` | Worker that runs `RunMigrationWorkerAsync`: the EF Core migrations, Wolverine's message store (`AddMessageStore()`) and an optional seeder that adds one synthetic item. |
 | `src/Contexts/<Name>/README.md` | The AppHost snippet and how to add a migration or change a contract. |
 | `contracts/events/`, `tests/Contracts.Tests/Snapshots/` | The JSON Schema of `carebridge.<name-in-kebab-case>.example-item-opened.v1` and its snapshot, so the contract tests pass without an export. |
 | `tests/<Name>.Domain.Tests/` | xUnit v3 and Shouldly tests for the aggregate, using `TestClock` from `CareBridge.BuildingBlocks.Testing` (6 tests). |
-| `tests/<Name>.Api.Tests/` | `WebApplicationFactory` tests on PostgreSQL 18, migrated by the real migrator, with Wolverine's transports stubbed: both endpoints with the validation problem and 404 paths, the span and metric, and the health endpoints (`[IntegrationFact]`). Tests without Docker check that the migrations match the model, the model conventions and the metric names. |
+| `tests/<Name>.Api.Tests/` | `WebApplicationFactory` tests on PostgreSQL 18, migrated by the real migrator, with Wolverine's transports stubbed: both endpoints with the validation problem and 404 paths, the span and metric, and the health endpoints (`[IntegrationFact]`). Tests without Docker check that the migrations match the model, the model conventions and the metric names, and `Security/AuthorizationMatrixTests` runs the authorization matrix: completeness, every persona against every endpoint, anonymous and invalid tokens ([security guide](security.md#5-the-authorization-matrix-tests)). |
 | `tests/<Name>.Integration.Tests/` | The migrator on an empty database and run twice, and an outbox test that reads the published event from the Service Bus emulator through a test subscription (PostgreSQL 18 and the emulator; `[IntegrationFact]`). |
 
 After generating, replace `ExampleItem` with the context's real aggregates and features, and adjust the route
-group in `FeatureRegistration.cs`. Replace `ExampleItemOpened` with the context's events from the
+group in `FeatureRegistration.cs`. Give each endpoint the permission of its area in ADR-018 §4 (the template borrows
+`cases.read` and `cases.write`) and update the matrix in `tests/<Name>.Api.Tests/Security/AuthorizationMatrixTests.cs`
+to match. Replace `ExampleItemOpened` with the context's events from the
 [planned catalog](../architecture/event-contract-policy.md#7-planned-v2-event-catalog), export their schemas and
 delete the sample's schema and snapshot files. Replace the initial migration with one for the real model. Run
 `dotnet restore CareBridge.slnx` and commit the new `packages.lock.json` files, plus the updated ones of
@@ -268,7 +272,7 @@ context on their own.
 
 `scripts/ci/verify-context-template.sh`, run by the `context-template` CI job, installs the template into a private
 template hive and generates a `TemplateCheck` context into a throwaway copy of the repository. In that copy it checks
-that every expected file exists and that no `SampleContext` name or TODO for #37, #38, #39 or #42 is left. The
+that every expected file exists and that no `SampleContext` name or TODO for #37, #38, #39, #42 or #50 is left. The
 template ships no NuGet lock files, so the script writes them as a developer's first restore does: it restores the
 generated projects, `Architecture.Tests` and `Contracts.Tests` without locked mode and fails if any other lock file
 changed. It then builds the generated projects, `Architecture.Tests` and `Contracts.Tests` with a locked restore and
@@ -294,18 +298,20 @@ installed from, as listed by `dotnet new uninstall`).
 
 | Test | Rule | Checked for |
 |---|---|---|
-| `Domain_DoesNotDependOnInfrastructure` | A Domain project does not use types from ASP.NET Core, EF Core, `Microsoft.Extensions.*`, `Microsoft.Data.*`, `System.Data.*`, `System.Net.Http`, Npgsql, Wolverine, JasperFx, Azure SDKs, RabbitMQ, MassTransit, Dapper, gRPC, YARP, OpenTelemetry, Serilog, or the Api, Data, Messaging and Observability building blocks. | Each context |
+| `Domain_DoesNotDependOnInfrastructure` | A Domain project does not use types from ASP.NET Core, EF Core, `Microsoft.Extensions.*`, `Microsoft.Data.*`, `System.Data.*`, `System.Net.Http`, Npgsql, Wolverine, JasperFx, Azure SDKs, RabbitMQ, MassTransit, Dapper, gRPC, YARP, OpenTelemetry, Serilog, or the Api, Data, Messaging, Observability and Security building blocks. | Each context |
 | `Domain_DoesNotDependOnApi` | A Domain project does not use types from any `*.Api` project, its own included. | Each context |
 | `Context_DoesNotReachIntoOtherContexts` | No project of a context, its Migrator included, uses types from another context's `*.Domain` or `*.Api`. Other contexts' `*.Contracts` are allowed. | Each context |
 | `Migrator_IsNotUsedByOtherProjects` | No v2 assembly other than the Migrator itself uses types from a context's `*.Migrator`. | Each context that has a Migrator |
 | `Contracts_HoldIntegrationEventsOnly` | A Contracts project does not use types from any `*.Domain` or `*.Api` project, or from infrastructure. | Each context |
 | `V2Code_DoesNotDependOnLegacyCode` | No v2 assembly uses types from a legacy project (`src/services`, `src/gateway`, `src/shared`, `tools`). | Each context project and building block |
 | `BuildingBlock_DoesNotDependOnContexts` | A building block does not use types from any context project. | Each building block |
+| `V2Code_DoesNotCreatePrincipals` | No v2 assembly creates a principal or an authentication handler: no `ClaimsIdentity`, `CaseSensitiveClaimsIdentity`, `GenericIdentity`, `GenericPrincipal`, `AuthenticationTicket` or `AuthenticationHandler<T>` (ADR-018 §3, no mock authentication). Principals come only from validated tokens. The Testing building block is exempt. | Each context project and building block |
 
 `SolutionLayoutTests` adds structural checks that the rules rely on: context projects are named
 `<Context>.Domain|Api|Contracts|Migrator` and sit in `src/Contexts/<Context>/`, every context has the Domain, Api
 and Contracts projects (the Migrator is optional), no project under `src/` has a `ProjectReference` to a Migrator,
-Domain projects use `Microsoft.NET.Sdk` without a `FrameworkReference`, building blocks are named
+Domain projects use `Microsoft.NET.Sdk` without a `FrameworkReference`, every Api project references
+`CareBridge.BuildingBlocks.Security` (#50), building blocks are named
 `CareBridge.BuildingBlocks.*`, and the legacy project scan finds the legacy code.
 
 The rules leave out the `JasperFx.Generated` namespace. JasperFx's source generator adds a type with the same full
@@ -335,7 +341,7 @@ A rule that matches nothing passes silently, so `RuleSelfTests` runs every rule 
 |---|---|
 | `ArchFixture.Alpha.Domain`, `.Api`, `.Contracts`, `.Migrator` | A clean context. Every rule must pass. Its Domain and Contracts each hold a `JasperFx.Generated.DiscoveredEventModels` stand-in, as the JasperFx source generator would. |
 | `ArchFixture.Beta.Domain` | Uses ASP.NET Core (`IResult`) and EF Core (`DbContext`), its own Api, `ArchFixture.Alpha.Domain`, and the legacy `CareBridge.Shared.Contracts`. |
-| `ArchFixture.Beta.Api` | Uses `ArchFixture.Alpha.Api` (forbidden), `ArchFixture.Alpha.Contracts` (allowed) and its own Migrator (forbidden). |
+| `ArchFixture.Beta.Api` | Uses `ArchFixture.Alpha.Api` (forbidden), `ArchFixture.Alpha.Contracts` (allowed) and its own Migrator (forbidden), and creates a `ClaimsIdentity` (`BetaImpersonation`, forbidden). |
 | `ArchFixture.Beta.Migrator` | Uses `ArchFixture.Alpha.Api` (forbidden). |
 | `ArchFixture.Beta.Contracts` | An event that carries a `BetaGadget` domain aggregate. |
 | `ArchFixture.BuildingBlocks.Leaky` | A building block that uses `ArchFixture.Alpha.Domain`. |

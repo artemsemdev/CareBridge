@@ -157,7 +157,7 @@ public static class ServiceDefaultsExtensions
     }
 
     /// <summary>
-    /// Maps <c>/health/live</c> (checks tagged <c>live</c>) and <c>/health/ready</c> (all checks).
+    /// Maps <c>/health/live</c> (checks tagged <c>live</c>) and <c>/health/ready</c> (all checks), both anonymous.
     /// </summary>
     /// <remarks>
     /// Unlike the Aspire template, the endpoints are mapped in every environment, because Azure Container Apps
@@ -169,12 +169,15 @@ public static class ServiceDefaultsExtensions
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapHealthChecks(ReadinessEndpointPath);
+        // The probes are the only anonymous endpoints of a service (ADR-018 §3): the AppHost and Azure Container Apps call
+        // them without a token. Everything else falls under the security building block's deny-by-default policy.
+        app.MapHealthChecks(ReadinessEndpointPath)
+            .AllowAnonymous();
 
         app.MapHealthChecks(LivenessEndpointPath, new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains(LiveTag),
-        });
+        }).AllowAnonymous();
 
         return app;
     }

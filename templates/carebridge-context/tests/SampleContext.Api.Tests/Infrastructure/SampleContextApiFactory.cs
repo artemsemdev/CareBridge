@@ -1,4 +1,6 @@
+using System.Net.Http.Headers;
 using CareBridge.BuildingBlocks.Data.Migrations;
+using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CareBridge.BuildingBlocks.Testing.Containers;
 using Microsoft.AspNetCore.Hosting;
@@ -20,13 +22,36 @@ namespace SampleContext.Api.Tests.Infrastructure;
 /// with the business row and then handed to a stub instead of Service Bus. SampleContext.Integration.Tests covers the
 /// broker. Share it through <see cref="SampleContextApiTestGroup"/> in <c>[IntegrationFact]</c> tests.
 /// </summary>
+/// <remarks>
+/// Every endpoint requires a token (ADR-018): the API trusts the factory's <see cref="Tokens"/> issuer, through the real
+/// JwtBearer handler, and <see cref="CreateClient(Persona)"/> signs requests in as a persona.
+/// </remarks>
 /// <param name="postgres">The assembly's PostgreSQL server.</param>
 public sealed class SampleContextApiFactory(PostgresFixture postgres) : WebApplicationFactory<Program>, IAsyncLifetime
 {
     // Never opened: the Service Bus transport is stubbed (DisableAllExternalWolverineTransports).
     private const string StubbedBroker = "Endpoint=sb://localhost;SharedAccessKeyName=unused;SharedAccessKey=unused;UseDevelopmentEmulator=true";
 
+    /// <summary>
+    /// The audience the context accepts: <c>carebridge-{context}</c>, as the AppHost's <c>WithCareBridgeIdentity</c> passes
+    /// it. Add the audience to infra/keycloak/carebridge-realm.json when the context joins the AppHost.
+    /// </summary>
+    public const string Audience = "carebridge-sample-context";
+
     private PostgresDatabase? _database;
+
+    /// <summary>Gets the issuer of the tokens the API trusts.</summary>
+    public TestTokenIssuer Tokens { get; } = new();
+
+    /// <summary>Creates a client that calls the API as <paramref name="persona"/>, with a token for <see cref="Audience"/>.</summary>
+    /// <param name="persona">The persona.</param>
+    /// <returns>The client.</returns>
+    public HttpClient CreateClient(Persona persona)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Tokens.CreateToken(persona, Audience));
+        return client;
+    }
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
@@ -39,6 +64,13 @@ public sealed class SampleContextApiFactory(PostgresFixture postgres) : WebAppli
         var cancellationToken = TestContext.Current.CancellationToken;
         _database = await postgres.CreateDatabaseAsync("api", cancellationToken);
         (await MigrateAsync(_database.ConnectionString, cancellationToken)).ShouldBe(0, "the migrator exits with 0");
+    }
+
+    /// <inheritdoc />
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        Tokens.Dispose();
     }
 
     /// <summary>Runs the real migration worker (SampleContext.Migrator) against a database.</summary>
@@ -70,6 +102,7 @@ public sealed class SampleContextApiFactory(PostgresFixture postgres) : WebAppli
         var database = _database ?? throw new InvalidOperationException(
             "The database is not ready. Use the factory only in [IntegrationFact] tests, which are skipped without Docker.");
 
+        builder.UseCareBridgeTestTokens(Tokens, Audience);
         builder.UseSetting($"ConnectionStrings:{SampleContextDbContext.ConnectionName}", database.ConnectionString);
         builder.UseSetting("ConnectionStrings:messaging", StubbedBroker);
 
@@ -80,11 +113,12 @@ public sealed class SampleContextApiFactory(PostgresFixture postgres) : WebAppli
 }
 
 /// <summary>
-/// The tests that share one <see cref="SampleContextApiFactory"/>: one host for all of them, and no two Wolverine hosts
-/// starting in parallel in one process, which Wolverine does not support.
+/// The tests that share one <see cref="SampleContextApiFactory"/> and one <see cref="SampleContextAuthorizationFactory"/>:
+/// one host of each for all of them, and no two Wolverine hosts starting in parallel in one process, which Wolverine does
+/// not support.
 /// </summary>
 [CollectionDefinition(Name)]
-public sealed class SampleContextApiTestGroup : ICollectionFixture<SampleContextApiFactory>
+public sealed class SampleContextApiTestGroup : ICollectionFixture<SampleContextApiFactory>, ICollectionFixture<SampleContextAuthorizationFactory>
 {
     /// <summary>The collection name.</summary>
     public const string Name = "SampleContext.Api";

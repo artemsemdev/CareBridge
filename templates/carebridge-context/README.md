@@ -48,9 +48,10 @@ Uninstall it with `dotnet new uninstall ./templates/carebridge-context`.
 | Messaging (#39) | `Infrastructure/InfrastructureHostingExtensions.cs` calls `AddCareBridgeMessaging<<Name>DbContext>`, which also registers the DbContext. `OpenExampleItemHandler` publishes `ExampleItemOpened` (`carebridge.<name>.example-item-opened`, version 1) with `IIntegrationEventPublisher` and commits it with the item through `IUnitOfWork`, using the outbox. |
 | Observability (#42) | `Infrastructure/Telemetry/<Name>Telemetry.cs` defines the `CareBridge.<Name>` ActivitySource and meter, and the `carebridge.example_items.opened` counter. ServiceDefaults exports both. |
 | Contracts (#40) | `contracts/events/carebridge.<name>.example-item-opened.v1.schema.json` and its snapshot in `tests/Contracts.Tests/Snapshots/`. With them, the contract tests pass straight away. |
-| Testing (#43) | `<Name>.Domain.Tests` (unit). `<Name>.Api.Tests` uses `WebApplicationFactory` on PostgreSQL with Wolverine's transports stubbed. `<Name>.Integration.Tests` runs the migrator and an outbox test against PostgreSQL and the Service Bus emulator. Docker tests are `[IntegrationFact]`. |
+| Security (#50) | `Program.cs`: `AddCareBridgeSecurity()` and `UseCareBridgeSecurity()`, so every request needs a valid token for the context's audience. `Features/FeatureRegistration.cs` gives each endpoint one permission with `RequirePermission(...)` (the template borrows `cases.read` and `cases.write`; use the permissions of the context's area in ADR-018 §4). `Infrastructure/Security/CurrentActorAuditAccessor.cs` writes the token's subject to the audit columns. See [docs/developer/security.md](../../docs/developer/security.md). |
+| Testing (#43) | `<Name>.Domain.Tests` (unit). `<Name>.Api.Tests` uses `WebApplicationFactory` on PostgreSQL with Wolverine's transports stubbed. `<Name>.Integration.Tests` runs the migrator and an outbox test against PostgreSQL and the Service Bus emulator. Docker tests are `[IntegrationFact]`. The API tests call the endpoints with real tokens from `TestTokenIssuer`, and `<Name>.Api.Tests/Security/AuthorizationMatrixTests.cs` runs the authorization matrix without Docker: completeness, every persona against every endpoint, anonymous and invalid tokens. Add a row to its matrix with every new endpoint. |
 
-The only TODOs left are for authentication and authorization (#50).
+The generated context has no TODOs left.
 
 ## Wire it into the AppHost
 
@@ -59,6 +60,7 @@ named `CareManagement`, it looks like this:
 
 ```csharp
 // src/AppHost/CareBridge.AppHost/AppHost.cs
+var identity = builder.AddCareBridgeKeycloak(...);   // already there (#48)
 var serviceBus = builder.AddCareBridgeServiceBus(options.UseAzureSqlEdge);   // once, replacing AddAzureServiceBus(...)
 serviceBus.AddCareBridgeIntegrationEvent<CareManagement.Contracts.ExampleItemOpened>("audit");   // one per consumer
 
@@ -66,8 +68,14 @@ builder.AddCareBridgeContext(
         "care-management",
         apiProjectPath: "../../Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj",
         migratorProjectPath: "../../Contexts/CareManagement/CareManagement.Migrator/CareManagement.Migrator.csproj")
-    .WithCareBridgeMessaging(serviceBus);
+    .WithCareBridgeMessaging(serviceBus)
+    .WithCareBridgeIdentity(identity);   // audience carebridge-care-management
 ```
+
+`WithCareBridgeIdentity` passes the Keycloak authority, the context's audience and the BFF as the authorized party;
+without them the API does not start. The audience must exist in the realm: if the context is not one of the six in
+ADR-018 §3, add its `carebridge-<name>` audience client to `infra/keycloak/carebridge-realm.json` and to
+`CareBridgeIdentityHostingExtensions.Audiences` first.
 
 The AppHost also needs a reference to the Contracts project, as a library rather than a resource
 (`IsAspireProjectResource="false"`). Every topic needs at least one subscription, or the Service Bus emulator does

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CareBridge.BuildingBlocks.Security;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -36,7 +37,7 @@ internal sealed class AuthTestApp : IAsyncDisposable
         addAuthentication(builder.Services);
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-            .AddPolicy(AuditReadPolicy, policy => policy.RequireRole(CareBridgeRoles.OpsManager, CareBridgeRoles.Auditor));
+            .AddPolicy(AuditReadPolicy, policy => policy.RequireRole(Roles.OpsManager, Roles.Auditor));
 
         var app = builder.Build();
         app.UseAuthentication();

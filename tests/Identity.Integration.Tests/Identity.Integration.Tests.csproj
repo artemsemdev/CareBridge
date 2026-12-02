@@ -4,8 +4,10 @@
     Integration tests of the Keycloak realm as code (#48, ADR-018, ADR-019): start Keycloak through Aspire with the
     same AddCareBridgeKeycloak helper as the AppHost, which imports infra/keycloak/carebridge-realm.json with the
     generated secret parameters, then sign every persona in through the real authorization code flow with PKCE and
-    check the claims, the token exchange to the context audiences and the rejected flows. Needs Docker; the tests
-    are [IntegrationFact]/[IntegrationTheory], so they are skipped without it (CI requires it).
+    check the claims, the token exchange to the context audiences and the rejected flows. Then a service with the
+    security building block (#50) validates the exchanged tokens and authorizes them by the ADR-018 matrix. Needs Docker;
+    those tests are [IntegrationFact]/[IntegrationTheory], so they are skipped without it (CI requires it).
+    IdentityHostingTests checks WithCareBridgeIdentity on the application model only and needs no Docker.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -17,6 +19,8 @@
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Testing" />
     <PackageReference Include="coverlet.collector" />
+    <!-- TestServer for the in-memory service that validates real Keycloak tokens (ServiceTrustTests, #50). -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.runner.visualstudio" />

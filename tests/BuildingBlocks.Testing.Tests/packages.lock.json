@@ -980,12 +980,19 @@
           "Aspire.Hosting.PostgreSQL": "[17.0.0, )"
         }
       },
+      "carebridge.buildingblocks.security": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "[11.0.0, )"
+        }
+      },
       "carebridge.buildingblocks.testing": {
         "type": "Project",
         "dependencies": {
           "Aspire.Hosting.Testing": "[17.0.0, )",
           "Azure.Messaging.ServiceBus": "[7.21.0, )",
           "Bogus": "[35.6.5, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[11.0.0, )",
           "Microsoft.Extensions.TimeProvider.Testing": "[11.0.1, )",
           "Npgsql": "[11.0.0, )",

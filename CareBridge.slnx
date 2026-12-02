@@ -28,6 +28,7 @@
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Data/CareBridge.BuildingBlocks.Data.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridge.BuildingBlocks.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Observability/CareBridge.BuildingBlocks.Observability.csproj" />
+    <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Security/CareBridge.BuildingBlocks.Security.csproj" />
   </Folder>
   <Folder Name="/src/Contexts/">
     <File Path="src/Contexts/README.md" />
@@ -65,6 +66,7 @@
     <Project Path="tests/BuildingBlocks.Data.Tests/BuildingBlocks.Data.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Messaging.Tests/BuildingBlocks.Messaging.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Observability.Tests/BuildingBlocks.Observability.Tests.csproj" />
+    <Project Path="tests/BuildingBlocks.Security.Tests/BuildingBlocks.Security.Tests.csproj" />
     <Project Path="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj" />
     <Project Path="tests/Identity.Integration.Tests/Identity.Integration.Tests.csproj" />
   </Folder>
