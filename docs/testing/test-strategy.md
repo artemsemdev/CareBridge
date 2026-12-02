@@ -104,7 +104,7 @@ Supporting quality checks that are not test types but are part of the gates: `Tr
 | Stage | Trigger | Must pass (blocking) | Reported (non-blocking) |
 |---|---|---|---|
 | **Pre-commit** (lefthook, #47) | `git commit` | `dotnet format` and ESLint/Prettier on staged files, gitleaks on staged changes, commitlint on the message | — |
-| **PR** (required checks, #33 / #44) | Every PR and push to `master` | Release build with zero warnings. Format and lint, typecheck. Unit + property, component/API, authorization matrix, architecture, contract, migration and messaging integration suites. Frontend tests with coverage thresholds (≥ 70 % `src/features`). Domain coverage ≥ 80 %. Visual regression (UI paths). Component-level axe. Playwright `@smoke` incl. axe. CodeQL, dependency review, gitleaks, Trivy fs. | Coverage summary and TRX results posted to the PR. Quarantined tests (separate job). |
+| **PR** (required checks, #33 / #44) | Every PR and push to `master` | Release build with zero warnings. Format and lint, typecheck. Unit + property, component/API, authorization matrix, architecture, contract, migration and messaging integration suites. Frontend tests with coverage thresholds (≥ 70 % `src/features`). Domain coverage ≥ 80 %. Visual regression (UI paths). Component-level axe. Playwright `@smoke` incl. axe. CodeQL, dependency review, gitleaks, Trivy fs. | Test and coverage summaries in the CI job summaries, TRX and coverage reports as artifacts ([§4.4](#44-the-pr-gate-today-and-skipped-tests)). Quarantined tests (separate job). |
 | **Nightly** | Schedule on `master` | Full E2E suite against Aspire. k6 against Aspire. ZAP baseline. Trivy image scan. Scheduled CodeQL. | Flake report: tests that failed and passed on retry. Performance trend. |
 | **Weekly** | Schedule on `master` | Mutation score ≥ 60 % on `*.Domain`. Full E2E against `dev`. | StrykerJS score trend. |
 | **Pre-release** (before a milestone pre-release or `v2.0.0`) | Manual dispatch / release-please PR (#46) | Everything in **Nightly** is green on the release commit. k6 against `dev`. Resilience/chaos scenarios. Latest mutation run ≥ 60 %. No open high/critical security findings. No test quarantined for more than 7 days. Manual accessibility checklist complete (`v2.0.0`). | Release notes list known limitations. |
@@ -142,6 +142,20 @@ The canonical budgets live in `docs/architecture/05-quality-attributes.md` (crea
 | Case list | p95 < 200 ms | #91 |
 | Abnormal observation → `AlertRaised` | < 30 s end-to-end | [NFRs](../product/non-functional-requirements.md) |
 | BFF requests | p95 < 500 ms | #96 (SLO) |
+
+### 4.4 The PR gate today and skipped tests
+
+The PR gate is implemented by [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (#44). Its jobs are the required checks of the `master` ruleset: `build`, `format`, `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests` and `apphost-smoke`. A `coverage` job merges the coverage of all test jobs into the job summary; it is reported, not required, until the domain coverage gate below applies. [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration) explains how to reproduce each job locally. The other PR gates in [§4.1](#41-gates) (frontend, security scans, E2E smoke) arrive with their issues (#45, #47, #90 and others).
+
+**Skipped tests.** A skipped test checks nothing, so a skip has to be deliberate and visible. Every test job lists its skipped tests with their reasons in the job summary. Skips are allowed only for these reasons:
+
+- An integration test skips when Docker is not available, which only happens on a laptop. CI sets `CAREBRIDGE_REQUIRE_DOCKER=true`, so a missing Docker endpoint fails the test instead.
+- An acceptance case that a v2 rule superseded is skipped with the reason in its catalog, for example `TE-17` ([how to write tests §5](how-to-write-tests.md#5-acceptance-case-catalogs)).
+- A theory with no data is skipped (`SkipTestWithoutData`). This is the architecture skip policy below. The four per-event theories in `Contracts.Tests` behave the same way while no context publishes an integration event; they are reported in the `contract-tests` summary but not yet enforced.
+
+**Architecture skip policy.** Seven architecture tests run once per context or per context project: the four per-context rules in `V2ArchitectureTests` and three layout checks in `SolutionLayoutTests`. While `src/Contexts` holds no context project, they have no data and are reported as skipped. That is **allowed until the first context arrives (M3)**. From the first context onward, **a skipped architecture test fails CI**: the `architecture-tests` job runs `scripts/ci/check-architecture-skips.sh`, which fails when `src/Contexts/<Context>/<Project>/<Project>.csproj` exists and the architecture TRX results contain any skipped test. The rule self-tests, which prove that deliberate violations fail, run in the same job and never skip.
+
+**Domain coverage gate.** The ≥ 80 % line-coverage target for `*.Domain` projects ([§4.2](#42-coverage-and-mutation-targets)) becomes a blocking check when the first `*.Domain` project exists (M3). Until then the merged coverage is reported only.
 
 ## 5. Conventions
 
@@ -189,7 +203,7 @@ The canonical budgets live in `docs/architecture/05-quality-attributes.md` (crea
 A test is **flaky** if it both passes and fails on the same commit without a code change. The cause could be timing, ordering, shared data or the environment. Flaky tests are defects: they teach people to ignore red builds.
 
 1. **Detect.** The nightly run reports any test that failed and then passed. Playwright runs with `retries: 1` in CI only to capture a trace, and a test that passes on retry is reported as `flaky`, not as passed. .NET and Vitest suites do not retry.
-2. **Quarantine** (same day). Open an issue with the `flaky-test` label, linking the failing run and its artifacts. Mark the test:
+2. **Quarantine** (same day). Open an issue with the `flaky-test` label, linking the failing run and its artifacts (every CI test job uploads its TRX results as a `test-results-<suite>` artifact). Mark the test:
    - .NET: `[Trait("Quarantine", "#<issue>")]`
    - Vitest / Playwright: a `@quarantine` tag referencing the issue
 

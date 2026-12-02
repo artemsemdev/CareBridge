@@ -1,0 +1,375 @@
+# Continuous integration for every pull request and every push to master (#44).
+#
+# The job names below are the required status checks of the master ruleset: renaming a job means updating the
+# ruleset in the same change. Every job can be reproduced locally; see CONTRIBUTING.md, "Continuous integration".
+# The gates and their rationale are in docs/testing/test-strategy.md §4.
+#
+# Supply chain: every action is pinned to a full commit SHA (the comment names its release) and Dependabot keeps
+# the pins current (.github/dependabot.yml). Security workflows (CodeQL, dependency review, gitleaks, Trivy,
+# OpenSSF Scorecard) are added by #45.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Least privilege: the token can only read the repository. No job needs more. Test results and coverage go to the
+# job summaries and artifacts, which need no token permissions, so pull requests from forks (read-only tokens)
+# get the same checks and summaries.
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it supersedes. Runs on master are never cancelled, so every commit
+# on master gets a complete result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: true
+  CONFIGURATION: Release
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_XMLDOC_MODE: skip
+  ASPIRE_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          save-nuget-cache: "true"
+
+      - name: Restore packages and local tools
+        run: |
+          dotnet restore CareBridge.slnx
+          dotnet tool restore
+
+      # TreatWarningsAsErrors is already set for C# warnings (Directory.Build.props); -warnaserror also fails the
+      # build on MSBuild and NuGet warnings.
+      - name: Build (Release, warnings as errors)
+        run: dotnet build CareBridge.slnx --configuration Release --no-restore -warnaserror
+
+      # The build writes one OpenAPI document per context API (docs/developer/api-conventions.md). There are none
+      # until the first context exists.
+      - name: Upload the OpenAPI documents
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openapi
+          path: artifacts/openapi/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          aspire-cli: "false"
+
+      - name: Verify formatting (dotnet format)
+        run: dotnet format CareBridge.slnx --verify-no-changes --report artifacts/format
+
+      - name: Explain how to fix formatting
+        if: failure()
+        run: |
+          {
+            echo "### Formatting"
+            echo
+            echo "\`dotnet format --verify-no-changes\` found files that do not follow \`.editorconfig\`."
+            echo "Run \`dotnet format CareBridge.slnx\` locally and commit the result."
+            echo "The \`format-report\` artifact lists every change."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the format report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: format-report
+          path: artifacts/format
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # EF Core migration bundles are what the deployment runs to migrate each context's database (#38, #59). This job
+  # proves they build: for every context with migrations (none until M3) and for the data building block's sample.
+  migration-bundles:
+    name: migration-bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BUNDLE_RUNTIME: linux-x64
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          aspire-cli: "false"
+
+      - name: Restore local tools (dotnet-ef)
+        run: dotnet tool restore
+
+      - name: Build the context migration bundles
+        run: scripts/build-migration-bundles.sh
+
+      - name: Build the sample migration bundle
+        env:
+          BUNDLE_OUTPUT_DIR: ${{ github.workspace }}/artifacts/bundles-sample
+        run: scripts/build-migration-bundles.sh tests/Data.Sample/Data.Sample.Persistence
+
+      - name: Upload the context migration bundles
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: migration-bundles
+          path: artifacts/bundles
+          if-no-files-found: ignore
+          retention-days: 14
+
+  unit-tests:
+    name: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Build
+        run: dotnet build CareBridge.slnx --configuration Release
+
+      # Legacy unit tests, acceptance-case catalogs, building-block tests and, once contexts exist,
+      # <Context>.Domain.Tests and <Context>.Api.Tests; everything that does not need Docker.
+      - name: Run the unit tests (Category!=Integration)
+        run: scripts/ci/run-tests.sh unit --no-build
+
+      - name: Write the test summary
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/trx-summary.py --title "Unit tests" artifacts/test-results/unit >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-unit
+          path: artifacts/test-results/unit
+          if-no-files-found: warn
+          retention-days: 14
+
+  architecture-tests:
+    name: architecture-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Build
+        run: dotnet build CareBridge.slnx --configuration Release
+
+      # The ArchUnitNET rules plus their self-tests, which prove that deliberate violations fail.
+      - name: Run the architecture tests
+        run: scripts/ci/run-tests.sh architecture --no-build
+
+      - name: Write the test summary
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/trx-summary.py --title "Architecture tests" artifacts/test-results/architecture >> "$GITHUB_STEP_SUMMARY"
+
+      # Skipped per-context rules are allowed only while src/Contexts is empty (until M3); test strategy §4.4.
+      - name: Enforce the architecture skip policy
+        run: scripts/ci/check-architecture-skips.sh
+
+      - name: Upload the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-architecture
+          path: artifacts/test-results/architecture
+          if-no-files-found: warn
+          retention-days: 14
+
+  contract-tests:
+    name: contract-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Build
+        run: dotnet build CareBridge.slnx --configuration Release
+
+      # Event schema snapshots, the compatibility check against the committed schemas and the PHI guard (#40).
+      - name: Run the contract tests
+        run: scripts/ci/run-tests.sh contract --no-build
+
+      - name: Write the test summary
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/trx-summary.py --title "Contract tests" artifacts/test-results/contract >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-contract
+          path: artifacts/test-results/contract
+          if-no-files-found: warn
+          retention-days: 14
+
+  integration-tests:
+    name: integration-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # A missing Docker endpoint fails the integration tests instead of skipping them.
+      CAREBRIDGE_REQUIRE_DOCKER: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Aspire CLI is needed here too: the harness and data building block self-tests start sample AppHosts.
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Build
+        run: dotnet build CareBridge.slnx --configuration Release
+
+      # PostgreSQL, Service Bus emulator and sample-AppHost tests (Testcontainers, Aspire.Hosting.Testing), using
+      # the runner's Docker engine.
+      - name: Run the integration tests (Category=Integration)
+        run: scripts/ci/run-tests.sh integration --no-build
+
+      - name: Write the test summary
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/trx-summary.py --title "Integration tests" artifacts/test-results/integration >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-integration
+          path: artifacts/test-results/integration
+          if-no-files-found: warn
+          retention-days: 14
+
+  apphost-smoke:
+    name: apphost-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CAREBRIDGE_REQUIRE_DOCKER: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET and the Aspire CLI
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Build
+        run: dotnet build CareBridge.slnx --configuration Release
+
+      # Starts the whole AppHost (containers, migrator, legacy services; no SPA) and checks every resource.
+      - name: Run the AppHost smoke test
+        run: scripts/ci/run-tests.sh apphost --no-build
+
+      - name: Write the test summary
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/trx-summary.py --title "AppHost smoke test" artifacts/test-results/apphost >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-apphost
+          path: artifacts/test-results/apphost
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Merges the coverage of every test job into one report. Coverage is reported, not gated, until the first
+  # *.Domain project exists (test strategy §4.2), so this job is not a required check.
+  coverage:
+    name: coverage
+    needs: [unit-tests, architecture-tests, contract-tests, integration-tests, apphost-smoke]
+    # Also report coverage when a test job failed, from the results that exist.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          aspire-cli: "false"
+
+      - name: Restore local tools (ReportGenerator)
+        run: dotnet tool restore
+
+      - name: Download the test results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-results-*
+          path: artifacts/test-results
+
+      # One Cobertura file per test project, at artifacts/test-results/<artifact>/<run-id>/. The copies the TRX
+      # logger keeps under <run-id>/In/ sit deeper and are not matched.
+      - name: Merge the coverage reports
+        run: >-
+          dotnet tool run reportgenerator
+          "-reports:artifacts/test-results/*/*/coverage.cobertura.xml"
+          "-targetdir:artifacts/coverage/report"
+          "-reporttypes:Html;Cobertura;MarkdownSummaryGithub;TextSummary"
+          "-title:CareBridge"
+          "-verbosity:Warning"
+
+      - name: Write the coverage summary
+        run: cat artifacts/coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: artifacts/coverage/report
+          retention-days: 14

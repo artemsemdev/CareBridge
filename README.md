@@ -1,5 +1,7 @@
 # CareBridge
 
+[![CI](https://github.com/artemsemdev/CareBridge/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/artemsemdev/CareBridge/actions/workflows/ci.yml)
+
 Cloud-native post-discharge care coordination platform built as a portfolio-grade reference implementation for Azure and Kubernetes.
 
 > Synthetic data only. CareBridge is not a production-certified clinical system, medical device, or EHR. No real patient data is used anywhere in this repository.

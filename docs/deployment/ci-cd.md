@@ -2,211 +2,106 @@
 
 **Document type:** Pipeline reference
 **Status:** Living document
-**Last updated:** 2026-03-27
+**Last updated:** 2026-12-02
 
 ---
 
-## Pipeline Overview
+CareBridge uses **GitHub Actions**. All workflow definitions live in [`.github/workflows/`](../../.github/workflows/).
+This page describes what exists today and what the v2 rewrite adds. The earlier version of this page described a
+planned AKS and Helm pipeline with `develop` and `main` branches that was never built (finding F15 in the
+[rewrite plan](../v2/rewrite-plan.md)); v2 deploys to Azure Container Apps instead
+([ADR-017](../decisions/017-azure-container-apps-hosting.md)).
 
-CareBridge uses **GitHub Actions** for CI/CD with **OIDC federation to Azure** — no stored credentials in GitHub.
+## What runs today
 
-All pipeline definitions live in `.github/workflows/`.
+| Workflow | Trigger | Purpose | Issue |
+|---|---|---|---|
+| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; test and coverage summaries | [#44](https://github.com/artemsemdev/CareBridge/issues/44) |
+| [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 
----
+[Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions, NuGet packages, the
+legacy SPA's npm packages, and the dev container's features and base image. `Verify.XunitV3` is held below 33.0 for licensing reasons
+([how to write tests §3](../testing/how-to-write-tests.md#3-snapshot-tests-verify)).
 
-## Trigger Strategy
-
-| Trigger | Pipeline | Deploys To |
-|---|---|---|
-| Pull request opened/updated | Build + Test + Lint | Nothing (validation only) |
-| Merge to `develop` | Build + Test + Deploy | Dev environment |
-| Merge to `main` | Build + Test + Deploy | Staging environment |
-| Manual dispatch (with approval) | Deploy | Prod environment |
-
----
-
-## Build Pipeline
+## CI workflow
 
 ```mermaid
 graph LR
-    A[Checkout] --> B[Restore NuGet]
-    B --> C[Build All Services]
-    C --> D[Run Unit Tests]
-    D --> E[Run Integration Tests]
-    E --> F[Build Container Images]
-    F --> G[Trivy Scan]
-    G --> H[Push to ACR]
+    T[pull request / push to master] --> B[build]
+    T --> F[format]
+    T --> M[migration-bundles]
+    T --> U[unit-tests]
+    T --> A[architecture-tests]
+    T --> C[contract-tests]
+    T --> I[integration-tests]
+    T --> S[apphost-smoke]
+    U --> V[coverage]
+    A --> V
+    C --> V
+    I --> V
+    S --> V
 ```
 
-```yaml
-# Simplified workflow structure
-name: Build and Deploy
-on:
-  push:
-    branches: [develop, main]
-  pull_request:
-    branches: [develop, main]
+All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test jobs. The workflow targets **under
+12 minutes** ([test strategy](../testing/test-strategy.md) principle 2). Each job:
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+1. checks out the repository without persisting the token (`persist-credentials: false`);
+2. runs the shared [`prepare-dotnet`](../../.github/actions/prepare-dotnet/action.yml) composite action: the .NET SDK
+   from `global.json`, the NuGet package cache (keyed on `global.json`, `Directory.Packages.props`, the project files
+   and the tool manifest; only `build` saves it) and, for jobs that build the solution, the Aspire CLI
+   ([`scripts/ci/install-aspire-cli.sh`](../../scripts/ci/install-aspire-cli.sh)). Aspire 17 AppHosts resolve DCP and
+   the dashboard from the CLI bundle at build time, so the CLI is installed before the build, at the version of
+   `Aspire.Hosting.AppHost` in `Directory.Packages.props`;
+3. runs its check, as described below.
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
+| Job (required check) | Steps | Timeout |
+|---|---|---|
+| `build` | `dotnet restore`, `dotnet tool restore`, Release build with `-warnaserror`; uploads `artifacts/openapi/*.json` (the `openapi` artifact) once context APIs exist | 15 min |
+| `format` | `dotnet format CareBridge.slnx --verify-no-changes`; on failure a `format-report` artifact and a hint in the job summary | 10 min |
+| `migration-bundles` | `scripts/build-migration-bundles.sh` with `BUNDLE_RUNTIME=linux-x64` for every context with migrations (none until M3) and for `tests/Data.Sample/Data.Sample.Persistence`; uploads context bundles as `migration-bundles` | 15 min |
+| `unit-tests` | `scripts/ci/run-tests.sh unit`: every test project except the dedicated suites, `Category!=Integration` | 15 min |
+| `architecture-tests` | `scripts/ci/run-tests.sh architecture`, then `scripts/ci/check-architecture-skips.sh` ([skip policy](../testing/test-strategy.md#44-the-pr-gate-today-and-skipped-tests)) | 15 min |
+| `contract-tests` | `scripts/ci/run-tests.sh contract` (`tests/Contracts.Tests`) | 15 min |
+| `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
+| `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
+| `coverage` (not required) | Downloads the test results, merges coverage with ReportGenerator, writes the summary and uploads `coverage-report` | 10 min |
 
-      - run: dotnet restore
-      - run: dotnet build --no-restore
-      - run: dotnet test tests/unit/ --no-build
+### Test results and coverage
 
-      - name: Integration tests
-        run: |
-          docker-compose -f docker-compose.test.yml up -d
-          dotnet test tests/integration/ --no-build
-          docker-compose -f docker-compose.test.yml down
+- Every test job writes TRX files and Cobertura coverage (coverlet collector, [`coverage.runsettings`](../../coverage.runsettings))
+  to `artifacts/test-results/<suite>/`, uploads them as `test-results-<suite>`, and writes a Markdown summary to the
+  job summary with [`scripts/ci/trx-summary.py`](../../scripts/ci/trx-summary.py): counts per test project, failure
+  messages and skipped tests with their reasons.
+- The `coverage` job merges the coverage of all test jobs into `MarkdownSummaryGithub` (job summary), Cobertura and
+  HTML (`coverage-report` artifact).
+- None of this needs a token permission, so pull requests from forks get the same summaries.
 
-      - name: Build container images
-        run: |
-          for service in case-service careplan-service observation-service caregap-engine task-service appointment-service notification-service audit-service reporting-service gateway; do
-            docker build -t acrcarebridge.azurecr.io/$service:${{ github.sha }} \
-              -f src/services/$service/Dockerfile .
-          done
+### Security posture
 
-      - name: Trivy vulnerability scan
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: 'image'
-          severity: 'CRITICAL,HIGH'
+- **Least privilege.** The workflow sets `permissions: contents: read` at the top level, and no job asks for more.
+- **Pinned actions.** Every action is pinned to a full commit SHA with a `# vX.Y.Z` comment; Dependabot updates both.
+- **No secrets.** CI uses no repository secrets. Test credentials are generated per run
+  ([how to write tests §2](../testing/how-to-write-tests.md#2-the-test-harness-carebridgebuildingblockstesting)).
+- **Superseded runs.** A new push to a pull request cancels the older run; runs on `master` always complete.
+- CodeQL, dependency review, gitleaks, Trivy and OpenSSF Scorecard workflows are added by
+  [#45](https://github.com/artemsemdev/CareBridge/issues/45).
 
-      - name: Login to ACR
-        uses: azure/login@v1
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+### Required checks
 
-      - name: Push to ACR
-        run: |
-          az acr login --name acrcarebridge
-          for service in case-service careplan-service ...; do
-            docker push acrcarebridge.azurecr.io/$service:${{ github.sha }}
-          done
-```
+The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
+`migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests` and `apphost-smoke`.
+The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
+locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 
----
+## Planned
 
-## Deploy Pipeline
-
-```yaml
-  deploy-dev:
-    needs: build
-    if: github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
-    environment: dev
-    steps:
-      - uses: azure/login@v1
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Get AKS credentials
-        run: az aks get-credentials --resource-group rg-carebridge-dev --name aks-carebridge-dev
-
-      - name: Run database migrations
-        run: |
-          kubectl apply -f deploy/jobs/migration-job.yaml -n carebridge-dev
-          kubectl wait --for=condition=complete job/db-migration -n carebridge-dev --timeout=120s
-
-      - name: Deploy services via Helm
-        run: |
-          for service in case-service careplan-service ...; do
-            helm upgrade --install $service deploy/helm/charts/$service \
-              -n carebridge-dev \
-              -f deploy/helm/values/global-dev.yaml \
-              -f deploy/helm/charts/$service/values-dev.yaml \
-              --set image.tag=${{ github.sha }} \
-              --wait --timeout 300s
-          done
-
-      - name: Run smoke tests
-        run: |
-          # Verify health endpoints
-          kubectl run smoke-test --rm -i --restart=Never \
-            --image=curlimages/curl -- \
-            curl -sf http://bff.carebridge-dev.svc.cluster.local/healthz
-
-      - name: Notify on failure
-        if: failure()
-        run: echo "Deployment to dev failed" # Replace with Teams/Slack webhook
-```
-
----
-
-## PR Validation
-
-Required checks before merge:
-
-| Check | Description |
+| Capability | Issue |
 |---|---|
-| `build` | All services compile |
-| `unit-tests` | All unit tests pass |
-| `integration-tests` | API and event contract tests pass |
-| `lint` | dotnet format check, ESLint for frontend |
-| `helm-lint` | `helm lint` on all charts |
-| `trivy-scan` | No critical CVEs in container images |
-| `terraform-plan` | Preview infra changes (if `infra/` files modified) |
+| Security and supply-chain workflows (CodeQL, dependency review, gitleaks, Trivy, OpenSSF Scorecard) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| Release automation (release-please, changelog, milestone pre-releases) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
+| Frontend lint, typecheck and tests; pre-commit hooks | [#47](https://github.com/artemsemdev/CareBridge/issues/47) and the frontend issues |
+| Container images with SBOM and provenance attestations | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
+| CD: GitHub OIDC to Azure, `aspire deploy` to Azure Container Apps, migration jobs, post-deploy smoke tests | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
+| Nightly and weekly gates (E2E, k6, ZAP, mutation testing) | [Test strategy §4.1](../testing/test-strategy.md#41-gates) |
 
-All checks must pass. Branch protection enforces this on `develop` and `main`.
-
----
-
-## Image Tagging Strategy
-
-| Context | Tag Format | Example |
-|---|---|---|
-| PR build | `{branch}-{sha}` | `case-service:feature-xyz-abc1234` |
-| Develop merge | `{sha}` | `case-service:abc1234567` |
-| Main merge | `{semver}-{sha}` | `case-service:1.2.0-abc1234` |
-| Production | Same tag as staging | `case-service:1.2.0-abc1234` |
-
-No `latest` tag. Every deployment references an explicit, immutable tag.
-
----
-
-## Security Scanning
-
-| Tool | What It Scans | When |
-|---|---|---|
-| **Trivy** | Container image CVEs | Every build |
-| **Dependabot** | NuGet and npm dependency vulnerabilities | Continuous (GitHub-managed) |
-| **dotnet format** | Code style consistency | PR check |
-| **GitHub secret scanning** | Accidentally committed secrets | Continuous (GitHub-managed) |
-
----
-
-## Monitoring Deployment Success
-
-After each deployment:
-
-1. **Pod health:** All pods in `Running` state with `Ready` condition.
-2. **Startup probes:** Pass within expected timeout (60s).
-3. **Error rate:** No spike above pre-deployment baseline.
-4. **Smoke tests:** Core endpoints return 200.
-5. **DLQ check:** No new DLQ messages within 5 minutes of deploy.
-
----
-
-## What's Not Automated Yet
-
-| Feature | Status | Notes |
-|---|---|---|
-| Load testing | Not implemented | Would run before prod promotion |
-| Chaos testing | Not implemented | Would verify resilience patterns |
-| Automatic prod rollback | Not implemented | Manual rollback via Helm |
-| Canary deployments | Not implemented | Would require traffic splitting (Flagger or NGINX canary) |
-| Blue-green deployments | Not implemented | Would require duplicate namespace or traffic switching |
-
-These are documented as future improvements appropriate for a production-grade deployment.
+The gates each stage must pass are defined in the [test strategy §4](../testing/test-strategy.md#4-quality-gates-per-pipeline-stage).
