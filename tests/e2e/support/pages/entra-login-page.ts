@@ -31,7 +31,10 @@ export class EntraLoginPage implements LoginPage {
 
   /** The browser shows the tenant's sign-in page, asking for the e-mail address. */
   async expectVisible(): Promise<void> {
-    await expect(this.page).toHaveURL(/\.ciamlogin\.com\//);
+    // Anchored to the scheme and host, so another host cannot match by containing the domain in its path.
+    await expect(this.page).toHaveURL(
+      /^https:\/\/[a-z0-9-]+\.ciamlogin\.com\//,
+    );
     await expect(this.email).toBeVisible();
   }
 
