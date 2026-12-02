@@ -2,11 +2,12 @@
 
 ## Supported Versions
 
-CareBridge is maintained as a reference implementation. Security fixes are only guaranteed for the latest state of the default branch.
+CareBridge is maintained as a reference implementation. Security fixes go to the default branch (`master`) and to the latest v2 release.
 
 | Version | Supported |
 |---|---|
-| Default branch (`master` at the time of writing) | Yes |
+| `master` and the latest `v2.x` release (or the latest `v2.0.0-*` pre-release until v2.0.0 ships) | Yes |
+| `v0.6-legacy` (archived .NET 9 baseline; .NET 9 is out of support) | No |
 | Older commits and snapshots | No |
 
 ## Reporting a Vulnerability
@@ -15,7 +16,7 @@ Please do not report security vulnerabilities in public GitHub issues, pull requ
 
 Use this process instead:
 
-1. Use GitHub's private vulnerability reporting flow for this repository if the "Report a vulnerability" option is available.
+1. Use GitHub's [private vulnerability reporting](https://github.com/artemsemdev/CareBridge/security/advisories/new) for this repository (Security tab → **Report a vulnerability**). This is the preferred channel.
 2. If private reporting is not available, contact the repository maintainer privately through the contact options on [@artemsemdev](https://github.com/artemsemdev).
 3. Include a concise description, impact, affected components, reproduction steps, and any proposed mitigation.
 
@@ -40,6 +41,12 @@ Please report issues such as:
 - Please give maintainers reasonable time to investigate and prepare a fix before public disclosure.
 - If a secret or credential is exposed, revoke or rotate it immediately when possible and include that detail in the report.
 - Once the issue is understood and addressed, maintainers may publish a summary so users can assess impact and upgrade guidance.
+
+## Security Tooling in This Repository
+
+- Secret scanning with push protection, Dependabot alerts and Dependabot security updates are enabled.
+- `master` is protected by a repository ruleset: pull request required, linear history, no force pushes or deletion, conversations resolved before merge.
+- CodeQL, dependency review, gitleaks, Trivy and OpenSSF Scorecard workflows are added during the v2 rewrite (see [#45](https://github.com/artemsemdev/CareBridge/issues/45)).
 
 ## Scope Notes
 
