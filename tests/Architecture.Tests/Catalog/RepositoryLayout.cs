@@ -22,6 +22,13 @@ internal static class RepositoryLayout
         FindProjects(Path.Combine(Root, "src", "BuildingBlocks"), depth: 1);
 
     /// <summary>
+    /// Gets the v2 host projects outside the contexts: the BFF and its migrator,
+    /// <c>src/Bff/&lt;Project&gt;/&lt;Project&gt;.csproj</c>.
+    /// </summary>
+    public static IReadOnlyList<ProjectFile> HostProjects() =>
+        FindProjects(Path.Combine(Root, "src", "Bff"), depth: 1);
+
+    /// <summary>
     /// Gets the names of the v0.6 legacy projects (services, gateway, shared libraries and tools). Their assembly
     /// names are also their root namespaces, so the names double as forbidden namespace prefixes.
     /// </summary>

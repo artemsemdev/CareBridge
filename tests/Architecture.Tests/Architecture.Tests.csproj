@@ -33,13 +33,15 @@
   </ItemGroup>
 
   <!--
-    Every v2 production project is referenced through a wildcard, so a context scaffolded under src/Contexts
-    or a block added under src/BuildingBlocks is built, copied next to the tests and checked without editing
-    this file. V2AssemblyCatalog discovers the same projects at run time and fails if one was not built.
+    Every v2 production project is referenced through a wildcard, so a context scaffolded under src/Contexts,
+    a block added under src/BuildingBlocks or a project of the BFF under src/Bff is built, copied next to the tests
+    and checked without editing this file. V2Catalog discovers the same projects at run time and fails if one was
+    not built.
   -->
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)src/Contexts/*/*/*.csproj" />
     <ProjectReference Include="$(RepoRoot)src/BuildingBlocks/*/*.csproj" />
+    <ProjectReference Include="$(RepoRoot)src/Bff/*/*.csproj" />
   </ItemGroup>
 
   <!--

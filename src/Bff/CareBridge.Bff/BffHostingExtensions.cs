@@ -1,0 +1,133 @@
+using CareBridge.Bff.Authentication;
+using CareBridge.Bff.Configuration;
+using CareBridge.Bff.Endpoints;
+using CareBridge.Bff.Persistence;
+using CareBridge.Bff.Proxy;
+using CareBridge.Bff.Security;
+using CareBridge.Bff.Sessions;
+using CareBridge.Bff.Spa;
+using CareBridge.Bff.Tokens;
+using CareBridge.BuildingBlocks.Data;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Yarp.ReverseProxy.Configuration;
+
+namespace CareBridge.Bff;
+
+/// <summary>Composes the BFF: services in <see cref="AddCareBridgeBff"/>, pipeline in <see cref="UseCareBridgeBff"/>.</summary>
+public static class BffHostingExtensions
+{
+    /// <summary>The Data Protection application name; it isolates the BFF's keys from any other app's.</summary>
+    public const string DataProtectionApplicationName = "CareBridge.Bff";
+
+    /// <summary>Registers the BFF's services.</summary>
+    /// <param name="builder">The host builder.</param>
+    /// <returns>The same builder.</returns>
+    public static WebApplicationBuilder AddCareBridgeBff(this WebApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        var services = builder.Services;
+
+        services.AddOptions<BffOptions>()
+            .BindConfiguration(BffOptions.SectionName)
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BffOptions>, BffOptionsValidator>());
+
+        // Kestrel's own cap, for bodies without Content-Length; RequestSizeLimitMiddleware answers with ProblemDetails.
+        services.AddOptions<KestrelServerOptions>()
+            .Configure<IOptions<BffOptions>>((kestrel, bff) =>
+            {
+                kestrel.AddServerHeader = false;
+                kestrel.Limits.MaxRequestBodySize = bff.Value.MaxRequestBodySize;
+            });
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddMemoryCache();
+        services.AddProblemDetails(options => options.CustomizeProblemDetails = BffProblems.Customize);
+
+        // Sessions and Data Protection keys in the BFF's own PostgreSQL database (ADR-018 §1).
+        builder.AddCareBridgeDbContext<BffDbContext>(BffDbContext.ConnectionName);
+        services.AddDataProtection()
+            .SetApplicationName(DataProtectionApplicationName)
+            .PersistKeysToDbContext<BffDbContext>();
+        services.AddSingleton<ITicketStore, DatabaseTicketStore>();
+        services.AddHostedService<ExpiredSessionCleaner>();
+
+        services.AddBffAuthentication();
+        services.AddSingleton<OidcTokenClient>();
+        services.AddSingleton<AudienceTokenProvider>();
+        services.AddSingleton<EndSessionHandles>();
+
+        // Deny by default: every endpoint needs a session unless it is explicitly anonymous (ADR-018 §3).
+        services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+        services.AddBffRateLimiting();
+
+        services.AddSingleton<IProxyConfigProvider, BffProxyConfigProvider>();
+        services.AddReverseProxy()
+            .AddServiceDiscoveryDestinationResolver();
+
+        return builder;
+    }
+
+    /// <summary>Builds the BFF's request pipeline and endpoints.</summary>
+    /// <param name="app">The application.</param>
+    /// <returns>The same application.</returns>
+    public static WebApplication UseCareBridgeBff(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var options = app.Services.GetRequiredService<IOptions<BffOptions>>().Value;
+
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseHsts();
+        }
+
+        app.UseMiddleware<SecurityHeadersMiddleware>(options.Spa.DevServerAddress is null
+            ? SecurityHeadersMiddleware.StrictPolicy
+            : SecurityHeadersMiddleware.DevServerPolicy);
+
+        var spaFiles = app.UseSpaStaticFiles(options);
+
+        // Routing after the static files: the SPA's 404 fallback for missing files would otherwise match first, and
+        // the static files middleware skips requests that already have an endpoint.
+        app.UseRouting();
+
+        app.UseMiddleware<RequestSizeLimitMiddleware>(options.MaxRequestBodySize);
+        app.UseMiddleware<CsrfHeaderMiddleware>();
+        app.UseAuthentication();
+        app.UseRateLimiter();
+        app.UseAuthorization();
+        app.UseWebSockets();
+
+        app.MapDefaultEndpoints();
+        app.MapBffEndpoints();
+        app.MapReverseProxy(proxy =>
+        {
+            proxy.UseMiddleware<AccessTokenMiddleware>();
+            proxy.UseSessionAffinity();
+            proxy.UseLoadBalancing();
+            proxy.UsePassiveHealthChecks();
+        });
+
+        if (spaFiles is not null)
+        {
+            app.MapSpaFallback(spaFiles);
+        }
+
+        return app;
+    }
+}

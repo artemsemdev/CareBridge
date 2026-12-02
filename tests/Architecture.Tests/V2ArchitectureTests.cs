@@ -7,7 +7,7 @@ namespace Architecture.Tests;
 
 /// <summary>
 /// Runs every architecture rule against the real v2 code. The data comes from <see cref="V2Catalog.Repository"/>,
-/// which scans src/Contexts and src/BuildingBlocks, so new contexts and blocks are covered automatically.
+/// which scans src/Contexts, src/BuildingBlocks and src/Bff, so new contexts and blocks are covered automatically.
 /// Per-context theories are skipped while no context exists (real contexts arrive in M3).
 /// </summary>
 public sealed class V2ArchitectureTests
@@ -19,6 +19,8 @@ public sealed class V2ArchitectureTests
     public static TheoryData<string> V2Assemblies => [.. Catalog.AllAssemblies.Select(assembly => assembly.GetName().Name!)];
 
     public static TheoryData<string> BuildingBlocks => [.. Catalog.BuildingBlocks.Select(assembly => assembly.GetName().Name!)];
+
+    public static TheoryData<string> Hosts => [.. Catalog.Hosts.Select(assembly => assembly.GetName().Name!)];
 
     [Theory(SkipTestWithoutData = true)]
     [MemberData(nameof(Contexts))]
@@ -54,6 +56,18 @@ public sealed class V2ArchitectureTests
     [MemberData(nameof(BuildingBlocks))]
     public void BuildingBlock_DoesNotDependOnContexts(string buildingBlock) =>
         Check(ArchitectureRules.BuildingBlockIsContextAgnostic(Catalog, Catalog.Assembly(buildingBlock)));
+
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(Hosts))]
+    public void Host_DoesNotReachIntoContexts(string host) =>
+        Check(ArchitectureRules.HostDoesNotReachIntoContexts(Catalog, Catalog.Assembly(host)));
+
+    [Fact]
+    public void Hosts_IncludeTheBff()
+    {
+        // Guards the host rules: if the scan of src/Bff found nothing, they would silently check nothing.
+        Catalog.Hosts.Select(assembly => assembly.GetName().Name).ShouldContain(ArchitectureRules.BffAssembly);
+    }
 
     [Theory(SkipTestWithoutData = true)]
     [MemberData(nameof(V2Assemblies))]

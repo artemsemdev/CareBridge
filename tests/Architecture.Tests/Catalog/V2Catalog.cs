@@ -42,11 +42,13 @@ internal sealed class V2Catalog
     public V2Catalog(
         IEnumerable<ContextModule> modules,
         IEnumerable<Assembly> buildingBlocks,
-        IEnumerable<string> legacyNamespaces)
+        IEnumerable<string> legacyNamespaces,
+        IEnumerable<Assembly>? hosts = null)
     {
         Modules = [.. modules];
         BuildingBlocks = [.. buildingBlocks];
         LegacyNamespaces = [.. legacyNamespaces];
+        Hosts = [.. hosts ?? []];
         _architecture = new Lazy<ArchModel>(() =>
             new ArchLoader().LoadAssemblies([.. AllAssemblies]).Build());
     }
@@ -60,9 +62,15 @@ internal sealed class V2Catalog
 
     public IReadOnlyList<string> LegacyNamespaces { get; }
 
+    /// <summary>
+    /// Gets the v2 hosts that belong to no context: the BFF and its migrator (src/Bff). They may use the building
+    /// blocks and ServiceDefaults, never a context's internals.
+    /// </summary>
+    public IReadOnlyList<Assembly> Hosts { get; }
+
     public IEnumerable<string> Contexts => Modules.Select(module => module.Context).Distinct(StringComparer.Ordinal);
 
-    public IEnumerable<Assembly> AllAssemblies => Modules.Select(module => module.Assembly).Concat(BuildingBlocks);
+    public IEnumerable<Assembly> AllAssemblies => Modules.Select(module => module.Assembly).Concat(BuildingBlocks).Concat(Hosts);
 
     /// <summary>Gets the ArchUnitNET model of <see cref="AllAssemblies"/>, loaded once per catalog.</summary>
     public ArchModel Architecture => _architecture.Value;
@@ -109,8 +117,9 @@ internal sealed class V2Catalog
         }
 
         var buildingBlocks = RepositoryLayout.BuildingBlockProjects().Select(Load);
+        var hosts = RepositoryLayout.HostProjects().Select(Load);
 
-        return new V2Catalog(modules, buildingBlocks, RepositoryLayout.LegacyProjectNames());
+        return new V2Catalog(modules, buildingBlocks, RepositoryLayout.LegacyProjectNames(), hosts);
     }
 
     private static Assembly Load(ProjectFile project)

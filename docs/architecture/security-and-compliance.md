@@ -42,11 +42,52 @@ graph LR
 
 ### Workforce Identity
 - Users sign in to the **BFF** with OAuth 2.0 / OIDC (authorization code flow with PKCE). The browser holds only a
-  session cookie, never a token (#49).
+  session cookie, never a token (#49; [the BFF section below](#the-bff-session-csrf-and-browser-hardening)).
 - The identity provider issues **roles** (`roles` claim). Permissions exist only in code.
 - For each downstream context the BFF obtains a separate access token for that context's audience
   (`carebridge-<context>`): Keycloak token exchange locally, the target API's scope in Entra. A token stolen from one
   context cannot be replayed against another.
+
+### The BFF: session, CSRF and browser hardening
+
+Implemented in #49 (`src/Bff/CareBridge.Bff`, [README](../../src/Bff/CareBridge.Bff/README.md)):
+
+- **Confidential OIDC client.** Authorization code flow with PKCE `S256` (pushed authorization requests where the
+  provider offers them, as Keycloak does), client secret from an Aspire parameter or Key Vault, scopes `openid` and
+  `profile`. The SPA never sees the client secret, an ID token, an access token or a refresh token; `GET /bff/user`
+  returns `sub`, `name`, roles and the role's permissions only.
+- **Server-side session.** The cookie `__Host-carebridge-session` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`,
+  no `Domain`, no expiry) carries only an opaque key. The ticket, with the tokens, is encrypted with ASP.NET Core Data
+  Protection and stored in the BFF's PostgreSQL database under the SHA-256 of that key, so a database dump alone gives
+  neither a usable cookie nor the tokens. The key ring lives in the same database. Idle timeout 30 minutes (sliding),
+  absolute lifetime 8 hours; the access token is refreshed shortly before it expires, and a refused refresh ends the
+  session.
+- **Logout** (`POST /bff/logout`) deletes the session, revokes the refresh token and ends the session at the identity
+  provider (RP-initiated logout, `id_token_hint` kept server-side behind a single-use handle).
+- **One token per context.** For `/api/{context}/...` the BFF exchanges the session's access token for one with the
+  context's audience (RFC 8693, sending `scope` and `audience`), caches it per session and audience until shortly
+  before it expires, and forwards the request with `Authorization: Bearer`. The browser's `Cookie`, `Authorization`
+  and `X-CSRF` headers never reach a service; `Set-Cookie` from a service never reaches the browser.
+- **CSRF.** Besides `SameSite=Strict`, every request to `/api` and `/bff` must carry `X-CSRF: 1`, which a cross-site
+  form or image cannot send and a cross-site `fetch` cannot send without a CORS preflight the BFF never grants. Only the
+  top-level navigations (`/bff/login`, the end-session redirect) and the OIDC callbacks are exempt. A missing header is
+  `401` (ADR-018 §1).
+- **API calls never redirect.** An unauthenticated or expired call to `/api` or `/bff` gets `401` ProblemDetails; only
+  page navigations are redirected to the sign-in.
+- **Security headers** on every response: a strict Content Security Policy (`default-src 'self'`, no inline script or
+  style, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`, and HSTS outside Development. While
+  the BFF proxies the Vite dev server (local only), the CSP allows the inline script and styles that HMR needs.
+- **Abuse limits.** Request bodies over 1 MiB are refused (`413`). A fixed-window rate limit per user (`sub`, or the
+  IP address before sign-in) of 300 requests a minute on `/api` and `/bff` answers `429` ProblemDetails with
+  `Retry-After`.
+- **Deny by default.** The BFF's fallback policy requires a session. Anonymous endpoints are an explicit allow-list
+  (health probes, `/bff/login`, `/bff/logout`, the end-session redirect and the SPA's static files), checked by a test
+  with the security building block's `EndpointAuthorizationAudit`. The BFF checks no permission itself: each context
+  does, from the token.
+- **The legacy stack** stays behind the BFF until its cutovers: the legacy API paths are routed to the legacy gateway
+  for signed-in users, with no token and no user header, and the gateway's mock user (finding F2) is switched off.
 
 ### Service Identity
 - Each service pod authenticates to Azure resources via **AKS Workload Identity**.
@@ -303,12 +344,13 @@ graph TB
 | Vector | Mitigation |
 |---|---|
 | Brute-force authentication | Entra ID handles lockout policies. BFF does not implement custom auth. |
-| API abuse / high request rate | NGINX rate limiting at ingress. Per-IP and per-user limits. |
+| API abuse / high request rate | The BFF limits each user (or IP before sign-in) to 300 requests a minute on `/api` and `/bff` and refuses bodies over 1 MiB. |
+| Cross-site request forgery | `SameSite=Strict` session cookie plus the `X-CSRF: 1` header on every `/api` and `/bff` request (#49). |
 | Malformed observation data | Input validation on all fields. Data range checks. Invalid payloads rejected with 400. |
 | Notification spam | Notification Service enforces per-case rate limits (max N notifications per hour). |
 | Direct backend service access | Backend services are ClusterIP only. No external exposure. A direct call still needs a valid token for the context's audience. |
 | SQL injection | EF Core parameterized queries. No raw SQL from user input. |
-| XSS | React auto-escapes output. CSP headers from BFF. |
+| XSS | React auto-escapes output. The BFF's strict CSP allows no inline or third-party script, and no token is reachable from JavaScript. |
 | Unauthorized data access | Permission policies in every service, deny by default, authorization-matrix tests on every PR. Field-level filtering by role. |
 
 ---

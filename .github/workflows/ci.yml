@@ -589,7 +589,27 @@ jobs:
       - name: Build
         run: dotnet build CareBridge.slnx --configuration Release
 
-      # Starts the whole AppHost (containers, migrator, legacy services; no SPA) and checks every resource.
+      # The BFF listens on https://localhost:7100 (#49), which needs the ASP.NET Core development certificate. On Linux,
+      # --trust writes it to ~/.aspnet/dev-certs/trust, which OpenSSL (and so .NET) trusts through SSL_CERT_DIR. The
+      # variable is set first so the tool sees the OpenSSL trust in place. Exit code 4 means "trusted by some clients
+      # only" (no browser certificate stores on the runner), which is enough for .NET; the step then checks that the
+      # certificate really landed in the OpenSSL trust folder.
+      - name: Create and trust the development certificate
+        run: |
+          export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"
+          echo "SSL_CERT_DIR=$SSL_CERT_DIR" >> "$GITHUB_ENV"
+          rc=0
+          dotnet dev-certs https --trust || rc=$?
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 4 ]; then
+            echo "::error::dotnet dev-certs https --trust failed with exit code $rc"
+            exit "$rc"
+          fi
+          if [ -z "$(ls -A "$HOME/.aspnet/dev-certs/trust" 2>/dev/null)" ]; then
+            echo "::error::The development certificate is not in $HOME/.aspnet/dev-certs/trust"
+            exit 1
+          fi
+
+      # Starts the whole AppHost (containers, migrators, legacy services, BFF; no SPA) and checks every resource.
       - name: Run the AppHost smoke test
         run: scripts/ci/run-tests.sh apphost --no-build
 

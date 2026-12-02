@@ -41,10 +41,23 @@ excludes every resource whose name starts with `legacy-`, plus:
 - `keycloak`: in Azure, Microsoft Entra External ID is the identity provider (ADR-018, #60);
 - `mailpit`: a local SMTP inbox only.
 
-Today the AppHost has no v2 projects yet (the BFF arrives with #49, contexts from M3), so the generated Bicep is the
-landing zone itself: the platform resources below and no container apps. Each project added to the AppHost later
-appears in the generated Bicep with its own container app and managed identity, and the drift check makes that change
-visible in the pull request.
+The first v2 projects are the BFF and its migrator (#49); contexts follow from M3. Each project in the AppHost appears
+in the generated Bicep with its own container app and managed identity, and the drift check makes that change visible
+in the pull request. The v2 SPA (`web`) is not deployed on its own: the BFF consumes it with
+`PublishWithContainerFiles`, so Aspire builds it (`pnpm build`) and copies the output into the BFF's image under
+`wwwroot`, and the BFF serves it from its own origin (ADR-018 §1).
+
+### The BFF in Azure (#49)
+
+| Resource | What is generated | Notes |
+|---|---|---|
+| `bff` | Container app with **external** ingress (the only one), its identity `cb-<env>-id-bff`, and a PostgreSQL role for it (`bff-roles-postgres/`) | Container Apps terminates TLS; the BFF trusts the forwarded headers (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) for the cookie's `Secure` flag and the redirect URI. Aspire turns on the platform's Data Protection setting (`autoConfigureDataProtection`); the BFF still keeps its key ring in its database, so all replicas share it |
+| `bff-db` | Database `bff` on the server | Sessions and the Data Protection key ring |
+| `bff-migrator` | Container app with no ingress, its identity and PostgreSQL role | Applies the BFF's migrations and exits. #59 turns the migrators into Container Apps jobs |
+
+The BFF's identity provider in Azure is Microsoft Entra External ID (ADR-018 §2), configured through two parameters
+(below). The legacy routes and the Vite dev-server proxy exist in run mode only, so the published BFF routes to the v2
+contexts and serves the SPA build, nothing else.
 
 ## Topology
 
@@ -131,6 +144,7 @@ The teardown script finds soft-deleted Key Vaults by the `app` and `env` tags.
 
 Secrets are never values in the Bicep: values that differ per deployment are Bicep parameters, and the landing zone
 itself has no secret (PostgreSQL and Service Bus use Microsoft Entra ID only, so there is no administrator password).
+The only secret today is the BFF's OIDC client secret, a `@secure()` parameter of `bff/bff.bicep`.
 
 | Setting | Where it is set | Default | Notes |
 |---|---|---|---|
@@ -139,6 +153,8 @@ itself has no secret (PostgreSQL and Service Bus use Microsoft Entra ID only, so
 | `Azure__ResourceGroup` | Environment (`AZURE_RESOURCE_GROUP`) | `cb-<env>-rg` | Set by the AppHost when not configured; `resourceGroupName` parameter of `main.bicep` |
 | `budget-monthly-usd` | Aspire parameter, `Parameters__budget-monthly-usd` (`CAREBRIDGE_BUDGET_MONTHLY_USD`) | `50` | Whole US dollars; the default is published into `main.bicep` |
 | `budget-alert-email` | Aspire parameter, `Parameters__budget-alert-email` (`CAREBRIDGE_BUDGET_ALERT_EMAIL`) | none, required | Not a secret, but personal, so it is never committed |
+| `bff-oidc-authority` | Aspire parameter, `Parameters__bff-oidc-authority` (`CAREBRIDGE_BFF_OIDC_AUTHORITY`) | none, required | The BFF's OIDC authority (the Entra External ID tenant); `Bff__Authority` in the container app |
+| `bff-oidc-client-secret` | Secret Aspire parameter, `Parameters__bff-oidc-client-secret`, read from the environment (`deploy.sh` does not pass it on a command line) | none, required | Becomes the container app secret `bff--clientsecret`, never a Bicep value; #60 replaces it with a credential that needs no secret |
 | `AzureLandingZone:Owner`, `:CostCenter` | `src/AppHost/CareBridge.AppHost/appsettings.json` | see above | Baked into the generated tags |
 | `AzureLandingZone:LogDailyCapGb` | same | `0.5` | Log Analytics daily ingestion cap |
 
@@ -155,6 +171,8 @@ infra/azure/
   aca/ aca-acr/           Container Apps environment, its identity and the registry
   postgres/ messaging/    PostgreSQL Flexible Server, Service Bus namespace
   keyvault/ logs/ appinsights/ budget/
+  bff/ bff-identity/ bff-roles-postgres/                              the BFF (#49)
+  bff-migrator/ bff-migrator-identity/ bff-migrator-roles-postgres/   its migrator
   README.md               hand-written: do not edit the rest
 ```
 
@@ -171,8 +189,10 @@ git diff -- infra/azure                     # review, then commit with the AppHo
 folder, compares it with `infra/azure` (`diff -ru`, `README.md` excluded) and fails with the diff and the command above
 when they differ. It then runs `bicep build` on `main.bicep` and `bicep lint` on every file with the Bicep CLI pinned
 in the script (0.49.2, verified against the release's SHA-256). Any diagnostic fails the check except the ones listed
-in the script's `known_diagnostics`; today that is one warning in Aspire-generated code (`no-unused-params` for
-`userPrincipalId` in `aca/aca.bicep`, which Aspire declares for the Azure Developer CLI). Publishing needs no Azure
+in the script's `known_diagnostics`; today those are `no-unused-params` warnings in Aspire-generated code:
+`userPrincipalId` in `aca/aca.bicep` (declared for the Azure Developer CLI), the environment's default domain in every
+container app module (used only when an app references another app's endpoint) and `location` in every PostgreSQL
+role module (which creates a database role, not a regional resource). Publishing needs no Azure
 login, so the job runs without credentials and on pull requests from forks.
 
 Aspire 17 also has a built-in `aspire do publish-and-diff` step (`WithOutputDiffing`). It is experimental
@@ -185,6 +205,8 @@ checkout untouched, prints a reviewable diff and adds the Bicep lint, so CareBri
 az login                                      # or azure/login with OIDC in CI (#59)
 export AZURE_SUBSCRIPTION_ID=<subscription-id>
 export CAREBRIDGE_BUDGET_ALERT_EMAIL=<address>
+export CAREBRIDGE_BFF_OIDC_AUTHORITY=<authority URL>
+# and the BFF's client secret as Parameters__bff-oidc-client-secret in the environment (in CI: the step's env: map)
 scripts/azure/deploy.sh dev                   # wraps: aspire deploy --environment dev
 scripts/azure/deploy.sh dev --dry-run         # checks the inputs and prints the command only
 ```
@@ -240,7 +262,7 @@ possible without one:
 
 | Issue | What it adds on top of this landing zone |
 |---|---|
-| [#58](https://github.com/artemsemdev/CareBridge/issues/58) | Container images (SDK container publishing, SBOM, provenance) pushed to the registry |
+| [#58](https://github.com/artemsemdev/CareBridge/issues/58) | Container images (SDK container publishing, SBOM, provenance) pushed to the registry, including the BFF image with the SPA build in `wwwroot` |
 | [#59](https://github.com/artemsemdev/CareBridge/issues/59) | `deploy.yml`: GitHub OIDC, `aspire deploy` per environment, migrators as ACA jobs (`PublishAsAzureContainerAppJob`), post-deploy smoke tests |
 | [#60](https://github.com/artemsemdev/CareBridge/issues/60) | Entra connection to PostgreSQL in the data building block, operator administrator group, Key Vault references, Entra External ID |
 | [#97](https://github.com/artemsemdev/CareBridge/issues/97) | Scale-to-zero review, PostgreSQL stop schedule, `teardown.yml` and `spin-up.yml` around the scripts here |

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    Applies the BFF's EF Core migrations (sessions and Data Protection keys) and exits, like a context's migrator
+    (#38, docs/developer/data-access.md). The AppHost runs it to completion before the BFF starts.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\CareBridge.Bff\CareBridge.Bff.csproj" />
+  </ItemGroup>
+
+</Project>

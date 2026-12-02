@@ -9,6 +9,10 @@
 # Required environment variables:
 #   AZURE_SUBSCRIPTION_ID          subscription to deploy into (passed to Aspire as Azure__SubscriptionId)
 #   CAREBRIDGE_BUDGET_ALERT_EMAIL  address that receives the budget alerts (Aspire parameter budget-alert-email)
+#   CAREBRIDGE_BFF_OIDC_AUTHORITY  the BFF's OIDC authority, the Entra External ID tenant (parameter bff-oidc-authority)
+#   Parameters__bff-oidc-client-secret  the BFF's client secret, read by Aspire straight from the environment so that
+#                                  this script never puts it on a command line. Set it in the step's env: map in GitHub
+#                                  Actions; #60 replaces it with a credential that needs no secret.
 # Optional:
 #   AZURE_LOCATION                 region (default in the AppHost: eastus)
 #   AZURE_RESOURCE_GROUP           resource group (default in the AppHost: cb-<env>-rg)
@@ -53,6 +57,14 @@ if [ -z "${CAREBRIDGE_BUDGET_ALERT_EMAIL:-}" ]; then
   echo "Set CAREBRIDGE_BUDGET_ALERT_EMAIL to the address that receives the budget alerts." >&2
   exit 2
 fi
+if [ -z "${CAREBRIDGE_BFF_OIDC_AUTHORITY:-}" ]; then
+  echo "Set CAREBRIDGE_BFF_OIDC_AUTHORITY to the BFF's OIDC authority (the Entra External ID tenant)." >&2
+  exit 2
+fi
+if [ -z "$(printenv 'Parameters__bff-oidc-client-secret' || true)" ]; then
+  echo "Set the environment variable Parameters__bff-oidc-client-secret to the BFF's client secret." >&2
+  exit 2
+fi
 
 if command -v aspire >/dev/null 2>&1; then
   aspire_cli="$(command -v aspire)"
@@ -64,10 +76,11 @@ else
 fi
 
 # Configuration for the AppHost. Parameter names contain hyphens, which shell variables cannot, so they are passed
-# through 'env'. Nothing secret is passed: the e-mail address and the budget are plain settings.
+# through 'env'. Nothing secret is passed here: the BFF's client secret is inherited from the environment.
 settings=(
   "Azure__SubscriptionId=$AZURE_SUBSCRIPTION_ID"
   "Parameters__budget-alert-email=$CAREBRIDGE_BUDGET_ALERT_EMAIL"
+  "Parameters__bff-oidc-authority=$CAREBRIDGE_BFF_OIDC_AUTHORITY"
 )
 if [ -n "${AZURE_LOCATION:-}" ]; then
   settings+=("Azure__Location=$AZURE_LOCATION")

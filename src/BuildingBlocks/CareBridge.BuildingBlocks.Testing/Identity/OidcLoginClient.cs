@@ -6,11 +6,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-namespace Identity.Integration.Tests.Infrastructure;
+namespace CareBridge.BuildingBlocks.Testing.Identity;
 
 /// <summary>
-/// Signs in to the realm as the BFF does, without a browser: the authorization code flow with PKCE (S256) through
-/// Keycloak's real login form, then the code exchange with the client secret, and RFC 8693 token exchange.
+/// Signs in to the Keycloak realm without a browser: the authorization code flow with PKCE (S256) through Keycloak's
+/// real login form, then the code exchange with the client secret, and RFC 8693 token exchange. The realm tests
+/// (tests/Identity.Integration.Tests) play the BFF with it; the BFF tests (tests/Bff.Integration.Tests) play the
+/// browser on Keycloak's side of the BFF's own login with <see cref="SubmitCredentialsAsync(Uri, string, string, CancellationToken)"/>.
 /// </summary>
 /// <remarks>
 /// Keycloak marks its login-session cookies <c>Secure</c>. Browsers send them to <c>http://localhost</c>, which
@@ -110,11 +112,50 @@ public sealed partial class OidcLoginClient : IDisposable
                 ["state"] = state,
             },
             cancellationToken).ConfigureAwait(false);
+        return await SubmitLoginFormAsync(form, userName, password, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Opens an authorization URL that a relying party built, such as the redirect of the BFF's <c>/bff/login</c>, and
+    /// submits the credentials on its login form. Returns the answer to the submission without following it: on
+    /// success, a redirect to the relying party's callback with the code and state.
+    /// </summary>
+    /// <param name="authorizationUrl">The absolute authorization URL.</param>
+    /// <param name="userName">The user name.</param>
+    /// <param name="password">The password.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The response. The caller disposes it.</returns>
+    public async Task<HttpResponseMessage> SubmitCredentialsAsync(
+        Uri authorizationUrl, string userName, string password, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(authorizationUrl);
+
+        // With a pushed authorization request (PAR, which the BFF's handler uses when the realm offers it), Keycloak
+        // first redirects to its own login-actions page; follow such redirects within the realm's origin.
+        var form = await SendAsync(new HttpRequestMessage(HttpMethod.Get, authorizationUrl), cancellationToken).ConfigureAwait(false);
+        for (var hop = 0; hop < 5 && form.StatusCode is HttpStatusCode.Found or HttpStatusCode.SeeOther
+            && form.Headers.Location is { } next
+            && new Uri(authorizationUrl, next).GetLeftPart(UriPartial.Authority) == _authority.GetLeftPart(UriPartial.Authority); hop++)
+        {
+            var target = new Uri(authorizationUrl, next);
+            form.Dispose();
+            form = await SendAsync(new HttpRequestMessage(HttpMethod.Get, target), cancellationToken).ConfigureAwait(false);
+        }
+
+        using (form)
+        {
+            return await SubmitLoginFormAsync(form, userName, password, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<HttpResponseMessage> SubmitLoginFormAsync(
+        HttpResponseMessage form, string userName, string password, CancellationToken cancellationToken)
+    {
         var html = await form.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         var match = LoginFormAction().Match(html);
         if (form.StatusCode != HttpStatusCode.OK || !match.Success)
         {
-            throw new InvalidOperationException($"No login form in the authorization response ({(int)form.StatusCode}).");
+            throw new InvalidOperationException($"No login form in the authorization response ({(int)form.StatusCode}, Location: {form.Headers.Location}).");
         }
 
         var action = new Uri(WebUtility.HtmlDecode(match.Groups["action"].Value));

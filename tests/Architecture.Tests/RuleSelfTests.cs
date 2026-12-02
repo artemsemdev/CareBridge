@@ -144,6 +144,26 @@ public sealed class RuleSelfTests
     }
 
     [Fact]
+    public void HostDoesNotReachIntoContexts_CleanHost_HasNoViolations()
+    {
+        // A host that uses only building blocks; the rule does not care what kind of project it is.
+        var rule = ArchitectureRules.HostDoesNotReachIntoContexts(Fixtures, Fixtures.Assembly("CareBridge.BuildingBlocks.Contracts"));
+
+        rule.ShouldNotBeNull();
+        rule.Check(Fixtures.Architecture);
+    }
+
+    [Fact]
+    public void HostDoesNotReachIntoContexts_DeliberateViolation_IsReported()
+    {
+        // ArchFixture.BuildingBlocks.Leaky uses ArchFixture.Alpha.Domain, as a BFF that reached into a context would.
+        var rule = ArchitectureRules.HostDoesNotReachIntoContexts(Fixtures, Fixtures.Assembly("ArchFixture.BuildingBlocks.Leaky"));
+
+        rule.ShouldNotBeNull();
+        ShouldReport(rule, "ArchFixture.BuildingBlocks.Leaky.LeakyHelper", "ArchFixture.Alpha.Domain.AlphaWidget");
+    }
+
+    [Fact]
     public void NoCodeCreatesAPrincipal_TestHarness_IsExempt()
     {
         ArchitectureRules.NoCodeCreatesAPrincipal(V2Catalog.Repository, V2Catalog.Repository.Assembly(ArchitectureRules.TestingBuildingBlock))

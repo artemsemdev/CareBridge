@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Component tests of the v2 BFF (#49, ADR-018, ADR-019 layer 3): the real host through WebApplicationFactory, with
+    a fake OpenID Connect provider and an echo API on loopback Kestrel, and the session store on EF Core InMemory. They
+    cover the session cookie, CSRF header, 401 versus redirect, logout, open redirects, rate limiting, security
+    headers, SPA hosting and the YARP routes with their per-audience tokens. No Docker: tests/Bff.Integration.Tests
+    covers Keycloak and PostgreSQL.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bff\CareBridge.Bff\CareBridge.Bff.csproj" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

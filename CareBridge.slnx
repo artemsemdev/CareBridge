@@ -33,6 +33,10 @@
   <Folder Name="/src/Contexts/">
     <File Path="src/Contexts/README.md" />
   </Folder>
+  <Folder Name="/src/Bff/">
+    <Project Path="src/Bff/CareBridge.Bff/CareBridge.Bff.csproj" />
+    <Project Path="src/Bff/CareBridge.Bff.Migrator/CareBridge.Bff.Migrator.csproj" />
+  </Folder>
   <Folder Name="/src/AppHost/">
     <Project Path="src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj" />
     <Project Path="src/AppHost/CareBridge.Hosting/CareBridge.Hosting.csproj" />
@@ -63,6 +67,8 @@
     <File Path="templates/carebridge-context/README.md" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Bff.Integration.Tests/Bff.Integration.Tests.csproj" />
+    <Project Path="tests/Bff.Tests/Bff.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Data.Tests/BuildingBlocks.Data.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Messaging.Tests/BuildingBlocks.Messaging.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Observability.Tests/BuildingBlocks.Observability.Tests.csproj" />

@@ -44,6 +44,11 @@ resource postgreSqlFirewallRule_AllowAllAzureIps 'Microsoft.DBforPostgreSQL/flex
   parent: postgres
 }
 
+resource bff_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
+  name: 'bff'
+  parent: postgres
+}
+
 output connectionString string = 'Host=${postgres.properties.fullyQualifiedDomainName}'
 
 output name string = postgres.name

@@ -1,0 +1,170 @@
+# CareBridge.Bff
+
+The v2 Backend-for-Frontend ([#49](https://github.com/artemsemdev/CareBridge/issues/49),
+[ADR-018 §1](../../../docs/decisions/018-identity-oidc-bff.md)). The browser talks to the BFF only, on one origin:
+
+- it signs users in with OpenID Connect and keeps the session on the server, so the browser holds a cookie and never
+  a token;
+- it routes `/api/{context}/...` to the v2 context APIs with YARP, each request carrying an access token for that
+  context's audience;
+- until each cutover, it routes the legacy API paths to the legacy gateway;
+- it serves the v2 SPA (`src/Frontend`): the Vite dev server behind it in Aspire, the `pnpm build` output from
+  `wwwroot` when published.
+
+`CareBridge.Bff.Migrator` (next to this project) applies the BFF's EF Core migrations to its own PostgreSQL database
+(`bff`) and exits; the AppHost starts the BFF after it has finished. The BFF may reference only the building blocks and
+ServiceDefaults, never a context (`tests/Architecture.Tests`).
+
+## Endpoints
+
+| Path | Who | What |
+|---|---|---|
+| `GET /bff/login?returnUrl=/path` | Anonymous, browser navigation | Starts the authorization code flow and returns to `returnUrl` (local URLs only; anything else returns to `/`). Already signed in: redirects straight to `returnUrl`. |
+| `GET /signin-oidc` | The identity provider's redirect | The OIDC handler's callback: redeems the code, creates the session, redirects to `returnUrl`. |
+| `GET /bff/user` | Session, `X-CSRF: 1` | `{ sub, name, roles, permissions }`. `permissions` come from `RolePermissions.For(user)` in `CareBridge.BuildingBlocks.Security`, the same matrix the services enforce; the SPA uses them only to show or hide actions. Never a token. `Cache-Control: no-store`. |
+| `POST /bff/logout` | Anonymous (succeeds with an expired session too), `X-CSRF: 1` | Revokes the refresh token, deletes the session and the cookie, and returns `{ logoutUrl }`. |
+| `GET /bff/logout/end-session?handle=...` | Anonymous, browser navigation | Redeems the single-use handle (valid 2 minutes) that `POST /bff/logout` returned and redirects to the identity provider's end-session endpoint with the `id_token_hint` (RP-initiated logout), which returns to `/signout-callback-oidc` and then `/`. The ID token never reaches the browser. |
+| `/api/{context}/{**rest}` | Session, `X-CSRF: 1` | Proxied to the context's `/api/{rest}` with `Authorization: Bearer <token for carebridge-{context}>`. |
+| Legacy API paths (`/api/cases`, `/api/alerts`, `/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit`) | Session, `X-CSRF: 1` | Proxied unchanged to the legacy gateway, with no token and no user header. Aspire run mode only. |
+| `/health/live`, `/health/ready` | Anonymous | ServiceDefaults probes. |
+| Anything else | Anonymous | The SPA: a file from `wwwroot`, `index.html` for a client-side route, or `404` for a missing file. In Aspire run mode, the Vite dev server (`/legacy/...` goes to the legacy SPA's). |
+
+Any other path under `/api` or `/bff` is a `404` ProblemDetails, never `index.html`.
+
+## Session
+
+- **Cookie** `__Host-carebridge-session`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, no `Domain`, no expiry
+  (a browser-session cookie). It holds only a random session key.
+- **Ticket store.** The cookie handler's `ITicketStore` is `Sessions/DatabaseTicketStore`: the authentication ticket,
+  with the ID, access and refresh tokens, is serialized, encrypted with ASP.NET Core Data Protection and stored in the
+  `user_sessions` table under the SHA-256 of the session key. Reading the database gives neither a cookie nor a token.
+  Renewing a session that was removed (logout) never brings it back. `ExpiredSessionCleaner` deletes expired rows every
+  10 minutes.
+- **Data Protection keys** are in the same database (`PersistKeysToDbContext`), so every replica, and every restart,
+  shares one key ring.
+- **Lifetimes** (ADR-018 §1): 30 minutes idle (sliding), 8 hours absolute, whatever the activity. Both are settings.
+- **Refresh.** On each request, when the access token expires within a minute, `SessionCookieEvents` refreshes it
+  with the refresh token and stores the new tokens in the ticket. If the identity provider refuses (the session was
+  ended there, or the refresh token expired), the BFF ends the session: API calls get `401`, navigations sign in again.
+- **Claims.** The session keeps `sub`, `name`, `preferred_username`, `roles` and the identity provider's session ID
+  `sid` from the validated ID token, nothing else.
+
+## OpenID Connect
+
+Confidential client `carebridge-bff` (client secret from the AppHost: an Aspire secret parameter locally, Key Vault in
+Azure later, #60). Authorization code flow, PKCE `S256`, `response_mode=query`, scopes `openid profile`,
+`SaveTokens`, the user's claims from the ID token (no UserInfo call). With Keycloak the handler uses pushed
+authorization requests (PAR) automatically, because the discovery document advertises them. The authority's
+metadata must be fetched over HTTPS except where the AppHost sets `Bff:RequireHttpsMetadata=false` (local Keycloak).
+
+## Token exchange
+
+`Tokens/AudienceTokenProvider` gets one access token per context with standard token exchange (RFC 8693, Keycloak
+26.2+): `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, the session's access token as `subject_token`,
+and both `scope=<audience>` and `audience=<audience>` (the realm exposes each audience as an optional client scope;
+see [local development](../../../docs/developer/local-development.md#how-the-realm-is-built)). Tokens are cached in
+memory per audience and per SHA-256 of the session's access token, until 30 seconds before they expire, so a refresh
+or a different user never reuses one. In Entra External ID the same code asks for the target API's scope (#60).
+
+## CSRF, redirects and headers
+
+- **`X-CSRF: 1`** is required on every request to `/api` and `/bff`, except the browser navigations `/bff/login` and
+  `/bff/logout/end-session` and the OIDC callbacks. A missing header is `401` ProblemDetails (ADR-018 §1). A cross-site
+  page cannot send the header without a CORS preflight, which the BFF never grants; `SameSite=Strict` is the second
+  layer.
+- **No redirects for API calls.** An unauthenticated request to `/api` or `/bff` gets `401` ProblemDetails, an
+  authenticated one without access `403`. Only page navigations are redirected to the sign-in.
+- **What the proxy forwards** (legacy finding F13): method, path, query, body and the other request headers pass
+  through unchanged. The browser's `Cookie`, `Authorization` and `X-CSRF` are removed; the BFF adds the context token
+  and `X-Forwarded-For`, `-Proto`, `-Host` and `-Prefix`. From the response, `Set-Cookie` is removed on API routes, so
+  a service can never set a cookie on the BFF's origin.
+- **Security headers** on every response (`Security/SecurityHeadersMiddleware`):
+
+  | Header | Value |
+  |---|---|
+  | `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests` |
+  | `X-Content-Type-Options` | `nosniff` |
+  | `X-Frame-Options` | `DENY` |
+  | `Referrer-Policy` | `no-referrer` |
+  | `Permissions-Policy` | every powerful feature off (camera, geolocation, microphone, payment, USB, ...), `fullscreen=(self)` |
+  | `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` | `same-origin` |
+  | `Strict-Transport-Security` | outside Development (`UseHsts`) |
+
+  While the BFF proxies the Vite dev server (Aspire run mode only), the CSP also allows `'unsafe-inline'` scripts and
+  styles for React Refresh and Vite's injected CSS, and drops `upgrade-insecure-requests`.
+- **Limits.** Request bodies over `Bff:MaxRequestBodySize` (1 MiB) are `413`. A fixed-window rate limit per user
+  (`sub`; the IP address before sign-in) of 300 requests a minute applies to `/api` and `/bff`; over it, `429`
+  ProblemDetails with `Retry-After`.
+
+## SPA hosting
+
+- **Published:** the files in `Bff:Spa:RootPath` (`wwwroot`, filled by the AppHost's `PublishWithContainerFiles`).
+  `/assets/*` (hashed names) is `Cache-Control: public, max-age=31536000, immutable`; `index.html` and other files are
+  `no-cache`. Paths without an extension fall back to `index.html` (React Router); a missing file is `404`.
+- **Aspire run mode:** `Bff:Spa:DevServerAddress` points at the `web` resource. Every path that is not `/api`, `/bff`,
+  a health endpoint or `/legacy` is proxied to it, the HMR WebSocket included, so the app and hot reload run on
+  https://localhost:7100. `Bff:Legacy:UiAddress` does the same for the legacy SPA under `/legacy/`.
+- The SPA shell is anonymous on purpose: after the sign-in, the identity provider's redirect is a cross-site
+  navigation, on which the browser does not send a `SameSite=Strict` cookie. The SPA then calls `/bff/user`, a
+  same-site request that carries it.
+
+## Configuration
+
+Section `Bff` (`Configuration/BffOptions.cs`, validated at startup by `BffOptionsValidator`). The AppHost sets
+everything as environment variables; there is no secret in `appsettings.json`.
+
+| Key | Default | Set by |
+|---|---|---|
+| `Authority` | none, required | AppHost: Keycloak's realm locally, parameter `bff-oidc-authority` in Azure |
+| `ClientId` | `carebridge-bff` | |
+| `ClientSecret` | none, required | AppHost: parameter `keycloak-bff-secret` locally, `bff-oidc-client-secret` in Azure |
+| `RequireHttpsMetadata` | `true` | AppHost: `false` for local Keycloak |
+| `SessionIdleTimeout`, `SessionAbsoluteLifetime` | `00:30:00`, `08:00:00` | |
+| `TokenRefreshThreshold` | `00:01:00` | |
+| `Contexts:{name}:Address`, `:Audience` | `https+http://{name}`, `carebridge-{name}` | AppHost: `bff.WithContextRoute(api)` per context (M3) |
+| `Legacy:GatewayAddress`, `Legacy:UiAddress`, `Legacy:ApiPaths` | none (no legacy routes) | AppHost, run mode only |
+| `Spa:DevServerAddress` | none (serve `RootPath`) | AppHost, run mode only |
+| `Spa:RootPath` | `wwwroot` | |
+| `RateLimiting:PermitLimit`, `:Window` | `300`, `00:01:00` | |
+| `MaxRequestBodySize` | `1048576` | |
+
+`ConnectionStrings:bff-db` comes from the AppHost's database reference.
+
+### Adding a context
+
+When a context ships (M3), add one line to the AppHost:
+
+```csharp
+bff.WithContextRoute(careManagement.Api);   // /api/care-management/... with audience carebridge-care-management
+```
+
+The route, the cluster and the audience follow from the name. The context's `WithCareBridgeIdentity(identity)` makes it
+accept the exchanged tokens (#50).
+
+## Running and testing
+
+`aspire run` starts the BFF on https://localhost:7100 (`AppHost:BffUrl`) with the realm, the SPA and the legacy stack;
+see [local development](../../../docs/developer/local-development.md#signing-in-through-the-bff).
+
+- `tests/Bff.Tests` (no Docker): the BFF in memory against a fake OIDC provider (`FakeOidcProvider`, a real Kestrel
+  server with discovery, JWKS, PKCE checks, refresh, token exchange, revocation and end session) and an echo API. It
+  covers the cookie, login and callback, `/bff/user`, logout, refresh, the ticket store, CSRF, the proxy and the
+  headers it forwards, security headers, body and rate limits, SPA hosting and the dev-server proxy, the options
+  validator and the `EndpointAuthorizationAudit` allow-list.
+- `tests/Bff.Integration.Tests` (Docker): the BFF against the real Keycloak realm and PostgreSQL. Every persona signs
+  in through the Keycloak login form; it checks `/bff/user`, a token exchanged per context audience, the logout at
+  Keycloak, and that sessions and Data Protection keys are in the database.
+- `tests/CareBridge.AppHost.Tests`: how the AppHost wires the BFF (`AppHostBffModelTests`) and, in the smoke test,
+  that `/bff/login` on the running AppHost redirects to the realm.
+
+## Not done here
+
+- **SignalR** (ADR-018 §1 lists it under the BFF) arrives with the first real-time feature; it will need the same
+  session and an equivalent of the CSRF header for the WebSocket handshake.
+- **Entra External ID** in Azure, Key Vault references and a credential without a client secret: #60.
+- **Container image** build, SBOM and provenance: #58. **Deployment** and migrators as Container Apps jobs: #59.
+- **End-to-end tests** in a browser (Playwright): #56.
+- The token cache and the end-session handles are in memory per replica. With more than one replica, a token is
+  exchanged once per replica, and the end-session handle must be redeemed on the replica that issued it, which the
+  Container Apps ingress does not guarantee without session affinity. Moving both to the database or a distributed
+  cache is a follow-up if the BFF scales out.

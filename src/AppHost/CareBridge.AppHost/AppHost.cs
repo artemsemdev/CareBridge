@@ -1,3 +1,4 @@
+using Aspire.Hosting.JavaScript;
 using CareBridge.AppHost;
 using CareBridge.Hosting;
 
@@ -27,7 +28,7 @@ var messaging = builder.AddAzureServiceBus("messaging")
 // Keycloak: local OIDC identity provider (ADR-018, #48). Imports infra/keycloak/carebridge-realm.json on every start:
 // the realm roles, the BFF client, one audience per context and the four demo personas. The persona passwords, the
 // BFF client secret and the admin password are generated secret parameters. AppHost:BffUrl sets the BFF client's
-// redirect URIs; the returned authority and client secret are for the BFF to reference when it arrives (#49).
+// redirect URIs; the BFF references the returned authority and client secret (#49).
 // Every v2 context trusts the realm through .WithCareBridgeIdentity(identity) on AddCareBridgeContext (#50): the
 // authority, its audience carebridge-<context> and the BFF as the only authorized party. Without them it does not start.
 var identity = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
@@ -37,12 +38,41 @@ builder.AddMailPit("mailpit");
 
 // v2 React SPA (src/Frontend, #51) on the Vite dev server, with the pnpm version pinned in its package.json. The
 // installer resource ("web-installer") runs `pnpm install --frozen-lockfile` first, so it never rewrites the lockfile.
-// The BFF (#49, ADR-018) will serve the SPA from its own origin: the `pnpm build` output in production, and this
-// resource behind the BFF in Aspire. Until the BFF exists, open the Vite dev server's URL directly.
+// The BFF (#49, ADR-018) serves the SPA from its own origin: this dev server behind the BFF in run mode (open
+// AppHost:BffUrl, https://localhost:7100), and the `pnpm build` output inside the BFF's image when published.
+IResourceBuilder<ViteAppResource>? web = null;
 if (options.IncludeWeb)
 {
-    builder.AddViteApp("web", "../../Frontend")
+    web = builder.AddViteApp("web", "../../Frontend")
         .WithPnpm(install: true, installArgs: ["--frozen-lockfile"]);
+}
+
+// BFF (#49, ADR-018 §1): OIDC session with the realm above, YARP to the context APIs (each context adds
+// bff.WithContextRoute(context.Api) when it ships) and, until each cutover, to the legacy gateway below. Its
+// sessions and Data Protection keys live in its own database, "bff-db", migrated by "bff-migrator".
+var bff = builder.AddCareBridgeBff(
+    "../../Bff/CareBridge.Bff/CareBridge.Bff.csproj",
+    "../../Bff/CareBridge.Bff.Migrator/CareBridge.Bff.Migrator.csproj",
+    options.BffUrl,
+    postgres).Bff;
+
+if (builder.ExecutionContext.IsRunMode)
+{
+    bff.WithKeycloak(identity);
+    if (web is not null)
+    {
+        bff.WithSpaDevServer(web);
+    }
+}
+else
+{
+    // Entra External ID replaces Keycloak in Azure (ADR-018 §2); #60 replaces the client secret parameter.
+    bff.WithIdentityProviderParameters();
+    if (web is not null)
+    {
+        // The `pnpm build` output goes into the BFF's image, which serves it as static files from wwwroot.
+        bff.PublishWithContainerFiles(web, "./wwwroot");
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -134,14 +164,31 @@ var gateway = builder.AddDotnetProject("legacy-gateway", "../../gateway/CareBrid
     // The gateway does not proxy the notification service, but the v0.6 stack is only complete with it running.
     .WaitFor(notificationService);
 
-// Legacy React SPA (Vite dev server). The gateway's CORS policy allows only http://localhost:3000.
+// The legacy gateway's mock user (finding F2) is switched off: the BFF in front of it requires a real session, and
+// neither the gateway nor the legacy services read the principal it fabricated.
+gateway.WithEnvironment("Auth__UseMockAuth", "false");
+
+// The legacy pages keep working through the BFF until the cutovers: the BFF routes the legacy API paths
+// (/api/cases, /api/alerts, ...) to the gateway for signed-in users, without a token or user identity. The legacy
+// stack is local only, so the published BFF has no legacy routes.
+if (builder.ExecutionContext.IsRunMode)
+{
+    bff.WithLegacyGateway(gateway);
+}
+
+// Legacy React SPA (Vite dev server), served by the BFF under /legacy/ on the BFF's origin: the API calls are
+// same-origin, carry the session cookie and X-CSRF, and need no CORS.
 if (options.IncludeLegacyUi)
 {
-    builder.AddViteApp("legacy-ui", "../../web/carebridge-ui")
+    var legacyUi = builder.AddViteApp("legacy-ui", "../../web/carebridge-ui")
         .WithNpm(install: true)
         .WithEndpoint("http", endpoint => endpoint.Port = LegacyPorts.Ui)
-        .WithEnvironment("VITE_API_URL", gateway.GetEndpoint("http"))
-        .WaitFor(gateway);
+        .WithEnvironment("CAREBRIDGE_LEGACY_UI_BASE", $"{LegacyPorts.UiPathBase}/")
+        .WithEnvironment("VITE_API_URL", string.Empty);
+    if (builder.ExecutionContext.IsRunMode)
+    {
+        bff.WithLegacyUi(legacyUi);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -150,11 +197,12 @@ if (options.IncludeLegacyUi)
 // ------------------------------------------------------------------------------------------------
 
 // Local-only resources never go to Azure: the legacy v0.6 stack (deleted at its cutovers, rewrite plan §4), Keycloak
-// (Entra External ID replaces it in Azure, ADR-018) and Mailpit. The v2 SPA ("web") is not deployed on its own: the
-// BFF (#49) ships its build output inside the BFF image, so it stays out of the Azure model until the BFF consumes it.
+// (Entra External ID replaces it in Azure, ADR-018) and Mailpit. The v2 SPA ("web") stays in the model because the
+// BFF consumes it (PublishWithContainerFiles above): Aspire builds it only to copy its output into the BFF's image and
+// deploys no app for it.
 builder.ExcludeFromAzure(resource =>
     resource.Name.StartsWith("legacy-", StringComparison.Ordinal)
-    || resource.Name is "keycloak" or "mailpit" or "web" or "web-installer");
+    || resource.Name is "keycloak" or "mailpit");
 
 builder.AddCareBridgeAzureLandingZone(postgres, messaging);
 

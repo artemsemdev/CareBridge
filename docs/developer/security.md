@@ -7,8 +7,8 @@ This guide covers how a v2 bounded context authenticates every request and autho
 [#50](https://github.com/artemsemdev/CareBridge/issues/50) and follows
 [ADR-018](../decisions/018-identity-oidc-bff.md) §3 (zero trust), §4 (the persona → role → permission matrix) and §5
 (how it is tested). The tokens come from the Keycloak realm in
-[infra/keycloak/carebridge-realm.json](../../infra/keycloak/carebridge-realm.json) (#48). The BFF that obtains them
-is #49.
+[infra/keycloak/carebridge-realm.json](../../infra/keycloak/carebridge-realm.json) (#48). The BFF obtains them
+(#49, [its README](../../src/Bff/CareBridge.Bff/README.md)).
 
 ---
 
@@ -200,6 +200,9 @@ rows in the matrix. Until then, `AuthorizedParty` accepts only the BFF.
   those blocks in isolation.
 - **OpenAPI and Scalar in Development** sit behind the fallback policy, so they need a token. The OpenAPI document does
   not yet declare a bearer security scheme.
-- **The BFF (#49)** reuses `RolePermissions.For(principal)` for the `/bff/user` permissions, `TestTokenIssuer` for its
-  tests and `EndpointAuthorizationAudit` with its own anonymous allow-list (the SPA shell and the login, logout and
-  callback routes).
+- **The BFF (#49)** reuses `RolePermissions.For(principal)` for the `/bff/user` permissions and runs
+  `EndpointAuthorizationAudit` with its own anonymous allow-list (health probes, the SPA's files, `/bff/login`,
+  `/bff/logout` and the end-session redirect; the OIDC callbacks are handled by middleware, not endpoints). It checks
+  no permission itself and has no matrix: its endpoints need a session, and the contexts behind it enforce the
+  permissions. Its tests sign in against a fake OIDC provider (`tests/Bff.Tests`) and against the real Keycloak realm
+  (`tests/Bff.Integration.Tests`), because the BFF is the OIDC client rather than a token-validating API.

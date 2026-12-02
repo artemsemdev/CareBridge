@@ -7,6 +7,12 @@ This is a practical guide for developers working in the CareBridge codebase. For
 
 ---
 
+> **v2 note (#49, ADR-018):** this page describes the legacy v0.6 stack, whose `src/gateway` played the BFF role. The
+> v2 BFF is `src/Bff/CareBridge.Bff` ([README](../../src/Bff/CareBridge.Bff/README.md)): the browser holds a session
+> cookie, never a JWT; the BFF exchanges the session's token for one per context and every context validates it; no
+> user headers and no mock authentication. The legacy gateway now runs behind the v2 BFF, with its mock user switched
+> off, until the cutovers delete it.
+
 ## How the System Fits Together
 
 ```mermaid
@@ -177,7 +183,7 @@ Entra ID → JWT → BFF validates → extracts claims → passes to backend
 5. BFF passes these as trusted internal headers to backend services: `X-User-Id`, `X-User-Roles`.
 6. Backend services use these headers for authorization decisions.
 
-**In local development:** A mock auth middleware generates fake claims for a configurable role. No Entra ID setup needed.
+**In local development (v0.6):** A mock auth middleware generated fake claims for a configurable role. The AppHost now switches it off (`Auth__UseMockAuth=false`), because the v2 BFF in front of the gateway signs users in with Keycloak (#49).
 
 ---
 
