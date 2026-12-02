@@ -301,6 +301,29 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The Azure Bicep in infra/azure is generated from the AppHost (#57, ADR-017). This job regenerates it with
+  # 'aspire publish --environment dev' into a temporary folder, fails on any difference with the committed files, and
+  # builds and lints the result with the pinned, checksum-verified Bicep CLI. Publishing only writes files, so the job
+  # needs no Azure credentials and no token permissions beyond reading the repository.
+  azure-infra:
+    name: azure-infra
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Aspire CLI runs 'aspire publish'.
+      - name: Prepare .NET and the Aspire CLI
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Verify infra/azure against the AppHost (drift, bicep build, bicep lint)
+        run: scripts/ci/verify-azure-infra.sh
+
   unit-tests:
     name: unit-tests
     runs-on: ubuntu-latest

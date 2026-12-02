@@ -1,5 +1,6 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Azure;
 using Aspire.Hosting.Dotnet;
 
 namespace CareBridge.Hosting;
@@ -8,6 +9,12 @@ namespace CareBridge.Hosting;
 /// AppHost helpers for the v2 bounded contexts: one shared PostgreSQL 18 server with a database per context
 /// (ADR-015), and per context a migration worker that must finish before the context's API starts (#38).
 /// </summary>
+/// <remarks>
+/// The server is modeled as an Azure Database for PostgreSQL Flexible Server that runs as a <c>postgres:18</c> container
+/// locally (<c>RunAsContainer</c>): <c>aspire run</c> and the test AppHosts get the same container, databases and
+/// generated password as a plain <c>AddPostgres</c>, and <c>aspire publish</c> turns the same declaration into a
+/// Flexible Server with one database per context (#57, ADR-017).
+/// </remarks>
 public static class CareBridgeHostingExtensions
 {
     /// <summary>The resource name of the shared PostgreSQL server.</summary>
@@ -23,20 +30,31 @@ public static class CareBridgeHostingExtensions
     public const string ReadinessPath = "/health/ready";
 
     /// <summary>
-    /// Adds the shared PostgreSQL 18 server, resource <see cref="PostgresServerName"/>. The superuser password is a
-    /// generated Aspire parameter, never a value in a tracked file.
+    /// Adds the shared PostgreSQL 18 server, resource <see cref="PostgresServerName"/>: a <c>postgres:18</c> container
+    /// when the AppHost runs, an Azure Database for PostgreSQL Flexible Server with Microsoft Entra authentication when
+    /// it is published. The container's superuser password is a generated Aspire parameter, never a value in a tracked
+    /// file.
     /// </summary>
     /// <param name="builder">The AppHost builder.</param>
-    /// <param name="persistData">Keep the data in a Docker volume between runs.</param>
+    /// <param name="persistData">Keep the container's data in a Docker volume between runs.</param>
     /// <returns>The server resource builder.</returns>
-    public static IResourceBuilder<PostgresServerResource> AddCareBridgePostgres(this IDistributedApplicationBuilder builder, bool persistData)
+    public static IResourceBuilder<AzurePostgresFlexibleServerResource> AddCareBridgePostgres(this IDistributedApplicationBuilder builder, bool persistData)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        var postgres = builder.AddPostgres(PostgresServerName)
-            .WithImageTag(PostgresImageTag);
+        var server = builder.AddAzurePostgresFlexibleServer(PostgresServerName);
 
-        return persistData ? postgres.WithDataVolume() : postgres;
+        // In run mode RunAsContainer replaces the Azure resource in the model with a PostgreSQL container of the same
+        // name; the annotation lets AddCareBridgeContext find the Azure resource again from that container.
+        return server.RunAsContainer(container =>
+        {
+            container.WithImageTag(PostgresImageTag)
+                .WithAnnotation(new SharedServerAnnotation(server.Resource));
+            if (persistData)
+            {
+                container.WithDataVolume();
+            }
+        });
     }
 
     /// <summary>
@@ -72,16 +90,15 @@ public static class CareBridgeHostingExtensions
         string name,
         string apiProjectPath,
         string migratorProjectPath,
-        IResourceBuilder<PostgresServerResource>? postgres = null)
+        IResourceBuilder<AzurePostgresFlexibleServerResource>? postgres = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(apiProjectPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(migratorProjectPath);
 
-        postgres ??= builder.TryCreateResourceBuilder<PostgresServerResource>(PostgresServerName, out var shared)
-            ? shared
-            : throw new InvalidOperationException(
+        postgres ??= FindSharedPostgres(builder)
+            ?? throw new InvalidOperationException(
                 $"Add the shared PostgreSQL server with AddCareBridgePostgres() before adding the context '{name}'.");
 
         var database = postgres.AddDatabase($"{name}-db", name.Replace('-', '_'));
@@ -102,4 +119,28 @@ public static class CareBridgeHostingExtensions
     }
 
     private static void ExcludeLaunchProfile(ProjectResourceOptions options) => options.ExcludeLaunchProfile = true;
+
+    /// <summary>
+    /// Finds the server added by <see cref="AddCareBridgePostgres"/>: the Azure resource itself when publishing, or the
+    /// container that stands in for it when running.
+    /// </summary>
+    private static IResourceBuilder<AzurePostgresFlexibleServerResource>? FindSharedPostgres(IDistributedApplicationBuilder builder)
+    {
+        var resource = builder.Resources.FirstOrDefault(
+            candidate => string.Equals(candidate.Name, PostgresServerName, StringComparison.OrdinalIgnoreCase));
+
+        return resource switch
+        {
+            AzurePostgresFlexibleServerResource server => builder.CreateResourceBuilder(server),
+            PostgresServerResource container when container.TryGetLastAnnotation<SharedServerAnnotation>(out var annotation)
+                => builder.CreateResourceBuilder(annotation.Server),
+            _ => null,
+        };
+    }
+
+    /// <summary>Links the local PostgreSQL container to the Azure resource it runs for.</summary>
+    private sealed class SharedServerAnnotation(AzurePostgresFlexibleServerResource server) : IResourceAnnotation
+    {
+        public AzurePostgresFlexibleServerResource Server { get; } = server;
+    }
 }

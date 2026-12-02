@@ -16,7 +16,7 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 
 | Workflow | Trigger | Purpose | Issue |
 |---|---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; test and coverage summaries; release configuration check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -51,6 +51,7 @@ graph LR
     T --> WEB[web]
     T --> W[legacy-web]
     T --> R[release-config]
+    T --> Z[azure-infra]
     U --> V[coverage]
     A --> V
     C --> V
@@ -79,6 +80,7 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 | `architecture-tests` | `scripts/ci/run-tests.sh architecture`, then `scripts/ci/check-architecture-skips.sh` ([skip policy](../testing/test-strategy.md#44-the-pr-gate-today-and-skipped-tests)) | 15 min |
 | `contract-tests` | `scripts/ci/run-tests.sh contract` (`tests/Contracts.Tests`) | 15 min |
 | `context-template` (not yet required) | `scripts/ci/verify-context-template.sh`: generates a context from `templates/carebridge-context` into a throwaway copy of the repository, then in that copy builds it with `-warnaserror`, checks its formatting, runs its tests with `CAREBRIDGE_REQUIRE_DOCKER=true`, the architecture tests with the skip policy and the contract tests ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)) | 20 min |
+| `azure-infra` (not yet required) | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI. No Azure credentials ([Azure landing zone](azure.md#drift-check)) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
 | `web` (not yet required) | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check` and `pnpm build`. #55 adds the frontend tests | 10 min |

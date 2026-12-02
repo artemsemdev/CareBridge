@@ -1,10 +1,12 @@
 # Deployment Strategy
 
 **Document type:** Deployment architecture
-**Status:** Living document
+**Status:** Historical (superseded by ADR-017)
 **Last updated:** 2026-03-27
 
 ---
+
+> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
 
 ## Deployment Philosophy
 
@@ -44,7 +46,7 @@ ENTRYPOINT ["dotnet", "CaseService.dll"]
 
 ## Helm-Based Deployment
 
-One Helm chart per service. Values files per environment.
+One Helm chart per service. Values files per environment. (Planned, never built; `deploy/helm` is dropped in #57.)
 
 ```bash
 # Deploy a service to dev
@@ -108,7 +110,7 @@ EF Core migrations run as a **Kubernetes Job** before application deployment:
 
 ## Infrastructure Provisioning
 
-Terraform provisions all Azure resources from the `infra/terraform/` directory:
+Planned, never built: Terraform provisions all Azure resources from the `infra/terraform/` directory. In v2 the AppHost generates the Bicep in `infra/azure` instead ([Azure landing zone](azure.md)):
 
 ```bash
 # Plan changes

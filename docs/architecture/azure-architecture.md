@@ -1,10 +1,12 @@
 # Azure Architecture
 
 **Document type:** Platform architecture
-**Status:** Living document
+**Status:** Historical (superseded by ADR-017)
 **Last updated:** 2026-03-27
 
 ---
+
+> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
 
 ## Overview
 
@@ -684,7 +686,7 @@ This ensures that a misconfigured connection string in dev cannot accidentally w
 
 ### Infrastructure-as-Code
 
-Infrastructure is provisioned using Terraform with separate state files per environment:
+Infrastructure is provisioned using Terraform with separate state files per environment (planned, never built; v2 uses the Aspire-generated Bicep in `infra/azure`):
 
 ```
 infra/terraform/
@@ -721,7 +723,7 @@ GitHub Actions is the CI/CD platform. Authentication to Azure uses **OIDC federa
 
 ### Helm Releases
 
-Each service has its own Helm chart (or a shared base chart with per-service values):
+Each service has its own Helm chart (or a shared base chart with per-service values; planned, never built):
 
 ```
 deploy/helm/

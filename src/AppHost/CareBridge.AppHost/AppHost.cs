@@ -14,11 +14,12 @@ var options = AppHostOptions.From(builder.Configuration);
 // PostgreSQL 18: one server, one database per bounded context (ADR-015). Each context is added with
 // builder.AddCareBridgeContext("<name>", "<api.csproj>", "<migrator.csproj>") (CareBridge.Hosting), which creates
 // its database here, runs its migrator and starts its API only after the migrator has succeeded (#38).
-builder.AddCareBridgePostgres(options.PersistData);
+// A container locally, an Azure PostgreSQL Flexible Server when published (#57).
+var postgres = builder.AddCareBridgePostgres(options.PersistData);
 
 // Azure Service Bus: the emulator locally, a real namespace when deployed (ADR-016, ADR-017).
 // Topics and subscriptions are declared here as the contexts that publish and consume them are built.
-builder.AddAzureServiceBus("messaging")
+var messaging = builder.AddAzureServiceBus("messaging")
     .RunAsEmulator(emulator => emulator
         // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (see below).
         .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)));
@@ -140,5 +141,19 @@ if (options.IncludeLegacyUi)
         .WithEnvironment("VITE_API_URL", gateway.GetEndpoint("http"))
         .WaitFor(gateway);
 }
+
+// ------------------------------------------------------------------------------------------------
+// Azure landing zone (ADR-017, #57). Only `aspire publish` and `aspire deploy` see this block; `aspire run` is
+// unchanged. The generated Bicep for the dev environment is committed in infra/azure (docs/deployment/azure.md).
+// ------------------------------------------------------------------------------------------------
+
+// Local-only resources never go to Azure: the legacy v0.6 stack (deleted at its cutovers, rewrite plan §4), Keycloak
+// (Entra External ID replaces it in Azure, ADR-018) and Mailpit. The v2 SPA ("web") is not deployed on its own: the
+// BFF (#49) ships its build output inside the BFF image, so it stays out of the Azure model until the BFF consumes it.
+builder.ExcludeFromAzure(resource =>
+    resource.Name.StartsWith("legacy-", StringComparison.Ordinal)
+    || resource.Name is "keycloak" or "mailpit" or "web" or "web-installer");
+
+builder.AddCareBridgeAzureLandingZone(postgres, messaging);
 
 builder.Build().Run();

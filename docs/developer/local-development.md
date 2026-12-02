@@ -205,6 +205,10 @@ These ports are assigned by Aspire; read them from the dashboard or `aspire desc
 
 Each v2 context adds its database, migrator and API with `AddCareBridgeContext`; see [Data access](data-access.md).
 
+The AppHost also models the Azure landing zone (Container Apps, PostgreSQL Flexible Server, Service Bus, Key Vault,
+monitoring, budget), but only for `aspire publish` and `aspire deploy`; `aspire run` never contacts Azure. See
+[Azure landing zone](../deployment/azure.md).
+
 ### Legacy v0.6 stack (kept running until the legacy cutover, ADR-013)
 
 | Resource | Port | Notes |

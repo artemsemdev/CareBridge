@@ -1,0 +1,69 @@
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
+
+namespace CareBridge.AppHost;
+
+/// <summary>
+/// Settings of the Azure landing zone (#57, ADR-017), read from the <c>AzureLandingZone</c> configuration section.
+/// They are used only when the AppHost is published (<c>aspire publish</c>, <c>aspire deploy</c>); <c>aspire run</c>
+/// ignores them.
+/// </summary>
+/// <param name="Environment">
+/// The environment name in Azure (<c>dev</c>, <c>demo</c>): the lowercased Aspire environment (<c>--environment</c>).
+/// It appears in every resource name and in the <c>env</c> tag.
+/// </param>
+/// <param name="Owner">Value of the <c>owner</c> tag.</param>
+/// <param name="CostCenter">Value of the <c>cost-center</c> tag.</param>
+/// <param name="LogDailyCapGb">Daily ingestion cap of the Log Analytics workspace in GB (ADR-017, cost guardrail 4).</param>
+internal sealed partial record AzureLandingZoneOptions(string Environment, string Owner, string CostCenter, double LogDailyCapGb)
+{
+    public const string SectionName = "AzureLandingZone";
+
+    /// <summary>The application prefix of every Azure resource name (<c>cb-&lt;env&gt;-&lt;type&gt;</c>).</summary>
+    public const string NamePrefix = "cb";
+
+    /// <summary>The value of the <c>app</c> tag.</summary>
+    public const string AppTag = "carebridge";
+
+    /// <summary>Reads the settings and validates the environment name.</summary>
+    /// <param name="configuration">The AppHost configuration.</param>
+    /// <param name="environmentName">The Aspire environment name (<c>builder.Environment.EnvironmentName</c>).</param>
+    /// <returns>The settings.</returns>
+    /// <exception cref="InvalidOperationException">The environment name cannot be used in Azure resource names.</exception>
+    public static AzureLandingZoneOptions From(IConfiguration configuration, string environmentName)
+    {
+        var environment = environmentName.ToLowerInvariant();
+
+        // The environment name is part of globally unique names with tight limits (Key Vault: 24 characters), so it is
+        // kept short. 'aspire publish' without --environment uses "Production", which does not fit on purpose.
+        if (!EnvironmentNamePattern().IsMatch(environment))
+        {
+            throw new InvalidOperationException(
+                $"The Aspire environment '{environmentName}' cannot be used for Azure: pass --environment with 2-8 lowercase " +
+                "letters or digits, starting with a letter, for example 'aspire publish --environment dev' (docs/deployment/azure.md).");
+        }
+
+        var section = configuration.GetSection(SectionName);
+
+        return new AzureLandingZoneOptions(
+            Environment: environment,
+            Owner: section.GetValue<string>(nameof(Owner)) ?? "unassigned",
+            CostCenter: section.GetValue<string>(nameof(CostCenter)) ?? "unassigned",
+            LogDailyCapGb: section.GetValue(nameof(LogDailyCapGb), 0.5));
+    }
+
+    /// <summary>The tags of every resource: <c>app</c>, <c>env</c>, <c>owner</c> and <c>cost-center</c>.</summary>
+    public IReadOnlyDictionary<string, string> Tags => new SortedDictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["app"] = AppTag,
+        ["env"] = Environment,
+        ["owner"] = Owner,
+        ["cost-center"] = CostCenter,
+    };
+
+    /// <summary>The resource group of the environment, <c>cb-&lt;env&gt;-rg</c>.</summary>
+    public string ResourceGroup => $"{NamePrefix}-{Environment}-rg";
+
+    [GeneratedRegex("^[a-z][a-z0-9]{1,7}$", RegexOptions.CultureInvariant)]
+    private static partial Regex EnvironmentNamePattern();
+}
