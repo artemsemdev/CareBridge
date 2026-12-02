@@ -1,9 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The only building block that every context may reference from its *.Contracts project.
-    Placeholder for #40 (integration event envelope, versioning and schema export).
-    It must stay free of infrastructure dependencies: no ASP.NET Core, EF Core or messaging packages.
+    The only building block that every context may reference from its *.Contracts project (#40):
+    IIntegrationEvent, the [IntegrationEvent] wire name and version attribute, the CloudEvents envelope and the
+    JSON wire format. See docs/architecture/event-contract-policy.md.
+    It must stay plain .NET: no ASP.NET Core, EF Core, Wolverine, Azure or other infrastructure packages.
   -->
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
 
 </Project>

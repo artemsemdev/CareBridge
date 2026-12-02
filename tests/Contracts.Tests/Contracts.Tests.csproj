@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Contract tests for integration events (ADR-019 layer 6, #40): JSON Schema export, Verify snapshots, the
+    compatibility check against contracts/events/ and the PHI guard.
+    See docs/architecture/event-contract-policy.md for the rules and how to regenerate the schemas.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!--
+    Every *.Contracts project under src/Contexts and src/BuildingBlocks is referenced through a wildcard, so the
+    events of a newly scaffolded context are built, copied next to the tests and checked without editing this file.
+    EventCatalog discovers the same projects at run time and fails if one was not built.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)src/Contexts/**/*.Contracts.csproj" />
+    <ProjectReference Include="$(RepoRoot)src/BuildingBlocks/**/*.Contracts.csproj" />
+  </ItemGroup>
+
+  <!--
+    Fixture assemblies for the self-tests: two "commits" of the same events (Baseline and Current) with deliberate
+    breaking changes, PHI leaks and invalid contract identities. They live outside src/, so the discovery above
+    never sees them.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Contracts.Fixtures\*\*.csproj" />
+  </ItemGroup>
+
+</Project>

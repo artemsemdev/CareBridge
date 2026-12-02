@@ -10,11 +10,12 @@ A building block never depends on a context. Context `*.Domain` projects may not
 |---|---|---|---|
 | `CareBridge.BuildingBlocks.Data` | PostgreSQL 18 and EF Core 11 conventions, migration workers | [#38](https://github.com/artemsemdev/CareBridge/issues/38) | Planned |
 | `CareBridge.BuildingBlocks.Messaging` | Wolverine, transactional outbox and inbox, retries, dead-lettering | [#39](https://github.com/artemsemdev/CareBridge/issues/39) | Planned |
-| `CareBridge.BuildingBlocks.Contracts` | Integration event envelope, versioning and schema export | [#40](https://github.com/artemsemdev/CareBridge/issues/40) | Marker only: `IIntegrationEvent` |
+| `CareBridge.BuildingBlocks.Contracts` | `IIntegrationEvent`, the `[IntegrationEvent(type, version)]` wire identity, the CloudEvents envelope and the JSON wire format. Plain .NET, no infrastructure. | [#40](https://github.com/artemsemdev/CareBridge/issues/40) | Done |
 | `CareBridge.BuildingBlocks.Api` | Endpoint groups, validation, ProblemDetails, OpenAPI, pagination, idempotency | [#41](https://github.com/artemsemdev/CareBridge/issues/41) | Planned |
 | `CareBridge.BuildingBlocks.Observability` | OpenTelemetry logs, metrics and traces through messages | [#42](https://github.com/artemsemdev/CareBridge/issues/42) | Planned |
 
-`CareBridge.BuildingBlocks.Contracts` exists now only so that context `*.Contracts` projects and the
-architecture rules have a real shared project to point at. #40 turns it into the full contracts library.
+`CareBridge.BuildingBlocks.Contracts` is the only block a context `*.Contracts` project may reference. Its rules
+(naming, versioning, PHI minimization) and the contract tests that enforce them are described in
+[docs/architecture/event-contract-policy.md](../../docs/architecture/event-contract-policy.md).
 
 See [docs/developer/solution-structure.md](../../docs/developer/solution-structure.md).

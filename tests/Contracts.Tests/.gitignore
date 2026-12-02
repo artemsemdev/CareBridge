@@ -1,0 +1,2 @@
+# Verify writes *.received.* files when a snapshot does not match. Never commit them.
+*.received.*

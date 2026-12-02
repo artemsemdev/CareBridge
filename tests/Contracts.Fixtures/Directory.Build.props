@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Fixture assemblies for the contract test self-tests in tests/Contracts.Tests. They are test data:
+    ContractFixture.Baseline and ContractFixture.Current are two "commits" of the same events. Current changes some
+    of them in breaking and in compatible ways, leaks PHI on purpose and declares invalid contract identities, so the
+    self-tests can prove that every check reports a violation. Never reference these projects from production code.
+  -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

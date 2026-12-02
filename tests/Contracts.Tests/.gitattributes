@@ -1,0 +1,3 @@
+# Verify snapshots: LF line endings everywhere, so they compare equal on every OS.
+*.verified.json text eol=lf
+*.verified.txt text eol=lf

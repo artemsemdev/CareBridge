@@ -24,6 +24,9 @@ CareBridge/
 ├── Directory.Packages.props          Central package versions
 ├── global.json                       SDK 11.0.100
 │
+├── contracts/
+│   └── events/                       v2  Committed JSON Schema per integration event version (#40)
+│
 ├── src/
 │   ├── AppHost/                      v2  Aspire AppHost (#37)
 │   ├── ServiceDefaults/              v2  Aspire ServiceDefaults: telemetry, health, resilience (#37)
@@ -51,6 +54,8 @@ CareBridge/
 │   ├── <Context>.Integration.Tests/  v2  Messaging and migration tests (#43)
 │   ├── Architecture.Tests/           v2  ArchUnitNET rules (this guide, section 5)
 │   ├── Architecture.Fixtures/        v2  Deliberately good and bad assemblies for the rule self-tests
+│   ├── Contracts.Tests/              v2  Event schema snapshots, compatibility check and PHI guard (#40)
+│   ├── Contracts.Fixtures/           v2  Breaking-change and PHI-leaking events for the contract self-tests
 │   └── unit/                         legacy  7 xUnit v2 projects, 140 tests
 │
 └── tools/
@@ -187,6 +192,11 @@ dotnet sln CareBridge.slnx add --include-references false \
   tests/CareManagement.*.Tests/*.csproj
 
 dotnet build CareBridge.slnx
+
+# Export the JSON Schema of the context's integration events to contracts/events/ and accept their snapshots.
+# Until this runs, the contract tests fail with "contracts/events/<type>.v1.schema.json is missing".
+CAREBRIDGE_EXPORT_EVENT_SCHEMAS=true dotnet test tests/Contracts.Tests
+
 dotnet test CareBridge.slnx
 ```
 
@@ -198,14 +208,16 @@ It generates:
 | Path | Contents |
 |---|---|
 | `src/Contexts/<Name>/<Name>.Domain/` | `ExampleItems/ExampleItem.cs`: a sample aggregate with a factory that enforces invariants and a state transition that rejects an invalid move. No package references. |
-| `src/Contexts/<Name>/<Name>.Contracts/` | `ExampleItemOpened.cs`: a sample integration event implementing `IIntegrationEvent`. References `CareBridge.BuildingBlocks.Contracts` only. |
+| `src/Contexts/<Name>/<Name>.Contracts/` | `ExampleItemOpened.cs`: a sample integration event implementing `IIntegrationEvent`, with its wire identity `[IntegrationEvent("carebridge.<name-in-kebab-case>.example-item-opened", version: 1)]` and a PHI-free payload. References `CareBridge.BuildingBlocks.Contracts` only. See the [event contract policy](../architecture/event-contract-policy.md). |
 | `src/Contexts/<Name>/<Name>.Api/` | Minimal API host with two vertical slices, `POST /api/v1/example-items` (`OpenExampleItem`) and `GET /api/v1/example-items/{id}` (`GetExampleItem`), each with endpoint, validator and handler. An in-memory store in `Infrastructure/` stands in for EF Core until #38. `Program.cs` has the `// TODO(#37): builder.AddServiceDefaults()` marker. |
 | `tests/<Name>.Domain.Tests/` | xUnit v3 and Shouldly tests for the aggregate (6 tests). |
 | `tests/<Name>.Api.Tests/` | `WebApplicationFactory` tests for both endpoints, including the validation problem and 404 paths (5 tests). |
 
 After generating, replace `ExampleItem` with the context's real aggregates and features, and adjust the route
-group in `FeatureRegistration.cs`. Nothing else needs registering: the architecture tests find the new context on
-their own (section 5).
+group in `FeatureRegistration.cs`. Replace `ExampleItemOpened` with the context's events from the
+[planned catalog](../architecture/event-contract-policy.md#7-planned-v2-event-catalog), export their schemas and
+delete the sample's schema file. Nothing else needs registering: the architecture tests (section 5) and the
+contract tests (`tests/Contracts.Tests`) find the new context on their own.
 
 To uninstall the template: `dotnet new uninstall ./templates/carebridge-context` (or the absolute path it was
 installed from, as listed by `dotnet new uninstall`).

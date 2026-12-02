@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The "previous commit" of the fixture events: its schemas are the committed baseline in the self-tests. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

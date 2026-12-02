@@ -1,0 +1,31 @@
+{
+  "specversion": "1.0",
+  "id": "0193a5c4-7a00-7000-8000-000000000001",
+  "source": "/carebridge/fixture",
+  "type": "carebridge.fixture.case-reviewed",
+  "time": "2026-01-15T14:30:00+00:00",
+  "subject": "11111111-2222-4333-8444-555555555555",
+  "datacontenttype": "application/json",
+  "dataversion": 1,
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "data": {
+    "caseId": "11111111-2222-4333-8444-555555555555",
+    "outcome": "FollowUp",
+    "reviewReasonCode": "missed-milestone",
+    "flagCodes": [
+      "fall-risk"
+    ],
+    "findings": [
+      {
+        "findingId": "22222222-3333-4444-8555-666666666666",
+        "findingCode": "bp-trend-up",
+        "recordedAt": "2026-01-15T14:30:00+00:00"
+      }
+    ],
+    "score": 3,
+    "riskIndex": 0.42,
+    "escalationNeeded": false,
+    "reviewedAt": "2026-01-15T14:30:00+00:00",
+    "reviewerUserId": null
+  }
+}
