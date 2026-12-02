@@ -4,6 +4,8 @@
     Tests for CareBridge.BuildingBlocks.Observability and its wiring (#42, ADR-019):
     - unit tests of the W3C trace context inject/extract helpers and of the metric conventions (layer 1);
     - unit tests of the legacy domain metrics: instrument names, units and tags;
+    - export tests: the legacy (AddCareBridgeDefaults) and v2 (AddServiceDefaults) OpenTelemetry pipelines export the
+      CareBridge.* meters, read with an in-memory exporter on the real MeterProvider;
     - integration tests (Category=Integration, RabbitMQ in Testcontainers) proving that the legacy RabbitMQ consumer span
       is a child of the producer span, exported through the real ServiceDefaults OpenTelemetry pipeline.
     The Legacy/ tests exercise CareBridge.Shared.Infrastructure (v0.6) and are deleted with it at the last cutover (#89).

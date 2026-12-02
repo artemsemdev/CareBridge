@@ -183,6 +183,13 @@ To add one, add the instrument to the context's meter class with `CreateCareBrid
 `Meter.Create*` call with a validated name), add a row here, and add a test that listens with a `MeterListener` (see
 `DomainMetricsTests`).
 
+**Proof that the metrics leave the process.** `DomainMetricsExportTests` builds a host the way a v0.6 service does
+(`AddCareBridgeDefaults()`, so ServiceDefaults' `ConfigureOpenTelemetry()`), adds an in-memory exporter to the same
+`MeterProvider`, records through the real `DomainMetrics`, flushes, and asserts that `carebridge.cases.opened` and
+`carebridge.alerts.raised` were exported with their meter, unit, value and tags. `ServiceDefaultsMetricExportTests` does
+the same for a v2 host (`AddServiceDefaults()`) and a meter that nothing registers explicitly. Both fail if the
+`AddMeter("CareBridge.*")` registration is removed. The OTLP exporter that feeds the dashboard reads the same provider.
+
 ---
 
 ## 5. PHI rules for telemetry
@@ -250,4 +257,4 @@ aspire export -o telemetry.zip                           # resources, console an
 meter (`CareBridge.CareManagement` or `CareBridge.Monitoring`). The counters appear after the first event is recorded
 and the next export (Aspire sets `OTEL_METRIC_EXPORT_INTERVAL` to one second); the dimension filter shows the tag values
 (severity, alert type, observation type). The dashboard's command-line API (`aspire otel`) covers logs, spans and
-traces, not metrics, so metrics are checked in the **Metrics** page or by a `MeterListener` test.
+traces, not metrics, so metrics are checked in the **Metrics** page; the export tests above cover the pipeline in CI.
