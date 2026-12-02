@@ -4,6 +4,8 @@ Cloud-native post-discharge care coordination platform built as a portfolio-grad
 
 > Synthetic data only. CareBridge is not a production-certified clinical system, medical device, or EHR. No real patient data is used anywhere in this repository.
 
+> **v2 rewrite in progress.** The v0.6 codebase described below is archived at tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). CareBridge is being rewritten incrementally on .NET 11, Aspire and Azure Container Apps. Follow the [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10) and the [rewrite plan](docs/v2/rewrite-plan.md).
+
 ## What This Project Does
 
 - Ingests synthetic discharge cases and creates active coordination workflows
