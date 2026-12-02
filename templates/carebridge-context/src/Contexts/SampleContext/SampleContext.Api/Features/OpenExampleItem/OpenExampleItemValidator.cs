@@ -1,29 +1,23 @@
+using System.ComponentModel.DataAnnotations;
 using SampleContext.Domain.ExampleItems;
 
 namespace SampleContext.Api.Features.OpenExampleItem;
 
 /// <summary>
-/// Validates <see cref="OpenExampleItemRequest"/> before it reaches the domain. Errors are keyed by the
-/// JSON property name and returned as an RFC 9457 validation problem. The API building block (#41) may
-/// replace this with the built-in Minimal API validation; keep one validator per feature either way.
+/// The feature's validation rules beyond the DataAnnotations on <see cref="OpenExampleItemRequest"/>. The built-in
+/// Minimal API validation (<c>AddValidation()</c>) runs them before the endpoint and returns failures as an RFC 9457
+/// validation problem keyed by JSON property name. A rule that needs I/O (for example a uniqueness check) implements
+/// <see cref="IAsyncValidatableObject"/> or an <see cref="AsyncValidationAttribute"/> instead.
 /// </summary>
-internal static class OpenExampleItemValidator
+internal sealed partial record OpenExampleItemRequest : IValidatableObject
 {
-    public static Dictionary<string, string[]> Validate(OpenExampleItemRequest request)
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
-
-        if (string.IsNullOrWhiteSpace(request.Title))
+        // Runs only after [Required] passed, so Title is not blank here. The domain trims before it checks the length.
+        if (Title is not null && Title.Trim().Length > ExampleItem.MaxTitleLength)
         {
-            errors["title"] = ["The title is required."];
+            yield return new ValidationResult(
+                $"The title must be at most {ExampleItem.MaxTitleLength} characters.", [nameof(Title)]);
         }
-        else if (request.Title.Trim().Length > ExampleItem.MaxTitleLength)
-        {
-            errors["title"] = [$"The title must be at most {ExampleItem.MaxTitleLength} characters."];
-        }
-
-        return errors;
     }
 }

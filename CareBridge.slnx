@@ -16,6 +16,7 @@
   <Folder Name="/src/" />
   <Folder Name="/src/BuildingBlocks/">
     <File Path="src/BuildingBlocks/README.md" />
+    <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Api/CareBridge.BuildingBlocks.Api.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Contracts/CareBridge.BuildingBlocks.Contracts.csproj" />
   </Folder>
   <Folder Name="/src/Contexts/">
@@ -72,6 +73,10 @@
     <File Path="tests/Contracts.Fixtures/Directory.Build.props" />
     <Project Path="tests/Contracts.Fixtures/ContractFixture.Baseline/ContractFixture.Baseline.csproj" />
     <Project Path="tests/Contracts.Fixtures/ContractFixture.Current/ContractFixture.Current.csproj" />
+  </Folder>
+  <Folder Name="/tests/building-blocks/">
+    <Project Path="tests/BuildingBlocks.Api.SampleApi/BuildingBlocks.Api.SampleApi.csproj" />
+    <Project Path="tests/BuildingBlocks.Api.Tests/BuildingBlocks.Api.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/unit/">
     <Project Path="tests/unit/CareBridge.AppointmentService.UnitTests/CareBridge.AppointmentService.UnitTests.csproj" />

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests for CareBridge.BuildingBlocks.Api (#41, ADR-019):
+    - component tests through WebApplicationFactory against tests/BuildingBlocks.Api.SampleApi (layer 3);
+    - property-based tests of the cursor codec with CsCheck (layer 2);
+    - a Verify snapshot of the OpenAPI document that the sample API generates at build time (layer 6).
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="CsCheck" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+    <Using Include="VerifyXunit" />
+    <Using Include="VerifyXunit.Verifier" Static="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Api\CareBridge.BuildingBlocks.Api.csproj" />
+    <ProjectReference Include="..\BuildingBlocks.Api.SampleApi\BuildingBlocks.Api.SampleApi.csproj" />
+  </ItemGroup>
+
+  <!-- Where the sample API writes its build-time OpenAPI documents (OpenApiDocumentsDirectory in its project). -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SampleApiOpenApiDirectory</_Parameter1>
+      <_Parameter2>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'BuildingBlocks.Api.SampleApi', 'obj', 'openapi'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>
