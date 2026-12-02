@@ -1,0 +1,97 @@
+# CodeQL code scanning (#45) for C#, the legacy SPA's JavaScript/TypeScript and the GitHub Actions workflows.
+# Results go to the Security tab (code scanning). On a pull request, new alerts are annotated on the diff, and
+# GitHub's "CodeQL" check run fails when they reach the severity threshold set in the code scanning settings.
+#
+# This is CodeQL's "advanced setup". It cannot run alongside "default setup" (Settings -> Code security -> CodeQL
+# analysis), which must stay disabled.
+#
+# C# uses build-mode "manual": the solution is built exactly like the CI build job (the .NET SDK from global.json
+# and the Aspire CLI, whose bundle Aspire 17 AppHosts need at build time, through the prepare-dotnet composite
+# action), so CodeQL sees every compiled project, including generated code.
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    # Mondays 04:30 UTC: new queries and advisories are applied to unchanged code within a week.
+    - cron: "30 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_XMLDOC_MODE: skip
+  ASPIRE_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  analyze:
+    name: codeql (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Upload the results to code scanning. Only this job has a write permission.
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: actions
+            build-mode: none
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Before CodeQL starts tracing, so that installing the SDK and the Aspire CLI is not traced.
+      - name: Prepare .NET
+        if: ${{ matrix.language == 'csharp' }}
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          # The default queries plus the security-extended suite (more security queries, lower precision).
+          queries: security-extended
+
+      # A full, non-incremental build with the compiler server off, so the CodeQL tracer sees every compilation.
+      - name: Build the solution (traced by CodeQL)
+        if: ${{ matrix.build-mode == 'manual' }}
+        run: dotnet build CareBridge.slnx --configuration Release --no-incremental -p:UseSharedCompilation=false
+
+      - name: Perform the CodeQL analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+
+      - name: Write the job summary
+        if: ${{ !cancelled() }}
+        env:
+          LANGUAGE: ${{ matrix.language }}
+          BUILD_MODE: ${{ matrix.build-mode }}
+          ALERTS_URL: ${{ github.server_url }}/${{ github.repository }}/security/code-scanning?query=tool%3ACodeQL+is%3Aopen
+        run: |
+          {
+            echo "### CodeQL: ${LANGUAGE}"
+            echo
+            echo "- Build mode: \`${BUILD_MODE}\`"
+            echo "- Query suite: \`security-extended\`"
+            echo "- Category: \`/language:${LANGUAGE}\`"
+            echo "- Results: [open CodeQL alerts](${ALERTS_URL}) (Security tab, code scanning)."
+          } >> "${GITHUB_STEP_SUMMARY}"

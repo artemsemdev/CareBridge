@@ -19,9 +19,17 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 | [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; test and coverage summaries; release configuration check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
+| [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| [`dependency-review.yml`](../../.github/workflows/dependency-review.yml) | Every pull request | Blocks new dependencies with high or critical vulnerabilities or strong copyleft licenses | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| [`gitleaks.yml`](../../.github/workflows/gitleaks.yml) | Every pull request, every push to `master`, manual dispatch | Secret scan of the pull request's commits, or of the full history on `master` | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| [`trivy.yml`](../../.github/workflows/trivy.yml) | Every pull request, every push to `master`, weekly, manual dispatch | Trivy filesystem scan: vulnerabilities, secrets, misconfigurations | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| [`scorecard.yml`](../../.github/workflows/scorecard.yml) | Every push to `master`, weekly, branch protection changes, manual dispatch | OpenSSF Scorecard; publishes the README badge | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 
-[Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions, NuGet packages, the
-legacy SPA's npm packages, and the dev container's features and base image. `Verify.XunitV3` is held below 33.0 for licensing reasons
+[Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions (workflows and the
+composite actions in `.github/actions/*`), NuGet packages, the legacy SPA's npm packages, and the dev container's
+features and base image. Updates are grouped (one pull request per ecosystem for minor and patch updates; NuGet and
+npm major updates one per package), labeled `dependencies` plus `ecosystem:<name>`, and proposed only after a 7-day
+release cooldown (security updates are not delayed). `Verify.XunitV3` is held below 33.0 for licensing reasons
 ([how to write tests §3](../testing/how-to-write-tests.md#3-snapshot-tests-verify)).
 
 ## CI workflow
@@ -88,8 +96,7 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 - **No secrets.** CI uses no repository secrets. Test credentials are generated per run
   ([how to write tests §2](../testing/how-to-write-tests.md#2-the-test-harness-carebridgebuildingblockstesting)).
 - **Superseded runs.** A new push to a pull request cancels the older run; runs on `master` always complete.
-- CodeQL, dependency review, gitleaks, Trivy and OpenSSF Scorecard workflows are added by
-  [#45](https://github.com/artemsemdev/CareBridge/issues/45).
+- Security scanning runs in separate workflows, described in [Security workflows](#security-workflows).
 
 ### Required checks
 
@@ -106,11 +113,171 @@ Releases are not cut by a workflow. The maintainer runs [`scripts/release.sh`](.
 authored by the maintainer; CI only validates the configuration (`release-config`) and the pull request titles
 (`pr-title`). See [Releasing](../developer/releasing.md).
 
+## Security workflows
+
+Five workflows ([#45](https://github.com/artemsemdev/CareBridge/issues/45)) check the code, the dependencies and the
+repository itself. They follow the CI conventions: `permissions: contents: read` at the top, a write permission only
+on the job that needs it, every action pinned to a full commit SHA, `persist-credentials: false`, a timeout on every
+job and superseded pull request runs cancelled. Results go to the job summaries and, for the scanners, to the
+**Security tab** (code scanning), where each tool has its own category.
+
+| Workflow | Job (check name) | Gate | Write permission | Results |
+|---|---|---|---|---|
+| `codeql.yml` | `codeql (csharp)`, `codeql (javascript-typescript)`, `codeql (actions)` | GitHub's `CodeQL` check run fails when a pull request adds alerts at or above the code scanning threshold (Settings → Code security) | `security-events: write` (analyze job) | Security tab, categories `/language:<language>` |
+| `dependency-review.yml` | `dependency-review` | Fails on an added dependency with a high or critical vulnerability (runtime or development scope) or a denied license | none | Job summary |
+| `gitleaks.yml` | `gitleaks` | Fails on any finding not accepted in `.gitleaks.toml` or `.gitleaksignore` | none | Job summary (redacted) |
+| `trivy.yml` | `trivy-fs` | Fails on HIGH or CRITICAL findings not accepted in `.trivyignore.yaml` | `security-events: write` | Security tab (category `trivy-fs`, every severity), job summary (HIGH and CRITICAL), `trivy-fs` artifact |
+| `scorecard.yml` | `scorecard` | Not a gate; fails only when the Scorecard API rejects the results | `security-events: write`, `id-token: write` | Security tab (category `scorecard`), [badge](https://scorecard.dev/viewer/?uri=github.com/artemsemdev/CareBridge), job summary |
+
+CodeQL runs as **advanced setup** (this workflow). GitHub's CodeQL **default setup** must stay disabled
+(Settings → Code security → CodeQL analysis): the two cannot run side by side.
+
+### CodeQL
+
+- **Languages:** `csharp`, `javascript-typescript` (the legacy SPA in `src/web/carebridge-ui`) and `actions` (the
+  workflows and composite actions), one matrix job each, with the `security-extended` query suite.
+- **C# build:** `build-mode: manual`. The job runs [`prepare-dotnet`](../../.github/actions/prepare-dotnet/action.yml)
+  (the SDK from `global.json`, the NuGet cache and the Aspire CLI, whose bundle the AppHosts need at build time)
+  before CodeQL starts tracing, then `dotnet build CareBridge.slnx -c Release --no-incremental
+  -p:UseSharedCompilation=false`, so the tracer sees every compilation. JavaScript/TypeScript and Actions need no
+  build (`build-mode: none`).
+- **Triggers:** pull requests, pushes to `master`, Mondays 04:30 UTC and manual dispatch. The weekly run applies new
+  queries to unchanged code.
+
+### Dependency review
+
+[`actions/dependency-review-action`](https://github.com/actions/dependency-review-action) compares the dependency
+graph of the pull request with its base:
+
+- `fail-on-severity: high` for the `runtime` and `development` scopes: build tooling runs in CI and on developer
+  machines too.
+- **License deny-list:** GPL, AGPL (all versions) and SSPL-1.0, the strong copyleft licenses whose terms would extend
+  to the whole application. Weak copyleft (MPL-2.0, LGPL) is allowed. `deny-licenses` is deprecated upstream in favor
+  of an allow-list; if it is removed, switch to `allow-licenses` with the licenses in use today (MIT, Apache-2.0,
+  BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, BlueOak-1.0.0, CC-BY-4.0, Python-2.0).
+- The report goes to the job summary (`comment-summary-in-pr: never`), so the job needs no write permission.
+- **Coverage gap: NuGet.** The dependency graph lists the NuGet packages without versions (`>= 0`), because central
+  package management keeps the versions in `Directory.Packages.props`. Dependency review therefore cannot see NuGet
+  version changes, vulnerabilities or licenses. NuGet vulnerabilities are covered by the Trivy filesystem scan, which
+  reads `Directory.Packages.props`. The OSMF EULA of Verify 33 and later, which this repository deliberately avoids by
+  holding `Verify.XunitV3` at 32.0.1 (the last MIT release), is enforced by the Dependabot `ignore` rule and by
+  review, not by this check.
+
+### gitleaks
+
+- **Scope:** on a pull request, the commits it adds (`base.sha..head.sha`); on a push to `master` or a manual run,
+  the full history. The checkout uses `fetch-depth: 0`.
+- **Rules:** [`.gitleaks.toml`](../../.gitleaks.toml) and [`.gitleaksignore`](../../.gitleaksignore), the same as the
+  pre-commit hook. Findings are redacted; the job summary lists the rule, file, line, commit and fingerprint.
+- **Install:** the gitleaks release archive, pinned by version and SHA-256 as in
+  [`.devcontainer/Dockerfile`](../../.devcontainer/Dockerfile) (keep the two in step), instead of
+  `gitleaks/gitleaks-action`, whose terms require a license key for organization-owned repositories.
+- GitHub secret scanning with push protection runs as well; gitleaks adds the CareBridge rules and the pull request
+  gate.
+
+### Trivy
+
+- **Filesystem scan** (`trivy-fs`): `trivy fs .` with [`trivy.yaml`](../../trivy.yaml), which enables the `vuln`,
+  `secret` and `misconfig` scanners and loads [`.trivyignore.yaml`](../../.trivyignore.yaml). Today it covers
+  `Directory.Packages.props` (the direct NuGet pins), `src/web/carebridge-ui/package-lock.json` (production npm
+  dependencies) and the dev container Dockerfile. Run the same scan locally with `trivy fs .` from the repository
+  root.
+- **One scan, three reports:** the JSON result is converted to SARIF (every severity, uploaded to the Security tab
+  except on pull requests from forks, whose token cannot upload) and to a table of the HIGH and CRITICAL findings,
+  which goes to the job summary and fails the job. Both reports are kept as the `trivy-fs` artifact.
+- **Accepted findings:** `.trivyignore.yaml` lists each accepted finding with its path and reason. Today it holds two
+  dev container Dockerfile checks (DS-0002, no `USER`; DS-0026, no `HEALTHCHECK`) that do not apply to a development
+  container. Vulnerabilities are only ever accepted with an `expired_at` date.
+
+#### Trivy pin
+
+In March 2026 the Trivy supply chain was compromised
+([CVE-2026-33634, GHSA-69fq-xp46-6x23](https://github.com/advisories/GHSA-69fq-xp46-6x23)): 76 of 77
+`aquasecurity/trivy-action` tags and all `aquasecurity/setup-trivy` tags were force-pushed to a credential stealer,
+and Trivy v0.69.4 was a malicious release. CareBridge therefore uses **neither action**. The composite action
+[`install-trivy`](../../.github/actions/install-trivy/action.yml) downloads the release archive and checks it against
+a SHA-256 committed to the repository, so no third-party action code runs, and a re-pointed tag or a replaced asset
+fails the checksum.
+
+The pinned release is **v0.76.2** (released 2026-11-05):
+
+- It is outside every affected range: the compromise affected only v0.69.4 (and the Docker Hub images 0.69.5 and
+  0.69.6). The advisory's "safe" versions v0.69.2 and v0.69.3 were not chosen because later advisories affect them:
+  [GHSA-q3fv-x8vg-qqm4](https://github.com/advisories/GHSA-q3fv-x8vg-qqm4) (fixed in 0.71.0),
+  [GHSA-mcj4-mphf-j9ff](https://github.com/advisories/GHSA-mcj4-mphf-j9ff) (0.71.1) and
+  [GHSA-8rc5-4fr6-64pw](https://github.com/advisories/GHSA-8rc5-4fr6-64pw) (0.72.0).
+- Its GitHub release is immutable. The SHA-256 of `trivy_0.76.2_Linux-64bit.tar.gz`
+  (`bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf`) matches the asset digest reported by the
+  GitHub API and the release's `trivy_0.76.2_checksums.txt`, and the archive's Sigstore bundle verifies against
+  `https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v0.76.2` (signed
+  2026-11-05, source commit `3f6334d2`, the commit the `v0.76.2` tag points to).
+
+To update the pin (Dependabot cannot):
+
+1. Pick an immutable release that no advisory affects: `gh api /advisories/GHSA-69fq-xp46-6x23` and
+   `gh api "/advisories?affects=github.com/aquasecurity/trivy"`.
+2. Compare the archive's SHA-256 with `trivy_<version>_checksums.txt` and with the asset `digest` from
+   `gh api repos/aquasecurity/trivy/releases/tags/v<version>`.
+3. Verify the archive's `.sigstore.json` bundle (`cosign verify-blob`, or
+   `sigstore verify github --repository aquasecurity/trivy --ref refs/tags/v<version>`).
+4. Change the version and the checksum in `install-trivy` together.
+
+If `aquasecurity/trivy-action` is ever used instead, pin it to the full SHA of a release published after the
+incident; v0.35.0, the first safe release, is `57a97c7e7821a5776cebc9bb87c984fa69cba8f1`.
+
+#### Image scanning
+
+CareBridge builds no container images yet. When the image build arrives
+([#57](https://github.com/artemsemdev/CareBridge/issues/57), [#58](https://github.com/artemsemdev/CareBridge/issues/58)),
+its job adds the composite action [`trivy-image-scan`](../../.github/actions/trivy-image-scan/action.yml) after the
+build and before the image is published, and gets `security-events: write`:
+
+```yaml
+- uses: ./.github/actions/trivy-image-scan
+  with:
+    image: <image reference, preferably by digest>
+    category: trivy-image-<name>
+```
+
+It scans for vulnerabilities and secrets, uploads SARIF and fails on HIGH or CRITICAL findings. By default it leaves
+out vulnerabilities without a fixed version (`ignore-unfixed: "true"`): the dev container's base image, for example,
+had 198 HIGH and CRITICAL OS vulnerabilities in December 2026, none of them fixable. The dev container is not scanned
+as an image; its Dockerfile is covered by the filesystem misconfiguration scan.
+
+### OpenSSF Scorecard
+
+[`ossf/scorecard-action`](https://github.com/ossf/scorecard-action) runs on pushes to `master`, Mondays 05:15 UTC,
+`branch_protection_rule` events and manual dispatch. It uploads SARIF to the Security tab and publishes the results
+to api.scorecard.dev (`publish_results: true`), which serves the README badge. Publishing requires `id-token: write`
+on the Scorecard job and restricts the workflow: no workflow-level `env` or `defaults`, no workflow-level write
+permissions, and only approved actions (no `run` steps) in the Scorecard job. `cache-mode: none` blocks the Actions
+cache for the whole workflow. actionlint 1.7.12 does not know the `cache-mode` key yet; run it as
+`actionlint -ignore 'unexpected key "cache-mode"'`.
+
+### Proven only on GitHub
+
+Local runs cover the scans themselves and the lint (actionlint with shellcheck, the workflow and Dependabot JSON
+schemas). These parts can only be proven on GitHub:
+
+- the SARIF uploads to code scanning (CodeQL, Trivy, Scorecard) and the alerts in the Security tab;
+- the CodeQL C# extraction with the .NET 11 SDK and the Aspire CLI;
+- the Scorecard publication (OIDC-signed) and the badge, after the first run on `master`;
+- dependency review, which needs a pull request and the dependency graph;
+- the Dependabot labels, groups and cooldown, on the next weekly run.
+
+### Recommended required checks
+
+Add `dependency-review`, `gitleaks` and `trivy-fs` to the `master` ruleset. Gate CodeQL with the ruleset's "Require
+code scanning results" rule for the `CodeQL` tool rather than by requiring the three `codeql (...)` jobs by name. Do
+not require `scorecard`: it does not run on pull requests.
+
 ## Planned
 
 | Capability | Issue |
 |---|---|
 | Security and supply-chain workflows (CodeQL, dependency review, gitleaks, Trivy, OpenSSF Scorecard) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+
+| Release automation (release-please, changelog, milestone pre-releases) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | Frontend lint, typecheck and tests; pre-commit hooks | [#47](https://github.com/artemsemdev/CareBridge/issues/47) and the frontend issues |
 | Container images with SBOM and provenance attestations | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
 | CD: GitHub OIDC to Azure, `aspire deploy` to Azure Container Apps, migration jobs, post-deploy smoke tests | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |

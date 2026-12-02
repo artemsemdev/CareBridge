@@ -1,0 +1,47 @@
+# Dependency review (#45): compares the dependency graph of a pull request with its base and fails when the pull
+# request adds a dependency with a known HIGH or CRITICAL vulnerability, or one under a denied license. The report
+# goes to the job summary only; a pull request comment would need the pull-requests write permission.
+#
+# Coverage: the dependency graph resolves the npm lockfile of the legacy SPA and the GitHub Actions pins. It lists
+# the NuGet packages but not their versions, because central package management keeps them in
+# Directory.Packages.props (the graph shows ">= 0"); NuGet vulnerabilities are covered by the Trivy filesystem scan
+# (trivy.yml) instead. See docs/deployment/ci-cd.md, "Security workflows".
+name: Dependency review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: dependency-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Reads the dependency graph through the API; no checkout is needed.
+      - name: Review the dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Build tooling (npm devDependencies) runs in CI and on developer machines, so it counts too.
+          fail-on-scopes: runtime, development
+          # Strong (network) copyleft licenses, which would impose their terms on the whole application. Weak
+          # copyleft such as MPL-2.0 and LGPL is allowed. deny-licenses is deprecated upstream (issue #938) in favor
+          # of an allow-list; switch to allow-licenses if it is removed.
+          #
+          # Not covered here: Verify 33+ ships under the "Open Source Maintenance Fee" EULA, which the repository
+          # deliberately avoids (Verify.XunitV3 is held at 32.0.1, the last MIT release). The dependency graph has
+          # no NuGet license or version data under central package management, so that rule is enforced by the
+          # Dependabot ignore in .github/dependabot.yml and by review.
+          deny-licenses: >-
+            AGPL-1.0-only, AGPL-1.0-or-later, AGPL-3.0, AGPL-3.0-only, AGPL-3.0-or-later,
+            GPL-1.0-only, GPL-1.0-or-later, GPL-2.0, GPL-2.0-only, GPL-2.0-or-later,
+            GPL-3.0, GPL-3.0-only, GPL-3.0-or-later, SSPL-1.0
+          comment-summary-in-pr: never
+          show-patched-versions: true

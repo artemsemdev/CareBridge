@@ -16,9 +16,11 @@ Please do not report security vulnerabilities in public GitHub issues, pull requ
 
 Use this process instead:
 
-1. Use GitHub's [private vulnerability reporting](https://github.com/artemsemdev/CareBridge/security/advisories/new) for this repository (Security tab → **Report a vulnerability**). This is the preferred channel.
+1. Use GitHub's [private vulnerability reporting](https://github.com/artemsemdev/CareBridge/security/advisories/new) for this repository (Security tab → **Report a vulnerability**). This is the preferred channel: the report opens a draft [security advisory](https://docs.github.com/code-security/security-advisories/working-with-repository-security-advisories/about-repository-security-advisories) that only you and the maintainers can see, where the fix can be discussed and developed in a private fork. Once the fix is released, the advisory can be published, with a CVE if one is warranted.
 2. If private reporting is not available, contact the repository maintainer privately through the contact options on [@artemsemdev](https://github.com/artemsemdev).
 3. Include a concise description, impact, affected components, reproduction steps, and any proposed mitigation.
+
+Findings that the automated checks below already show in the public Security tab (for example a Dependabot alert for a published advisory) do not need a private report; a pull request that fixes them is welcome.
 
 ## What to Report
 
@@ -44,10 +46,26 @@ Please report issues such as:
 
 ## Security Tooling in This Repository
 
-- Secret scanning with push protection, Dependabot alerts and Dependabot security updates are enabled.
+Repository settings:
+
+- Secret scanning with push protection, Dependabot alerts, Dependabot security updates and private vulnerability reporting are enabled.
 - `master` is protected by a repository ruleset: pull request required, linear history, no force pushes or deletion, conversations resolved before merge.
-- The CI workflow runs with a read-only token (`permissions: contents: read`), pins every action to a full commit SHA and uses no repository secrets. Dependabot version updates keep the action pins, NuGet and npm packages current (see [CI/CD Pipeline](docs/deployment/ci-cd.md)).
-- CodeQL, dependency review, gitleaks, Trivy and OpenSSF Scorecard workflows are added during the v2 rewrite (see [#45](https://github.com/artemsemdev/CareBridge/issues/45)).
+
+Automated checks ([CI/CD Pipeline, "Security workflows"](docs/deployment/ci-cd.md#security-workflows)):
+
+| Check | Runs on | What it does |
+|---|---|---|
+| [CodeQL](.github/workflows/codeql.yml) | Pull requests, pushes to `master`, weekly | Static analysis of C#, the legacy SPA's JavaScript/TypeScript and the GitHub Actions workflows (`security-extended` queries). Alerts appear in the Security tab. |
+| [Dependency review](.github/workflows/dependency-review.yml) | Pull requests | Fails a pull request that adds a dependency with a known high or critical vulnerability, or one under a strong copyleft license (GPL, AGPL, SSPL). |
+| [gitleaks](.github/workflows/gitleaks.yml) | Pull requests (their commits), pushes to `master` (full history) | Secret scan with the repository's rules (`.gitleaks.toml`), the same as the pre-commit hook. |
+| [Trivy](.github/workflows/trivy.yml) | Pull requests, pushes to `master`, weekly | Filesystem scan for vulnerable NuGet and npm packages, secrets and misconfigurations. Fails on high or critical findings; every finding appears in the Security tab. Container images are scanned the same way once they exist. |
+| [OpenSSF Scorecard](.github/workflows/scorecard.yml) | Pushes to `master`, weekly, branch protection changes | Rates the repository's supply-chain practices; results in the Security tab and on the README badge. |
+| [Dependabot](.github/dependabot.yml) | Weekly | Grouped, labeled update pull requests for GitHub Actions pins, NuGet, npm, the dev container features and its base image, each after a 7-day release cooldown. |
+
+Supply-chain rules for the workflows themselves:
+
+- Every workflow runs with a read-only token (`permissions: contents: read`); a job gets a write permission only when it needs it (`security-events: write` to upload results to the Security tab, `id-token: write` for the Scorecard job only). No workflow uses repository secrets.
+- Every action is pinned to a full commit SHA with a `# vX.Y.Z` comment. Scanner binaries (gitleaks, Trivy) are downloaded from their release pages and verified against a SHA-256 committed to the repository. Trivy's GitHub actions are deliberately not used: their tags were hijacked in March 2026 ([GHSA-69fq-xp46-6x23](https://github.com/advisories/GHSA-69fq-xp46-6x23)).
 
 ## Scope Notes
 

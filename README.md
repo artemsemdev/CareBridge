@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/artemsemdev/CareBridge/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/artemsemdev/CareBridge/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/artemsemdev/CareBridge?include_prereleases&display_name=tag)](https://github.com/artemsemdev/CareBridge/releases)
+[![CodeQL](https://github.com/artemsemdev/CareBridge/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/artemsemdev/CareBridge/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/artemsemdev/CareBridge/badge)](https://scorecard.dev/viewer/?uri=github.com/artemsemdev/CareBridge)
 
 Cloud-native post-discharge care coordination platform built as a portfolio-grade reference implementation for Azure and Kubernetes.
 

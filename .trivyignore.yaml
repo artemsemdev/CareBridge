@@ -1,0 +1,22 @@
+# Trivy ignore list (#45): reviewed and accepted findings. Loaded through trivy.yaml.
+#
+# Policy: every entry names the exact path it applies to and the reason it is accepted. Vulnerabilities are never
+# ignored without an expiry date (expired_at), so an accepted risk is reviewed again. Misconfiguration entries
+# describe a deliberate design choice and do not expire, but are reviewed whenever the file changes.
+
+misconfigurations:
+  # The dev container image is a local development environment, not a deployed workload. Its Dockerfile runs as
+  # root on purpose: it installs the gitleaks and lefthook binaries into /usr/local/bin, and the Docker-in-Docker
+  # feature needs a root entrypoint to start the inner engine. The terminal, the editor and every command run as
+  # the non-root "vscode" user that the devcontainers base image defines ("remoteUser" in devcontainer.json).
+  - id: DS-0002
+    paths:
+      - .devcontainer/Dockerfile
+    statement: Dev container only; installs tools as root, and all development sessions run as the non-root vscode user.
+
+  # A HEALTHCHECK is meaningful for a long-running service. The dev container runs an editor session and is
+  # started and stopped by the dev container CLI, which does not use Docker health status.
+  - id: DS-0026
+    paths:
+      - .devcontainer/Dockerfile
+    statement: Dev container, not a service; the dev container CLI does not use Docker health checks.

@@ -1,0 +1,56 @@
+# Installs the Trivy scanner binary, pinned by version and SHA-256 (#45). Used by .github/workflows/trivy.yml and
+# .github/actions/trivy-image-scan.
+#
+# Why a verified binary and not aquasecurity/trivy-action or aquasecurity/setup-trivy: in March 2026 both actions
+# and the Trivy release pipeline were compromised (CVE-2026-33634, GHSA-69fq-xp46-6x23). 76 of 77 trivy-action
+# tags and all setup-trivy tags were force-pushed to a credential stealer, and trivy v0.69.4 was a malicious
+# release. Installing the release archive directly and checking it against a SHA-256 committed here runs no
+# third-party action code, and a re-pointed tag or a replaced asset fails the checksum instead of running.
+#
+# The pinned release is checked against the advisory and re-verified on every update:
+#   - v0.76.2 is outside every affected range: the compromise affected only v0.69.4 (and the Docker Hub images
+#     0.69.5 and 0.69.6), and the later advisories GHSA-q3fv-x8vg-qqm4, GHSA-mcj4-mphf-j9ff and
+#     GHSA-8rc5-4fr6-64pw are fixed in v0.71.0, v0.71.1 and v0.72.0.
+#   - The GitHub release is immutable; the checksum below equals the asset digest the GitHub API reports, the
+#     entry in trivy_0.76.2_checksums.txt, and the archive's Sigstore bundle verifies against
+#     aquasecurity/trivy's release workflow at refs/tags/v0.76.2.
+#
+# Updating: Dependabot cannot update this pin. Pick an immutable release that no advisory affects, then verify it as
+# described in docs/deployment/ci-cd.md ("Trivy pin") before changing both values.
+name: Install Trivy
+description: Installs a pinned, checksum-verified Trivy release (linux/amd64) to /usr/local/bin.
+
+inputs:
+  version:
+    description: Trivy version, without the leading v.
+    required: false
+    default: "0.76.2"
+  sha256:
+    description: SHA-256 of trivy_<version>_Linux-64bit.tar.gz. Must change together with the version.
+    required: false
+    default: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+
+runs:
+  using: composite
+  steps:
+    - name: Download, verify and install Trivy
+      shell: bash
+      env:
+        TRIVY_VERSION: ${{ inputs.version }}
+        TRIVY_SHA256: ${{ inputs.sha256 }}
+      run: |
+        set -euo pipefail
+        if [ "${RUNNER_OS}" != "Linux" ] || [ "${RUNNER_ARCH}" != "X64" ]; then
+          echo "install-trivy supports Linux X64 runners only (got ${RUNNER_OS} ${RUNNER_ARCH})." >&2
+          exit 1
+        fi
+        archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+        dir="${RUNNER_TEMP}/trivy"
+        mkdir -p "${dir}"
+        curl -fsSL --retry 3 -o "${dir}/${archive}" \
+          "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${archive}"
+        echo "${TRIVY_SHA256}  ${dir}/${archive}" | sha256sum -c -
+        tar -xzf "${dir}/${archive}" -C "${dir}" trivy
+        sudo install -m 0755 "${dir}/trivy" /usr/local/bin/trivy
+        rm -rf "${dir}"
+        trivy --version
