@@ -185,12 +185,15 @@ The worker:
 
 1. Applies the pending migrations with `Database.MigrateAsync()`. EF Core holds a database lock while it migrates,
    so two workers cannot apply the same migration twice.
-2. Runs the seeders (section 7) in registration order, each inside the execution strategy.
-3. Stops the host. `RunMigrationWorkerAsync()` returns **0** when everything succeeded and **1** on any failure
+2. Runs the migration steps registered with `AddMigrationStep<TStep>()` in registration order, for schema work that
+   EF Core migrations do not cover, such as Wolverine's message store (section 11).
+3. Runs the seeders (section 7) in registration order, each inside the execution strategy.
+4. Stops the host. `RunMigrationWorkerAsync()` returns **0** when everything succeeded and **1** on any failure
    (an unreachable database, a failing migration or seeder, or a cancelled run); `Program.cs` returns it as the
    process exit code.
 
-Telemetry: the worker records a `migrate <Context>` span with a `seed <Context>` child span per seeder, on the
+Telemetry: the worker records a `migrate <Context>` span with a `migrate-step <Context>` child span per step and a
+`seed <Context>` child span per seeder, on the
 `CareBridge.BuildingBlocks.Data.Migrations` activity source, which `AddMigrationWorker` registers with
 OpenTelemetry. The Npgsql command spans from the Aspire integration nest under them. `AddServiceDefaults()` exports
 everything to the dashboard (`aspire otel spans <name>-migrator`).
@@ -341,14 +344,10 @@ The dashboard shows `data-sample` in `Waiting` until `data-sample-migrator` is `
 `Npgsql.DependencyInjection` stays at 10.0.3 through the Aspire preview: no 11.x exists. Move to the GA client
 integration once Aspire ships it.
 
-## 11. Room for the outbox (#39)
+## 11. The outbox and inbox tables (#39)
 
-The Wolverine EF Core outbox maps its envelope tables into each context's `DbContext` (ADR-016). Nothing in this
-block blocks that:
-
-- Wolverine can register the context itself; call `options.UseCareBridgeNpgsql(...)` in its options callback and
-  `builder.EnrichNpgsqlDbContext<T>()` afterwards to keep the conventions, retries and telemetry.
-- Exclude the envelope entities with `ExcludeFromCareBridgeConventions()`, or map them after
-  `ApplyCareBridgeConventions()`.
-- The envelope tables then come with the context's own EF Core migrations, so the migration worker and the bundles
-  create them like any other table (ADR-016 notes that Wolverine-managed migrations fail on EF Core 11).
+The messaging building block maps Wolverine's envelope tables into each context's `DbContext` with
+`MapCareBridgeMessageStorage()`, which keeps them out of the CareBridge conventions and out of EF Core migrations.
+The migration worker creates them through its step hook (`AddMigrationStep<TStep>()`; the messaging block's
+`AddMessageStore()`), after the EF Core migrations and before the seeders. EF Core migration bundles do not create them.
+See [messaging.md](messaging.md#6-storage-outbox-and-inbox).

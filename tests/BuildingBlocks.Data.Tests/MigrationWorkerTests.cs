@@ -99,6 +99,27 @@ public sealed class MigrationWorkerTests(PostgreSqlFixture postgres)
         }
     }
 
+    [Fact]
+    public async Task Worker_RunsMigrationStepsAfterTheMigrationsAndBeforeTheSeeders()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        RecordingStep.Calls.Clear();
+
+        (await RunWorkerAsync(connectionString, worker => worker
+            .AddSeeder<RecordingSeeder>()
+            .AddMigrationStep<RecordingStep>())).ShouldBe(0);
+
+        RecordingStep.Calls.ShouldBe(["step: 0 pending", "seed"]);
+    }
+
+    [Fact]
+    public async Task Worker_WhenAMigrationStepFails_ExitsWithOne()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+
+        (await RunWorkerAsync(connectionString, worker => worker.AddMigrationStep<FailingStep>())).ShouldBe(1);
+    }
+
     private static async Task<int> RunWorkerAsync(
         string connectionString,
         Action<MigrationWorkerBuilder<SampleDbContext>>? configure = null,
@@ -114,6 +135,32 @@ public sealed class MigrationWorkerTests(PostgreSqlFixture postgres)
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
 
         return await host.RunMigrationWorkerAsync(timeout.Token);
+    }
+
+    private sealed class RecordingStep : IMigrationStep<SampleDbContext>
+    {
+        public static List<string> Calls { get; } = [];
+
+        public async Task MigrateAsync(SampleDbContext context, CancellationToken cancellationToken)
+        {
+            var pending = await context.Database.GetPendingMigrationsAsync(cancellationToken);
+            Calls.Add($"step: {pending.Count()} pending");
+        }
+    }
+
+    private sealed class RecordingSeeder : ISeeder<SampleDbContext>
+    {
+        public Task SeedAsync(SampleDbContext context, CancellationToken cancellationToken)
+        {
+            RecordingStep.Calls.Add("seed");
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FailingStep : IMigrationStep<SampleDbContext>
+    {
+        public Task MigrateAsync(SampleDbContext context, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The step failed on purpose.");
     }
 
     private sealed class FailingSeeder : ISeeder<SampleDbContext>

@@ -70,8 +70,11 @@ public sealed class SampleAppHostTests(ITestOutputHelper output)
         migratorFinished.ShouldBeGreaterThan(apiWaiting, "the API must wait for the migrator");
         apiRunning.ShouldBeGreaterThan(migratorFinished, "the API must not run before the migrator has finished");
 
+        // The event order above is the proof. Timestamps only back it up loosely: DCP records the migrator's stop time
+        // asynchronously and the API's start time at a coarser precision, so on a busy CI runner the API's start can
+        // read a few milliseconds before the migrator's stop although Aspire started it only after the Finished event.
         app.ResourceNotifications.TryGetCurrentState(Api, out var api).ShouldBeTrue();
-        api.Snapshot.StartTimeStamp.ShouldNotBeNull().ShouldBeGreaterThanOrEqualTo(migrator.Snapshot.StopTimeStamp.ShouldNotBeNull());
+        api.Snapshot.StartTimeStamp.ShouldNotBeNull().ShouldBeGreaterThan(migrator.Snapshot.StartTimeStamp.ShouldNotBeNull());
 
         // The API serves the rows that the migrator's seeder wrote into the migrated table.
         using var client = app.CreateHttpClient(Api, "http");

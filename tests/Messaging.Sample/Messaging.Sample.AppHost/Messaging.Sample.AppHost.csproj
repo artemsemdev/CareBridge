@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Test-only Aspire AppHost for the messaging sample (#39). It wires both sample contexts exactly as real contexts are
+    wired: AddCareBridgePostgres, AddCareBridgeServiceBus (the emulator), the topology from AddCareBridgeIntegrationEvent,
+    and AddCareBridgeContext(...).WithCareBridgeMessaging(...), all from CareBridge.Hosting.
+    tests/BuildingBlocks.Messaging.Tests starts it with Aspire.Hosting.Testing. To run it by hand, see
+    docs/developer/messaging.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!--
+      The health check of the emulator's SQL container runs inside the AppHost with Microsoft.Data.SqlClient, which does
+      not support globalization invariant mode.
+    -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\AppHost\CareBridge.Hosting\CareBridge.Hosting.csproj" IsAspireProjectResource="false" />
+    <!-- The event types name the topics (AddCareBridgeIntegrationEvent<TEvent>). -->
+    <ProjectReference Include="..\Messaging.Sample.Contracts\Messaging.Sample.Contracts.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+
+</Project>

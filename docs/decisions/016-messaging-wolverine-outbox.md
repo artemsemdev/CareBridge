@@ -98,6 +98,8 @@ An Aspire.Hosting.Testing smoke test also runs the full AppHost end to end.
 - **Local emulator cost:** about 1.8 GB of images, a SQL sidecar, 10–20 s to start, a scheduler that activates scheduled messages 1–5 s late, and an amd64-only SQL Server dependency on Apple Silicon (the workaround uses the retired Azure SQL Edge image, or Rosetta).
 - Every context's database gets Wolverine's envelope tables, which must be included in migration, backup and cleanup thinking.
 
+**Implementation (#39):** [messaging guide](../developer/messaging.md), [building block](../../src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/), [sample](../../tests/Messaging.Sample/) and [tests](../../tests/BuildingBlocks.Messaging.Tests/).
+
 ## Alternatives Considered
 
 **MassTransit v8 (Apache 2.0):** This is the most widely used .NET bus. It has an EF Core outbox and inbox and first-class Service Bus support. However, v8 support ends on **2026-12-31**, a month after this decision, so a new codebase would start on an unsupported major version. Rejected.
