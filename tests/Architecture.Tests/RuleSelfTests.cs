@@ -122,6 +122,34 @@ public sealed class RuleSelfTests
         ShouldReport(rule, "ArchFixture.BuildingBlocks.Leaky.LeakyHelper", "ArchFixture.Alpha.Domain.AlphaWidget");
     }
 
+    [Fact]
+    public void NoCodeCreatesAPrincipal_CleanAssemblies_HaveNoViolations()
+    {
+        foreach (var assembly in Fixtures.ModulesOf(CleanContext).Select(module => module.Assembly))
+        {
+            var rule = ArchitectureRules.NoCodeCreatesAPrincipal(Fixtures, assembly);
+
+            rule.ShouldNotBeNull();
+            rule.Check(Fixtures.Architecture);
+        }
+    }
+
+    [Fact]
+    public void NoCodeCreatesAPrincipal_DeliberateViolation_IsReported()
+    {
+        var rule = ArchitectureRules.NoCodeCreatesAPrincipal(Fixtures, Fixtures.Assembly("ArchFixture.Beta.Api"));
+
+        rule.ShouldNotBeNull();
+        ShouldReport(rule, "ArchFixture.Beta.Api.BetaImpersonation", "System.Security.Claims.ClaimsIdentity");
+    }
+
+    [Fact]
+    public void NoCodeCreatesAPrincipal_TestHarness_IsExempt()
+    {
+        ArchitectureRules.NoCodeCreatesAPrincipal(V2Catalog.Repository, V2Catalog.Repository.Assembly(ArchitectureRules.TestingBuildingBlock))
+            .ShouldBeNull();
+    }
+
     private static void ShouldReport(IArchRule rule, string offendingType, string forbiddenDependency)
     {
         // The same assertion the real tests use must fail, so a violation in real code breaks the build...

@@ -42,6 +42,25 @@ internal static class ArchitectureRules
         "CareBridge.BuildingBlocks.Data",
         "CareBridge.BuildingBlocks.Messaging",
         "CareBridge.BuildingBlocks.Observability",
+        "CareBridge.BuildingBlocks.Security",
+    ];
+
+    /// <summary>The test harness building block: the only v2 assembly that may create principals (persona principals, test tokens).</summary>
+    internal const string TestingBuildingBlock = "CareBridge.BuildingBlocks.Testing";
+
+    /// <summary>
+    /// Types whose use means code builds an authenticated identity or ticket itself instead of receiving one from the
+    /// JwtBearer handler: claims identities, generic identities and principals, authentication tickets and custom
+    /// authentication handlers.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> PrincipalFactoryTypes =
+    [
+        "System.Security.Claims.ClaimsIdentity",
+        "Microsoft.IdentityModel.Tokens.CaseSensitiveClaimsIdentity",
+        "System.Security.Principal.GenericIdentity",
+        "System.Security.Principal.GenericPrincipal",
+        "Microsoft.AspNetCore.Authentication.AuthenticationTicket",
+        "Microsoft.AspNetCore.Authentication.AuthenticationHandler`1",
     ];
 
     /// <summary>Rule 1: a Domain project does not depend on ASP.NET Core, EF Core or other infrastructure.</summary>
@@ -165,6 +184,24 @@ internal static class ArchitectureRules
     }
 
     /// <summary>
+    /// Rule 8: no code creates a principal (ADR-018 §3, "no mock authentication anywhere"). Only the JwtBearer handler
+    /// turns a validated token into an identity, so v2 code never constructs a claims identity, a generic identity or
+    /// principal, or an authentication ticket, and never implements an authentication handler. The test harness
+    /// (<see cref="TestingBuildingBlock"/>) is exempt: it is referenced by test projects only.
+    /// </summary>
+    public static IArchRule? NoCodeCreatesAPrincipal(V2Catalog catalog, Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(assembly);
+
+        return assembly.GetName().Name == TestingBuildingBlock
+            ? null
+            : TypesIn(assembly)
+                .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(TypeNamePattern(PrincipalFactoryTypes))
+                .Because($"{assembly.GetName().Name} must take the user only from the validated token: no mock authentication (ADR-018 §3)");
+    }
+
+    /// <summary>
     /// Namespaces of types that a source generator emits, under the same full name, into every assembly that references
     /// it: JasperFx's generator adds <c>JasperFx.Generated.DiscoveredEventModels</c> to every assembly that references
     /// Wolverine, such as the messaging building block and each context's Api. ArchUnitNET resolves a type by its full
@@ -175,6 +212,10 @@ internal static class ArchitectureRules
     /// <summary>Builds an anchored pattern that matches each namespace and everything below it.</summary>
     internal static string NamespacePattern(IEnumerable<string> rootNamespaces) =>
         $"^({string.Join('|', rootNamespaces.Select(Regex.Escape))})(\\..+)?$";
+
+    /// <summary>Builds an anchored pattern that matches exactly the given full type names.</summary>
+    internal static string TypeNamePattern(IEnumerable<string> fullNames) =>
+        $"^({string.Join('|', fullNames.Select(Regex.Escape))})$";
 
     /// <summary>Selects the types of the given assemblies that the rules check: all but the generated ones.</summary>
     private static GivenTypesConjunction TypesIn(Assembly assembly, params Assembly[] moreAssemblies) =>

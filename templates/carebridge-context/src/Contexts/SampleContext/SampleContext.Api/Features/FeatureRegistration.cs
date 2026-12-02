@@ -1,4 +1,5 @@
 using CareBridge.BuildingBlocks.Api.Endpoints;
+using CareBridge.BuildingBlocks.Security;
 using SampleContext.Api.Features.GetExampleItem;
 using SampleContext.Api.Features.OpenExampleItem;
 
@@ -28,7 +29,7 @@ internal static class FeatureRegistration
     }
 }
 
-/// <summary>The <c>/api/v1/example-items</c> resource: one line per slice.</summary>
+/// <summary>The <c>/api/v1/example-items</c> resource: one line per slice, with the permission it requires.</summary>
 internal sealed class ExampleItemsEndpointGroup : IEndpointGroup
 {
     public static string RoutePrefix => "/example-items";
@@ -37,8 +38,11 @@ internal sealed class ExampleItemsEndpointGroup : IEndpointGroup
 
     public static void MapEndpoints(RouteGroupBuilder group)
     {
-        // TODO(#50): group.RequireAuthorization(...) or one permission policy per slice (ADR-018).
-        group.MapEndpoint<OpenExampleItemEndpoint>();
-        group.MapEndpoint<GetExampleItemEndpoint>();
+        // Every endpoint requires exactly one permission (ADR-018 §3), declared here, next to its route. A new slice
+        // without one fails the completeness test (tests/SampleContext.Api.Tests/Security). The template is not a real
+        // context, so it borrows the cases permissions; a generated context uses the permissions of its own area in
+        // ADR-018 §4 and updates the matrix in AuthorizationMatrixTests to match.
+        group.MapEndpoint<OpenExampleItemEndpoint>().RequirePermission(Permissions.Cases.Write);
+        group.MapEndpoint<GetExampleItemEndpoint>().RequirePermission(Permissions.Cases.Read);
     }
 }

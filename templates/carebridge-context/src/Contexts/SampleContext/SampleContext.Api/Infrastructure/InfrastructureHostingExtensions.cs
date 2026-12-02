@@ -1,13 +1,15 @@
 using System.Reflection;
+using CareBridge.BuildingBlocks.Data.Auditing;
 using CareBridge.BuildingBlocks.Messaging;
 using SampleContext.Api.Infrastructure.Persistence;
+using SampleContext.Api.Infrastructure.Security;
 using SampleContext.Api.Infrastructure.Telemetry;
 using SampleContext.Contracts;
 using Wolverine;
 
 namespace SampleContext.Api.Infrastructure;
 
-/// <summary>Registers the context's infrastructure: persistence, messaging and telemetry.</summary>
+/// <summary>Registers the context's infrastructure: persistence, messaging, telemetry and the audit actor.</summary>
 internal static class InfrastructureHostingExtensions
 {
     /// <summary>
@@ -25,13 +27,18 @@ internal static class InfrastructureHostingExtensions
         if (buildTimeOpenApi)
         {
             // The build-time OpenAPI generator (Microsoft.Extensions.ApiDescription.Server) runs Program.cs, and starts
-            // the host, without the AppHost: no connection strings, no database, no broker. Placeholders that carry no
-            // credentials keep every registration, and so the generated document, the same as in a real run. The host's
+            // the host, without the AppHost: no connection strings, no identity provider, no database, no broker.
+            // Placeholders that carry no credentials keep every registration, and so the generated document, the same as
+            // in a real run. The host's
             // logs (Wolverine starting up, the dead-letter monitor without a message store) would only clutter the build.
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [$"ConnectionStrings:{SampleContextDbContext.ConnectionName}"] = "Host=localhost;Database=openapi",
                 ["ConnectionStrings:messaging"] = "Endpoint=sb://localhost;SharedAccessKeyName=openapi;SharedAccessKey=openapi;UseDevelopmentEmulator=true",
+                // The security building block refuses to start without its trust settings; the generator sends no request.
+                ["CareBridge:Security:Authority"] = "https://identity.invalid/realms/openapi",
+                ["CareBridge:Security:Audience"] = "openapi",
+                ["CareBridge:Security:AuthorizedParty"] = "openapi",
                 ["Logging:LogLevel:Default"] = "None",
                 ["Logging:LogLevel:Microsoft.AspNetCore"] = "None",
             });
@@ -53,6 +60,10 @@ internal static class InfrastructureHostingExtensions
 
         // The CareBridge.SampleContext meter. ServiceDefaults exports every CareBridge.* meter and ActivitySource.
         builder.Services.AddSingleton<SampleContextMetrics>();
+
+        // The created_by and updated_by audit columns record the subject (sub) of the validated token, never a value from
+        // the request (ADR-018 §3).
+        builder.Services.AddScoped<IAuditActorAccessor, CurrentActorAuditAccessor>();
 
         return builder;
     }

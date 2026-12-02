@@ -2,7 +2,7 @@
 
 **Document type:** Security architecture
 **Status:** Living document
-**Last updated:** 2026-03-27
+**Last updated:** 2026-12-02
 
 This project is **HIPAA-aware by design**, uses **synthetic data only**, and is **not a certified production healthcare platform**. This document describes the security architecture honestly — what is implemented, what is designed for, and what is explicitly out of scope.
 
@@ -21,26 +21,32 @@ This project is **HIPAA-aware by design**, uses **synthetic data only**, and is 
 
 ## Identity Model
 
+v2 follows [ADR-018](../decisions/018-identity-oidc-bff.md): an OIDC Backend-for-Frontend, Keycloak locally,
+Microsoft Entra External ID in Azure, and zero-trust services. The legacy v0.6 services keep their current model until
+the M2 BFF cutover deletes it; this section describes v2.
+
 ```mermaid
 graph LR
     subgraph User Authentication
-        USER[User Browser] -->|OIDC| ENTRA[Microsoft Entra ID]
-        ENTRA -->|JWT with role claims| BFF[BFF Service]
+        USER[User Browser] -->|Session cookie| BFF[BFF]
+        BFF -->|OIDC code flow + PKCE| IDP[Keycloak locally<br/>Entra External ID in Azure]
     end
 
     subgraph Service Authentication
         POD[Service Pod] -->|Federated token| WI[Workload Identity]
-        WI -->|Azure RBAC| AZURE[Azure Resources<br/>SQL / Cosmos / SB / KV]
+        WI -->|Azure RBAC| AZURE[Azure Resources<br/>PostgreSQL / SB / KV]
     end
 
-    BFF -->|User context header| BACKEND[Backend Services]
+    BFF -->|Bearer JWT, one audience per context| BACKEND[Context APIs<br/>validate every token]
 ```
 
 ### Workforce Identity
-- Users authenticate via **Microsoft Entra ID** using OAuth 2.0 / OIDC.
-- The BFF receives a JWT containing user identity and role claims.
-- Tokens are validated at the BFF on every request (signature, expiry, audience, issuer).
-- Backend services receive user context via trusted internal headers from the BFF — they do not independently validate JWTs from external sources.
+- Users sign in to the **BFF** with OAuth 2.0 / OIDC (authorization code flow with PKCE). The browser holds only a
+  session cookie, never a token (#49).
+- The identity provider issues **roles** (`roles` claim). Permissions exist only in code.
+- For each downstream context the BFF obtains a separate access token for that context's audience
+  (`carebridge-<context>`): Keycloak token exchange locally, the target API's scope in Entra. A token stolen from one
+  context cannot be replayed against another.
 
 ### Service Identity
 - Each service pod authenticates to Azure resources via **AKS Workload Identity**.
@@ -49,36 +55,30 @@ graph LR
 
 ---
 
-## RBAC Approach
+## Authorization: Roles and Permissions
 
-### Roles
+The persona → role → permission matrix is defined in [ADR-018 §4](../decisions/018-identity-oidc-bff.md#4-persona--role--permission-matrix)
+and is the single source of truth. It replaces the legacy v0.6 matrix (CareCoordinator, Clinician, OperationsManager,
+PlatformAdmin) that this document used to describe: the roles are `CareCoordinator`, `Clinician`, `OpsManager` and
+`Auditor`, `PlatformAdmin` is dropped as an application role, and least privilege is tightened. The ADR lists the
+deviations.
 
-| Role | Description | Assigned To |
-|---|---|---|
-| CareCoordinator | Primary operational user. Manages cases, tasks, appointments. | Care coordinator staff |
-| Clinician | Reviews cases, observations, escalated alerts. Read-heavy access. | Nurses, physicians |
-| OperationsManager | Views dashboards, metrics, SLA compliance. No case modifications. | Team leads |
-| PlatformAdmin | Configures templates, thresholds, routing. Views system health. | Technical admins |
+### Enforcement (implemented in #50)
+- **Every context validates the JWT itself.** `CareBridge.BuildingBlocks.Security` (`AddCareBridgeSecurity`) checks the
+  RS256 signature against the authority's keys, the issuer, the lifetime, the context's own audience and that `azp` is
+  the BFF. A service does not start without its authority, audience and authorized party.
+- **Deny by default.** The fallback policy requires an authenticated user. Every endpoint declares exactly one
+  permission (`RequirePermission(Permissions.Cases.Write)`), satisfied by the roles that grant it in `RolePermissions`,
+  the ADR matrix in code. Only the health probes are anonymous.
+- **The actor comes only from the token.** `ICurrentActor` reads `sub` from the validated principal; audit columns and
+  events use it. Request bodies never carry an actor.
+- **Resource-based checks** (for example "only the assignee completes a task") may narrow access inside a handler, never
+  widen it.
+- **Tested on every PR.** Each context's authorization-matrix tests run every persona against every endpoint with real
+  tokens and the real JwtBearer handler, check anonymous and invalid-token requests, and fail when an endpoint has no
+  matrix entry or permission. A test parses the ADR table and compares it with `RolePermissions`.
 
-### Permission Matrix
-
-| Action | CareCoordinator | Clinician | OpsManager | PlatformAdmin |
-|---|---|---|---|---|
-| View cases | Yes | Yes | Yes | Yes |
-| Create/update cases | Yes | No | No | No |
-| View care plans | Yes | Yes | Yes | Yes |
-| Update milestones | Yes | Yes | No | No |
-| View observations | Yes | Yes | Yes | No |
-| View/manage tasks | Yes | Yes (view only) | Yes (view only) | No |
-| Create/manage appointments | Yes | Yes | No | No |
-| View dashboard | Yes | Yes | Yes | Yes |
-| View audit trail | No | Yes | Yes | Yes |
-| Manage templates/thresholds | No | No | No | Yes |
-| View system health/DLQ | No | No | No | Yes |
-
-### Enforcement
-- **BFF:** Enforces coarse-grained authorization at the route level using ASP.NET Core authorization policies mapped to JWT role claims.
-- **Backend services:** Enforce fine-grained checks (e.g., "only the assigned coordinator can close this task") using claims passed from the BFF.
+How to use it: [docs/developer/security.md](../developer/security.md).
 
 ---
 
@@ -86,8 +86,12 @@ graph LR
 
 ### Internal Service Communication
 - Services within the AKS cluster communicate via **ClusterIP** — not exposed externally.
-- Service-to-service calls are **trusted within the cluster boundary**. The BFF passes user context (userId, roles) via a trusted header that backend services use for authorization decisions.
-- **No service mesh mTLS** — this is an explicit trade-off. The cluster network is the trust boundary. For production with higher security requirements, a service mesh would add mTLS.
+- **The network location of a caller is never trusted.** Synchronous calls are BFF → context only, each with a bearer
+  token for that context's audience, validated by the context. There is no trusted user-context header.
+- No service calls another service's API with a token. A non-user caller that cannot be avoided (the synthetic RPM feed)
+  would use the client credentials grant with an application role; the monitoring milestone decides (ADR-018 §3).
+- **No service mesh mTLS** — this is an explicit trade-off. Tokens authenticate every request; a service mesh would add
+  transport-level mutual authentication for higher security requirements.
 
 ### Service Bus Messages
 - Messages carry **correlation metadata** (correlationId, causationId, source) but **not user tokens**.
@@ -288,7 +292,7 @@ graph TB
 |---|---|---|
 | Internet → Ingress | Untrusted | TLS, rate limiting, JWT validation |
 | Ingress → BFF | Edge | Authentication required, role-based authorization |
-| BFF → Backend | Trusted (cluster) | Internal network, user context propagation |
+| BFF → Backend | Untrusted (zero trust) | Bearer JWT per context audience, validated by every service; permission policies, deny by default |
 | Services → Azure PaaS | Trusted (identity-based) | Workload Identity, private endpoints, RBAC |
 | GitHub Actions → Azure | Controlled (CI/CD) | OIDC federation, no stored credentials |
 
@@ -302,10 +306,10 @@ graph TB
 | API abuse / high request rate | NGINX rate limiting at ingress. Per-IP and per-user limits. |
 | Malformed observation data | Input validation on all fields. Data range checks. Invalid payloads rejected with 400. |
 | Notification spam | Notification Service enforces per-case rate limits (max N notifications per hour). |
-| Direct backend service access | Backend services are ClusterIP only. No external exposure. |
+| Direct backend service access | Backend services are ClusterIP only. No external exposure. A direct call still needs a valid token for the context's audience. |
 | SQL injection | EF Core parameterized queries. No raw SQL from user input. |
 | XSS | React auto-escapes output. CSP headers from BFF. |
-| Unauthorized data access | RBAC at BFF + service level. Field-level filtering by role. |
+| Unauthorized data access | Permission policies in every service, deny by default, authorization-matrix tests on every PR. Field-level filtering by role. |
 
 ---
 
@@ -333,12 +337,12 @@ This project shows that the architect understands healthcare security requiremen
 
 | # | Threat | Affected Component | Mitigation | Residual Risk |
 |---|---|---|---|---|
-| T1 | Stolen JWT used to access API | BFF, all services | Short token lifetime (1h), token validation on every request, Entra ID session revocation | Token valid until expiry if not revoked at IdP |
+| T1 | Stolen JWT used to access API | BFF, all services | Tokens never reach the browser, one audience per context (a token cannot be replayed against another context), `azp` must be the BFF, short token lifetime, validation on every request, IdP session revocation | Token valid for its own context until expiry if not revoked at IdP |
 | T2 | SQL injection via API input | All SQL-backed services | EF Core parameterized queries, input validation, no raw SQL | Zero if EF Core is used correctly |
 | T3 | Service Bus message replay | Event consumers | Idempotent consumers, processed-message dedup table, Service Bus duplicate detection | Replay within dedup window is caught; older replays may reprocess idempotently |
 | T4 | DLQ message poisoning | Audit Service, Reporting | DLQ messages are inspected manually, not auto-replayed. Schema validation before processing. | Malicious DLQ message could cause consumer error on manual replay |
 | T5 | Secret exposure in logs | All services | Log scrubbing, structured logging, no sensitive fields logged | Developer error could bypass scrubbing |
-| T6 | RBAC bypass via role escalation | BFF, backend services | Role claims from Entra ID (not self-issued), BFF validates roles, backend re-checks | Misconfigured Entra ID role assignment |
+| T6 | RBAC bypass via role escalation | BFF, backend services | Role claims signed by the identity provider (not self-issued), every service validates the token and maps roles to permissions in code (ADR-018 §4), matrix and completeness tests on every PR | Misconfigured role assignment at the identity provider |
 | T7 | Patient data in log output | All services | Logging hygiene policy, no PII fields in log statements, code review enforcement | Developer error in new code |
 | T8 | Unauthorized FHIR access | FHIR Service | Entra ID auth required, Workload Identity scoped to FHIR Data Contributor, no public FHIR endpoint | Overly broad FHIR RBAC role |
 | T9 | DDoS at ingress | NGINX Ingress | Rate limiting, Azure NSG, AKS node autoscaling | Large-scale DDoS may exceed mitigation (Azure DDoS Protection Standard is out of scope) |

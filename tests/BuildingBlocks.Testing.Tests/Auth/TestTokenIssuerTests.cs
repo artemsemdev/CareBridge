@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using CareBridge.BuildingBlocks.Security;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Time;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -44,7 +45,7 @@ public sealed class TestTokenIssuerTests : IAsyncLifetime
         me.ShouldSatisfyAllConditions(
             () => me.Sub.ShouldBe("synthetic-persona-dr-lee"),
             () => me.Name.ShouldBe("Dr. Lee"),
-            () => me.Roles.ShouldBe([CareBridgeRoles.Clinician]));
+            () => me.Roles.ShouldBe([Roles.Clinician]));
     }
 
     [Fact]

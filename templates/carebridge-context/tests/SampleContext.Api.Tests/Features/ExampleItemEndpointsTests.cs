@@ -2,10 +2,15 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Http.Json;
+using CareBridge.BuildingBlocks.Data.Conventions;
+using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SampleContext.Api.Features.GetExampleItem;
 using SampleContext.Api.Features.OpenExampleItem;
+using SampleContext.Api.Infrastructure.Persistence;
 using SampleContext.Api.Infrastructure.Telemetry;
 using SampleContext.Api.Tests.Infrastructure;
 
@@ -21,7 +26,7 @@ public sealed class ExampleItemEndpointsTests(SampleContextApiFactory factory)
     [IntegrationFact]
     public async Task OpenExampleItem_WithValidTitle_Returns201WithLocation()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(Personas.Cora);
 
         using var response = await client.PostAsJsonAsync(Route, new { title = "Follow-up call" }, CancellationToken);
 
@@ -34,9 +39,27 @@ public sealed class ExampleItemEndpointsTests(SampleContextApiFactory factory)
     }
 
     [IntegrationFact]
+    public async Task OpenExampleItem_RecordsTheTokensSubjectAsTheActor()
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+
+        using var response = await client.PostAsJsonAsync(Route, new { title = "Actor check" }, CancellationToken);
+
+        var body = await response.Content.ReadFromJsonAsync<OpenExampleItemResponse>(CancellationToken);
+        body.ShouldNotBeNull();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<SampleContextDbContext>();
+        var createdBy = await db.ExampleItems
+            .Where(item => item.Id == body.Id)
+            .Select(item => EF.Property<string?>(item, AuditColumns.CreatedBy))
+            .SingleAsync(CancellationToken);
+        createdBy.ShouldBe(Personas.Cora.Subject); // from the validated token's sub, never from the request
+    }
+
+    [IntegrationFact]
     public async Task OpenExampleItem_WithBlankTitle_Returns400ValidationProblem()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(Personas.Cora);
 
         using var response = await client.PostAsJsonAsync(Route, new { title = " " }, CancellationToken);
 
@@ -77,7 +100,7 @@ public sealed class ExampleItemEndpointsTests(SampleContextApiFactory factory)
         };
         metrics.SetMeasurementEventCallback<long>((_, value, _, _) => Interlocked.Add(ref opened, value));
         metrics.Start();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(Personas.Cora);
 
         using var response = await client.PostAsJsonAsync(Route, new { title = "Discharge summary" }, CancellationToken);
 
@@ -95,7 +118,7 @@ public sealed class ExampleItemEndpointsTests(SampleContextApiFactory factory)
     [IntegrationFact]
     public async Task GetExampleItem_AfterOpen_ReturnsItem()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(Personas.Cora);
         using var created = await client.PostAsJsonAsync(Route, new { title = "Medication review" }, CancellationToken);
         var opened = await created.Content.ReadFromJsonAsync<OpenExampleItemResponse>(CancellationToken);
         opened.ShouldNotBeNull();
@@ -113,7 +136,7 @@ public sealed class ExampleItemEndpointsTests(SampleContextApiFactory factory)
     [IntegrationFact]
     public async Task GetExampleItem_WhenMissing_Returns404()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(Personas.Cora);
 
         using var response = await client.GetAsync($"{Route}/{Guid.NewGuid()}", CancellationToken);
 
@@ -123,7 +146,7 @@ public sealed class ExampleItemEndpointsTests(SampleContextApiFactory factory)
     [IntegrationFact]
     public async Task GetExampleItem_WithEmptyId_Returns400ValidationProblem()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(Personas.Cora);
 
         using var response = await client.GetAsync($"{Route}/{Guid.Empty}", CancellationToken);
 

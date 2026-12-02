@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests for CareBridge.BuildingBlocks.Security and the authorization-matrix kit of CareBridge.BuildingBlocks.Testing
+    (#50, ADR-018, ADR-019). No Docker:
+    - the permission constants and RolePermissions against the matrix table in docs/decisions/018-identity-oidc-bff.md;
+    - start-up: a service without authority, audience or authorized party, or with an HTTP authority outside
+      Development, does not start;
+    - an in-memory service with AddCareBridgeSecurity and the real JwtBearer handler, trusting a test token issuer:
+      200/403/401 per persona, every invalid token kind rejected, the actor read from the token, the health probes
+      anonymous;
+    - the completeness check (EndpointAuthorizationAudit) and the matrix client, including services that break the rules.
+    tests/Identity.Integration.Tests runs the same building block against real Keycloak tokens (Docker).
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Security\CareBridge.BuildingBlocks.Security.csproj" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+    <!-- MapDefaultEndpoints: the health probes, the only anonymous endpoints. -->
+    <ProjectReference Include="..\..\src\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

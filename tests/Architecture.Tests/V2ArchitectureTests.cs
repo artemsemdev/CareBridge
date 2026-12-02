@@ -55,6 +55,11 @@ public sealed class V2ArchitectureTests
     public void BuildingBlock_DoesNotDependOnContexts(string buildingBlock) =>
         Check(ArchitectureRules.BuildingBlockIsContextAgnostic(Catalog, Catalog.Assembly(buildingBlock)));
 
+    [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(V2Assemblies))]
+    public void V2Code_DoesNotCreatePrincipals(string assembly) =>
+        Check(ArchitectureRules.NoCodeCreatesAPrincipal(Catalog, Catalog.Assembly(assembly)));
+
     private static void Check(IArchRule? rule)
     {
         // A null rule means there is nothing to compare against yet, for example only one context exists.
