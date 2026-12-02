@@ -8,7 +8,7 @@ persona signs in as a person does, every visited page gets an axe scan, and noth
 | Command             | What it runs                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------------- |
 | `pnpm test:smoke`   | The tests tagged `@smoke`, without the setup project: the pull request gate (`e2e-smoke` in CI) |
-| `pnpm test`         | Everything, the setup project first: what the on-demand full workflow runs (`e2e-full.yml`)         |
+| `pnpm test`         | Everything, the setup project first: what the on-demand full workflow runs (`e2e-full.yml`)     |
 | `pnpm test:ui`      | Playwright's UI mode, to run and step through tests interactively                               |
 | `pnpm report`       | Opens the HTML report of the last run (`playwright-report/`)                                    |
 | `pnpm lint`         | ESLint (type-checked rules and `eslint-plugin-playwright`, which bans sleeps), zero warnings    |

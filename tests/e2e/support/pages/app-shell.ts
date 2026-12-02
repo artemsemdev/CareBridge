@@ -29,11 +29,9 @@ export class AppShell {
 
   /** The user menu's button; its accessible name is the user's name and role ("Cora Care coordinator"). */
   userMenu(persona: Persona): Locator {
-    return this.page
-      .getByRole("banner")
-      .getByRole("button", {
-        name: `${persona.displayName} ${persona.roleLabel}`,
-      });
+    return this.page.getByRole("banner").getByRole("button", {
+      name: `${persona.displayName} ${persona.roleLabel}`,
+    });
   }
 
   /** The heading a screen shows: Home welcomes the user by name, every other screen is titled by its label. */
