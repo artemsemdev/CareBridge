@@ -32,7 +32,7 @@ Host CareBridge v2 on **Azure Container Apps**, provisioned and deployed with **
 | Images | Built with .NET SDK container publishing (no Dockerfiles) on the chiseled Ubuntu ASP.NET Core image, running as a non-root user and compatible with a read-only root filesystem; CI scans each image and publishes it to GitHub Container Registry with signed build provenance and SBOM attestations (#58, [container images](../deployment/container-images.md)). The container apps pull from **Azure Container Registry, Basic**, with managed identity and no admin user; #59 promotes the attested images there. |
 | Data | **Azure Database for PostgreSQL Flexible Server**, Burstable **B1ms**, PostgreSQL 18, 32 GiB storage, one server with a database per context. **Microsoft Entra authentication only**; no password-bearing connection strings (#60). |
 | Messaging | **Azure Service Bus Standard** (topics and subscriptions; Wolverine transport per ADR-016). |
-| Secrets | Azure Key Vault (Standard, RBAC mode) for the few secrets that cannot be replaced by identity, such as the OIDC client secret (ADR-018). |
+| Secrets | Azure Key Vault (Standard, RBAC mode) for the few secrets that cannot be replaced by identity, such as the OIDC client secret (ADR-018). Which identity reaches what, and how, is in [Identity and Access](../architecture/identity.md) (#60). |
 | Observability | One Log Analytics workspace + workspace-based Application Insights; OpenTelemetry exporters from ServiceDefaults. |
 | Identity | **User-assigned managed identities, one per container app and job** (Aspire's default since 9.2), each with least-privilege role assignments. Code uses `DefaultAzureCredential`, so nothing changes between local, CI and Azure. |
 

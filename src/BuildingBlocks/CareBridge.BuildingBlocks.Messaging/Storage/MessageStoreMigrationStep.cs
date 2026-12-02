@@ -1,3 +1,5 @@
+using Azure.Core;
+using CareBridge.BuildingBlocks.Data.Entra;
 using CareBridge.BuildingBlocks.Data.Migrations;
 using JasperFx;
 using Microsoft.EntityFrameworkCore;
@@ -19,12 +21,16 @@ namespace CareBridge.BuildingBlocks.Messaging.Storage;
 /// Wolverine's own schema migration (Weasel) is used, through <see cref="IMessageStoreAdmin.MigrateAsync(AutoCreate?)"/>
 /// on a Wolverine host that is built but never started: no transport, no handlers, no durability agents. It is
 /// idempotent. The API runs with <c>AutoBuildMessageStorageOnStartup = None</c>, so it never changes the schema.
+/// The step connects like the context does (<see cref="CareBridgeNpgsqlAuthentication"/>): with the connection string's
+/// password locally, with the migrator's managed identity in Azure (#60).
 /// </remarks>
 /// <typeparam name="TContext">The context whose database holds the message store.</typeparam>
 /// <param name="settings">The schema to create the tables in.</param>
+/// <param name="services">The host's services, for its <see cref="TokenCredential"/> in Azure.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class MessageStoreMigrationStep<TContext>(
     MessageStoreMigrationSettings<TContext> settings,
+    IServiceProvider services,
     ILogger<MessageStoreMigrationStep<TContext>> logger)
     : IMigrationStep<TContext>
     where TContext : DbContext
@@ -33,6 +39,8 @@ internal sealed partial class MessageStoreMigrationStep<TContext>(
     {
         var connectionString = context.Database.GetConnectionString()
             ?? throw new InvalidOperationException($"{typeof(TContext).Name} has no connection string.");
+
+        await using var dataSource = CareBridgeNpgsqlAuthentication.CreateDataSource(connectionString, services.GetRequiredService<TokenCredential>);
 
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
@@ -44,7 +52,7 @@ internal sealed partial class MessageStoreMigrationStep<TContext>(
             options.ServiceName = $"{typeof(TContext).Name}-message-store-migration";
             options.ApplicationAssembly = typeof(TContext).Assembly;
             options.Discovery.DisableConventionalDiscovery();
-            options.PersistMessagesWithPostgresql(connectionString, settings.Schema);
+            options.PersistMessagesWithPostgresql(dataSource, settings.Schema);
             options.AutoBuildMessageStorageOnStartup = AutoCreate.None;
         });
 

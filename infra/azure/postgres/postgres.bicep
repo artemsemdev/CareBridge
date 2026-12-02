@@ -1,6 +1,10 @@
 @description('The location for the resource(s) to be deployed.')
 param location string = resourceGroup().location
 
+param operatorsGroupObjectId string
+
+param operatorsGroupName string
+
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: 'cb-dev-psql-${take(uniqueString(resourceGroup().id), 6)}'
   location: location
@@ -46,6 +50,16 @@ resource postgreSqlFirewallRule_AllowAllAzureIps 'Microsoft.DBforPostgreSQL/flex
 
 resource bff_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
   name: 'bff'
+  parent: postgres
+}
+
+resource operatorsAdmin 'Microsoft.DBforPostgreSQL/flexibleServers/administrators@2024-08-01' = {
+  name: operatorsGroupObjectId
+  properties: {
+    principalName: operatorsGroupName
+    principalType: 'Group'
+    tenantId: subscription().tenantId
+  }
   parent: postgres
 }
 

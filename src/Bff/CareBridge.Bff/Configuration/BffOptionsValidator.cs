@@ -36,6 +36,26 @@ internal sealed partial class BffOptionsValidator : IValidateOptions<BffOptions>
             failures.Add("Bff:ClientSecret is required. Set it from a secret parameter or Key Vault, never in a tracked file.");
         }
 
+        if (!Enum.IsDefined(options.IdentityProvider))
+        {
+            failures.Add("Bff:IdentityProvider must be Keycloak or EntraExternalId.");
+        }
+
+        if (options.ApiScopeTemplate is not null && !options.ApiScopeTemplate.Contains(BffOptions.AudiencePlaceholder, StringComparison.Ordinal))
+        {
+            failures.Add($"Bff:ApiScopeTemplate must contain {BffOptions.AudiencePlaceholder}, for example api://<tenant ID>/{BffOptions.AudiencePlaceholder}/access_as_user.");
+        }
+        else if (options.IdentityProvider == BffIdentityProvider.EntraExternalId && options.ApiScopeTemplate is null)
+        {
+            failures.Add("Bff:ApiScopeTemplate is required with Bff:IdentityProvider=EntraExternalId: the API scope that infra/entra "
+                + $"creates, api://<tenant ID>/{BffOptions.AudiencePlaceholder}/access_as_user.");
+        }
+
+        if (options.DataProtection.KeyVaultKeyUri is { } keyUri && (!keyUri.IsAbsoluteUri || keyUri.Scheme != Uri.UriSchemeHttps))
+        {
+            failures.Add("Bff:DataProtection:KeyVaultKeyUri must be the absolute https identifier of a Key Vault key.");
+        }
+
         if (options.SessionIdleTimeout <= TimeSpan.Zero || options.SessionAbsoluteLifetime < options.SessionIdleTimeout)
         {
             failures.Add("Bff:SessionIdleTimeout must be positive and no longer than Bff:SessionAbsoluteLifetime.");

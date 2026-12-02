@@ -46,6 +46,8 @@ public sealed class FakeOidcProvider : IAsyncDisposable
     private readonly ConcurrentQueue<TokenExchangeRequest> _exchanges = new();
     private readonly ConcurrentQueue<string> _revoked = new();
     private readonly ConcurrentQueue<string?> _endSessionHints = new();
+    private readonly ConcurrentQueue<string> _authorizationScopes = new();
+    private readonly ConcurrentQueue<string> _scopedRefreshes = new();
     private int _refreshCount;
 
     private FakeOidcProvider(WebApplication app)
@@ -78,6 +80,12 @@ public sealed class FakeOidcProvider : IAsyncDisposable
 
     /// <summary>Gets the <c>id_token_hint</c> of each end-session request.</summary>
     public IReadOnlyCollection<string?> EndSessionHints => _endSessionHints;
+
+    /// <summary>Gets the <c>scope</c> of each authorization request.</summary>
+    public IReadOnlyCollection<string> AuthorizationScopes => _authorizationScopes;
+
+    /// <summary>Gets the <c>scope</c> of each refresh grant that asked for another resource (the Entra path, #60).</summary>
+    public IReadOnlyCollection<string> ScopedRefreshes => _scopedRefreshes;
 
     /// <summary>Gets the number of successful refresh grants.</summary>
     public int RefreshCount => Volatile.Read(ref _refreshCount);
@@ -114,6 +122,28 @@ public sealed class FakeOidcProvider : IAsyncDisposable
 
     private static string Base64UrlSha256(string value) =>
         WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(value)));
+
+    /// <summary>
+    /// Reads the API out of an Entra delegated scope, <c>api://{tenant ID}/{api}/access_as_user</c>. The fake issues the
+    /// token for that name; Entra issues v2 tokens with the API's client ID as the audience.
+    /// </summary>
+    private static bool TryGetApiAudience(string scope, out string audience)
+    {
+        audience = string.Empty;
+        if (!Uri.TryCreate(scope, UriKind.Absolute, out var uri) || uri.Scheme != "api")
+        {
+            return false;
+        }
+
+        var segments = uri.AbsolutePath.Trim('/').Split('/');
+        if (segments is not [var api, "access_as_user"] || string.IsNullOrEmpty(api))
+        {
+            return false;
+        }
+
+        audience = api;
+        return true;
+    }
 
     private static IResult TokenError(string error, string description) =>
         Results.Json(new Dictionary<string, string> { ["error"] = error, ["error_description"] = description }, statusCode: StatusCodes.Status400BadRequest);
@@ -177,6 +207,7 @@ public sealed class FakeOidcProvider : IAsyncDisposable
     private IResult Authorize(HttpRequest request)
     {
         var query = request.Query;
+        _authorizationScopes.Enqueue(query["scope"].ToString());
         if (query["client_id"] != ClientId
             || query["response_type"] != "code"
             || query["code_challenge_method"] != "S256"
@@ -217,6 +248,25 @@ public sealed class FakeOidcProvider : IAsyncDisposable
                 }
 
                 return IssueSessionTokens(pending.User, pending.Nonce);
+
+            case "refresh_token" when !string.IsNullOrEmpty(form["scope"]):
+                // Microsoft Entra ID: a refresh token is redeemed for an access token to another resource by naming its
+                // scope. The refresh token stays valid; the response carries a new one, which the BFF does not need.
+                var scope = form["scope"].ToString();
+                _scopedRefreshes.Enqueue(scope);
+                if (RefuseRefresh || !_refreshTokens.TryGetValue(form["refresh_token"].ToString(), out var owner) || !TryGetApiAudience(scope, out var api))
+                {
+                    return TokenError("invalid_grant", "The refresh token or the scope is not valid.");
+                }
+
+                return Results.Json(new Dictionary<string, object>
+                {
+                    ["access_token"] = CreateJwt(owner, api, AccessTokenLifetime, new Dictionary<string, object> { ["scp"] = "access_as_user" }),
+                    ["token_type"] = "Bearer",
+                    ["expires_in"] = (int)AccessTokenLifetime.TotalSeconds,
+                    ["scope"] = scope,
+                    ["refresh_token"] = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32)),
+                });
 
             case "refresh_token":
                 if (RefuseRefresh || !_refreshTokens.TryRemove(form["refresh_token"].ToString(), out var user))

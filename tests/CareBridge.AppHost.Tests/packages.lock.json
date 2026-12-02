@@ -215,14 +215,6 @@
           "System.Memory.Data": "10.0.10"
         }
       },
-      "Azure.Identity": {
-        "type": "Transitive",
-        "resolved": "1.21.0",
-        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
-        "dependencies": {
-          "Azure.Core": "1.53.0"
-        }
-      },
       "Azure.Provisioning": {
         "type": "Transitive",
         "resolved": "1.6.0",
@@ -1129,6 +1121,8 @@
       "carebridge.hosting": {
         "type": "Project",
         "dependencies": {
+          "Aspire.Hosting.Azure.AppContainers": "[17.0.0, )",
+          "Aspire.Hosting.Azure.KeyVault": "[17.0.0, )",
           "Aspire.Hosting.Azure.PostgreSQL": "[17.0.0, )",
           "Aspire.Hosting.Azure.ServiceBus": "[17.0.0, )",
           "Aspire.Hosting.Dotnet": "[17.0.0, )",
@@ -1662,6 +1656,15 @@
         "dependencies": {
           "Microsoft.Data.SqlClient": "5.2.2",
           "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.11"
+        }
+      },
+      "Azure.Identity": {
+        "type": "CentralTransitive",
+        "requested": "[1.21.0, )",
+        "resolved": "1.21.0",
+        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
+        "dependencies": {
+          "Azure.Core": "1.53.0"
         }
       },
       "CommunityToolkit.Aspire.Hosting.MailPit": {

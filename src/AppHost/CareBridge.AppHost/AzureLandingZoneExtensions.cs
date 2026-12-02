@@ -27,6 +27,55 @@ internal static class AzureLandingZoneExtensions
     public const string DefaultMonthlyBudgetUsd = "50";
 
     /// <summary>
+    /// The Aspire parameter with the object ID of the operators' Microsoft Entra group (workforce tenant) that becomes a
+    /// PostgreSQL Entra administrator (#60). Not a secret.
+    /// </summary>
+    public const string PostgresAdminGroupObjectIdParameterName = "postgres-admin-group-object-id";
+
+    /// <summary>The Aspire parameter with the display name of that group: the PostgreSQL role its members sign in as.</summary>
+    public const string PostgresAdminGroupNameParameterName = "postgres-admin-group-name";
+
+    /// <summary>The resource name of the environment's Key Vault.</summary>
+    public const string KeyVaultResourceName = "keyvault";
+
+    /// <summary>The resource name of the module with the Key Vault key that wraps the BFF's Data Protection keys.</summary>
+    public const string BffDataProtectionKeyResourceName = "bff-dataprotection-key";
+
+    /// <summary>
+    /// The environment's Key Vault (publish mode only), for what a managed identity cannot replace (ADR-018, #60): the
+    /// BFF's client secret in the external tenant, the demo personas' passwords and the key that wraps the BFF's Data
+    /// Protection keys. RBAC mode; 7-day soft delete so a torn-down vault can be purged and its name reused quickly.
+    /// Purge protection stays off for the same reason (dev and demo only).
+    /// </summary>
+    /// <param name="builder">The AppHost builder.</param>
+    /// <returns>The Key Vault.</returns>
+    public static IResourceBuilder<AzureKeyVaultResource> AddCareBridgeKeyVault(this IDistributedApplicationBuilder builder)
+    {
+        if (!builder.ExecutionContext.IsPublishMode)
+        {
+            throw new InvalidOperationException("The Azure Key Vault exists only when the AppHost is published.");
+        }
+
+        return builder.AddAzureKeyVault(KeyVaultResourceName)
+            .ConfigureInfrastructure(infrastructure =>
+            {
+                var vault = infrastructure.GetProvisionableResources().OfType<KeyVaultService>().Single();
+                vault.Properties.SoftDeleteRetentionInDays = 7;
+            });
+    }
+
+    /// <summary>The Key Vault key that wraps the BFF's Data Protection key ring (azure/bff-dataprotection-key.bicep, #60).</summary>
+    /// <param name="builder">The AppHost builder.</param>
+    /// <param name="keyVault">The environment's Key Vault.</param>
+    /// <returns>The versionless key identifier.</returns>
+    public static BicepOutputReference AddBffDataProtectionKey(this IDistributedApplicationBuilder builder, IResourceBuilder<AzureKeyVaultResource> keyVault)
+    {
+        var key = builder.AddBicepTemplate(BffDataProtectionKeyResourceName, "azure/bff-dataprotection-key.bicep")
+            .WithParameter("keyVaultName", keyVault.Resource.NameOutputReference);
+        return key.GetOutput("keyUri");
+    }
+
+    /// <summary>
     /// Keeps local-only resources out of the Azure deployment: they still run with <c>aspire run</c>, but
     /// <c>aspire publish</c> and <c>aspire deploy</c> skip them.
     /// </summary>
@@ -88,16 +137,14 @@ internal static class AzureLandingZoneExtensions
         builder.AddAzureContainerAppEnvironment("aca")
             .WithAzureLogAnalyticsWorkspace(logs);
 
-        // Secrets that identity cannot replace (ADR-018). RBAC mode; 7-day soft delete so a torn-down vault can be
-        // purged and its name reused quickly. Purge protection stays off for the same reason (dev and demo only).
-        builder.AddAzureKeyVault("keyvault")
-            .ConfigureInfrastructure(infrastructure =>
-            {
-                var vault = infrastructure.GetProvisionableResources().OfType<KeyVaultService>().Single();
-                vault.Properties.SoftDeleteRetentionInDays = 7;
-            });
+        // The Key Vault (AddCareBridgeKeyVault) is added by the AppHost before the BFF, which references it.
 
-        // PostgreSQL Flexible Server, Burstable B1ms, PostgreSQL 18, 32 GiB, Microsoft Entra authentication only.
+        // PostgreSQL Flexible Server, Burstable B1ms, PostgreSQL 18, 32 GiB, Microsoft Entra authentication only: there is
+        // no password, and every app and migrator signs in with its own managed identity (#60). The operators' group in
+        // the workforce tenant is an Entra administrator as well, so people sign in with their own accounts
+        // (docs/deployment/azure.md, "Database access").
+        var adminGroupObjectId = builder.AddParameter(PostgresAdminGroupObjectIdParameterName);
+        var adminGroupName = builder.AddParameter(PostgresAdminGroupNameParameterName);
         postgres.ConfigureInfrastructure(infrastructure =>
         {
             var server = infrastructure.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
@@ -105,6 +152,15 @@ internal static class AzureLandingZoneExtensions
             // Azure.Provisioning predates PostgreSQL 18, so the version is a literal (Aspire writes "16" the same way).
             server.Version = new StringLiteralExpression("18");
             server.StorageSizeInGB = 32;
+
+            infrastructure.Add(new PostgreSqlFlexibleServerActiveDirectoryAdministrator("operatorsAdmin")
+            {
+                Parent = server,
+                Name = adminGroupObjectId.AsProvisioningParameter(infrastructure, "operatorsGroupObjectId"),
+                PrincipalName = adminGroupName.AsProvisioningParameter(infrastructure, "operatorsGroupName"),
+                PrincipalType = PostgreSqlFlexibleServerPrincipalType.Group,
+                TenantId = BicepFunction.GetSubscription().TenantId,
+            });
         });
 
         // Service Bus Standard: topics and subscriptions (Basic has queues only), local (SAS) authentication disabled by

@@ -3,7 +3,7 @@
 **Document type:** Deployment reference
 **Status:** Living document. The Bicep is generated and validated in CI; **no environment has been deployed yet** (see [What is not verified yet](#what-is-not-verified-yet)).
 **Last updated:** 2026-12-02
-**Related:** [ADR-017](../decisions/017-azure-container-apps-hosting.md) (hosting, environments, cost), [ADR-018](../decisions/018-identity-oidc-bff.md) (identity), [#57](https://github.com/artemsemdev/CareBridge/issues/57)
+**Related:** [ADR-017](../decisions/017-azure-container-apps-hosting.md) (hosting, environments, cost), [ADR-018](../decisions/018-identity-oidc-bff.md) (identity), [Identity and Access](../architecture/identity.md) (managed identities, Key Vault, Entra External ID), [#57](https://github.com/artemsemdev/CareBridge/issues/57), [#60](https://github.com/artemsemdev/CareBridge/issues/60)
 
 ---
 
@@ -51,12 +51,13 @@ in the pull request. The v2 SPA (`web`) is not deployed on its own: the BFF cons
 
 | Resource | What is generated | Notes |
 |---|---|---|
-| `bff` | Container app with **external** ingress (the only one), its identity `cb-<env>-id-bff`, and a PostgreSQL role for it (`bff-roles-postgres/`) | Container Apps terminates TLS; the BFF trusts the forwarded headers (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) for the cookie's `Secure` flag and the redirect URI. Aspire turns on the platform's Data Protection setting (`autoConfigureDataProtection`); the BFF still keeps its key ring in its database, so all replicas share it |
+| `bff` | Container app with **external** ingress (the only one), its identity `cb-<env>-id-bff`, and a PostgreSQL role for it (`bff-roles-postgres/`) | Container Apps terminates TLS; the BFF trusts the forwarded headers (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) for the cookie's `Secure` flag and the redirect URI. The BFF keeps its Data Protection key ring in its database, wrapped with the Key Vault key `bff-dataprotection`, and Aspire's platform setting `autoConfigureDataProtection` is removed so there is only one key ring (#60). Its client secret is a Key Vault reference (`bff-roles-keyvault/`: Key Vault Secrets User and Crypto Service Encryption User) |
 | `bff-db` | Database `bff` on the server | Sessions and the Data Protection key ring |
 | `bff-migrator` | Container app with no ingress, its identity and PostgreSQL role | Applies the BFF's migrations and exits. #59 turns the migrators into Container Apps jobs |
 
-The BFF's identity provider in Azure is Microsoft Entra External ID (ADR-018 §2), configured through two parameters
-(below). The legacy routes and the Vite dev-server proxy exist in run mode only, so the published BFF routes to the v2
+The BFF's identity provider in Azure is Microsoft Entra External ID (ADR-018 §2), configured by
+[`infra/entra/setup-entra.ps1`](../../infra/entra/README.md) and three non-secret parameters (below); the client secret
+never goes through the deployment ([Identity and Access](../architecture/identity.md)). The legacy routes and the Vite dev-server proxy exist in run mode only, so the published BFF routes to the v2
 contexts and serves the SPA build, nothing else.
 
 ## Topology
@@ -82,8 +83,10 @@ graph TB
     end
     idpull --> acr
     apps --> idapp
-    idapp -->|Entra admin / data roles| pg
-    idapp -->|Azure Service Bus Data Owner| sb
+    idapp -->|Entra token| pg
+    idapp -->|Data Sender + Data Receiver| sb
+    idapp -->|Secrets User, Crypto Service Encryption User| kv
+    ops["Operators group"] -->|Entra administrator| pg
     cae -->|logs| law
     appi -->|workspace-based| law
 ```
@@ -91,10 +94,11 @@ graph TB
 | Aspire resource | Azure resource | Configuration | Bicep module |
 |---|---|---|---|
 | `aca` | Container Apps managed environment, its user-assigned identity, Container Registry (`aca-acr`) | Consumption workload profile only, logs to `logs`, Aspire dashboard component on, registry Basic with the identity as `AcrPull` (no admin user) | `aca/`, `aca-acr/` |
-| `postgres` | Azure Database for PostgreSQL Flexible Server | Burstable `Standard_B1ms`, PostgreSQL 18, 32 GiB, 7-day backups, no HA, no geo-redundancy, **Microsoft Entra authentication only** (password authentication disabled), firewall rule "Allow Azure services" | `postgres/` |
+| `postgres` | Azure Database for PostgreSQL Flexible Server | Burstable `Standard_B1ms`, PostgreSQL 18, 32 GiB, 7-day backups, no HA, no geo-redundancy, **Microsoft Entra authentication only** (password authentication disabled), the operators' group as Entra administrator (#60), firewall rule "Allow Azure services" | `postgres/` |
 | `<context>-db` | Database on that server | One per context, added by `AddCareBridgeContext` | `postgres/` |
 | `messaging` | Service Bus namespace | Standard (topics and subscriptions), local (SAS) authentication disabled. Topics and subscriptions come from `AddCareBridgeIntegrationEvent`, the same declaration that configures the emulator | `messaging/` |
-| `keyvault` | Key Vault | Standard, RBAC authorization, 7-day soft delete, purge protection off | `keyvault/` |
+| `keyvault` | Key Vault | Standard, RBAC authorization, 7-day soft delete, purge protection off. Holds `bff-oidc-client-secret` and the persona passwords (written by `infra/entra`) and the key below | `keyvault/` |
+| `bff-dataprotection-key` | Key Vault key `bff-dataprotection` | RSA 3072, wrap/unwrap only, not exportable; created once, ARM never replaces it | `bff-dataprotection-key/` (hand-written `src/AppHost/CareBridge.AppHost/azure/bff-dataprotection-key.bicep`) |
 | `logs` | Log Analytics workspace | PerGB2018, 30-day retention, daily cap 0.5 GB | `logs/` |
 | `appinsights` | Application Insights | Workspace-based on `logs` | `appinsights/` |
 | `budget` | Consumption budget on the resource group | Monthly, alerts at 50, 80 and 100 % of actual and 100 % of forecast spend | `budget/` (hand-written `src/AppHost/CareBridge.AppHost/azure/budget.bicep`) |
@@ -142,9 +146,10 @@ The teardown script finds soft-deleted Key Vaults by the `app` and `env` tags.
 
 ## Parameters and settings
 
-Secrets are never values in the Bicep: values that differ per deployment are Bicep parameters, and the landing zone
-itself has no secret (PostgreSQL and Service Bus use Microsoft Entra ID only, so there is no administrator password).
-The only secret today is the BFF's OIDC client secret, a `@secure()` parameter of `bff/bff.bicep`.
+No deployment parameter is a secret (#60): PostgreSQL and Service Bus use Microsoft Entra ID only, so there is no
+administrator password or access key, and the BFF's OIDC client secret is a Key Vault reference that `infra/entra`
+fills, not a parameter. No module has a `@secure()` parameter; `AppHostAzurePublishTests` checks that, and that no
+`Password=`, `SharedAccessKey` or `AccountKey` appears in the Bicep.
 
 | Setting | Where it is set | Default | Notes |
 |---|---|---|---|
@@ -153,8 +158,11 @@ The only secret today is the BFF's OIDC client secret, a `@secure()` parameter o
 | `Azure__ResourceGroup` | Environment (`AZURE_RESOURCE_GROUP`) | `cb-<env>-rg` | Set by the AppHost when not configured; `resourceGroupName` parameter of `main.bicep` |
 | `budget-monthly-usd` | Aspire parameter, `Parameters__budget-monthly-usd` (`CAREBRIDGE_BUDGET_MONTHLY_USD`) | `50` | Whole US dollars; the default is published into `main.bicep` |
 | `budget-alert-email` | Aspire parameter, `Parameters__budget-alert-email` (`CAREBRIDGE_BUDGET_ALERT_EMAIL`) | none, required | Not a secret, but personal, so it is never committed |
-| `bff-oidc-authority` | Aspire parameter, `Parameters__bff-oidc-authority` (`CAREBRIDGE_BFF_OIDC_AUTHORITY`) | none, required | The BFF's OIDC authority (the Entra External ID tenant); `Bff__Authority` in the container app |
-| `bff-oidc-client-secret` | Secret Aspire parameter, `Parameters__bff-oidc-client-secret`, read from the environment (`deploy.sh` does not pass it on a command line) | none, required | Becomes the container app secret `bff--clientsecret`, never a Bicep value; #60 replaces it with a credential that needs no secret |
+| `bff-oidc-authority` | Aspire parameter, `Parameters__bff-oidc-authority` (`CAREBRIDGE_BFF_OIDC_AUTHORITY`) | none, required | `https://<name>.ciamlogin.com/<tenant ID>/v2.0`, printed by `infra/entra`; `Bff__Authority` in the container app |
+| `bff-oidc-client-id` | Aspire parameter, `Parameters__bff-oidc-client-id` (`CAREBRIDGE_BFF_OIDC_CLIENT_ID`) | none, required | The BFF app registration's client ID (a GUID), printed by `infra/entra`; `Bff__ClientId` |
+| `entra-tenant-id` | Aspire parameter, `Parameters__entra-tenant-id` (`CAREBRIDGE_ENTRA_TENANT_ID`) | none, required | The external tenant; `Bff__ApiScopeTemplate` = `api://<tenant ID>/{audience}/access_as_user` |
+| `postgres-admin-group-object-id`, `postgres-admin-group-name` | Aspire parameters (`CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID`, `CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME`) | none, required | A Microsoft Entra group in the subscription's tenant that becomes a PostgreSQL Entra administrator; its members sign in as the group's name with their own token |
+| Key Vault secret `bff-oidc-client-secret` | Written by `infra/entra/setup-entra.ps1` | none, required before the full deployment | Container app secret `bff--clientsecret` with `keyVaultUrl` and the BFF's identity; the value never passes through Aspire or Bicep |
 | `AzureLandingZone:Owner`, `:CostCenter` | `src/AppHost/CareBridge.AppHost/appsettings.json` | see above | Baked into the generated tags |
 | `AzureLandingZone:LogDailyCapGb` | same | `0.5` | Log Analytics daily ingestion cap |
 
@@ -171,7 +179,8 @@ infra/azure/
   aca/ aca-acr/           Container Apps environment, its identity and the registry
   postgres/ messaging/    PostgreSQL Flexible Server, Service Bus namespace
   keyvault/ logs/ appinsights/ budget/
-  bff/ bff-identity/ bff-roles-postgres/                              the BFF (#49)
+  bff-dataprotection-key/ the Key Vault key that wraps the BFF's Data Protection keys (#60)
+  bff/ bff-identity/ bff-roles-postgres/ bff-roles-keyvault/          the BFF (#49, #60)
   bff-migrator/ bff-migrator-identity/ bff-migrator-roles-postgres/   its migrator
   README.md               hand-written: do not edit the rest
 ```
@@ -191,8 +200,9 @@ when they differ. It then runs `bicep build` on `main.bicep` and `bicep lint` on
 in the script (0.49.2, verified against the release's SHA-256). Any diagnostic fails the check except the ones listed
 in the script's `known_diagnostics`; today those are `no-unused-params` warnings in Aspire-generated code:
 `userPrincipalId` in `aca/aca.bicep` (declared for the Azure Developer CLI), the environment's default domain in every
-container app module (used only when an app references another app's endpoint) and `location` in every PostgreSQL
-role module (which creates a database role, not a regional resource). Publishing needs no Azure
+container app module (used only when an app references another app's endpoint) and `location` in every role module
+(`<app>-roles-postgres`, `-roles-keyvault`, `-roles-messaging`, which create role assignments or a database role, not a
+regional resource). Publishing needs no Azure
 login, so the job runs without credentials and on pull requests from forks.
 
 Aspire 17 also has a built-in `aspire do publish-and-diff` step (`WithOutputDiffing`). It is experimental
@@ -201,15 +211,37 @@ checkout untouched, prints a reviewable diff and adds the Bicep lint, so CareBri
 
 ## Deploy
 
+### First deployment of an environment
+
+The BFF's client secret has to be in the environment's Key Vault before the BFF is deployed, and the vault belongs to
+the environment, so a new environment is deployed in three steps (details in [Identity and Access](../architecture/identity.md#first-deployment-of-an-environment)
+and [`infra/entra`](../../infra/entra/README.md)):
+
 ```bash
-az login                                      # or azure/login with OIDC in CI (#59)
+az login                                                  # or azure/login with OIDC in CI (#59)
+export AZURE_SUBSCRIPTION_ID=<subscription-id>
+scripts/azure/deploy.sh dev --key-vault-only              # 1. resource group and Key Vault (aspire do provision-keyvault)
+pwsh infra/entra/setup-entra.ps1 -TenantId <external tenant> -Environment dev \
+  -SubscriptionId "$AZURE_SUBSCRIPTION_ID" -KeyVaultName <cb-dev-kv-...>   # 2. Entra apps, personas, secrets into the vault
+```
+
+### Every deployment
+
+```bash
 export AZURE_SUBSCRIPTION_ID=<subscription-id>
 export CAREBRIDGE_BUDGET_ALERT_EMAIL=<address>
-export CAREBRIDGE_BFF_OIDC_AUTHORITY=<authority URL>
-# and the BFF's client secret as Parameters__bff-oidc-client-secret in the environment (in CI: the step's env: map)
-scripts/azure/deploy.sh dev                   # wraps: aspire deploy --environment dev
+export CAREBRIDGE_BFF_OIDC_AUTHORITY=<printed by setup-entra.ps1>
+export CAREBRIDGE_BFF_OIDC_CLIENT_ID=<printed by setup-entra.ps1>
+export CAREBRIDGE_ENTRA_TENANT_ID=<printed by setup-entra.ps1>
+export CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID=<operators group object ID>
+export CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME=<operators group display name>
+scripts/azure/deploy.sh dev                   # 3. wraps: aspire deploy --environment dev
 scripts/azure/deploy.sh dev --dry-run         # checks the inputs and prints the command only
 ```
+
+None of these values is a secret, so in GitHub Actions they can be plain variables of the `deploy` environment (#59).
+After the first full deployment, run `setup-entra.ps1` once more with `-BffUrl https://<the BFF's FQDN>` to register
+its redirect URIs. `deploy.sh` refuses to run if the old `Parameters__bff-oidc-client-secret` is still set.
 
 The signed-in identity needs **Owner** (or Contributor plus User Access Administrator) on the subscription:
 `aspire deploy` creates the resource group, the resources and the role assignments of the managed identities. Docker
@@ -245,13 +277,27 @@ possible without one:
 | Topics, subscriptions and per-context databases are emitted when declared (checked with a throwaway context) | The Aspire dashboard component's cost and access in ACA |
 | `deploy.sh`/`teardown.sh` pass shellcheck; their argument handling and the order of the `az` calls were exercised with a fake `az` | Permissions of the deploying identity, the real `az` responses |
 
+#60 (passwordless access, Entra External ID) was also written without a subscription or an external tenant:
+
+| Verified (#60) | Not verified until a subscription and an external tenant exist |
+|---|---|
+| PostgreSQL with an Entra token: a connection string without a password signs in with the credential's token, through EF Core and a plain data source, against a real PostgreSQL 18 container (the fake credential hands out the container's password as its "token") | Sign-in with a real managed identity: the user name taken from the token (`xms_mirid`) equals the principal Aspire registers |
+| Service Bus: a namespace endpoint configures Wolverine with the namespace and the host's credential; the emulator connection string is unchanged | Wolverine with Data Sender/Receiver only (no Manage) at start-up and for dead letters |
+| The Bicep: no `@secure()` parameter, no password, SAS or account key; the BFF's client secret is a Key Vault reference; the platform Data Protection setting is off; the BFF has only Secrets User and Crypto Service Encryption User | The Key Vault reference resolving on the first deployment (role assignment and container app in one deployment); `aspire do provision-keyvault` in non-interactive mode |
+| The BFF's Entra path: `offline_access`, one refresh-token redemption per API scope, cached; the key ring wrapped through Key Vault with the host's credential (against a fake provider and a fake credential) | **Demo personas logging in on the dev environment (#60 acceptance criterion)**; the claims Entra actually issues |
+| `infra/entra/setup-entra.ps1`: PSScriptAnalyzer clean, `-PlanOnly` output from the realm file | Every Graph and Key Vault call of the script, the user flow body, the script's Graph permissions |
+
 ## Security notes
 
 - **No passwords.** PostgreSQL has password authentication disabled and Service Bus has SAS keys disabled; apps use
-  their managed identities (`DefaultAzureCredential`). Aspire makes an app's identity a PostgreSQL Entra administrator
-  when the app references the server; narrowing that to per-database roles is #60.
-- **Until the first app exists, nobody can sign in to PostgreSQL**: the server has no Entra administrator. #60 adds an
-  administrator group for operators.
+  their managed identities (`AZURE_CLIENT_ID`, see [Identity and Access](../architecture/identity.md)). Aspire makes an
+  app's identity a PostgreSQL Entra administrator when the app references the server; narrowing that to per-database
+  roles is a follow-up of #60.
+- **Operators** sign in to PostgreSQL as members of the administrator group (parameters
+  `postgres-admin-group-object-id`, `postgres-admin-group-name`) with their own Entra token
+  (`az account get-access-token --resource-type oss-rdbms`), never with a shared password.
+- **Least privilege.** Context APIs get Azure Service Bus Data Sender and Data Receiver instead of Aspire's default Data
+  Owner; the BFF gets only Key Vault Secrets User and Key Vault Crypto Service Encryption User (vault scope).
 - **Network.** The PostgreSQL firewall rule "Allow Azure services" (`0.0.0.0`) is Aspire's default for public access;
   combined with Entra-only authentication it is acceptable for `dev` and `demo`. Private endpoints would add a fixed
   monthly cost per endpoint and the ACA management charge (ADR-017).
@@ -263,7 +309,7 @@ possible without one:
 | Issue | What it adds on top of this landing zone |
 |---|---|
 | [#58](https://github.com/artemsemdev/CareBridge/issues/58) | Done: container images (SDK container publishing, chiseled, non-root, SBOM, provenance), including the BFF image with the SPA build in `wwwroot`, pushed to GHCR. Pushing them to this landing zone's registry is part of #59 ([container images](container-images.md#azure-container-registry-59)) |
-| [#59](https://github.com/artemsemdev/CareBridge/issues/59) | `deploy.yml`: GitHub OIDC, `aspire deploy` per environment, migrators as ACA jobs (`PublishAsAzureContainerAppJob`), post-deploy smoke tests |
-| [#60](https://github.com/artemsemdev/CareBridge/issues/60) | Entra connection to PostgreSQL in the data building block, operator administrator group, Key Vault references, Entra External ID |
+| [#59](https://github.com/artemsemdev/CareBridge/issues/59) | `deploy.yml`: GitHub OIDC (federated credential, no secret), `aspire deploy` per environment with the non-secret `CAREBRIDGE_*` values as environment variables, migrators as ACA jobs (`PublishAsAzureContainerAppJob`), post-deploy smoke tests including a persona sign-in |
+| [#60](https://github.com/artemsemdev/CareBridge/issues/60) | Code done, not yet run in Azure: Entra connection to PostgreSQL and Service Bus in the building blocks, operator administrator group, least-privilege roles, Key Vault reference for the BFF's client secret, Key Vault-wrapped Data Protection keys, `infra/entra` ([Identity and Access](../architecture/identity.md)). Open: per-database PostgreSQL roles instead of Aspire's per-app administrators |
 | [#97](https://github.com/artemsemdev/CareBridge/issues/97) | Scale-to-zero review, PostgreSQL stop schedule, `teardown.yml` and `spin-up.yml` around the scripts here |
 | [#116](https://github.com/artemsemdev/CareBridge/issues/116) | Kubernetes (stretch): `deploy/kubernetes` from the Aspire Kubernetes integration |

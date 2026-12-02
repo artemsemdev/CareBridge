@@ -1,3 +1,4 @@
+using Azure.Core;
 using CareBridge.Bff.Authentication;
 using CareBridge.Bff.Configuration;
 using CareBridge.Bff.Endpoints;
@@ -54,11 +55,20 @@ public static class BffHostingExtensions
         services.AddMemoryCache();
         services.AddProblemDetails(options => options.CustomizeProblemDetails = BffProblems.Customize);
 
-        // Sessions and Data Protection keys in the BFF's own PostgreSQL database (ADR-018 §1).
+        // Sessions and Data Protection keys in the BFF's own PostgreSQL database (ADR-018 §1). In Azure the database
+        // connection signs in with the BFF's managed identity (#60), and the key ring is wrapped with a Key Vault key, so
+        // a copy of the database alone decrypts no session. The database key ring wins over the Container Apps platform
+        // setting, which the AppHost turns off (docs/architecture/identity.md).
         builder.AddCareBridgeDbContext<BffDbContext>(BffDbContext.ConnectionName);
-        services.AddDataProtection()
+        var dataProtection = services.AddDataProtection()
             .SetApplicationName(DataProtectionApplicationName)
             .PersistKeysToDbContext<BffDbContext>();
+        var keyVaultKey = builder.Configuration.GetValue<Uri?>($"{BffOptions.SectionName}:{nameof(BffOptions.DataProtection)}:{nameof(BffDataProtectionOptions.KeyVaultKeyUri)}");
+        if (keyVaultKey is not null)
+        {
+            dataProtection.ProtectKeysWithAzureKeyVault(keyVaultKey, provider => provider.GetRequiredService<TokenCredential>());
+        }
+
         services.AddSingleton<ITicketStore, DatabaseTicketStore>();
         services.AddHostedService<ExpiredSessionCleaner>();
 

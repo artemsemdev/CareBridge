@@ -267,7 +267,7 @@ All settings live in the `Messaging` section (`Messaging__RetryDelays__0=00:00:0
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `BrokerConnectionName` | `messaging` | `ConnectionStrings:{name}` of the Service Bus namespace; the AppHost resource name |
+| `BrokerConnectionName` | `messaging` | `ConnectionStrings:{name}` of the Service Bus namespace; the AppHost resource name. A full connection string (the emulator) is used as is; a bare namespace (`https://<name>.servicebus.windows.net/` in Azure) signs in with the app's managed identity, with Data Sender and Data Receiver roles only ([Identity and access](../architecture/identity.md)) |
 | `Schema` | `wolverine` | PostgreSQL schema of Wolverine's tables |
 | `Durability` | `Balanced` | Durability agents spread over the replicas; `Solo` for a single node (the tests use it) |
 | `RetryDelays` | `00:00:00.200`, `00:00:01` | Back-off before each retry of a transient failure; configured values replace the list |

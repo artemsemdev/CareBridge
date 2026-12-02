@@ -292,7 +292,11 @@ artifacts/bundles/SampleDbContext.efbundle --connection "$CONNECTION_STRING"
 ```
 
 In Azure the job authenticates to PostgreSQL with its managed identity (Microsoft Entra authentication, no
-password, ADR-017); wiring the token into the job's connection is part of #59/#60.
+password, ADR-017). A connection string without a password (what Aspire publishes for the Flexible Server: `Host=...;
+Database=...`) switches the data block to Entra authentication: `CareBridgeNpgsqlAuthentication` forces
+`SSL Mode=Require`, takes the user name from the identity's token and fetches a fresh access token as the password for every new physical connection. See
+[Identity and access](../architecture/identity.md). A bare bundle run by hand takes a connection string with a
+password or a token you fetched yourself.
 
 ## 9. The data sample and the tests
 

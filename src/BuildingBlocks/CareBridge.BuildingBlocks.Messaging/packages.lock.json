@@ -91,16 +91,6 @@
           "System.Memory.Data": "1.0.2"
         }
       },
-      "Azure.Identity": {
-        "type": "Transitive",
-        "resolved": "1.17.0",
-        "contentHash": "QZiMa1O5lTniWTSDPyPVdBKOS0/M5DWXTfQ2xLOot96yp8Q5A69iScGtzCIxfbg/4bmp/TynibZ2VK1v3qsSNA==",
-        "dependencies": {
-          "Azure.Core": "1.49.0",
-          "Microsoft.Identity.Client": "4.76.0",
-          "Microsoft.Identity.Client.Extensions.Msal": "4.76.0"
-        }
-      },
       "Cronos": {
         "type": "Transitive",
         "resolved": "0.11.0",
@@ -513,7 +503,9 @@
         "type": "Project",
         "dependencies": {
           "Aspire.Npgsql.EntityFrameworkCore.PostgreSQL": "[17.0.0-preview.1.26567.5, )",
+          "Azure.Identity": "[1.21.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
+          "Microsoft.Azure.PostgreSQL.Auth": "[1.0.0, )",
           "Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore": "[11.0.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
           "Npgsql.OpenTelemetry": "[11.0.0, )",
@@ -533,6 +525,15 @@
           "OpenTelemetry.Extensions.Hosting": "1.18.0"
         }
       },
+      "Azure.Identity": {
+        "type": "CentralTransitive",
+        "requested": "[1.21.0, )",
+        "resolved": "1.21.0",
+        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
+        "dependencies": {
+          "Azure.Core": "1.53.0"
+        }
+      },
       "EFCore.NamingConventions": {
         "type": "CentralTransitive",
         "requested": "[11.0.0, )",
@@ -541,6 +542,16 @@
         "dependencies": {
           "Microsoft.EntityFrameworkCore": "[11.0.0, 12.0.0)",
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)"
+        }
+      },
+      "Microsoft.Azure.PostgreSQL.Auth": {
+        "type": "CentralTransitive",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "SLIMg9T3gSfpBxsgDjfSwqcFpr2ILva+uvyCCHBN20zyTxDU/n9Q4Z05xzcQ+83qWVIpNP0GRhqbcVoXOMJ7Dw==",
+        "dependencies": {
+          "Azure.Core": "1.62.0",
+          "Npgsql": "8.0.7"
         }
       },
       "Microsoft.EntityFrameworkCore.Design": {

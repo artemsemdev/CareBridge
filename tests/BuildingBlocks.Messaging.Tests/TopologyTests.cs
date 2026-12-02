@@ -67,6 +67,29 @@ public sealed class TopologyTests(ITestOutputHelper output)
             .ParamName.ShouldBe("consumingContexts");
     }
 
+    [Fact]
+    public async Task ContextApis_SendAndReceive_ButCannotManageTheNamespace()
+    {
+        // In Azure the APIs sign in with their managed identities (#60): Data Sender and Data Receiver instead of
+        // Aspire's default Data Owner. Topics and subscriptions come from the deployment, so no API needs Manage.
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Messaging_Sample_AppHost>(CancellationToken);
+        await using var _ = builder;
+        var serviceBus = builder.Resources.OfType<AzureServiceBusResource>().Single();
+
+        foreach (var context in new[] { SampleContexts.Producer, SampleContexts.Consumer })
+        {
+            var api = builder.Resources.Single(resource => resource.Name == context);
+            var roles = api.Annotations.OfType<RoleAssignmentAnnotation>()
+                .Where(annotation => annotation.Target == serviceBus)
+                .SelectMany(annotation => annotation.Roles)
+                .Select(role => role.Name)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+
+            roles.ShouldBe(["AzureServiceBusDataReceiver", "AzureServiceBusDataSender"], customMessage: $"{api.Name} roles on {serviceBus.Name}");
+        }
+    }
+
     private static Action<WebApplicationBuilder> NoInfrastructure(string databaseConnectionName) => builder =>
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {

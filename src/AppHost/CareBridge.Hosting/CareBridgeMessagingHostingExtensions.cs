@@ -3,6 +3,7 @@ using System.Text;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Azure;
+using Azure.Provisioning.ServiceBus;
 using CareBridge.BuildingBlocks.Contracts;
 
 namespace CareBridge.Hosting;
@@ -93,6 +94,13 @@ public static class CareBridgeMessagingHostingExtensions
     /// Connects a context's API to the Service Bus namespace: it gets <c>ConnectionStrings:messaging</c> and starts only
     /// once the namespace (the emulator, locally) is ready.
     /// </summary>
+    /// <remarks>
+    /// Locally <c>ConnectionStrings:messaging</c> is the emulator's connection string. In Azure it is the namespace's
+    /// endpoint and the API signs in with its managed identity (#60): Azure Service Bus Data Sender and Data Receiver on
+    /// the namespace, instead of Aspire's default Data Owner. The API sends, receives and reads its dead-letter queues;
+    /// it never creates or deletes topics and subscriptions, which the deployment's Bicep declares (the topology from
+    /// <see cref="AddCareBridgeIntegrationEvent"/>), so it needs no Manage right.
+    /// </remarks>
     /// <param name="context">The context's resources from <see cref="CareBridgeHostingExtensions.AddCareBridgeContext"/>.</param>
     /// <param name="serviceBus">The Service Bus namespace.</param>
     /// <returns>The same resources, for chaining.</returns>
@@ -103,7 +111,10 @@ public static class CareBridgeMessagingHostingExtensions
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(serviceBus);
 
-        context.Api.WithReference(serviceBus).WaitFor(serviceBus);
+        context.Api
+            .WithReference(serviceBus)
+            .WaitFor(serviceBus)
+            .WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataSender, ServiceBusBuiltInRole.AzureServiceBusDataReceiver);
         return context;
     }
 

@@ -4,11 +4,19 @@
     Data building block (#38, ADR-015, ADR-017): PostgreSQL 18 and EF Core 11 conventions for every bounded
     context, DbContext registration through the Aspire Npgsql EF Core client integration, the migration worker
     that each context's migrator project hosts, and the seed hook. See docs/developer/data-access.md.
+    In Azure the connection string carries no password: the data source signs in with the app's managed identity
+    (Microsoft Entra authentication, #60, Entra/CareBridgeNpgsqlAuthentication.cs).
   -->
 
   <ItemGroup>
+    <InternalsVisibleTo Include="BuildingBlocks.Data.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Azure.Identity" />
     <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.Azure.PostgreSQL.Auth" />
     <!-- Lift the Aspire preview's release-candidate dependencies to the GA versions (Directory.Packages.props). -->
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />

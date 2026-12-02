@@ -1,3 +1,5 @@
+using Azure.Core;
+using CareBridge.BuildingBlocks.Data.Entra;
 using Microsoft.EntityFrameworkCore;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
@@ -24,6 +26,26 @@ public static class CareBridgeNpgsqlOptionsExtensions
     public static DbContextOptionsBuilder UseCareBridgeNpgsql(
         this DbContextOptionsBuilder optionsBuilder,
         string connectionString,
+        Action<NpgsqlDbContextOptionsBuilder>? configureNpgsql = null) =>
+        UseCareBridgeNpgsql(optionsBuilder, connectionString, credential: null, configureNpgsql);
+
+    /// <summary>
+    /// Configures Npgsql like <see cref="UseCareBridgeNpgsql(DbContextOptionsBuilder, string, Action{NpgsqlDbContextOptionsBuilder}?)"/>
+    /// and signs in as <see cref="CareBridgeNpgsqlAuthentication"/> describes: with the connection string's password
+    /// when it has one, otherwise with a Microsoft Entra token from <paramref name="credential"/> (#60).
+    /// </summary>
+    /// <param name="optionsBuilder">The options builder of the context.</param>
+    /// <param name="connectionString">The PostgreSQL connection string.</param>
+    /// <param name="credential">
+    /// Returns the host's credential; called only when the connection string has no password. <see langword="null"/>
+    /// leaves a connection string without a password as it is.
+    /// </param>
+    /// <param name="configureNpgsql">Optional extra Npgsql settings, for example a migrations history table.</param>
+    /// <returns>The same options builder, for chaining.</returns>
+    public static DbContextOptionsBuilder UseCareBridgeNpgsql(
+        this DbContextOptionsBuilder optionsBuilder,
+        string connectionString,
+        Func<TokenCredential>? credential,
         Action<NpgsqlDbContextOptionsBuilder>? configureNpgsql = null)
     {
         ArgumentNullException.ThrowIfNull(optionsBuilder);
@@ -33,6 +55,11 @@ public static class CareBridgeNpgsqlOptionsExtensions
             .UseNpgsql(connectionString, npgsql =>
             {
                 npgsql.SetPostgresVersion(PostgresMajorVersion, 0);
+                if (credential is not null && CareBridgeNpgsqlAuthentication.UsesEntraAuthentication(connectionString))
+                {
+                    npgsql.ConfigureDataSource(dataSource => dataSource.UseCareBridgeAuthentication(credential));
+                }
+
                 configureNpgsql?.Invoke(npgsql);
             })
             .UseSnakeCaseNamingConvention();

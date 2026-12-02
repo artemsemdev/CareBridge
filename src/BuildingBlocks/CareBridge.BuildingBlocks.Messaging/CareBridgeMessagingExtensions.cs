@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Azure.Core;
 using CareBridge.BuildingBlocks.Contracts;
 using CareBridge.BuildingBlocks.Data;
+using CareBridge.BuildingBlocks.Data.Entra;
 using CareBridge.BuildingBlocks.Messaging.DeadLetters;
 using CareBridge.BuildingBlocks.Messaging.Outbox;
 using JasperFx;
@@ -10,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 using OpenTelemetry.Metrics;
 using Wolverine;
 using Wolverine.AzureServiceBus;
@@ -61,6 +64,12 @@ public static class CareBridgeMessagingExtensions
     /// queues, no resource setup at start-up: the topology belongs to the AppHost and Bicep.
     /// </description></item>
     /// <item><description>
+    /// <b>Authentication</b> (#60): a connection string (the emulator) is used as it is. A namespace (what Aspire publishes
+    /// for Azure) is reached with the host's <see cref="TokenCredential"/>, the app's managed identity, which needs only
+    /// the Azure Service Bus Data Sender and Data Receiver roles. The message store in PostgreSQL signs in the same way
+    /// as the context (<see cref="CareBridgeNpgsqlAuthentication"/>).
+    /// </description></item>
+    /// <item><description>
     /// <b>Wire format</b>: message type aliases <c>&lt;type&gt;.v&lt;version&gt;</c> from <c>[IntegrationEvent]</c>, never CLR
     /// names, and <see cref="IntegrationEventJson.Options"/> for the body.
     /// </description></item>
@@ -96,12 +105,7 @@ public static class CareBridgeMessagingExtensions
 
         var options = ReadOptions(builder.Configuration);
         var databaseConnectionString = builder.Configuration.GetCareBridgeConnectionString(databaseConnectionName);
-        var broker = new BrokerConnection(
-            builder.Configuration.GetConnectionString(options.BrokerConnectionName) is { Length: > 0 } brokerConnectionString
-                ? brokerConnectionString
-                : throw new InvalidOperationException(
-                    $"The Service Bus connection string 'ConnectionStrings:{options.BrokerConnectionName}' is missing. "
-                    + "Reference the Service Bus resource from the AppHost or set it in configuration."));
+        var broker = ReadBrokerConnection(builder, options);
         var registration = new CareBridgeMessagingRegistration(contextName, [.. messaging.Published], [.. messaging.Subscribed]);
 
         builder.AddCareBridgeDbContext<TDbContext>(databaseConnectionName, settings => settings.DisableRetry = true);
@@ -114,6 +118,15 @@ public static class CareBridgeMessagingExtensions
         builder.Services.AddScoped<IIntegrationEventPublisher>(services => services.GetRequiredService<WolverineOutboxPublisher<TDbContext>>());
         builder.Services.AddScoped<IUnitOfWork>(services => services.GetRequiredService<WolverineOutboxPublisher<TDbContext>>());
 
+        if (CareBridgeNpgsqlAuthentication.UsesEntraAuthentication(databaseConnectionString))
+        {
+            // Azure: the message store gets its own data source that signs in with the managed identity. It is a
+            // singleton, so the host disposes it.
+            builder.Services.AddKeyedSingleton(
+                MessageStoreDataSourceKey,
+                (services, _) => CareBridgeNpgsqlAuthentication.CreateDataSource(databaseConnectionString, services.GetRequiredService<TokenCredential>));
+        }
+
         builder.UseWolverine(wolverine => ConfigureWolverine(wolverine, messaging, options, databaseConnectionString, broker));
 
         builder.Services.AddSingleton<DeadLetterState>();
@@ -122,6 +135,28 @@ public static class CareBridgeMessagingExtensions
         builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter(MessagingTelemetry.MeterName));
 
         return builder;
+    }
+
+    /// <summary>The service key of the message store's data source when it signs in with Microsoft Entra ID.</summary>
+    internal const string MessageStoreDataSourceKey = "CareBridge.Messaging.MessageStore";
+
+    /// <summary>
+    /// Reads <c>ConnectionStrings:{BrokerConnectionName}</c>: a connection string as it is, a namespace with the host's
+    /// credential (<see cref="BrokerConnection"/>).
+    /// </summary>
+    internal static BrokerConnection ReadBrokerConnection(IHostApplicationBuilder builder, CareBridgeMessagingOptions options)
+    {
+        var value = builder.Configuration.GetConnectionString(options.BrokerConnectionName);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new InvalidOperationException(
+                $"The Service Bus connection string 'ConnectionStrings:{options.BrokerConnectionName}' is missing. "
+                + "Reference the Service Bus resource from the AppHost or set it in configuration.");
+        }
+
+        return BrokerConnection.IsNamespace(value)
+            ? BrokerConnection.FromNamespace(value, builder.GetOrAddCareBridgeAzureCredential())
+            : BrokerConnection.FromConnectionString(value);
     }
 
     /// <summary>Copies the integration event wire format (<see cref="IntegrationEventJson.Options"/>) into Wolverine's serializer options.</summary>
@@ -180,7 +215,17 @@ public static class CareBridgeMessagingExtensions
         wolverine.UseSystemTextJsonForSerialization(ApplyWireFormat);
 
         // Outbox and inbox in the context's own database, in one transaction with the business data.
-        wolverine.PersistMessagesWithPostgresql(databaseConnectionString, options.Schema);
+        if (CareBridgeNpgsqlAuthentication.UsesEntraAuthentication(databaseConnectionString))
+        {
+            wolverine.PersistMessagesWithPostgresqlUsingDataSourceFromContainer(
+                services => services.GetRequiredKeyedService<NpgsqlDataSource>(MessageStoreDataSourceKey),
+                options.Schema);
+        }
+        else
+        {
+            wolverine.PersistMessagesWithPostgresql(databaseConnectionString, options.Schema);
+        }
+
         wolverine.UseEntityFrameworkCoreTransactions();
         wolverine.Policies.AutoApplyTransactions();
         wolverine.Policies.UseDurableInboxOnAllListeners();
@@ -198,8 +243,10 @@ public static class CareBridgeMessagingExtensions
         // to the topic (spike F-6), so Wolverine logs a warning per subscription listener at start-up. The error policy
         // below never requeues; AssertSubscriptionRequeuesDoNotFanOut() is not used because in Wolverine 6.67 it refuses
         // any subscription listener without system queues, whatever the policy (docs/developer/messaging.md).
-        wolverine.UseAzureServiceBus(broker.ConnectionString, client => BrokerConnection.Configure(client, options))
-            .SystemQueuesAreEnabled(false);
+        var transport = broker.UsesCredential
+            ? wolverine.UseAzureServiceBus(broker.FullyQualifiedNamespace!, broker.Credential!, client => BrokerConnection.Configure(client, options))
+            : wolverine.UseAzureServiceBus(broker.ConnectionString!, client => BrokerConnection.Configure(client, options));
+        transport.SystemQueuesAreEnabled(false);
 
         // A message type nobody handles here is a contract problem, not something to drop silently.
         wolverine.UnknownMessageBehavior = UnknownMessageBehavior.DeadLetterQueue;
