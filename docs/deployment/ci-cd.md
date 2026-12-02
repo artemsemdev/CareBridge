@@ -30,7 +30,10 @@ composite actions in `.github/actions/*`), NuGet packages, the legacy SPA's npm 
 features and base image. Updates are grouped (one pull request per ecosystem for minor and patch updates; NuGet and
 npm major updates one per package), labeled `dependencies` plus `ecosystem:<name>`, and proposed only after a 7-day
 release cooldown (security updates are not delayed). `Verify.XunitV3` is held below 33.0 for licensing reasons
-([how to write tests §3](../testing/how-to-write-tests.md#3-snapshot-tests-verify)).
+([how to write tests §3](../testing/how-to-write-tests.md#3-snapshot-tests-verify)). A NuGet update changes
+`Directory.Packages.props` and the `packages.lock.json` files: Dependabot's NuGet updater runs
+`dotnet restore --force-evaluate` for each project it updates, which rewrites that project's lock file
+([NuGet lock files](#nuget-lock-files-and-locked-restores)).
 
 ## CI workflow
 
@@ -59,8 +62,8 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 
 1. checks out the repository without persisting the token (`persist-credentials: false`);
 2. runs the shared [`prepare-dotnet`](../../.github/actions/prepare-dotnet/action.yml) composite action: the .NET SDK
-   from `global.json`, the NuGet package cache (keyed on `global.json`, `Directory.Packages.props`, the project files
-   and the tool manifest; only `build` saves it) and, for jobs that build the solution, the Aspire CLI
+   from `global.json`, the NuGet package cache (keyed on `global.json`, the `packages.lock.json` files and the tool
+   manifest; only `build` saves it) and, for jobs that build the solution, the Aspire CLI
    ([`scripts/ci/install-aspire-cli.sh`](../../scripts/ci/install-aspire-cli.sh)). Aspire 17 AppHosts resolve DCP and
    the dashboard from the CLI bundle at build time, so the CLI is installed before the build, at the version of
    `Aspire.Hosting.AppHost` in `Directory.Packages.props`;
@@ -68,7 +71,7 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 
 | Job (required check) | Steps | Timeout |
 |---|---|---|
-| `build` | `dotnet restore`, `dotnet tool restore`, Release build with `-warnaserror`; uploads `artifacts/openapi/*.json` (the `openapi` artifact) once context APIs exist | 15 min |
+| `build` | `dotnet restore --locked-mode`, `dotnet tool restore`, Release build with `-warnaserror`; uploads `artifacts/openapi/*.json` (the `openapi` artifact) once context APIs exist | 15 min |
 | `format` | `dotnet format CareBridge.slnx --verify-no-changes`; on failure a `format-report` artifact and a hint in the job summary | 10 min |
 | `migration-bundles` | `scripts/build-migration-bundles.sh` with `BUNDLE_RUNTIME=linux-x64` for every context with migrations (none until M3) and for `tests/Data.Sample/Data.Sample.Persistence`; uploads context bundles as `migration-bundles` | 15 min |
 | `unit-tests` | `scripts/ci/run-tests.sh unit`: every test project except the dedicated suites, `Category!=Integration` | 15 min |
@@ -95,10 +98,54 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 
 - **Least privilege.** The workflow sets `permissions: contents: read` at the top level, and no job asks for more.
 - **Pinned actions.** Every action is pinned to a full commit SHA with a `# vX.Y.Z` comment; Dependabot updates both.
+- **Pinned NuGet packages.** Every restore in CI is locked to the committed `packages.lock.json` files, transitive
+  packages and content hashes included ([NuGet lock files](#nuget-lock-files-and-locked-restores)).
 - **No secrets.** CI uses no repository secrets. Test credentials are generated per run
   ([how to write tests §2](../testing/how-to-write-tests.md#2-the-test-harness-carebridgebuildingblockstesting)).
 - **Superseded runs.** A new push to a pull request cancels the older run; runs on `master` always complete.
 - Security scanning runs in separate workflows, described in [Security workflows](#security-workflows).
+
+### NuGet lock files and locked restores
+
+Central package management pins the direct package versions in `Directory.Packages.props`. The transitive graph is
+pinned by the NuGet lock files (#172): `RestorePackagesWithLockFile` in
+[`Directory.Build.props`](../../Directory.Build.props) gives every project under the repository root a committed
+`packages.lock.json` with the resolved version and the content hash of every package, transitive ones included. The
+spikes under `spikes/` have their own `Directory.Build.props`, are not built by CI and have no lock files.
+
+- **Locked mode in CI.** `Directory.Build.props` sets `RestoreLockedMode` when `CI` or `GITHUB_ACTIONS` is `true`,
+  so every restore on a runner, explicit or implicit (`dotnet build`, `dotnet test`, `dotnet format`, the CodeQL
+  build, the dev container), installs exactly what the lock files record and verifies each package against its hash.
+  A lock file that does not match its project fails the restore with NU1004; a package whose content differs from the
+  recorded hash fails with NU1403. The explicit restores (`ci.yml`, `scripts/build-migration-bundles.sh`,
+  `.devcontainer/post-create.sh`) also pass `--locked-mode`, which OpenSSF Scorecard's Pinned-Dependencies check
+  recognizes as a pinned `dotnet restore`. Locally, restores are not locked and update the lock files, which are
+  committed with the change ([CONTRIBUTING.md](../../CONTRIBUTING.md#adding-or-updating-a-nuget-package)).
+- **Runtime-specific restores.** A migration bundle is built for a runtime (`BUNDLE_RUNTIME`, or the machine's
+  runtime), and a lock file only accepts the runtimes it was written for. The projects a bundle can contain
+  (`src/Contexts`, `src/BuildingBlocks`, `src/ServiceDefaults`, `tests/Data.Sample/Data.Sample.Persistence`)
+  therefore declare `RuntimeIdentifiers` from `CareBridgeBundleRuntimeIdentifiers` (linux-x64, linux-arm64,
+  osx-arm64, osx-x64, win-x64, win-arm64), and their lock files have one section per runtime. The bundle script
+  restores with `-p:RuntimeIdentifier=<runtime>` rather than `--runtime`, which would replace that list. These
+  projects also turn off the download of the other runtimes' runtime packs (`EnableRuntimePackDownload`) and, outside
+  a runtime-specific restore, apphost packs (`EnableAppHostPackDownload`), so the list costs no downloads on an
+  ordinary restore.
+- **Cross-platform.** The lock files are byte-identical whether they are written on macOS arm64, Linux arm64 or
+  Linux x64; no project references a package conditionally on the platform. Keep it that way: a platform-conditional
+  package reference would make the lock files differ per operating system and break the locked restore on the
+  others.
+- **Context template.** `templates/carebridge-context` ships no lock files; a new context gets them from its first
+  `dotnet restore` (template README). The `context-template` job restores the generated projects, and
+  `tests/Architecture.Tests` and `tests/Contracts.Tests`, whose wildcard project references pick the context up,
+  without locked mode, in its throwaway copy of the repository. It then checks that no other lock file changed and
+  builds everything with a locked restore. This is the repository's only `dotnet restore` without `--locked-mode`.
+- **Cache key.** The NuGet package cache of [`prepare-dotnet`](../../.github/actions/prepare-dotnet/action.yml) is
+  keyed on the lock files, `global.json` and the tool manifest. The local tools (`dotnet tool restore`,
+  `.config/dotnet-tools.json`) are not covered by the lock files; their versions are pinned in the manifest.
+- **Dependabot.** The NuGet updater edits `Directory.Packages.props` and runs `dotnet restore --force-evaluate` for
+  each project it updates, which rewrites the lock file even in locked mode. If a Dependabot pull request fails with
+  NU1004 for a project the updater did not touch, run `dotnet restore CareBridge.slnx` on its branch and push the lock
+  files.
 
 ### Required checks
 
@@ -165,9 +212,9 @@ graph of the pull request with its base:
 - **Coverage gap: NuGet.** The dependency graph lists the NuGet packages without versions (`>= 0`), because central
   package management keeps the versions in `Directory.Packages.props`. Dependency review therefore cannot see NuGet
   version changes, vulnerabilities or licenses. NuGet vulnerabilities are covered by the Trivy filesystem scan, which
-  reads `Directory.Packages.props`. The OSMF EULA of Verify 33 and later, which this repository deliberately avoids by
-  holding `Verify.XunitV3` at 32.0.1 (the last MIT release), is enforced by the Dependabot `ignore` rule and by
-  review, not by this check.
+  reads `Directory.Packages.props` and the `packages.lock.json` files, transitive packages included. The OSMF EULA of
+  Verify 33 and later, which this repository deliberately avoids by holding `Verify.XunitV3` at 32.0.1 (the last MIT
+  release), is enforced by the Dependabot `ignore` rule and by review, not by this check.
 
 ### gitleaks
 
@@ -185,9 +232,9 @@ graph of the pull request with its base:
 
 - **Filesystem scan** (`trivy-fs`): `trivy fs .` with [`trivy.yaml`](../../trivy.yaml), which enables the `vuln`,
   `secret` and `misconfig` scanners and loads [`.trivyignore.yaml`](../../.trivyignore.yaml). Today it covers
-  `Directory.Packages.props` (the direct NuGet pins), `src/web/carebridge-ui/package-lock.json` (production npm
-  dependencies) and the dev container Dockerfile. Run the same scan locally with `trivy fs .` from the repository
-  root.
+  `Directory.Packages.props` (the direct NuGet pins), the `packages.lock.json` files (the whole NuGet graph, transitive
+  packages included), `src/web/carebridge-ui/package-lock.json` (production npm dependencies) and the dev container
+  Dockerfile. Run the same scan locally with `trivy fs .` from the repository root.
 - **One scan, three reports:** the JSON result is converted to SARIF (every severity, uploaded to the Security tab
   except on pull requests from forks, whose token cannot upload) and to a table of the HIGH and CRITICAL findings,
   which goes to the job summary and fails the job. Both reports are kept as the `trivy-fs` artifact.

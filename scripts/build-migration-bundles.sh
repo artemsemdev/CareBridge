@@ -15,6 +15,8 @@
 # Environment:
 #   BUNDLE_RUNTIME        Target runtime for a self-contained bundle, for example linux-x64 or linux-arm64 for
 #                         Container Apps. Empty (default): a framework-dependent bundle for this machine.
+#                         Either way the runtime must be one of CareBridgeBundleRuntimeIdentifiers in
+#                         Directory.Build.props, which the lock files record (NU1004 otherwise).
 #   BUNDLE_CONFIGURATION  Build configuration. Default: Release.
 #   BUNDLE_OUTPUT_DIR     Output folder. Default: artifacts/bundles (gitignored).
 #
@@ -102,7 +104,12 @@ for project in "${projects[@]}"; do
   fi
 
   # dotnet ef reads the project's MSBuild metadata before it builds, which needs restored assets on a fresh clone.
-  dotnet restore "$project" ${runtime:+--runtime "$runtime"}
+  # The restore is locked (#172): a bundle is a deployable artifact, so its packages must be the ones in the
+  # committed lock files, with their content hashes. The runtime is passed as RuntimeIdentifier, not with --runtime:
+  # `dotnet restore --runtime` replaces the project's RuntimeIdentifiers, so the lock file, which records all of
+  # them (CareBridgeBundleRuntimeIdentifiers in Directory.Build.props), would no longer match and the restore would
+  # fail with NU1004. A runtime outside that list fails the same way.
+  dotnet restore "$project" --locked-mode ${runtime:+"-p:RuntimeIdentifier=$runtime"}
 
   for context in $contexts; do
     bundle="$output_dir/$context.efbundle"

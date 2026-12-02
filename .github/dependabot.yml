@@ -36,8 +36,11 @@ updates:
       prefix: ci
       include: scope
 
-  # NuGet packages, pinned centrally in Directory.Packages.props. Minor and patch updates arrive as one weekly pull
-  # request; major updates arrive one per package so each can be reviewed on its own.
+  # NuGet packages, pinned centrally in Directory.Packages.props, with the whole graph locked in each project's
+  # packages.lock.json (#172). The updater edits Directory.Packages.props and runs `dotnet restore --force-evaluate`
+  # for each project it updates, so the lock files change in the same pull request; CI restores in locked mode and
+  # fails (NU1004) if one was missed. Minor and patch updates arrive as one weekly pull request; major updates arrive
+  # one per package so each can be reviewed on its own.
   - package-ecosystem: nuget
     directory: "/"
     # The spikes are frozen experiments with their own package versions (spikes/messaging/README.md).

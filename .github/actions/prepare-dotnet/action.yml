@@ -24,15 +24,16 @@ runs:
       with:
         global-json-file: global.json
 
-    # setup-dotnet's own NuGet cache needs packages.lock.json files, which this repository does not use (central
-    # package management pins the versions in Directory.Packages.props), so the cache is keyed on the files that
-    # decide which packages are restored.
+    # The cache is keyed on the NuGet lock files (#172), which record every restored package, transitive ones
+    # included, plus the SDK (global.json) and the local tools (.config/dotnet-tools.json). setup-dotnet's built-in
+    # cache (cache: true) would use the same lock files, but it saves the cache in every job; here only the build job
+    # saves it, so the parallel jobs do not race to reserve the same key.
     - name: Restore and save the NuGet package cache
       if: inputs.save-nuget-cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.nuget/packages
-        key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json') }}
+        key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/packages.lock.json', '.config/dotnet-tools.json') }}
         restore-keys: nuget-${{ runner.os }}-
 
     - name: Restore the NuGet package cache
@@ -40,7 +41,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.nuget/packages
-        key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json') }}
+        key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/packages.lock.json', '.config/dotnet-tools.json') }}
         restore-keys: nuget-${{ runner.os }}-
 
     - name: Install the Aspire CLI

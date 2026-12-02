@@ -2,7 +2,9 @@
 # Verifies the carebridge-context template (#174). It generates a context into a throwaway copy of the repository,
 # then checks that:
 #   - the generated files are complete and have no template leftovers;
-#   - the generated projects build with warnings as errors and are formatted;
+#   - restoring the generated projects writes their NuGet lock files and changes no other lock file except those of
+#     Architecture.Tests and Contracts.Tests, which reference every context (#172);
+#   - the generated projects restore in locked mode and build with warnings as errors and are formatted;
 #   - the generated tests pass, including the Docker tests;
 #   - the architecture tests pass, with no test skipped (the skip policy once a context exists);
 #   - the contract tests pass, against the schema and snapshot that the template ships.
@@ -35,6 +37,10 @@ else
   work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/carebridge-context.XXXXXX")"
   trap 'rm -rf "$work"' EXIT
 fi
+# The physical path: on macOS the temporary folder is behind a symlink (/var -> /private/var). dotnet resolves the
+# relative project paths of the restores below against the physical current directory, while the build gets the
+# solution path as written. If the two spellings differ, the locked restore sees other projects and fails (NU1004).
+work="$(cd "$work" && pwd -P)"
 copy="$work/repo"
 hive="$work/template-hive"
 
@@ -119,7 +125,30 @@ if grep -rIn -E 'TODO\(#(37|38|39|42)\)' $generated_dirs; then
   fail "the generated files still have TODOs for #37, #38, #39 or #42 (see above)"
 fi
 
-section "Build the generated projects, Architecture.Tests and Contracts.Tests (warnings as errors)"
+section "Write the lock files of the generated projects (NuGet lock files, #172)"
+# The template ships no packages.lock.json: a context gets its lock files from its first restore, as a developer's
+# does after `dotnet new` (templates/carebridge-context/README.md). Architecture.Tests and Contracts.Tests reference
+# every context through wildcards, so their lock files change too. Only these projects restore outside locked mode
+# here; every other lock file in the copy must come out unchanged, and the build below restores in locked mode.
+lock_writers="$projects
+tests/Architecture.Tests/Architecture.Tests.csproj
+tests/Contracts.Tests/Contracts.Tests.csproj"
+for project in $lock_writers; do
+  (cd "$copy" && dotnet restore "$project" -p:RestoreLockedMode=false)
+done
+for project in $projects; do
+  [ -f "$copy/$(dirname "$project")/packages.lock.json" ] || fail "the restore wrote no lock file for $project"
+done
+stale=""
+while IFS= read -r lock_file; do
+  case "$lock_file" in
+    tests/Architecture.Tests/* | tests/Contracts.Tests/*) ;;
+    *) cmp -s "$repo_root/$lock_file" "$copy/$lock_file" || stale="$stale $lock_file" ;;
+  esac
+done < <(cd "$repo_root" && git ls-files --cached --others --exclude-standard -- '*packages.lock.json')
+[ -z "$stale" ] || fail "restoring the generated context changed existing lock files:$stale. Run 'dotnet restore CareBridge.slnx' and commit the lock files."
+
+section "Build the generated projects, Architecture.Tests and Contracts.Tests (warnings as errors, locked restore)"
 solution="$copy/context-template-check.slnx"
 (cd "$copy" && dotnet new sln --format slnx -n context-template-check >/dev/null)
 # --include-references false: see section 4 of docs/developer/solution-structure.md. The referenced building blocks
@@ -127,7 +156,7 @@ solution="$copy/context-template-check.slnx"
 # shellcheck disable=SC2086
 (cd "$copy" && dotnet sln "$solution" add --include-references false $projects \
   tests/Architecture.Tests/Architecture.Tests.csproj tests/Contracts.Tests/Contracts.Tests.csproj >/dev/null)
-dotnet build "$solution" --configuration "$configuration" -warnaserror
+dotnet build "$solution" --configuration "$configuration" -warnaserror -p:RestoreLockedMode=true
 
 section "Check formatting (dotnet format --verify-no-changes)"
 dotnet format "$solution" --verify-no-changes
