@@ -1,0 +1,455 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "02962341e869a48342fb3f574d9c4d189b63ebcc",
+    "sourceKind": "working-tree",
+    "root": "src/web/carebridge-ui",
+    "url": "https://github.com/artemsemdev/CareBridge.git",
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "snapshotId": "93919f20ba3cdc09f94c7f59228898889cc8b87af150beb4c39fa584fc501c3b"
+  },
+  "rules": [
+    "coupling/import-cycle",
+    "coupling/cycle",
+    "coupling/hub",
+    "coupling/concentration",
+    "coupling/internal-leak",
+    "complexity/function"
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "info": 5,
+    "suppressed": 0
+  },
+  "analysis": {
+    "analyzer": {
+      "name": "@archify/code-analysis",
+      "version": "0.1.0-dev.1"
+    },
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "configDigest": "84c732a1362d2dc09714b5416b0a47b9ea8b8f9c6cfe5e33473d4b4868eb4aac",
+    "ruleVersions": {
+      "complexity/function": 1,
+      "coupling/concentration": 1,
+      "coupling/cycle": 2,
+      "coupling/hub": 1,
+      "coupling/import-cycle": 3,
+      "coupling/internal-leak": 1
+    },
+    "tsProjects": [
+      {
+        "config": null,
+        "optionsDigest": "9167281fd736d5b33fbf5d47ebaf96e43bc05c1e45b269faf80a3020c23a13fd",
+        "files": [
+          "eslint.config.js",
+          "postcss.config.js",
+          "tailwind.config.js"
+        ],
+        "members": [
+          "eslint.config.js",
+          "postcss.config.js",
+          "tailwind.config.js"
+        ],
+        "sdkIndex": 0,
+        "sdkVersion": "5.9.3"
+      },
+      {
+        "config": "tsconfig.app.json",
+        "optionsDigest": "f2d16044f85a4c5ad2a8833e4c787aaa351c3a17e8c21deabeb7cc08808a8bee",
+        "selectionDigest": "f3a7a6f7089b2ba142b04e38e73af1346eb2c93dce599e80327d6ef5e3d7e93e",
+        "files": [
+          "src/App.tsx",
+          "src/api/client.ts",
+          "src/api/types.ts",
+          "src/components/CaseTimeline.tsx",
+          "src/components/Layout.tsx",
+          "src/main.tsx",
+          "src/pages/AlertsPage.tsx",
+          "src/pages/AuditPage.tsx",
+          "src/pages/CaseDetailPage.tsx",
+          "src/pages/CasesPage.tsx",
+          "src/pages/DashboardPage.tsx",
+          "src/pages/TasksPage.tsx"
+        ],
+        "members": [
+          "src/App.tsx",
+          "src/api/client.ts",
+          "src/api/types.ts",
+          "src/components/CaseTimeline.tsx",
+          "src/components/Layout.tsx",
+          "src/main.tsx",
+          "src/pages/AlertsPage.tsx",
+          "src/pages/AuditPage.tsx",
+          "src/pages/CaseDetailPage.tsx",
+          "src/pages/CasesPage.tsx",
+          "src/pages/DashboardPage.tsx",
+          "src/pages/TasksPage.tsx"
+        ],
+        "sdkIndex": 0,
+        "sdkVersion": "5.9.3"
+      },
+      {
+        "config": "tsconfig.node.json",
+        "optionsDigest": "d94ae01ef059a41b0b78d6ba4de16360129727a5ad4ce2f7cea170fd9816516f",
+        "selectionDigest": "8d163aed1c03fdcaaf5df271cfa7937665fc26afca97610a18c9df72576ca8e0",
+        "files": [
+          "vite.config.ts"
+        ],
+        "members": [
+          "vite.config.ts"
+        ],
+        "sdkIndex": 0,
+        "sdkVersion": "5.9.3"
+      }
+    ],
+    "tsSdks": [
+      {
+        "version": "5.9.3",
+        "source": "bundled",
+        "status": "fallback",
+        "packagePath": null
+      }
+    ],
+    "coverage": {
+      "files": 16,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "parseErrors": []
+    }
+  },
+  "diagnostics": [
+    {
+      "id": "COMP-02c934d0f58e",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "CaseTimeline in src/components/CaseTimeline.tsx has cyclomatic complexity 18 (137 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/components/CaseTimeline.tsx",
+        "function": "CaseTimeline",
+        "line": 75,
+        "endLine": 211
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 18,
+        "nesting": 0,
+        "deepestLine": 75,
+        "length": 137
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/components/CaseTimeline.tsx"
+        ],
+        "lines": [
+          75,
+          211
+        ],
+        "sha256": "93816d1bba70275ccd714aab53149cea41df3dd4367d007600eac1ae4b42e5f9"
+      }
+    },
+    {
+      "id": "COMP-27e8d80e6e5e",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "AuditPage in src/pages/AuditPage.tsx has cyclomatic complexity 23 (209 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/pages/AuditPage.tsx",
+        "function": "AuditPage",
+        "line": 42,
+        "endLine": 250
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 23,
+        "nesting": 0,
+        "deepestLine": 42,
+        "length": 209
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/pages/AuditPage.tsx"
+        ],
+        "lines": [
+          42,
+          250
+        ],
+        "sha256": "54c5caf71bd0bcb3a828f1692559d777dd6cb9d1501acc3d84d5449fd4c54c11"
+      }
+    },
+    {
+      "id": "COMP-cb1664efe971",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "CaseDetailPage in src/pages/CaseDetailPage.tsx has cyclomatic complexity 24 (237 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/pages/CaseDetailPage.tsx",
+        "function": "CaseDetailPage",
+        "line": 151,
+        "endLine": 387
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 24,
+        "nesting": 1,
+        "deepestLine": 180,
+        "length": 237
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/pages/CaseDetailPage.tsx"
+        ],
+        "lines": [
+          151,
+          387
+        ],
+        "sha256": "29d63269f555d5cd0c01cd66fb8ec5f762c2cdddfc6d6dffc5186ac24393b05f"
+      }
+    },
+    {
+      "id": "COMP-940325ad8f5a",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "getObservationSeverity in src/pages/CaseDetailPage.tsx has cyclomatic complexity 16 (24 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/pages/CaseDetailPage.tsx",
+        "function": "getObservationSeverity",
+        "line": 67,
+        "endLine": 90
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 2,
+        "deepestLine": 70,
+        "length": 24
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/pages/CaseDetailPage.tsx"
+        ],
+        "lines": [
+          67,
+          90
+        ],
+        "sha256": "b5112825668cc7e4f02ac61c82aa43a097acdf42fd11e226ee82aa4ae84f0a72"
+      }
+    },
+    {
+      "id": "COUP-adc52f8c5e0f",
+      "code": "coupling/concentration",
+      "dimension": "coupling",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "src/pages: it holds 67% of the analyzed source lines (1635 of 2455, in 6 files). This is a static fact about where the project is concentrated, not proof that the module should be split.",
+      "subject": {
+        "module": "src-pages"
+      },
+      "evidence": {
+        "reasons": [
+          "size"
+        ],
+        "size": {
+          "loc": 1635,
+          "totalLoc": 2455,
+          "files": 6,
+          "share": 0.67
+        },
+        "threshold": {
+          "reachShare": 0.5,
+          "sizeShare": 0.4,
+          "minModules": 6
+        }
+      },
+      "supportedFixes": [
+        "list the reasons this module changes; parts that change for different reasons are candidates to separate",
+        "if this concentration is intended (a shared kernel, one cohesive responsibility), accept the finding with that reason"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/pages/AlertsPage.tsx",
+          "src/pages/AuditPage.tsx",
+          "src/pages/CaseDetailPage.tsx",
+          "src/pages/CasesPage.tsx",
+          "src/pages/DashboardPage.tsx",
+          "src/pages/TasksPage.tsx"
+        ],
+        "sha256": "48b2552792927d3508ba77d35d0bf26d28abd118dfd3384764ffe957e086b208"
+      }
+    },
+    {
+      "id": "COUP-8235900c981d",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "src/pages has no entry file: 1 module imports 6 of its 6 files directly (6 imports).",
+      "subject": {
+        "module": "src-pages"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "src/pages/AlertsPage.tsx",
+          "src/pages/AuditPage.tsx",
+          "src/pages/CaseDetailPage.tsx",
+          "src/pages/CasesPage.tsx",
+          "src/pages/DashboardPage.tsx",
+          "src/pages/TasksPage.tsx"
+        ],
+        "moduleFiles": 6,
+        "consumers": [
+          "src"
+        ],
+        "viaEntry": 0,
+        "totalImports": 6,
+        "files": [
+          "src/App.tsx"
+        ],
+        "imports": [
+          {
+            "file": "src/App.tsx",
+            "line": 3,
+            "to": "src/pages/DashboardPage.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 4,
+            "to": "src/pages/CasesPage.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 5,
+            "to": "src/pages/CaseDetailPage.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 6,
+            "to": "src/pages/AlertsPage.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 7,
+            "to": "src/pages/TasksPage.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 8,
+            "to": "src/pages/AuditPage.tsx"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to src/pages that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/App.tsx",
+          "src/pages/AlertsPage.tsx",
+          "src/pages/AuditPage.tsx",
+          "src/pages/CaseDetailPage.tsx",
+          "src/pages/CasesPage.tsx",
+          "src/pages/DashboardPage.tsx",
+          "src/pages/TasksPage.tsx"
+        ],
+        "sha256": "d6a9f4970efa961c458bef731dd8a3fe076ce3228ac4ecbb7eae7e4665445dc0"
+      }
+    }
+  ]
+}
