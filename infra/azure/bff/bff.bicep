@@ -52,7 +52,7 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
           keyVaultUrl: keyvault_bff_oidc_client_secret.properties.secretUri
         }
       ]
-      activeRevisionsMode: 'Single'
+      activeRevisionsMode: 'Multiple'
       ingress: {
         external: true
         targetPort: int(bff_containerport)

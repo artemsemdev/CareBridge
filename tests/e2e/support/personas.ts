@@ -42,6 +42,8 @@ export interface Persona {
   key: PersonaKey;
   /** The Keycloak user name. */
   userName: string;
+  /** The e-mail address: the sign-in name in Entra External ID (infra/entra/setup-entra.ps1 takes it from the realm). */
+  email: string;
   /** The display name (`name` claim) the shell shows. */
   displayName: string;
   /** The role as the user menu describes it (src/Frontend/src/shared/auth/permissions.ts). */
@@ -76,6 +78,7 @@ function persona(
   return {
     key,
     userName,
+    email: `${userName}@example.com`,
     displayName,
     roleLabel,
     passwordParameter: `keycloak-${userName.replace(/\W/g, "-")}-password`,

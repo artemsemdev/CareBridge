@@ -71,6 +71,12 @@ export E2E_LEGACY=true   # if the legacy stack runs there
 pnpm test
 ```
 
+A deployed environment signs in through Microsoft Entra External ID instead of Keycloak (#60): set
+`E2E_IDENTITY_PROVIDER=entra`, and the tests fill in Entra's sign-in pages (`support/pages/entra-login-page.ts`) with
+each persona's e-mail address. The deploy workflow does this after every deployment, with the persona passwords from
+the environment's Key Vault (`scripts/azure/post-deploy-smoke.sh`, [deploy workflow](../../docs/deployment/ci-cd.md#deploy-workflow)).
+The Entra page object has not run against a real tenant yet.
+
 ### Environment variables
 
 | Variable                      | Default                 | Meaning                                                                                      |
@@ -78,6 +84,7 @@ pnpm test
 | `E2E_BASE_URL`                | (none)                  | Test a running environment at this URL instead of starting the AppHost                       |
 | `E2E_PASSWORD_<PERSONA>`      | set by the global setup | `CORA`, `DR_LEE`, `OMAR`, `AVA`; required with `E2E_BASE_URL`                                |
 | `E2E_LEGACY`                  | `false`                 | Start (or expect) the legacy stack and run the `/legacy/` tests                              |
+| `E2E_IDENTITY_PROVIDER`       | `keycloak`              | `entra` against a deployed environment: sign in through Entra External ID with e-mail        |
 | `E2E_APPHOST_ARGS`            | (none)                  | Extra AppHost arguments, for example `--AppHost:LegacyGatewayPort=5100`                      |
 | `E2E_BUILD_CONFIGURATION`     | `Debug`                 | The configuration of the built AppHost (`Release` in CI)                                     |
 | `E2E_STARTUP_TIMEOUT_SECONDS` | `600`                   | How long the global setup waits for the AppHost                                              |
@@ -99,7 +106,7 @@ tests/e2e
 │   ├── flows.ts               sign-in from the home page; the access check per persona
 │   ├── axe.ts                 the accessibility check
 │   ├── seed.ts                the seeding contract
-│   └── pages/                 page objects: the app shell, the Keycloak login page
+│   └── pages/                 page objects: the app shell, the Keycloak and Entra External ID sign-in pages
 ├── tests/
 │   ├── auth.setup.ts          the setup project: signs each persona in once, saves .auth/<persona>.json
 │   ├── smoke/                 @smoke: personas (sign-in, navigation, 403, sign-out) and the deep link
@@ -123,7 +130,7 @@ SPA's build. The SPA's unit tests (`src/Frontend/src/shared/layout/navigation.te
 
 There are two ways to be signed in:
 
-- **Signing in in the test**, through the form: `signInFromHome(shell, keycloak, persona)` (`support/flows.ts`). The
+- **Signing in in the test**, through the form: `signInFromHome(shell, login, persona)` (`support/flows.ts`). The
   smoke tests do this, as does any test that ends its session (sign-out, expiry).
 - **A saved session**: the setup project (`tests/auth.setup.ts`) signs each persona in once per run and saves its
   cookies to `.auth/<persona>.json` (gitignored). `test.use({ persona: "cora" })` starts the test's browser with them.

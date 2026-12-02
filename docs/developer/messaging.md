@@ -175,8 +175,8 @@ Wolverine-managed EF Core migrations are not used: Wolverine 6 is built against 
 
 **Migration bundles.** An EF Core bundle (`scripts/build-migration-bundles.sh`) applies only the EF Core migrations, so
 it does not create the Wolverine tables. In Azure the migration job must therefore run the context's migrator image
-(the migration worker) rather than the bare bundle, or run the Wolverine step as well. This is settled with the
-Container Apps jobs in #59.
+(the migration worker) rather than the bare bundle, or run the Wolverine step as well. #59 settles it: the migration
+jobs run the migrator images ([deploy workflow](../deployment/ci-cd.md#deploy-workflow)).
 
 **Inbox.** Every listener uses the durable inbox, keyed by the message id alone (`MessageIdentity.IdOnly`). A message
 is persisted before it is acknowledged; a redelivery with the same id is discarded. Handled ids are kept for

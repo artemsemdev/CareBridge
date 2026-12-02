@@ -162,9 +162,11 @@ before.
 
 `aspire deploy` itself authenticates with `DefaultAzureCredential`: `az login` locally, and in GitHub Actions
 `azure/login` with OpenID Connect against a user-assigned identity or app registration that has a **federated
-credential** for the repository's `deploy` environment. That identity needs Owner (or Contributor + User Access
-Administrator) on the subscription, because the deployment creates role assignments. No deployment step passes a
-secret: every parameter (`deploy.sh`) is a name, an ID or a URL.
+credential** per GitHub Environment (subjects `repo:artemsemdev/CareBridge:environment:dev` and `...:environment:demo`).
+That identity needs Owner (or Contributor + User Access Administrator) on the subscription, because the deployment
+creates role assignments, and Key Vault Secrets User on each vault, for the persona passwords the post-deployment smoke
+tests sign in with. No deployment step passes a secret: every parameter (`deploy.sh`) is a name, an ID or a URL. Setup
+and steps: [deploy workflow](../deployment/ci-cd.md#deploy-workflow).
 
 ## First deployment of an environment
 
@@ -172,8 +174,9 @@ secret: every parameter (`deploy.sh`) is a name, an ID or a URL.
 2. `scripts/azure/deploy.sh <env> --key-vault-only`: creates the resource group and the Key Vault.
 3. Give yourself *Key Vault Secrets Officer* on the vault and run `infra/entra/setup-entra.ps1`: app registrations,
    personas, the client secret and the persona passwords in the vault. It prints the authority, client ID and tenant ID.
-4. `scripts/azure/deploy.sh <env>` with those values and the operators group: everything else. The BFF's module
-   reads `bff-oidc-client-secret` from the vault and fails if step 3 has not run.
+4. `scripts/azure/deploy.sh <env>` with those values and the operators group, or the deploy workflow run by hand with
+   `smoke-tests` off (#59): everything else. The BFF's module reads `bff-oidc-client-secret` from the vault and fails
+   if step 3 has not run.
 5. Run `setup-entra.ps1` again with `-BffUrl https://<BFF's FQDN>` to register the redirect URIs.
 
 ## What is not verified
@@ -195,7 +198,7 @@ Everything on the Azure side was written without a subscription or an external t
 
 | Topic | Where |
 |---|---|
-| GitHub OIDC federated credential, `deploy.yml`, migrators as Container Apps jobs, the CAREBRIDGE_* values as environment variables of the `deploy` environment | #59 |
+| GitHub OIDC federated credential, `deploy.yml`, migrators as Container Apps jobs, the CAREBRIDGE_* values as environment variables of `dev` and `demo` | #59 (code done, not run in Azure: [deploy workflow](../deployment/ci-cd.md#deploy-workflow)) |
 | Per-database PostgreSQL roles instead of Aspire's per-app Entra administrators | #60 follow-up |
 | Context APIs validating Entra tokens (`aud` = API client ID, `azp` = BFF client ID) | M3, security building block (#50) |
 | Entra's `sub` is pairwise per application; use `oid` if a stable user key across apps is needed | M3 |

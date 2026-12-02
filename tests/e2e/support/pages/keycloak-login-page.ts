@@ -1,12 +1,11 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { passwordOf } from "../personas.ts";
+import type { Persona } from "../personas.ts";
+import type { LoginPage } from "./login-page.ts";
 
-/**
- * The identity provider's login page: Keycloak's form for the CareBridge realm (ADR-018 §2). The tests sign in
- * through it as a person would, never through a token endpoint. With Entra External ID (#60) this page object is the
- * one thing that changes.
- */
-export class KeycloakLoginPage {
+/** Keycloak's login form for the CareBridge realm (ADR-018 §2): the identity provider when the AppHost runs. */
+export class KeycloakLoginPage implements LoginPage {
   readonly page: Page;
   readonly userName: Locator;
   readonly password: Locator;
@@ -27,11 +26,11 @@ export class KeycloakLoginPage {
     await expect(this.password).toBeVisible();
   }
 
-  /** Fills in and submits the form. The identity provider then redirects back to the BFF. */
-  async signIn(userName: string, password: string): Promise<void> {
+  /** Fills in and submits the form with the persona's Keycloak user name. */
+  async signIn(persona: Persona): Promise<void> {
     await this.expectVisible();
-    await this.userName.fill(userName);
-    await this.password.fill(password);
+    await this.userName.fill(persona.userName);
+    await this.password.fill(passwordOf(persona));
     await this.submit.click();
   }
 }

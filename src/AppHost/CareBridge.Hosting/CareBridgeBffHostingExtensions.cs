@@ -95,7 +95,8 @@ public static class CareBridgeBffHostingExtensions
 
         var migrator = builder.AddDotnetProject(MigratorResourceName, migratorProjectPath, ExcludeLaunchProfile)
             .WithReference(database)
-            .WaitFor(database);
+            .WaitFor(database)
+            .PublishAsMigrationJob();
 
         var bff = builder.AddDotnetProject(BffResourceName, projectPath, ExcludeLaunchProfile)
             .WithHttpEndpoint(name: HttpEndpointName)
@@ -103,7 +104,8 @@ public static class CareBridgeBffHostingExtensions
             .WithExternalHttpEndpoints()
             .WithReference(database)
             .WaitFor(database)
-            .WaitForCompletion(migrator);
+            .WaitForCompletion(migrator)
+            .PublishWithRevisionRollback();
 
         if (builder.ExecutionContext.IsRunMode)
         {

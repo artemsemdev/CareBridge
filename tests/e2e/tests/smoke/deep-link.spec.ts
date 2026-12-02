@@ -1,14 +1,14 @@
 import { environment } from "../../support/environment.ts";
 import { expect, test } from "../../support/fixtures.ts";
-import { passwordOf, personas, screen } from "../../support/personas.ts";
+import { personas, screen } from "../../support/personas.ts";
 
 // A bookmarked address with filters, opened without a session: the BFF serves index.html for the client-side route,
-// the route's guard sends the browser to /bff/login with the address as returnUrl, and after the Keycloak sign-in the
+// the route's guard sends the browser to /bff/login with the address as returnUrl, and after the sign-in the
 // BFF returns to that address, filters and page included (src/Frontend/README.md, "Routing and session").
 test(
   "an anonymous deep link signs in and returns to the same address with its filters",
   { tag: "@smoke" },
-  async ({ page, shell, keycloak }) => {
+  async ({ page, shell, login }) => {
     const persona = personas.cora;
     const deepLink = "/cases?status=active&page=2";
 
@@ -19,7 +19,7 @@ test(
 
     const loginUrl = new URL((await signInStarted).url());
     expect(loginUrl.searchParams.get("returnUrl")).toBe(deepLink);
-    await keycloak.signIn(persona.userName, passwordOf(persona));
+    await login.signIn(persona);
 
     await expect(page).toHaveURL(`${environment.baseUrl}${deepLink}`);
     await shell.expectScreen(screen("Cases"), persona);

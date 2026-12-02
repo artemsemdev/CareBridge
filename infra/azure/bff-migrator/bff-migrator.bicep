@@ -19,23 +19,24 @@ param aca_outputs_azure_container_registry_endpoint string
 
 param aca_outputs_azure_container_registry_managed_identity_id string
 
-resource bff_migrator 'Microsoft.App/containerApps@2025-10-02-preview' = {
+resource bff_migrator 'Microsoft.App/jobs@2025-07-01' = {
   name: 'bff-migrator'
   location: location
   properties: {
     configuration: {
-      activeRevisionsMode: 'Single'
+      triggerType: 'Manual'
+      replicaTimeout: 900
+      replicaRetryLimit: 0
+      manualTriggerConfig: {
+        replicaCompletionCount: 1
+        parallelism: 1
+      }
       registries: [
         {
           server: aca_outputs_azure_container_registry_endpoint
           identity: aca_outputs_azure_container_registry_managed_identity_id
         }
       ]
-      runtime: {
-        dotnet: {
-          autoConfigureDataProtection: true
-        }
-      }
     }
     environmentId: aca_outputs_azure_container_apps_environment_id
     template: {
@@ -87,9 +88,6 @@ resource bff_migrator 'Microsoft.App/containerApps@2025-10-02-preview' = {
           ]
         }
       ]
-      scale: {
-        minReplicas: 1
-      }
     }
   }
   identity: {

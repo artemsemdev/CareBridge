@@ -1,22 +1,22 @@
 import { expect } from "@playwright/test";
 import type { AppShell } from "./pages/app-shell.ts";
-import type { KeycloakLoginPage } from "./pages/keycloak-login-page.ts";
-import { passwordOf, screen, screens } from "./personas.ts";
+import type { LoginPage } from "./pages/login-page.ts";
+import { screen, screens } from "./personas.ts";
 import type { Persona } from "./personas.ts";
 
 /**
  * Signs the persona in the way a person does: the signed-out home page, its "Sign in" button, the BFF's /bff/login,
- * the Keycloak login form, and back to the SPA's home page, signed in.
+ * the identity provider's sign-in form, and back to the SPA's home page, signed in.
  */
 export async function signInFromHome(
   shell: AppShell,
-  keycloak: KeycloakLoginPage,
+  login: LoginPage,
   persona: Persona,
 ): Promise<void> {
   await shell.page.goto("/");
   await shell.expectSignedOut();
   await shell.signInButton.click();
-  await keycloak.signIn(persona.userName, passwordOf(persona));
+  await login.signIn(persona);
   await shell.expectScreen(screen("Home"), persona);
 }
 

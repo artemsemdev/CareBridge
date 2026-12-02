@@ -496,6 +496,13 @@ jobs:
       - name: Verify infra/azure against the AppHost (drift, bicep build, bicep lint)
         run: scripts/ci/verify-azure-infra.sh
 
+      # The deploy workflow's scripts (#59) against a fake Azure CLI: migration jobs, revision capture, rollback,
+      # post-deployment smoke. No Azure credentials. ShellCheck is preinstalled on the runner.
+      - name: Test the deployment scripts (fake az)
+        run: |
+          shellcheck scripts/azure/*.sh scripts/azure/tests/*
+          scripts/azure/tests/cd-scripts.test.sh
+
   unit-tests:
     name: unit-tests
     runs-on: ubuntu-latest

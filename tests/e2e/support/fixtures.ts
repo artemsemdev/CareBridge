@@ -3,7 +3,8 @@ import { test as base, expect } from "@playwright/test";
 import { AxeScanner } from "./axe.ts";
 import { environment, isLoopback } from "./environment.ts";
 import { AppShell } from "./pages/app-shell.ts";
-import { KeycloakLoginPage } from "./pages/keycloak-login-page.ts";
+import { loginPageFor } from "./pages/login-page.ts";
+import type { LoginPage } from "./pages/login-page.ts";
 import { personas, storageStatePath } from "./personas.ts";
 import type { Persona, PersonaKey } from "./personas.ts";
 import { createSeed } from "./seed.ts";
@@ -23,8 +24,8 @@ export interface E2eFixtures {
   axe: AxeScanner;
   /** The SPA's shell on `page`. */
   shell: AppShell;
-  /** The identity provider's login page on `page`. */
-  keycloak: KeycloakLoginPage;
+  /** The identity provider's sign-in form on `page`: Keycloak or Entra External ID (`E2E_IDENTITY_PROVIDER`). */
+  login: LoginPage;
   /** The persona of `test.use({ persona })`; the test fails if none is set. */
   signedInAs: Persona;
   /** Test data seeding through the BFF as the persona (support/seed.ts). Needs `test.use({ persona })`. */
@@ -57,8 +58,8 @@ export const test = base.extend<E2eOptions & E2eFixtures>({
     await use(new AppShell(page, axe));
   },
 
-  keycloak: async ({ page }, use) => {
-    await use(new KeycloakLoginPage(page));
+  login: async ({ page }, use) => {
+    await use(loginPageFor(page));
   },
 
   signedInAs: async ({ persona }, use) => {

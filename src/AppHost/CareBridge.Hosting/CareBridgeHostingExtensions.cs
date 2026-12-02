@@ -2,6 +2,7 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Azure;
 using Aspire.Hosting.Dotnet;
+using Azure.Provisioning.AppContainers;
 
 namespace CareBridge.Hosting;
 
@@ -28,6 +29,12 @@ public static class CareBridgeHostingExtensions
 
     /// <summary>The readiness probe path that <c>MapDefaultEndpoints</c> in ServiceDefaults maps.</summary>
     public const string ReadinessPath = "/health/ready";
+
+    /// <summary>
+    /// How long one execution of a migration job may run in Azure, in seconds (#59). A migrator that has not finished by
+    /// then is stopped and the deployment fails before any app gets a new revision.
+    /// </summary>
+    public const int MigrationJobTimeoutSeconds = 900;
 
     /// <summary>
     /// Adds the shared PostgreSQL 18 server, resource <see cref="PostgresServerName"/>: a <c>postgres:18</c> container
@@ -74,6 +81,11 @@ public static class CareBridgeHostingExtensions
     /// migrator has exited with code 0 (<c>WaitForCompletion</c>). It gets an HTTP endpoint named
     /// <see cref="HttpEndpointName"/> and a health check on <see cref="ReadinessPath"/>.
     /// </description></item>
+    /// <item><description>
+    /// In Azure (#59) the migrator is a Container Apps job (<see cref="PublishAsMigrationJob"/>) that the deployment runs
+    /// before the API gets its new revision, and the API keeps its previous revision for a rollback
+    /// (<see cref="PublishWithRevisionRollback"/>).
+    /// </description></item>
     /// </list>
     /// </summary>
     /// <param name="builder">The AppHost builder.</param>
@@ -106,16 +118,64 @@ public static class CareBridgeHostingExtensions
         // Launch profiles are not committed (.gitignore), so every setting comes from the AppHost.
         var migrator = builder.AddDotnetProject($"{name}-migrator", migratorProjectPath, ExcludeLaunchProfile)
             .WithReference(database)
-            .WaitFor(database);
+            .WaitFor(database)
+            .PublishAsMigrationJob();
 
         var api = builder.AddDotnetProject(name, apiProjectPath, ExcludeLaunchProfile)
             .WithHttpEndpoint(name: HttpEndpointName)
             .WithHttpHealthCheck(ReadinessPath)
             .WithReference(database)
             .WaitFor(database)
-            .WaitForCompletion(migrator);
+            .WaitForCompletion(migrator)
+            .PublishWithRevisionRollback();
 
         return new CareBridgeContextResources(database, migrator, api);
+    }
+
+    /// <summary>
+    /// Publishes a migrator as a manually triggered Azure Container Apps job (#59) instead of a container app. In Azure
+    /// nothing waits for a migrator to complete (<c>WaitForCompletion</c> exists in run mode only), so the deployment
+    /// starts the job itself and waits for it before the apps get their new revisions
+    /// (<c>scripts/azure/cd/run-migration-jobs.sh</c>, docs/deployment/ci-cd.md). One attempt per execution: a failed
+    /// migration fails the deployment instead of being retried. Does nothing in run mode.
+    /// </summary>
+    /// <param name="migrator">The migrator project.</param>
+    /// <returns>The migrator.</returns>
+    public static IResourceBuilder<DotnetProjectResource> PublishAsMigrationJob(this IResourceBuilder<DotnetProjectResource> migrator)
+    {
+        ArgumentNullException.ThrowIfNull(migrator);
+        if (!migrator.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        {
+            return migrator;
+        }
+
+        return migrator.PublishAsAzureContainerAppJob((_, job) =>
+        {
+            job.Configuration.ReplicaTimeout = MigrationJobTimeoutSeconds;
+            job.Configuration.ReplicaRetryLimit = 0;
+            // One replica per execution: two migrators must never migrate the same database at once.
+            job.Configuration.ManualTriggerConfig = new JobConfigurationManualTriggerConfig { Parallelism = 1, ReplicaCompletionCount = 1 };
+        });
+    }
+
+    /// <summary>
+    /// Publishes an app as a container app in multiple-revision mode (#59): a deployment still sends all traffic to the
+    /// newest revision, but the previous revision stays active, so a failed post-deployment smoke test moves the traffic
+    /// back to it at once (<c>scripts/azure/cd/rollback.sh</c>) instead of redeploying the old image. The deployment
+    /// deactivates older revisions once the new one has passed. Does nothing in run mode.
+    /// </summary>
+    /// <param name="app">The app (a context API or the BFF).</param>
+    /// <returns>The app.</returns>
+    public static IResourceBuilder<DotnetProjectResource> PublishWithRevisionRollback(this IResourceBuilder<DotnetProjectResource> app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        if (!app.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        {
+            return app;
+        }
+
+        return app.PublishAsAzureContainerApp((_, containerApp) =>
+            containerApp.Configuration.ActiveRevisionsMode = ContainerAppActiveRevisionsMode.Multiple);
     }
 
     private static void ExcludeLaunchProfile(ProjectResourceOptions options) => options.ExcludeLaunchProfile = true;

@@ -265,9 +265,12 @@ public sealed class CareManagementSeeder : ISeeder<CareManagementDbContext>
 
 ## 8. Migration bundles for cloud jobs
 
-In Azure, each context's database is migrated by a Container Apps job that runs the context's EF Core migration
-bundle before a new revision takes traffic ([ADR-017](../decisions/017-azure-container-apps-hosting.md), #59).
-`scripts/build-migration-bundles.sh` builds them:
+In Azure, each context's database is migrated by a Container Apps job before a new revision takes traffic
+([ADR-017](../decisions/017-azure-container-apps-hosting.md), #59). The job runs the context's **migrator image** (the
+migration worker, `PublishAsMigrationJob` in `CareBridge.Hosting`), not a bare bundle, because the migrator also
+creates the Wolverine tables ([messaging](messaging.md)); the deploy workflow starts each job and waits for it
+([deploy workflow](../deployment/ci-cd.md#deploy-workflow)). The bundles stay a build check (CI job
+`migration-bundles`) and a way to migrate by hand. `scripts/build-migration-bundles.sh` builds them:
 
 ```bash
 scripts/build-migration-bundles.sh                         # every project under src/Contexts with EF migrations
