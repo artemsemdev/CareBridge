@@ -11,7 +11,7 @@
 The v2 bounded contexts communicate **only asynchronously**, through integration events (rewrite plan §3.1). The messaging layer therefore carries the platform's main consistency guarantee. In v0.6 that layer is a hand-rolled RabbitMQ client, and it has four defects:
 
 - **F4: events are lost (dual write).** Every publishing endpoint commits to the database first, then publishes inside a `try/catch` that only logs a warning. Example: `src/services/case-service/CareBridge.CaseService/Program.cs`, lines 85–89 ("Failed to publish CaseCreated event … Case was still created."). A broker hiccup or a crash between the two steps silently drops the event. There is no outbox, and consumers have no inbox, so a redelivered message is processed again.
-- **F3: poison messages loop forever.** `src/shared/CareBridge.Shared.Infrastructure/Eventing/EventConsumerBackgroundService.cs` (lines 79–82) reads an `x-retry-count` header that nothing ever writes, then `BasicNack(requeue: true)`. A failing message is redelivered immediately, forever. There is no back-off and no dead-letter queue.
+- **F3: poison messages loop forever.** `src/shared/CareBridge.Shared.Infrastructure/Eventing/EventConsumerBackgroundService.cs` (lines 79–82) reads an `x-retry-count` header that nothing ever writes, then `BasicNack(requeue: true)`. A failing message is redelivered immediately, forever. There is no back-off and no dead-letter queue. (Fixed for the v0.6 bus in #168: 3 attempts through a per-queue retry queue, then `<queue>.dlq`.)
 - **F7: the publisher is fragile.** `RabbitMqEventPublisher.cs` blocks on async calls in its constructor (`CreateConnectionAsync().GetAwaiter().GetResult()`), shares one channel across concurrent requests, has no publisher confirms and never reconnects.
 - **F8: traces break at every hop.** Only a custom `correlation-id` header is sent. W3C trace context is not propagated, so a trace ends at every asynchronous hop.
 
@@ -42,7 +42,7 @@ Service Bus is used **in Azure and locally**. Locally it is the Service Bus emul
 ### 3. Error policy
 
 - Non-transient failures (`NonTransientMessageException`: validation or contract violations) are dead-lettered **immediately**.
-- Any other exception gets an **exponential back-off** with `RetryWithCooldown` (default 200 ms → 1 s → 5 s, 4 attempts in total) and is then dead-lettered. Messages are never requeued forever (fixes F3).
+- Any other exception gets an **exponential back-off** with `RetryWithCooldown` and is then dead-lettered. The building block implements **3 attempts in total** (200 ms, then 1 s; the acceptance criteria of #39), configurable per endpoint; the spike measured 4. Messages are never requeued forever (fixes F3).
 - Because listeners are durable, dead letters land in the context's **`wolverine_dead_letters` table**, where they are queryable and replayable. The native Service Bus `$DeadLetterQueue` still receives broker-level failures, such as `MaxDeliveryCount` exceeded or TTL expiry. `EnableDeadLetterQueueRecovery()` drains those into the same table. Both are monitored.
 - Retries never re-publish to the topic, because that would fan the copy out to every subscriber (spike finding F-6). Longer, durable back-off (minutes) uses a per-service retry queue declared in IaC.
 

@@ -128,6 +128,60 @@ conventions and never record a payload, and the legacy bus disappears with the l
 `RabbitMqTracePropagationTests` in `tests/BuildingBlocks.Observability.Tests` runs a legacy publisher and consumer
 against RabbitMQ in a container and asserts that the consumer span's parent is the producer span.
 
+#### Failures, retries and dead letters (v0.6)
+
+The legacy consumer follows the v2 error policy of ADR-016: **three attempts in total, then the dead-letter queue**,
+never an endless requeue and never a re-publish to the topic exchange (fixes F3,
+[#168](https://github.com/artemsemdev/CareBridge/issues/168)). Each consumer declares two extra queues next to its own
+(`EventBusTopology`):
+
+| Queue | Bound to | Holds |
+|---|---|---|
+| `<queue>.retry` | the default exchange (`x-dead-letter-exchange: ""`, `x-dead-letter-routing-key: <queue>`) | Copies waiting for their next attempt |
+| `<queue>.dlq` | `carebridge.events.dlx` (direct), routing key `<queue>` | Messages whose last attempt failed |
+
+When a handler throws, the consumer publishes a copy of the message to `<queue>.retry` with `x-retry-count`
+incremented and a per-message TTL of `EventConsumerOptions.RetryDelay` (one second by default), waits for the broker's
+publisher confirm, and only then acknowledges the original. When the TTL expires, the broker dead-letters the copy
+through the default exchange back to `<queue>`, behind the messages that arrived meanwhile, so one failing message never
+blocks the others. After attempt `EventConsumerOptions.MaxAttempts` (3; the audit service uses 5) the copy goes to
+`carebridge.events.dlx` instead and lands in `<queue>.dlq`.
+
+The copy is the same message: same body, `message_id` and correlation id, and every application header, including
+`traceparent`, `tracestate` and `baggage`. Every attempt is therefore a consumer span that is a child of the original
+producer span, with the original destination in its name, and a dead letter replayed later still joins the trace. The
+copy adds `x-original-exchange` and `x-original-routing-key` (a retry arrives through the default exchange, and the
+routing key selects the handler); a dead letter adds `x-attempts` and `x-exception-type` (the type only, never the
+exception message). The broker's `x-death` history is not copied.
+
+Why a retry queue and not quorum queues with `x-delivery-limit`: the v0.6 queues are classic queues, and RabbitMQ refuses
+to redeclare an existing queue with a different type or arguments. Converting them would break every broker that already
+has them, while the retry queue leaves the main queue's declaration unchanged. It also gives a delay between attempts,
+which a delivery limit does not.
+
+Telemetry of the failure path, with ids, the queue and counts only (section 5):
+
+| Signal | What |
+|---|---|
+| Log, `Warning` | `Handling {EventType} message {MessageId} from queue {Queue} failed on attempt {Attempt} of {MaxAttempts}`, with the exception |
+| Log, `Information` | `Retrying {EventType} message {MessageId} from queue {Queue}: attempt {Attempt} of {MaxAttempts} in {RetryDelay}` |
+| Log, `Error` | `Dead-lettered {EventType} message {MessageId} from queue {Queue} after {Attempts} attempts` |
+| Metric | `carebridge.messaging.dead_lettered` (section 4) |
+| Span | Each failed attempt has status `Error` and `error.type` |
+
+The delivery is acknowledged only after the copy is confirmed, so a crash in between can deliver a message once more
+than intended; the legacy handlers must tolerate a duplicate, as with any at-least-once delivery. If the copy cannot be
+published, the delivery is requeued as it is and the same attempt runs again.
+
+`RabbitMqDeadLetterTests` asserts, against RabbitMQ in a container, that a handler that always throws is attempted
+exactly three times and the message then sits in `<queue>.dlq` with its id, body and trace context; that healthy
+messages on the same queue are handled while a poison message waits in the retry queue; and that every attempt is a
+child of the producer span. `RetryEnvelopeTests` covers the headers and copies without a broker.
+
+To look at dead letters locally, open the `legacy-rabbitmq` management UI from the Aspire dashboard, then **Queues** →
+`<service>.dlq` → **Get messages**. Moving a message back to its queue is a manual step there (Shovel or a re-publish
+to the default exchange with the queue name as the routing key); the legacy bus has no replay tool.
+
 ### Using MessageTraceContext elsewhere
 
 Any transport that carries headers can use the block directly:
@@ -177,6 +231,7 @@ cutover.
 | `carebridge.cases.opened` | `CareBridge.CareManagement` | `{case}` | none | v0.6 Case Service, after the case is saved |
 | `carebridge.observations.ingested` | `CareBridge.Monitoring` | `{observation}` | `carebridge.observation.type` | v0.6 Observation Service, after the observation is saved (idempotent duplicates are not counted) |
 | `carebridge.alerts.raised` | `CareBridge.Monitoring` | `{alert}` | `carebridge.alert.severity`, `carebridge.alert.type` | v0.6 Care-Gap Engine, threshold rules and the milestone scan |
+| `carebridge.messaging.dead_lettered` | `CareBridge.Messaging` | `{message}` | none | v0.6 event consumers, when a message is moved to its dead-letter queue after the last attempt (section 3) |
 | `carebridge.tasks.sla_breached` | `CareBridge.Coordination` | `{task}` | `carebridge.task.priority` | Not yet: v0.6 tasks have no due date. Arrives with the coordination context's SLA due dates ([#77](https://github.com/artemsemdev/CareBridge/issues/77)) |
 
 To add one, add the instrument to the context's meter class with `CreateCareBridgeCounter` (or the matching

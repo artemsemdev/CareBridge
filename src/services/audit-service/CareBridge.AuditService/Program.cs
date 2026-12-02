@@ -41,11 +41,11 @@ builder.Services.AddScoped<IEventHandler<AppointmentCompleted>>(sp => sp.GetRequ
 builder.Services.AddScoped<IEventHandler<AppointmentMissed>>(sp => sp.GetRequiredService<AuditEventHandler>());
 builder.Services.AddScoped<IEventHandler<NotificationSent>>(sp => sp.GetRequiredService<AuditEventHandler>());
 
-// Event consumer — subscribe to all domain events with 5 retries (audit events are critical)
+// Event consumer — subscribe to all domain events with 5 attempts before dead-lettering (audit events are critical)
 builder.Services.AddSingleton(new EventConsumerOptions
 {
     QueueName = "audit-service",
-    MaxRetries = 5,
+    MaxAttempts = 5,
     RoutingKeys =
     [
         nameof(CaseCreated), nameof(CaseUpdated),

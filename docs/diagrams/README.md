@@ -94,7 +94,7 @@ with the finding IDs from [`docs/v2/rewrite-plan.md` section 2.3](../v2/rewrite-
 | **F9**: synchronous HTTP inside event flows | The two red dashed arrows between Care-Gap Engine and Care Plan Service. Care Plan's `TaskCompletedHandler` calls `GET /api/v1/alerts/{id}` while it handles a `TaskCompleted` event, and Care-Gap's `MilestoneScanBackgroundService` polls `GET /api/v1/care-plans?status=Active` every 15 minutes. |
 | **F2**: mock authentication | The red "Mock auth middleware" node between the SPA and the gateway. `Auth:UseMockAuth` defaults to `true`, and no service authenticates. |
 | **F4**: best-effort publish, no outbox | RabbitMQ subtitle. Every service commits to SQL, then publishes in a `try/catch` that swallows failures. |
-| **F3**: no dead-letter queue | RabbitMQ subtitle. `x-retry-count` is read but never written, so failing messages requeue forever. |
+| **F3**: no dead-letter queue | RabbitMQ subtitle. `x-retry-count` is read but never written, so failing messages requeue forever. Since [#168](https://github.com/artemsemdev/CareBridge/issues/168) the legacy consumer retries a failing message 3 times and then moves it to `<queue>.dlq` ([observability guide](../developer/observability.md#failures-retries-and-dead-letters-v06)); the diagram keeps the v0.6 baseline. |
 | **F5**: in-memory audit and read models | The "Audit store" and "Read models" nodes (F5, in-memory, lost on restart). |
 | **F13**: hand-rolled proxy | Gateway subtitle (forces `application/json`, drops `Location`/`ETag`). |
 

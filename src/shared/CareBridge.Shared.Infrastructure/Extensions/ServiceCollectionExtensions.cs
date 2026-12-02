@@ -37,6 +37,7 @@ public static class ServiceCollectionExtensions
         builder.Services.AddSingleton<CorrelationIdAccessor>();
         builder.Services.AddSingleton<ICorrelationIdAccessor>(sp => sp.GetRequiredService<CorrelationIdAccessor>());
         builder.Services.AddSingleton<DomainMetrics>();
+        builder.Services.AddSingleton<MessagingMetrics>();
 
         builder.Services.AddSingleton<StartupHealthCheck>();
         builder.Services.AddHealthChecks()

@@ -15,7 +15,7 @@ namespace CareBridge.Shared.Infrastructure.Eventing;
 // Tracing: every publish is a producer span whose W3C trace context travels in the message headers (#42).
 public partial class RabbitMqEventPublisher : IEventPublisher, IAsyncDisposable
 {
-    private const string ExchangeName = "carebridge.events";
+    private const string ExchangeName = EventBusTopology.ExchangeName;
 
     private readonly ICorrelationIdAccessor _correlationAccessor;
     private readonly ILogger<RabbitMqEventPublisher> _logger;
