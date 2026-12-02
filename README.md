@@ -35,16 +35,17 @@ Progress is tracked in GitHub Issues: see [ROADMAP.md](ROADMAP.md) and the [v2 R
 
 ## Quickstart
 
-Prerequisites: `.NET 11 SDK` (pinned in `global.json`), the [Aspire CLI](https://aspire.dev) 17, `Docker Desktop`, `Node.js 20+`
+Prerequisites: `.NET 11 SDK` (pinned in `global.json`), the [Aspire CLI](https://aspire.dev) 17, `Docker Desktop`, `Node.js` LTS, `gitleaks` and `lefthook`. Or skip the installs and open the repository in **GitHub Codespaces** or a local **dev container** (`.devcontainer/`), which has everything preinstalled.
 
 ```bash
 curl -sSL https://aspire.dev/install.sh | bash   # install the Aspire CLI (once)
+lefthook install                                 # git hooks: secrets, format, lint, commit messages (once per clone)
 aspire run                                       # from the repository root
 ```
 
 `aspire run` starts the whole stack with one command: PostgreSQL, the Service Bus emulator, Keycloak and Mailpit for v2, plus the v0.6 services, SQL Server, RabbitMQ, database migrations and the React UI (http://localhost:3000, gateway on http://localhost:5000). Open the dashboard URL it prints to see every resource, its health, logs and traces. Credentials are generated Aspire parameters; no `.env` file is needed.
 
-Full setup, ports, parameters, the Apple Silicon note, test commands, and troubleshooting: [Local Development Guide](docs/developer/local-development.md).
+Prerequisites per OS (macOS, Windows with WSL2, Linux), ports, parameters, the Apple Silicon note, test commands, the dev container, git hooks and troubleshooting: [Local Development Guide](docs/developer/local-development.md).
 
 ## Architecture At a Glance
 
