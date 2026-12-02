@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Clean fixture: a pure domain project with no infrastructure references. -->
+
+</Project>

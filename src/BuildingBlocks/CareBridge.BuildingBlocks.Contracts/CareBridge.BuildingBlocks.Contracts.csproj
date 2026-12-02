@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The only building block that every context may reference from its *.Contracts project.
+    Placeholder for #40 (integration event envelope, versioning and schema export).
+    It must stay free of infrastructure dependencies: no ASP.NET Core, EF Core or messaging packages.
+  -->
+
+</Project>

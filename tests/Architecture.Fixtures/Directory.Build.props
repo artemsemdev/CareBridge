@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Fixture assemblies for the architecture rule self-tests in tests/Architecture.Tests. They are test data:
+    ArchFixture.Alpha.* is a clean context, and ArchFixture.Beta.* and ArchFixture.BuildingBlocks.Leaky break
+    the rules on purpose, so the self-tests can prove that every rule reports a violation.
+    Never reference these projects from production code.
+  -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

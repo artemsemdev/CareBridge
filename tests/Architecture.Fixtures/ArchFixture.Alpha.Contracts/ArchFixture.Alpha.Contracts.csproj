@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Clean fixture: integration events that depend only on CareBridge.BuildingBlocks.Contracts. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

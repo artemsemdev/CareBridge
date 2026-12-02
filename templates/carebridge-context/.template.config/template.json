@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "CareBridge",
+  "classifications": [ "CareBridge", "Web", "WebAPI", "Bounded context" ],
+  "identity": "CareBridge.Templates.Context",
+  "groupIdentity": "CareBridge.Templates.Context",
+  "name": "CareBridge bounded context",
+  "description": "Scaffolds a CareBridge v2 bounded context: <Name>.Domain, <Name>.Api (vertical-slice Minimal API), <Name>.Contracts, and the <Name>.Domain.Tests and <Name>.Api.Tests projects. Run it from the repository root with -o . (see docs/developer/solution-structure.md).",
+  "shortName": "carebridge-context",
+  "sourceName": "SampleContext",
+  "preferNameDirectory": false,
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [ "**/bin/**", "**/obj/**", "**/*.user", "**/TestResults/**" ]
+        }
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    { "path": "src/Contexts/SampleContext/SampleContext.Domain/SampleContext.Domain.csproj" },
+    { "path": "src/Contexts/SampleContext/SampleContext.Contracts/SampleContext.Contracts.csproj" },
+    { "path": "src/Contexts/SampleContext/SampleContext.Api/SampleContext.Api.csproj" },
+    { "path": "tests/SampleContext.Domain.Tests/SampleContext.Domain.Tests.csproj" },
+    { "path": "tests/SampleContext.Api.Tests/SampleContext.Api.Tests.csproj" }
+  ]
+}
