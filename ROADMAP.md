@@ -1,0 +1,29 @@
+# Roadmap
+
+CareBridge is being rewritten incrementally from v0.6 (.NET 9, archived at [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy)) to **v2** on .NET 11, Aspire, React 19 and Azure Container Apps. The strategy is a strangler-fig rewrite on trunk; see [ADR-013](docs/decisions/013-strangler-fig-rewrite.md).
+
+The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https://github.com/artemsemdev/CareBridge/issues/10), one epic per milestone, and every work item with acceptance criteria. The full assessment and plan is in [docs/v2/rewrite-plan.md](docs/v2/rewrite-plan.md). Target dates are on the [milestones page](https://github.com/artemsemdev/CareBridge/milestones). They are forecasts and are re-baselined after M1 from actual throughput.
+
+## Now
+
+- **[M0 · Discovery & Decisions](https://github.com/artemsemdev/CareBridge/milestone/1)** ([epic #11](https://github.com/artemsemdev/CareBridge/issues/11)): legacy baseline tagged, credential cleanup, positioning, ADR-013 to ADR-019, test strategy, engineering workflow, ruleset and security settings, baseline Archify diagrams.
+
+## Next
+
+- **[M1 · Platform Foundation](https://github.com/artemsemdev/CareBridge/milestone/2)** ([#12](https://github.com/artemsemdev/CareBridge/issues/12)): .NET 11 toolchain, Aspire AppHost, PostgreSQL, Wolverine outbox/inbox, API and observability building blocks, test foundation, CI with security gates, release automation.
+- **[M2 · Walking Skeleton](https://github.com/artemsemdev/CareBridge/milestone/3)** ([#13](https://github.com/artemsemdev/CareBridge/issues/13)): real OIDC login with demo personas, YARP BFF, new SPA foundation, Azure dev environment deployed by the pipeline.
+- **Bounded-context rewrites**, each ending with deletion of the legacy services it replaces:
+  - [M3 · Care Management](https://github.com/artemsemdev/CareBridge/milestone/4)
+  - [M4 · Monitoring & Care Gaps](https://github.com/artemsemdev/CareBridge/milestone/5)
+  - [M5 · Coordination & Notifications](https://github.com/artemsemdev/CareBridge/milestone/6)
+  - [M6 · Audit & Insights](https://github.com/artemsemdev/CareBridge/milestone/7)
+
+## Later
+
+- **[M7 · Production Hardening](https://github.com/artemsemdev/CareBridge/milestone/8)**: full E2E, performance, resilience, security (threat model and DAST), accessibility, mutation testing, SLOs, cost guardrails.
+- **[M8 · Portfolio Launch](https://github.com/artemsemdev/CareBridge/milestone/9)**: live demo with persona logins, final Archify diagrams and story video, rewritten docs, case study, **v2.0.0**.
+- **[M9 · Stretch](https://github.com/artemsemdev/CareBridge/milestone/10)**: FHIR R4 intake and export, Kubernetes deployment validated on kind.
+
+## Not planned
+
+Real patient data or PHI (see [ADR-010](docs/decisions/010-synthetic-data-only.md)), multi-tenancy, certification as a medical device or EHR.
