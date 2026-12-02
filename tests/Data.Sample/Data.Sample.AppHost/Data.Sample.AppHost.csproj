@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Test-only Aspire AppHost for the sample context (#38). It wires the sample exactly as a real context is wired
+    in src/AppHost/CareBridge.AppHost: AddCareBridgePostgres() and AddCareBridgeContext() from CareBridge.Hosting.
+    tests/BuildingBlocks.Data.Tests starts it with Aspire.Hosting.Testing. To run it by hand, see
+    docs/developer/data-access.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\AppHost\CareBridge.Hosting\CareBridge.Hosting.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+
+</Project>

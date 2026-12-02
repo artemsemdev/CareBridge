@@ -28,10 +28,11 @@ CareBridge/
 │   └── events/                       v2  Committed JSON Schema per integration event version (#40)
 │
 ├── src/
-│   ├── AppHost/                      v2  Aspire AppHost (#37)
+│   ├── AppHost/                      v2  Aspire AppHost (#37) and CareBridge.Hosting, its shared helpers (#38)
 │   ├── ServiceDefaults/              v2  Aspire ServiceDefaults: telemetry, health, resilience (#37)
 │   ├── BuildingBlocks/               v2  Shared libraries, one folder per block (see README.md there)
 │   │   ├── CareBridge.BuildingBlocks.Contracts/
+│   │   ├── CareBridge.BuildingBlocks.Data/   PostgreSQL + EF Core conventions, migration worker (#38)
 │   │   └── CareBridge.BuildingBlocks.Testing/      Test harness, referenced by test projects only (#43)
 │   ├── Contexts/                     v2  One folder per bounded context (empty until M3)
 │   │   └── <Context>/
@@ -60,7 +61,12 @@ CareBridge/
 │   ├── Architecture.Fixtures/        v2  Deliberately good and bad assemblies for the rule self-tests
 │   ├── Contracts.Tests/              v2  Event schema snapshots, compatibility check and PHI guard (#40)
 │   ├── Contracts.Fixtures/           v2  Breaking-change and PHI-leaking events for the contract self-tests
+│   ├── BuildingBlocks.Data.Tests/    v2  Data block: migration, convention and Aspire tests (#38)
+│   ├── Data.Sample/                  v2  Test-only sample context, migrator, API and AppHost (#38)
 │   └── unit/                         legacy  7 xUnit v2 projects, 140 tests
+│
+├── scripts/
+│   └── build-migration-bundles.sh    v2  EF Core migration bundles per context (#38)
 │
 └── tools/
     └── db-migrator/                  legacy  Removed with the last legacy service

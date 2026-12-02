@@ -78,6 +78,8 @@ aspire stop                         # stop the running AppHost
 
 These ports are assigned by Aspire; read them from the dashboard or `aspire describe`.
 
+Each v2 context adds its database, migrator and API with `AddCareBridgeContext`; see [Data access](data-access.md).
+
 ### Legacy v0.6 stack (kept running until the legacy cutover, ADR-013)
 
 | Resource | Port | Notes |

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Shared Aspire AppHost building blocks (#38): the PostgreSQL 18 server and the AddCareBridgeContext helper that
+    wires a bounded context's database, migrator and API. A plain library, not an AppHost, so that
+    src/AppHost/CareBridge.AppHost and test AppHosts such as tests/Data.Sample/Data.Sample.AppHost share one
+    definition. See docs/developer/data-access.md.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+  </ItemGroup>
+
+</Project>

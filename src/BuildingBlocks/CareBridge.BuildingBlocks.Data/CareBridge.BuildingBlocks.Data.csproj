@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Data building block (#38, ADR-015, ADR-017): PostgreSQL 18 and EF Core 11 conventions for every bounded
+    context, DbContext registration through the Aspire Npgsql EF Core client integration, the migration worker
+    that each context's migrator project hosts, and the seed hook. See docs/developer/data-access.md.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="EFCore.NamingConventions" />
+    <!-- Lift the Aspire preview's release-candidate dependencies to the GA versions (Directory.Packages.props). -->
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Npgsql.OpenTelemetry" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Test-only minimal API for the sample context (#38): reads the table that the migrator created and seeded.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Data.Sample.Persistence\Data.Sample.Persistence.csproj" />
+  </ItemGroup>
+
+</Project>

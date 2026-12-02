@@ -30,6 +30,19 @@
     <PackageVersion Include="CommunityToolkit.Aspire.Hosting.MailPit" Version="17.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Data (PostgreSQL 18, EF Core 11; #38)">
+    <!--
+      Aspire ships the Npgsql EF Core client integration for Aspire 17 as preview only (17.0.0-preview.1.26567.5).
+      It was built against Npgsql EF Core 11.0.0-rc.3, so the GA packages below are referenced directly by
+      CareBridge.BuildingBlocks.Data to lift the transitive release candidates to 11.0.0.
+    -->
+    <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.0-preview.1.26567.5" />
+    <PackageVersion Include="EFCore.NamingConventions" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="ServiceDefaults">
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />

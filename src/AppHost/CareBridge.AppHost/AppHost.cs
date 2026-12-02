@@ -1,4 +1,5 @@
 using CareBridge.AppHost;
+using CareBridge.Hosting;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -10,14 +11,10 @@ var options = AppHostOptions.From(builder.Configuration);
 // v2 infrastructure (rewrite plan §3.2). The v2 bounded contexts reference these as they are built.
 // ------------------------------------------------------------------------------------------------
 
-// PostgreSQL 18: one server, one database per bounded context (ADR-015). Contexts add their databases
-// with postgres.AddDatabase(...) when they are introduced.
-var postgres = builder.AddPostgres("postgres")
-    .WithImageTag("18");
-if (options.PersistData)
-{
-    postgres.WithDataVolume();
-}
+// PostgreSQL 18: one server, one database per bounded context (ADR-015). Each context is added with
+// builder.AddCareBridgeContext("<name>", "<api.csproj>", "<migrator.csproj>") (CareBridge.Hosting), which creates
+// its database here, runs its migrator and starts its API only after the migrator has succeeded (#38).
+builder.AddCareBridgePostgres(options.PersistData);
 
 // Azure Service Bus: the emulator locally, a real namespace when deployed (ADR-016, ADR-017).
 // Topics and subscriptions are declared here as the contexts that publish and consume them are built.
