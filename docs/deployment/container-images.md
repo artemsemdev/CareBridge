@@ -293,3 +293,7 @@ Pull requests cover the build, the gates, the smoke test, the scan and the SBOM.
   acceptance check of #58;
 - the package visibility: GHCR creates a package as private. Making `carebridge-bff` and `carebridge-bff-migrator`
   public (package settings, once) lets anyone pull and verify them without signing in.
+- the retention: the `cleanup (<name>)` jobs keep the 10 newest tagged images of each package (and `master`), with
+  their attestations, and delete older versions, untagged leftovers and orphaned referrers
+  ([`dataaxiom/ghcr-cleanup-action`](https://github.com/dataaxiom/ghcr-cleanup-action), pinned by SHA). Public
+  packages are free to store; the retention keeps a private package within the free GitHub Packages storage too.

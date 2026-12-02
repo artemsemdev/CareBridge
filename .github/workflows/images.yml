@@ -8,6 +8,8 @@
 #   images             the required check: passes only when every image job passed, whatever the number of images
 #   publish (<name>)   master only: pushes the image that was scanned to ghcr.io/<owner>/carebridge-<name> as
 #                      sha-<commit> and master, attests its build provenance and SBOM, and verifies both
+#   cleanup (<name>)   master only, after publish: keeps the 10 newest tagged images (and master) with their
+#                      attestations, and deletes older versions so GHCR storage stays small
 #
 # Pull requests never push: the write permissions exist only on the publish jobs, which run on master (a push, or a
 # manual run on master), check out nothing and run no repository code; they push the archive the image job built.
@@ -279,3 +281,31 @@ jobs:
       - name: Log out of the registry
         if: ${{ always() }}
         run: docker logout ghcr.io
+
+  # Retention: GHCR keeps every pushed version, and each master push adds an image plus its two attestations. This job
+  # keeps the 10 newest tagged images (and `master`) with their attestations, and deletes the rest, the untagged
+  # leftovers and orphaned referrers. It runs after a successful publish, never on pull requests and never on a
+  # schedule. dataaxiom/ghcr-cleanup-action understands multi-arch images and attestation referrers, so it never
+  # deletes the attestations of an image it keeps.
+  cleanup:
+    name: cleanup (${{ matrix.image.name }})
+    needs: [image-list, publish]
+    if: ${{ github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.image-list.outputs.images) }}
+    steps:
+      - name: Delete old image versions
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          token: ${{ github.token }}
+          package: carebridge-${{ matrix.image.name }}
+          keep-n-tagged: 10
+          exclude-tags: master
+          delete-untagged: true
+          delete-orphaned-images: true
