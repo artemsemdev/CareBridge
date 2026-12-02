@@ -4,6 +4,7 @@ using Aspire.Hosting.Testing;
 using BuildingBlocks.Messaging.Tests.Infrastructure;
 using CareBridge.BuildingBlocks.Messaging;
 using CareBridge.BuildingBlocks.Testing.Categories;
+using CareBridge.Hosting;
 using Messaging.Sample.Consumer;
 using Messaging.Sample.Contracts;
 using Messaging.Sample.Producer;
@@ -53,6 +54,17 @@ public sealed class TopologyTests(ITestOutputHelper output)
         MessagingTopology.SubscriptionFor(SampleContexts.Consumer).ShouldBe("sample-consumer");
         Should.Throw<ArgumentException>(() => MessagingTopology.SubscriptionFor("Sample_Consumer"));
         Should.Throw<ArgumentException>(() => MessagingTopology.SubscriptionFor(new string('a', 51)));
+    }
+
+    [Fact]
+    public void IntegrationEvent_WithoutAConsumingContext_IsRejectedWhenTheAppHostIsBuilt()
+    {
+        // A topic without a subscription drops every event, and the Service Bus emulator refuses to start with one.
+        var builder = DistributedApplication.CreateBuilder();
+        var serviceBus = builder.AddAzureServiceBus("messaging");
+
+        Should.Throw<ArgumentException>(() => serviceBus.AddCareBridgeIntegrationEvent<IntakeRegistered>())
+            .ParamName.ShouldBe("consumingContexts");
     }
 
     private static Action<WebApplicationBuilder> NoInfrastructure(string databaseConnectionName) => builder =>
