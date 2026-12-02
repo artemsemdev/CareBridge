@@ -3,14 +3,14 @@
 <!-- The script refuses to publish a version that does not match reviewed-for. See docs/developer/releasing.md. -->
 <!-- Lines that hold only an HTML comment are dropped and {{tag}} and {{version}} are replaced. Do not wrap lines: -->
 <!-- GitHub renders every line break in release notes. -->
-<!-- reviewed-for: 2.0.0-alpha.1 -->
+<!-- reviewed-for: 2.0.0-alpha.2 -->
 
 ## Known limitations
 
-- **No rewritten feature yet.** This milestone builds the v2 platform foundation: the .NET 11 toolchain, the Aspire AppHost, the data, messaging, API and test building blocks, CI and release automation. Every user-facing workflow still runs on the v0.6 services and SPA, with the defects listed in the [`v0.6-legacy` release](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy).
-- **No authentication.** The legacy gateway still injects a mock user, and the services accept anonymous calls. OIDC login and the BFF arrive in M2.
-- **Local only.** The stack runs with `aspire run`; there is no deployed environment until M2.
-- **v2 building blocks are not used by a real context yet.** The outbox, inbox, retry and dead-letter policies, the data conventions and the context template are proven by sample contexts and CI, not by production traffic; the first real contexts arrive in M3. The v0.6 services still talk over RabbitMQ, now with trace propagation and dead-lettering.
+- **No rewritten feature yet.** This milestone builds the walking skeleton: OIDC sign-in with demo personas through the YARP BFF, the v2 SPA shell with role-gated navigation, the design system and the typed API client. The screens behind the navigation are placeholders; every user-facing workflow still runs on the v0.6 services and SPA, with the defects listed in the [`v0.6-legacy` release](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). The first real contexts arrive in M3.
+- **The legacy stack still uses a mock user.** The v2 SPA signs in through the BFF (Keycloak locally); the v0.6 gateway still injects a mock care coordinator until its services are replaced.
+- **Not deployed, by design.** The Azure templates (Aspire-generated Bicep), the CD workflow and the scripts are a reference that anyone can apply; this project never deploys them. They are verified locally and in CI (drift, Bicep build and lint, a Trivy scan, fake Azure CLI and fake Microsoft Graph tests, migrator container runs), not against a real subscription or Entra External ID tenant. See [Azure](https://github.com/artemsemdev/CareBridge/blob/{{tag}}/docs/deployment/azure.md).
+- **Two container images.** Only the BFF and its migrator are published to GHCR, with provenance and SBOM attestations; the context images arrive with the contexts.
 - **Developer environment verified on macOS (Apple Silicon) and Linux** (the dev container and CI). Windows is untested.
 - **Synthetic data only.** CareBridge is a portfolio reference implementation, not a medical device, an EHR or a production-certified clinical system.
 
