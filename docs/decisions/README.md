@@ -16,12 +16,13 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 | [008](008-opentelemetry-azure-monitor.md) | OpenTelemetry with Azure Monitor for Observability | Accepted (v0.6) |
 | [009](009-react-bff-frontend.md) | React TypeScript SPA with ASP.NET Core BFF | Superseded by ADR-015, ADR-018 |
 | [010](010-synthetic-data-only.md) | Synthetic Data Only -- No Real PHI Support | Accepted |
-| [011](011-playwright-e2e-testing.md) | Playwright for End-to-End Testing | Accepted (v0.6) |
+| [011](011-playwright-e2e-testing.md) | Playwright for End-to-End Testing | Superseded by ADR-019 |
 | [012](012-hardening-observability-patterns.md) | Hardening and Observability Patterns | Accepted (v0.6) |
 | [013](013-strangler-fig-rewrite.md) | Incremental Strangler-Fig Rewrite on Trunk | Accepted |
 | [014](014-right-sized-service-decomposition.md) | Right-Size the Service Decomposition | Accepted |
 | [015](015-technology-stack-and-version-policy.md) | Technology Stack and Version Support Policy | Accepted |
 | [018](018-identity-oidc-bff.md) | Identity: OIDC BFF, Keycloak Locally, Entra External ID in Azure, Zero-Trust Services | Accepted |
+| [019](019-test-strategy-and-quality-gates.md) | Test Strategy and Quality Gates | Accepted |
 
 ## Adding an ADR
 
