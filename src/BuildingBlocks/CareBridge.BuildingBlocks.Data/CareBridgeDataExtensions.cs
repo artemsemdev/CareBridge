@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using Aspire.Npgsql.EntityFrameworkCore.PostgreSQL;
+using Azure.Core;
 using CareBridge.BuildingBlocks.Data.Auditing;
+using CareBridge.BuildingBlocks.Data.Entra;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +26,11 @@ public static partial class CareBridgeDataExtensions
     /// <see cref="AuditingSaveChangesInterceptor"/>. A scoped registration lets the interceptor use scoped services
     /// such as <see cref="IAuditActorAccessor"/>. <c>EnrichNpgsqlDbContext</c> then adds what
     /// <c>AddNpgsqlDbContext</c> would add, without taking over the registration.
+    /// </para>
+    /// <para>
+    /// The connection string decides how the context signs in (<see cref="CareBridgeNpgsqlAuthentication"/>, #60): with its
+    /// password locally, with the app's managed identity (a Microsoft Entra token, the host's
+    /// <see cref="TokenCredential"/>) when it has none, as in Azure.
     /// </para>
     /// <para>
     /// The model conventions (enums as strings, UTC <see cref="DateTimeOffset"/>, <c>xmin</c> concurrency and audit
@@ -52,12 +59,13 @@ public static partial class CareBridgeDataExtensions
 
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.TryAddScoped<AuditingSaveChangesInterceptor>();
+        builder.Services.TryAddCareBridgeAzureCredential();
 
         var configuration = builder.Configuration;
         builder.Services.AddDbContext<TContext>((services, options) =>
         {
             options
-                .UseCareBridgeNpgsql(GetConnectionString(configuration, connectionName))
+                .UseCareBridgeNpgsql(GetConnectionString(configuration, connectionName), services.GetRequiredService<TokenCredential>)
                 .AddInterceptors(services.GetRequiredService<AuditingSaveChangesInterceptor>());
             configureDbContextOptions?.Invoke(options);
         });

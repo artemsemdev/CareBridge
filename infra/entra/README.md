@@ -1,0 +1,132 @@
+# Microsoft Entra External ID as code (#60)
+
+`setup-entra.ps1` configures CareBridge in a Microsoft Entra External ID tenant, the identity provider of the Azure
+environments (ADR-018 §2). Keycloak (`infra/keycloak`) stays the identity provider of `aspire run`. Both get their roles,
+context audiences and personas from the same file, `infra/keycloak/carebridge-realm.json`, so the two cannot drift.
+The architecture and token flows are in [docs/architecture/identity.md](../../docs/architecture/identity.md).
+
+> **Status:** written for #60 without an external tenant or an Azure subscription. It has been checked with
+> PSScriptAnalyzer and its `-PlanOnly` mode only; it has never run against Microsoft Graph or Key Vault. See
+> [docs/deployment/azure.md](../../docs/deployment/azure.md#what-is-not-verified-yet).
+
+## What it creates
+
+| Object (external tenant) | Settings |
+|---|---|
+| One API app registration per context audience (`carebridge-care-management`, `carebridge-monitoring`, ...) | Identifier URI `api://{tenant ID}/{audience}`; v2 access tokens; delegated scope `access_as_user`; app roles `CareCoordinator`, `Clinician`, `OpsManager`, `Auditor`; enterprise application with **Assignment required** |
+| The BFF's app registration, `CareBridge {env} BFF` | Confidential web client; redirect URIs `{BffUrl}/signin-oidc` and `{BffUrl}/signout-callback-oidc`; delegated `openid`, `profile`, `offline_access` and every API's `access_as_user`, consented for the tenant; the same four app roles (the ID token then carries the user's role); **Assignment required** |
+| The BFF's client secret | Created with `addPassword` and written straight into the environment's Key Vault as `bff-oidc-client-secret` (180 days). Never printed, never on disk, never a deployment parameter |
+| A user flow, `CareBridge {env} sign-in` | Email with password, self-service sign-up off, the BFF attached |
+| The four personas (`cora`, `dr.lee`, `omar`, `ava`) | Local accounts that sign in with their synthetic `@example.com` address; a generated password (24 characters) in Key Vault as `persona-{name}-password`; their role assigned on the BFF and on every API |
+
+Everything is matched by a stable key (app tags `carebridge-{env}-bff` and `carebridge-{env}-api-{audience}`, the
+persona's sign-in address, the user flow's name), so a second run changes nothing, and one external tenant can hold
+several environments. App role and scope IDs are derived from their names, so they are the same in every tenant. The
+script never deletes anything (see "Removing a role or an audience").
+
+Why the client secret is not a federated credential: Microsoft Entra accepts a managed identity as an application's
+credential only when the identity and the app registration are in the same tenant. The BFF's managed identity lives in
+the subscription's (workforce) tenant, its app registration in the external tenant. The secret therefore lives in Key
+Vault, and the BFF's container app resolves it through a Key Vault reference with its own identity (ADR-018,
+amendment of #60).
+
+Why PowerShell with `Invoke-MgGraphRequest` rather than `az rest`: the script works in two tenants at once (Graph in
+the external tenant, Key Vault in the workforce tenant), and `Connect-MgGraph` and `Connect-AzAccount` keep one session
+each; PowerShell also gives `-WhatIf`/`-Confirm`, `SecureString` handling of the secrets, and PSScriptAnalyzer. Only
+`Microsoft.Graph.Authentication` is used, with plain v1.0 REST calls, not the generated Graph cmdlets.
+
+## One-time manual steps
+
+These cannot be scripted, or should not be:
+
+1. **Create the external tenant** in the Microsoft Entra admin center: *Entra ID > Overview > Manage tenants > Create >
+   External* (Tenant Creator role on the subscription). Note its **tenant ID** and its initial domain
+   (`{name}.onmicrosoft.com`). One external tenant can serve `dev` and `demo`.
+2. **Create the environment's Key Vault** before anything else, so the script has somewhere to put the secrets:
+
+   ```bash
+   AZURE_SUBSCRIPTION_ID=... scripts/azure/deploy.sh dev --key-vault-only
+   ```
+
+   Its name (`cb-dev-kv-{suffix}`) is in the deployment output `keyvault_name` and in the portal.
+3. **Give yourself Key Vault Secrets Officer** on that vault (the vault uses Azure RBAC, and the deployment gives people no
+   data-plane role):
+
+   ```bash
+   az role assignment create --role "Key Vault Secrets Officer" \
+     --assignee "$(az ad signed-in-user show --query id -o tsv)" \
+     --scope "$(az keyvault show --name cb-dev-kv-xxxxxx --query id -o tsv)"
+   ```
+
+4. **Install the modules** (PowerShell 7.4 or later):
+
+   ```powershell
+   Install-Module Microsoft.Graph.Authentication, Az.Accounts, Az.KeyVault -Scope CurrentUser
+   ```
+
+5. **Consent to the script's Graph permissions** the first time `Connect-MgGraph` asks (as a Global Administrator or
+   Privileged Role Administrator of the external tenant): `Application.ReadWrite.All`, `AppRoleAssignment.ReadWrite.All`,
+   `DelegatedPermissionGrant.ReadWrite.All`, `User.ReadWrite.All`, `EventListener.ReadWrite.All`,
+   `Organization.Read.All`. The script grants the BFF's own permissions itself (tenant-wide consent through
+   `oauth2PermissionGrants`); if your tenant blocks that, select **Grant admin consent** on the BFF's *API permissions*
+   page instead.
+
+## Running it
+
+```powershell
+Connect-AzAccount -Tenant <workforce tenant ID>          # the subscription's tenant, for Key Vault
+
+# What it would change, without changing anything (reads Graph and Key Vault):
+./infra/entra/setup-entra.ps1 -TenantId <external tenant ID> -Environment dev `
+  -SubscriptionId <subscription ID> -KeyVaultName cb-dev-kv-xxxxxx -WhatIf
+
+# First run, before the BFF exists (no redirect URIs yet):
+./infra/entra/setup-entra.ps1 -TenantId <external tenant ID> -Environment dev `
+  -SubscriptionId <subscription ID> -KeyVaultName cb-dev-kv-xxxxxx
+```
+
+It signs in to Graph in the external tenant (browser) and prints the values the deployment needs, none of them secret:
+
+```json
+{
+  "CAREBRIDGE_ENTRA_TENANT_ID": "...",
+  "CAREBRIDGE_BFF_OIDC_AUTHORITY": "https://{name}.ciamlogin.com/{tenant ID}/v2.0",
+  "CAREBRIDGE_BFF_OIDC_CLIENT_ID": "...",
+  "ApiClientIds": { "carebridge-care-management": "...", "...": "..." },
+  "KeyVaultSecrets": [ "bff-oidc-client-secret", "persona-cora-password", "..." ]
+}
+```
+
+Then deploy with those values (`scripts/azure/deploy.sh dev`, see docs/deployment/azure.md), and **run the script again
+with the BFF's URL** so that Entra accepts its redirects:
+
+```powershell
+./infra/entra/setup-entra.ps1 ... -BffUrl https://bff.<default domain of the Container Apps environment>
+```
+
+The persona passwords are in Key Vault (`az keyvault secret show --vault-name cb-dev-kv-xxxxxx --name persona-cora-password`).
+
+`-PlanOnly` prints the desired state from the realm file without signing in anywhere; `-RotateClientSecret` creates a new
+client secret and replaces the one in Key Vault (the previous one stays valid until the BFF has picked up the new
+version, older ones are removed). After a teardown (which purges the vault) the next run creates a new client secret
+and resets the personas' passwords, because their secrets are gone.
+
+## Checking the script
+
+The .NET SDK image ships PowerShell 7 for both amd64 and arm64 (the `mcr.microsoft.com/powershell` image has no arm64
+build), so this runs the analyzer and the plan on any machine with Docker, without signing in anywhere:
+
+```bash
+docker run --rm -v "$PWD/infra:/work/infra:ro" -w /work mcr.microsoft.com/dotnet/sdk:10.0 pwsh -NoProfile -Command '
+  Set-PSRepository PSGallery -InstallationPolicy Trusted
+  Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
+  Invoke-ScriptAnalyzer -Path ./infra/entra/setup-entra.ps1 -Settings ./infra/entra/PSScriptAnalyzerSettings.psd1
+  ./infra/entra/setup-entra.ps1 -PlanOnly -TenantId 00000000-0000-0000-0000-000000000001 -Environment dev `
+    -SubscriptionId 00000000-0000-0000-0000-000000000002 -KeyVaultName cb-dev-kv-abc123'
+```
+
+## Removing a role or an audience
+
+The script only adds and updates. Entra refuses to remove an enabled app role or scope, so to retire one: disable it
+(`isEnabled: false`) on the app registrations, remove its assignments, then delete it, in the admin center or with Graph.
+A context that is dropped from the realm file leaves its API app registration behind; delete it by hand.

@@ -50,12 +50,14 @@ internal sealed partial class OidcTokenClient(
     /// </summary>
     /// <param name="subjectToken">The session's access token.</param>
     /// <param name="audience">The context audience, for example <c>carebridge-care-management</c>.</param>
+    /// <param name="scope">The client scope that maps the audience; with Keycloak the audience itself.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The exchanged token, or <see langword="null"/> if the identity provider refused.</returns>
-    public async Task<TokenResult?> ExchangeAsync(string subjectToken, string audience, CancellationToken cancellationToken)
+    public async Task<TokenResult?> ExchangeAsync(string subjectToken, string audience, string scope, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(subjectToken);
         ArgumentException.ThrowIfNullOrEmpty(audience);
+        ArgumentException.ThrowIfNullOrEmpty(scope);
 
         return await RequestTokenAsync(
             new Dictionary<string, string>
@@ -65,9 +67,35 @@ internal sealed partial class OidcTokenClient(
                 ["subject_token_type"] = AccessTokenType,
                 ["requested_token_type"] = AccessTokenType,
                 ["audience"] = audience,
-                ["scope"] = audience,
+                ["scope"] = scope,
             },
             "token exchange",
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Redeems the session's refresh token for an access token for one API scope (RFC 6749 §6 with <c>scope</c>): how
+    /// Microsoft Entra ID issues tokens for more than one resource from one sign-in, since it has no RFC 8693 token
+    /// exchange for this case. The session's own tokens are not replaced; a rotated refresh token in the response is
+    /// dropped, because Entra keeps the session's refresh token valid.
+    /// </summary>
+    /// <param name="refreshToken">The session's refresh token.</param>
+    /// <param name="scope">The API scope, for example <c>api://{tenant ID}/carebridge-care-management/access_as_user</c>.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The token for the scope, or <see langword="null"/> if the identity provider refused.</returns>
+    public async Task<TokenResult?> RedeemRefreshTokenForScopeAsync(string refreshToken, string scope, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(refreshToken);
+        ArgumentException.ThrowIfNullOrEmpty(scope);
+
+        return await RequestTokenAsync(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = refreshToken,
+                ["scope"] = scope,
+            },
+            "refresh for scope",
             cancellationToken).ConfigureAwait(false);
     }
 

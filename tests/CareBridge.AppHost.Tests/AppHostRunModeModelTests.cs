@@ -30,7 +30,12 @@ public sealed class AppHostRunModeModelTests
         Assert.True(serviceBus.IsEmulator);
 
         // Nothing from the landing zone and no publish-only parameter.
-        string[] publishOnly = ["aca", "logs", "appinsights", "keyvault", "budget", "budget-monthly-usd", "budget-alert-email"];
+        string[] publishOnly =
+        [
+            "aca", "logs", "appinsights", "keyvault", "budget", "budget-monthly-usd", "budget-alert-email",
+            "bff-dataprotection-key", "bff-oidc-authority", "bff-oidc-client-id", "entra-tenant-id",
+            "postgres-admin-group-object-id", "postgres-admin-group-name",
+        ];
         Assert.DoesNotContain(appHost.Resources, resource => publishOnly.Contains(resource.Name));
     }
 }

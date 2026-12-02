@@ -1,33 +1,46 @@
 #!/usr/bin/env bash
-# Provisions (or updates) one CareBridge environment in Azure with 'aspire deploy' (#57, ADR-017).
+# Provisions (or updates) one CareBridge environment in Azure with 'aspire deploy' (#57, #60, ADR-017).
 #
-#   scripts/azure/deploy.sh <env> [--dry-run]
+#   scripts/azure/deploy.sh <env> [--key-vault-only] [--dry-run]
 #
-#   <env>       dev or demo (2-8 lowercase letters or digits; it becomes part of every resource name)
-#   --dry-run   check the prerequisites and print the command, but do not deploy
+#   <env>             dev or demo (2-8 lowercase letters or digits; it becomes part of every resource name)
+#   --key-vault-only  provision only the environment's Key Vault ('aspire do provision-keyvault'), the first step of a
+#                     new environment: infra/entra/setup-entra.ps1 then writes the BFF's client secret and the persona
+#                     passwords into it, and the full deployment reads the client secret from there
+#   --dry-run         check the prerequisites and print the command, but do not deploy
 #
-# Required environment variables:
-#   AZURE_SUBSCRIPTION_ID          subscription to deploy into (passed to Aspire as Azure__SubscriptionId)
-#   CAREBRIDGE_BUDGET_ALERT_EMAIL  address that receives the budget alerts (Aspire parameter budget-alert-email)
-#   CAREBRIDGE_BFF_OIDC_AUTHORITY  the BFF's OIDC authority, the Entra External ID tenant (parameter bff-oidc-authority)
-#   Parameters__bff-oidc-client-secret  the BFF's client secret, read by Aspire straight from the environment so that
-#                                  this script never puts it on a command line. Set it in the step's env: map in GitHub
-#                                  Actions; #60 replaces it with a credential that needs no secret.
+# Required environment variables (all of them for a full deployment; AZURE_SUBSCRIPTION_ID only for --key-vault-only,
+# which passes the others on when they are set):
+#   AZURE_SUBSCRIPTION_ID                       subscription to deploy into (Aspire's Azure__SubscriptionId)
+#   CAREBRIDGE_BUDGET_ALERT_EMAIL               address that receives the budget alerts (parameter budget-alert-email)
+#   CAREBRIDGE_BFF_OIDC_AUTHORITY               the BFF's OIDC authority in the external tenant,
+#                                               https://<subdomain>.ciamlogin.com/<tenant ID>/v2.0 (bff-oidc-authority)
+#   CAREBRIDGE_BFF_OIDC_CLIENT_ID               the BFF app registration's client ID (bff-oidc-client-id)
+#   CAREBRIDGE_ENTRA_TENANT_ID                  the external tenant's ID, part of every API scope (entra-tenant-id)
+#   CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID   object ID of the operators' group in the subscription's tenant that
+#                                               becomes a PostgreSQL Entra administrator (postgres-admin-group-object-id)
+#   CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME        that group's display name (postgres-admin-group-name)
+# The four CAREBRIDGE_BFF/ENTRA values are printed by infra/entra/setup-entra.ps1. None of these values is a secret.
 # Optional:
 #   AZURE_LOCATION                 region (default in the AppHost: eastus)
 #   AZURE_RESOURCE_GROUP           resource group (default in the AppHost: cb-<env>-rg)
 #   CAREBRIDGE_BUDGET_MONTHLY_USD  monthly budget in whole US dollars (default in the AppHost: 50)
 #
+# No secret is passed to this script or to Aspire (#60): the apps reach PostgreSQL and Service Bus with their managed
+# identities, and the BFF's client secret is a Key Vault reference that the container app resolves with the BFF's own
+# identity. The secret 'bff-oidc-client-secret' must exist in the vault before the full deployment, or the BFF's module
+# fails; see docs/deployment/azure.md, "First deployment of an environment".
+#
 # Authentication: Aspire uses DefaultAzureCredential, so sign in first with 'az login' (locally) or azure/login with
 # OpenID Connect (CI, #59). The signed-in identity needs Owner (or Contributor + User Access Administrator) on the
 # subscription: the deployment creates the resource group and role assignments for the managed identities.
 #
-# Status: written for #57 but NOT yet run against Azure (no subscription was available); see docs/deployment/azure.md,
-# "What is not verified yet".
+# Status: written for #57 and #60 but NOT yet run against Azure (no subscription was available); see
+# docs/deployment/azure.md, "What is not verified yet".
 set -euo pipefail
 
 usage() {
-  echo "Usage: $0 <env> [--dry-run]   (env: 2-8 lowercase letters or digits, for example dev or demo)" >&2
+  echo "Usage: $0 <env> [--key-vault-only] [--dry-run]   (env: 2-8 lowercase letters or digits, for example dev or demo)" >&2
   exit 2
 }
 
@@ -35,9 +48,11 @@ usage() {
 environment="$1"
 shift
 dry_run=false
+key_vault_only=false
 for argument in "$@"; do
   case "$argument" in
     --dry-run) dry_run=true ;;
+    --key-vault-only) key_vault_only=true ;;
     *) usage ;;
   esac
 done
@@ -49,20 +64,41 @@ fi
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
+# Each required variable with the Aspire setting it becomes.
+required=(
+  "CAREBRIDGE_BUDGET_ALERT_EMAIL:Parameters__budget-alert-email"
+  "CAREBRIDGE_BFF_OIDC_AUTHORITY:Parameters__bff-oidc-authority"
+  "CAREBRIDGE_BFF_OIDC_CLIENT_ID:Parameters__bff-oidc-client-id"
+  "CAREBRIDGE_ENTRA_TENANT_ID:Parameters__entra-tenant-id"
+  "CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID:Parameters__postgres-admin-group-object-id"
+  "CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME:Parameters__postgres-admin-group-name"
+)
+optional=(
+  "AZURE_LOCATION:Azure__Location"
+  "AZURE_RESOURCE_GROUP:Azure__ResourceGroup"
+  "CAREBRIDGE_BUDGET_MONTHLY_USD:Parameters__budget-monthly-usd"
+)
+
 if [ -z "${AZURE_SUBSCRIPTION_ID:-}" ]; then
   echo "Set AZURE_SUBSCRIPTION_ID to the subscription to deploy into." >&2
   exit 2
 fi
-if [ -z "${CAREBRIDGE_BUDGET_ALERT_EMAIL:-}" ]; then
-  echo "Set CAREBRIDGE_BUDGET_ALERT_EMAIL to the address that receives the budget alerts." >&2
+
+missing=()
+for entry in "${required[@]}"; do
+  variable="${entry%%:*}"
+  if [ -z "${!variable:-}" ]; then
+    missing+=("$variable")
+  fi
+done
+if [ "$key_vault_only" = false ] && [ ${#missing[@]} -gt 0 ]; then
+  echo "Set these environment variables (see the header of $0): ${missing[*]}" >&2
   exit 2
 fi
-if [ -z "${CAREBRIDGE_BFF_OIDC_AUTHORITY:-}" ]; then
-  echo "Set CAREBRIDGE_BFF_OIDC_AUTHORITY to the BFF's OIDC authority (the Entra External ID tenant)." >&2
-  exit 2
-fi
-if [ -z "$(printenv 'Parameters__bff-oidc-client-secret' || true)" ]; then
-  echo "Set the environment variable Parameters__bff-oidc-client-secret to the BFF's client secret." >&2
+
+if [ -n "$(printenv 'Parameters__bff-oidc-client-secret' || true)" ]; then
+  echo "Parameters__bff-oidc-client-secret is set, but the BFF's client secret is no longer a deployment parameter (#60)." >&2
+  echo "Unset it; infra/entra/setup-entra.ps1 writes the secret into the environment's Key Vault." >&2
   exit 2
 fi
 
@@ -76,30 +112,25 @@ else
 fi
 
 # Configuration for the AppHost. Parameter names contain hyphens, which shell variables cannot, so they are passed
-# through 'env'. Nothing secret is passed here: the BFF's client secret is inherited from the environment.
-settings=(
-  "Azure__SubscriptionId=$AZURE_SUBSCRIPTION_ID"
-  "Parameters__budget-alert-email=$CAREBRIDGE_BUDGET_ALERT_EMAIL"
-  "Parameters__bff-oidc-authority=$CAREBRIDGE_BFF_OIDC_AUTHORITY"
-)
-if [ -n "${AZURE_LOCATION:-}" ]; then
-  settings+=("Azure__Location=$AZURE_LOCATION")
-fi
-if [ -n "${AZURE_RESOURCE_GROUP:-}" ]; then
-  settings+=("Azure__ResourceGroup=$AZURE_RESOURCE_GROUP")
-fi
-if [ -n "${CAREBRIDGE_BUDGET_MONTHLY_USD:-}" ]; then
-  settings+=("Parameters__budget-monthly-usd=$CAREBRIDGE_BUDGET_MONTHLY_USD")
+# through 'env'. Nothing here is secret.
+settings=("Azure__SubscriptionId=$AZURE_SUBSCRIPTION_ID")
+for entry in "${required[@]}" "${optional[@]}"; do
+  variable="${entry%%:*}"
+  if [ -n "${!variable:-}" ]; then
+    settings+=("${entry#*:}=${!variable}")
+  fi
+done
+
+apphost=src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj
+if [ "$key_vault_only" = true ]; then
+  command=("$aspire_cli" "do" provision-keyvault --apphost "$apphost" --environment "$environment" --non-interactive)
+  what="the Key Vault of environment '$environment'"
+else
+  command=("$aspire_cli" deploy --apphost "$apphost" --environment "$environment" --non-interactive)
+  what="environment '$environment'"
 fi
 
-command=(
-  "$aspire_cli" deploy
-  --apphost src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj
-  --environment "$environment"
-  --non-interactive
-)
-
-echo "Deploying environment '$environment' to subscription $AZURE_SUBSCRIPTION_ID" \
+echo "Deploying $what to subscription $AZURE_SUBSCRIPTION_ID" \
   "(resource group ${AZURE_RESOURCE_GROUP:-cb-$environment-rg}, region ${AZURE_LOCATION:-eastus})."
 
 if [ "$dry_run" = true ]; then

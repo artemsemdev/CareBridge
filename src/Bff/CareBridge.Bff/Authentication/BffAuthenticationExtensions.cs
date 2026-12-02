@@ -87,6 +87,14 @@ internal static partial class BffAuthenticationExtensions
         oidc.Scope.Add(OpenIdConnectScope.OpenId);
         oidc.Scope.Add("profile");
 
+        // Keycloak issues a refresh token with openid; Entra only with offline_access, and the BFF needs one to refresh the
+        // session and to get a token per API scope (#60). Keycloak would turn offline_access into an offline token, so it
+        // is asked for only from Entra.
+        if (bff.IdentityProvider == BffIdentityProvider.EntraExternalId)
+        {
+            oidc.Scope.Add(OpenIdConnectScope.OfflineAccess);
+        }
+
         // Access, refresh and ID tokens go into the ticket, which the server-side store keeps; never into the cookie.
         oidc.SaveTokens = true;
         oidc.GetClaimsFromUserInfoEndpoint = false;

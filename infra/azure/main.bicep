@@ -6,6 +6,10 @@ param location string
 
 param principalId string
 
+param postgres_admin_group_object_id string
+
+param postgres_admin_group_name string
+
 param budget_monthly_usd string = '50'
 
 param budget_alert_email string
@@ -26,6 +30,8 @@ module postgres 'postgres/postgres.bicep' = {
   scope: rg
   params: {
     location: location
+    operatorsGroupObjectId: postgres_admin_group_object_id
+    operatorsGroupName: postgres_admin_group_name
   }
 }
 
@@ -34,6 +40,23 @@ module messaging 'messaging/messaging.bicep' = {
   scope: rg
   params: {
     location: location
+  }
+}
+
+module keyvault 'keyvault/keyvault.bicep' = {
+  name: 'keyvault'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module bff_dataprotection_key 'bff-dataprotection-key/bff-dataprotection-key.bicep' = {
+  name: 'bff-dataprotection-key'
+  scope: rg
+  params: {
+    location: location
+    keyVaultName: keyvault.outputs.name
   }
 }
 
@@ -70,14 +93,6 @@ module aca 'aca/aca.bicep' = {
     aca_acr_outputs_name: aca_acr.outputs.name
     logs_outputs_name: logs.outputs.name
     userPrincipalId: principalId
-  }
-}
-
-module keyvault 'keyvault/keyvault.bicep' = {
-  name: 'keyvault'
-  scope: rg
-  params: {
-    location: location
   }
 }
 
@@ -119,6 +134,16 @@ module bff_identity 'bff-identity/bff-identity.bicep' = {
   }
 }
 
+module bff_roles_keyvault 'bff-roles-keyvault/bff-roles-keyvault.bicep' = {
+  name: 'bff-roles-keyvault'
+  scope: rg
+  params: {
+    location: location
+    keyvault_outputs_name: keyvault.outputs.name
+    principalId: bff_identity.outputs.principalId
+  }
+}
+
 module bff_roles_postgres 'bff-roles-postgres/bff-roles-postgres.bicep' = {
   name: 'bff-roles-postgres'
   scope: rg
@@ -147,5 +172,11 @@ output postgres_hostName string = postgres.outputs.hostName
 output bff_migrator_identity_clientId string = bff_migrator_identity.outputs.clientId
 
 output bff_identity_id string = bff_identity.outputs.id
+
+output keyvault_name string = keyvault.outputs.name
+
+output keyvault_vaultUri string = keyvault.outputs.vaultUri
+
+output bff_dataprotection_key_keyUri string = bff_dataprotection_key.outputs.keyUri
 
 output bff_identity_clientId string = bff_identity.outputs.clientId

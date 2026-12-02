@@ -2,6 +2,10 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Azure;
 using Aspire.Hosting.Dotnet;
+using Azure.Provisioning;
+using Azure.Provisioning.AppContainers;
+using Azure.Provisioning.KeyVault;
+using Azure.Provisioning.Primitives;
 
 namespace CareBridge.Hosting;
 
@@ -28,11 +32,33 @@ public static class CareBridgeBffHostingExtensions
     /// <summary>The plain HTTP endpoint: health probes, and the ingress target in Azure Container Apps.</summary>
     public const string HttpEndpointName = "http";
 
-    /// <summary>The name of the publish-mode parameter that holds the OIDC authority (Entra External ID, #60).</summary>
+    /// <summary>
+    /// The name of the publish-mode parameter that holds the OIDC authority: the Entra External ID tenant,
+    /// <c>https://{subdomain}.ciamlogin.com/{tenant ID}/v2.0</c> (#60).
+    /// </summary>
     public const string AuthorityParameterName = "bff-oidc-authority";
 
-    /// <summary>The name of the publish-mode secret parameter that holds the OIDC client secret (#60 replaces it).</summary>
-    public const string ClientSecretParameterName = "bff-oidc-client-secret";
+    /// <summary>
+    /// The name of the publish-mode parameter that holds the BFF's client ID: the application (client) ID of its app
+    /// registration in the external tenant, which <c>infra/entra</c> prints. Not a secret.
+    /// </summary>
+    public const string ClientIdParameterName = "bff-oidc-client-id";
+
+    /// <summary>
+    /// The name of the publish-mode parameter that holds the external tenant's ID, part of every API scope
+    /// (<c>api://{tenant ID}/{audience}/access_as_user</c>). Not a secret.
+    /// </summary>
+    public const string TenantIdParameterName = "entra-tenant-id";
+
+    /// <summary>
+    /// The name of the Key Vault secret that holds the BFF's client secret. <c>infra/entra</c> writes it; the BFF's
+    /// container app reads it through a Key Vault reference with its own identity, so it is never a deployment
+    /// parameter or a value in the Container App spec (#60).
+    /// </summary>
+    public const string ClientSecretName = "bff-oidc-client-secret";
+
+    /// <summary>The scope template of the APIs that <c>infra/entra</c> registers, with the tenant ID and audience placeholders.</summary>
+    public const string EntraApiScopeTemplate = "api://{0}/{{audience}}/access_as_user";
 
     /// <summary>
     /// Adds the BFF: database <see cref="DatabaseResourceName"/> (PostgreSQL database <c>bff</c>), migrator
@@ -120,24 +146,69 @@ public static class CareBridgeBffHostingExtensions
     }
 
     /// <summary>
-    /// Points the BFF at a deployed identity provider (publish mode): the authority and client secret are deployment
-    /// parameters until #60 moves the BFF to Entra External ID with a certificate or federated credential.
+    /// Points the BFF at Microsoft Entra External ID (publish mode, ADR-018 §2, #60):
+    /// <list type="bullet">
+    /// <item><description>
+    /// The authority, client ID and tenant ID are non-secret deployment parameters (<see cref="AuthorityParameterName"/>,
+    /// <see cref="ClientIdParameterName"/>, <see cref="TenantIdParameterName"/>), printed by <c>infra/entra</c>.
+    /// </description></item>
+    /// <item><description>
+    /// The client secret is a Key Vault reference to <see cref="ClientSecretName"/>, which <c>infra/entra</c> writes
+    /// into the vault: the container app resolves it with the BFF's managed identity, so the value is never a Bicep
+    /// parameter or part of the Container App spec. A federated credential is not possible here: Entra accepts a
+    /// managed identity as an app's credential only when both are in the same tenant, and the BFF's app registration
+    /// lives in the external tenant (docs/architecture/identity.md).
+    /// </description></item>
+    /// <item><description>
+    /// Tokens per audience come from the refresh token, for the scope <see cref="EntraApiScopeTemplate"/>.
+    /// </description></item>
+    /// <item><description>
+    /// The Data Protection key ring stays in the BFF's database and is wrapped with <paramref name="dataProtectionKeyUri"/>;
+    /// the Container Apps platform's own Data Protection setting is turned off, so there is one key ring.
+    /// </description></item>
+    /// <item><description>
+    /// The BFF's identity gets Key Vault Secrets User (to read the reference) and Key Vault Crypto Service Encryption
+    /// User (to wrap and unwrap with the key), on the vault; nothing else in the vault.
+    /// </description></item>
+    /// </list>
     /// </summary>
     /// <param name="bff">The BFF.</param>
+    /// <param name="keyVault">The environment's Key Vault.</param>
+    /// <param name="dataProtectionKeyUri">The versionless identifier of the Key Vault key that wraps the key ring.</param>
     /// <returns>The BFF.</returns>
-    public static IResourceBuilder<DotnetProjectResource> WithIdentityProviderParameters(this IResourceBuilder<DotnetProjectResource> bff)
+    public static IResourceBuilder<DotnetProjectResource> WithEntraExternalId(
+        this IResourceBuilder<DotnetProjectResource> bff,
+        IResourceBuilder<AzureKeyVaultResource> keyVault,
+        BicepOutputReference dataProtectionKeyUri)
     {
         ArgumentNullException.ThrowIfNull(bff);
+        ArgumentNullException.ThrowIfNull(keyVault);
+        ArgumentNullException.ThrowIfNull(dataProtectionKeyUri);
 
         var builder = bff.ApplicationBuilder;
         var authority = builder.AddParameter(AuthorityParameterName);
-        var clientSecret = builder.AddParameter(ClientSecretParameterName, secret: true);
+        var clientId = builder.AddParameter(ClientIdParameterName);
+        var tenantId = builder.AddParameter(TenantIdParameterName);
 
         return bff
+            .WithEnvironment("Bff__IdentityProvider", "EntraExternalId")
             .WithEnvironment("Bff__Authority", authority)
-            .WithEnvironment("Bff__ClientId", CareBridgeIdentityHostingExtensions.BffClientId)
-            .WithEnvironment("Bff__ClientSecret", clientSecret);
+            .WithEnvironment("Bff__ClientId", clientId)
+            .WithEnvironment("Bff__ClientSecret", keyVault.GetSecret(ClientSecretName))
+            .WithEnvironment("Bff__ApiScopeTemplate", ReferenceExpression.Create($"api://{tenantId}/{{audience}}/access_as_user"))
+            .WithEnvironment("Bff__DataProtection__KeyVaultKeyUri", dataProtectionKeyUri)
+            .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser, KeyVaultBuiltInRole.KeyVaultCryptoServiceEncryptionUser)
+            .PublishAsAzureContainerApp((_, app) => DisablePlatformDataProtection(app));
     }
+
+    /// <summary>
+    /// Drops <c>runtime.dotnet.autoConfigureDataProtection</c>, which Aspire sets on every .NET container app (the
+    /// platform's default is off): the BFF keeps its key ring in its database, wrapped with Key Vault, and a second,
+    /// platform-managed key ring would only blur which keys protect the sessions. The AppHost publish-model tests check
+    /// the generated Bicep, so a change in how Aspire sets it does not go unnoticed.
+    /// </summary>
+    private static void DisablePlatformDataProtection(ContainerApp app) =>
+        ((ProvisionableConstruct)app.Configuration).ProvisionableProperties.Remove("AutoConfigureDataProtection");
 
     /// <summary>
     /// Routes a v2 context through the BFF: <c>/api/{name}/{**rest}</c> to the context API's <c>/api/{rest}</c> with a

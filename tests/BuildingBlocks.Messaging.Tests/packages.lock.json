@@ -195,6 +195,48 @@
           "YamlDotNet": "18.1.0"
         }
       },
+      "Aspire.Hosting.Azure.ContainerRegistry": {
+        "type": "Transitive",
+        "resolved": "17.0.0",
+        "contentHash": "PYSg7ikxA9hUS5IcfqgzDzlnCFnPQ2i4EyFBugigpnHDRfytDFEgFs29NZtkZg155gXq5W2O3GoCKRmA2ReqSQ==",
+        "dependencies": {
+          "AspNetCore.HealthChecks.Uris": "9.0.0",
+          "Aspire.Hosting.Azure": "17.0.0",
+          "Azure.Core": "1.63.0",
+          "Azure.Identity": "1.21.0",
+          "Azure.Provisioning": "1.6.0",
+          "Azure.Provisioning.ContainerRegistry": "1.1.0",
+          "Azure.Provisioning.KeyVault": "1.1.0",
+          "Azure.ResourceManager.Authorization": "1.1.7",
+          "Azure.ResourceManager.KeyVault": "1.4.0",
+          "Azure.ResourceManager.Resources.Deployments": "1.0.0",
+          "Azure.Security.KeyVault.Secrets": "4.11.1",
+          "Google.Protobuf": "3.36.1",
+          "Grpc.AspNetCore": "2.83.0",
+          "Grpc.Net.ClientFactory": "2.83.0",
+          "Grpc.Tools": "2.83.0",
+          "Hex1b": "0.173.0",
+          "KubernetesClient": "19.0.2",
+          "MessagePack": "2.5.307",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.15",
+          "Microsoft.Extensions.Configuration.EnvironmentVariables": "10.0.15",
+          "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.15",
+          "Microsoft.Extensions.FileSystemGlobbing": "10.0.15",
+          "Microsoft.Extensions.Hosting": "10.0.15",
+          "Microsoft.Extensions.Http": "10.0.15",
+          "Microsoft.Extensions.Logging": "10.0.15",
+          "ModelContextProtocol": "1.4.1",
+          "NCrontab.Signed": "3.4.0",
+          "Newtonsoft.Json": "13.0.4",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "1.18.0",
+          "OpenTelemetry.Extensions.Hosting": "1.18.0",
+          "Polly.Core": "8.7.0",
+          "Semver": "3.0.0",
+          "StreamJsonRpc": "2.25.29",
+          "System.IO.Hashing": "10.0.15",
+          "YamlDotNet": "18.1.0"
+        }
+      },
       "AspNetCore.HealthChecks.NpgSql": {
         "type": "Transitive",
         "resolved": "9.0.0",
@@ -234,14 +276,6 @@
           "System.Memory.Data": "1.0.2"
         }
       },
-      "Azure.Identity": {
-        "type": "Transitive",
-        "resolved": "1.21.0",
-        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
-        "dependencies": {
-          "Azure.Core": "1.53.0"
-        }
-      },
       "Azure.Provisioning": {
         "type": "Transitive",
         "resolved": "1.6.0",
@@ -250,10 +284,37 @@
           "Azure.Core": "1.61.0"
         }
       },
+      "Azure.Provisioning.AppContainers": {
+        "type": "Transitive",
+        "resolved": "1.2.0",
+        "contentHash": "jhXq9p9/F5oimnIfWP2HmWssLJML17ibtjrIj6QemSGo1jEArd2p0vFhBXTtCaTsvcmFDYM30MRDzT2VptLrDw==",
+        "dependencies": {
+          "Azure.Core": "1.51.1",
+          "Azure.Provisioning": "1.5.0"
+        }
+      },
+      "Azure.Provisioning.ContainerRegistry": {
+        "type": "Transitive",
+        "resolved": "1.1.0",
+        "contentHash": "NgpzBt8Ly7r/8v4ndk7r4KBaa5N6fs+qpAHRLikigx65EDpT5f0lb1GoI+6MsygOCehOwweq98yTcYmSPG6OOg==",
+        "dependencies": {
+          "Azure.Core": "1.46.2",
+          "Azure.Provisioning": "1.1.0"
+        }
+      },
       "Azure.Provisioning.KeyVault": {
         "type": "Transitive",
         "resolved": "1.1.0",
         "contentHash": "n8SCJONrEU3w9lq/ZiQkxZ0L+Sv6RL2M95LSVYnwlYe84ww6jpo/djlfd835dh5cQvVrHgETi3UnRUcZn89J0w==",
+        "dependencies": {
+          "Azure.Core": "1.46.2",
+          "Azure.Provisioning": "1.1.0"
+        }
+      },
+      "Azure.Provisioning.OperationalInsights": {
+        "type": "Transitive",
+        "resolved": "1.1.0",
+        "contentHash": "2VzPvdGmVjHrRPKD2wrLlZVb2mJRiQqMV2kkTJPrDiZ/ijKr7VNOihhIvGJ6C6NWW398i49Y2wR05vDl3Mvt6w==",
         "dependencies": {
           "Azure.Core": "1.46.2",
           "Azure.Provisioning": "1.1.0"
@@ -275,6 +336,15 @@
         "dependencies": {
           "Azure.Core": "1.46.2",
           "Azure.Provisioning": "1.1.0"
+        }
+      },
+      "Azure.Provisioning.Storage": {
+        "type": "Transitive",
+        "resolved": "1.2.0",
+        "contentHash": "iccFsu/ev1IT980T9K2rOAQf8G+/mIB06iZxlBDqaTFUTYdGs/ef7KkeISheVSapKg+y4ekgbLGV2cRjJxinEg==",
+        "dependencies": {
+          "Azure.Core": "1.63.0",
+          "Azure.Provisioning": "1.6.0"
         }
       },
       "Azure.ResourceManager": {
@@ -1188,6 +1258,11 @@
           "System.CodeDom": "6.0.0"
         }
       },
+      "NCrontab.Signed": {
+        "type": "Transitive",
+        "resolved": "3.4.0",
+        "contentHash": "wmlQgd8QVU74L68wiMtiKKex4dr+YoowsJndS2xJcMEJ5265twZqJPawMghXaLdTxwfc6RvWAewMaX/Q8vdduw=="
+      },
       "Nerdbank.MessagePack": {
         "type": "Transitive",
         "resolved": "1.2.4",
@@ -1610,7 +1685,9 @@
         "type": "Project",
         "dependencies": {
           "Aspire.Npgsql.EntityFrameworkCore.PostgreSQL": "[17.0.0-preview.1.26567.5, )",
+          "Azure.Identity": "[1.21.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
+          "Microsoft.Azure.PostgreSQL.Auth": "[1.0.0, )",
           "Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore": "[11.0.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
           "Npgsql.OpenTelemetry": "[11.0.0, )",
@@ -1662,6 +1739,8 @@
       "carebridge.hosting": {
         "type": "Project",
         "dependencies": {
+          "Aspire.Hosting.Azure.AppContainers": "[17.0.0, )",
+          "Aspire.Hosting.Azure.KeyVault": "[17.0.0, )",
           "Aspire.Hosting.Azure.PostgreSQL": "[17.0.0, )",
           "Aspire.Hosting.Azure.ServiceBus": "[17.0.0, )",
           "Aspire.Hosting.Dotnet": "[17.0.0, )",
@@ -1752,6 +1831,54 @@
           "YamlDotNet": "18.1.0"
         }
       },
+      "Aspire.Hosting.Azure.AppContainers": {
+        "type": "CentralTransitive",
+        "requested": "[17.0.0, )",
+        "resolved": "17.0.0",
+        "contentHash": "F4ESiCiifsxVeIQpORFuGUiKtlYvwI1e0y/1cL+gCK2KFjsbJ3PIW1ubb24ufktwArHLtj2jU6tgWHM+Tu9isQ==",
+        "dependencies": {
+          "AspNetCore.HealthChecks.Uris": "9.0.0",
+          "Aspire.Hosting.Azure": "17.0.0",
+          "Aspire.Hosting.Azure.ContainerRegistry": "17.0.0",
+          "Aspire.Hosting.Azure.OperationalInsights": "17.0.0",
+          "Azure.Core": "1.63.0",
+          "Azure.Identity": "1.21.0",
+          "Azure.Provisioning": "1.6.0",
+          "Azure.Provisioning.AppContainers": "1.2.0",
+          "Azure.Provisioning.ContainerRegistry": "1.1.0",
+          "Azure.Provisioning.KeyVault": "1.1.0",
+          "Azure.Provisioning.OperationalInsights": "1.1.0",
+          "Azure.Provisioning.Storage": "1.2.0",
+          "Azure.ResourceManager.Authorization": "1.1.7",
+          "Azure.ResourceManager.KeyVault": "1.4.0",
+          "Azure.ResourceManager.Resources.Deployments": "1.0.0",
+          "Azure.Security.KeyVault.Secrets": "4.11.1",
+          "Google.Protobuf": "3.36.1",
+          "Grpc.AspNetCore": "2.83.0",
+          "Grpc.Net.ClientFactory": "2.83.0",
+          "Grpc.Tools": "2.83.0",
+          "Hex1b": "0.173.0",
+          "KubernetesClient": "19.0.2",
+          "MessagePack": "2.5.307",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.15",
+          "Microsoft.Extensions.Configuration.EnvironmentVariables": "10.0.15",
+          "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.15",
+          "Microsoft.Extensions.FileSystemGlobbing": "10.0.15",
+          "Microsoft.Extensions.Hosting": "10.0.15",
+          "Microsoft.Extensions.Http": "10.0.15",
+          "Microsoft.Extensions.Logging": "10.0.15",
+          "ModelContextProtocol": "1.4.1",
+          "NCrontab.Signed": "3.4.0",
+          "Newtonsoft.Json": "13.0.4",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "1.18.0",
+          "OpenTelemetry.Extensions.Hosting": "1.18.0",
+          "Polly.Core": "8.7.0",
+          "Semver": "3.0.0",
+          "StreamJsonRpc": "2.25.29",
+          "System.IO.Hashing": "10.0.15",
+          "YamlDotNet": "18.1.0"
+        }
+      },
       "Aspire.Hosting.Azure.KeyVault": {
         "type": "CentralTransitive",
         "requested": "[17.0.0, )",
@@ -1764,6 +1891,48 @@
           "Azure.Identity": "1.21.0",
           "Azure.Provisioning": "1.6.0",
           "Azure.Provisioning.KeyVault": "1.1.0",
+          "Azure.ResourceManager.Authorization": "1.1.7",
+          "Azure.ResourceManager.KeyVault": "1.4.0",
+          "Azure.ResourceManager.Resources.Deployments": "1.0.0",
+          "Azure.Security.KeyVault.Secrets": "4.11.1",
+          "Google.Protobuf": "3.36.1",
+          "Grpc.AspNetCore": "2.83.0",
+          "Grpc.Net.ClientFactory": "2.83.0",
+          "Grpc.Tools": "2.83.0",
+          "Hex1b": "0.173.0",
+          "KubernetesClient": "19.0.2",
+          "MessagePack": "2.5.307",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.15",
+          "Microsoft.Extensions.Configuration.EnvironmentVariables": "10.0.15",
+          "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.15",
+          "Microsoft.Extensions.FileSystemGlobbing": "10.0.15",
+          "Microsoft.Extensions.Hosting": "10.0.15",
+          "Microsoft.Extensions.Http": "10.0.15",
+          "Microsoft.Extensions.Logging": "10.0.15",
+          "ModelContextProtocol": "1.4.1",
+          "Newtonsoft.Json": "13.0.4",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "1.18.0",
+          "OpenTelemetry.Extensions.Hosting": "1.18.0",
+          "Polly.Core": "8.7.0",
+          "Semver": "3.0.0",
+          "StreamJsonRpc": "2.25.29",
+          "System.IO.Hashing": "10.0.15",
+          "YamlDotNet": "18.1.0"
+        }
+      },
+      "Aspire.Hosting.Azure.OperationalInsights": {
+        "type": "CentralTransitive",
+        "requested": "[17.0.0, )",
+        "resolved": "17.0.0",
+        "contentHash": "ymsmytHvfaeMeCkRdX7SzJ5wdnK75CBkkWOahFoALPxUSpngfkfObVGFUFnBPEjZYNMkC1sbEom/YLbH+Mc5Fg==",
+        "dependencies": {
+          "AspNetCore.HealthChecks.Uris": "9.0.0",
+          "Aspire.Hosting.Azure": "17.0.0",
+          "Azure.Core": "1.63.0",
+          "Azure.Identity": "1.21.0",
+          "Azure.Provisioning": "1.6.0",
+          "Azure.Provisioning.KeyVault": "1.1.0",
+          "Azure.Provisioning.OperationalInsights": "1.1.0",
           "Azure.ResourceManager.Authorization": "1.1.7",
           "Azure.ResourceManager.KeyVault": "1.4.0",
           "Azure.ResourceManager.Resources.Deployments": "1.0.0",
@@ -2052,6 +2221,15 @@
           "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.11"
         }
       },
+      "Azure.Identity": {
+        "type": "CentralTransitive",
+        "requested": "[1.21.0, )",
+        "resolved": "1.21.0",
+        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
+        "dependencies": {
+          "Azure.Core": "1.53.0"
+        }
+      },
       "Azure.Messaging.ServiceBus": {
         "type": "CentralTransitive",
         "requested": "[7.21.0, )",
@@ -2086,6 +2264,16 @@
         "contentHash": "iWIWAOw3TGa8OxAForwBWlkp/VCelVTYbSc633I6E8zfpjG456xOtSMGIiSEU2E6rdSfJS1vf+EySP19efab8g==",
         "dependencies": {
           "Microsoft.IdentityModel.Protocols.OpenIdConnect": "8.19.2"
+        }
+      },
+      "Microsoft.Azure.PostgreSQL.Auth": {
+        "type": "CentralTransitive",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "SLIMg9T3gSfpBxsgDjfSwqcFpr2ILva+uvyCCHBN20zyTxDU/n9Q4Z05xzcQ+83qWVIpNP0GRhqbcVoXOMJ7Dw==",
+        "dependencies": {
+          "Azure.Core": "1.62.0",
+          "Npgsql": "8.0.7"
         }
       },
       "Microsoft.Extensions.Configuration.EnvironmentVariables": {

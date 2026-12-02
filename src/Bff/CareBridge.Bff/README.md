@@ -41,7 +41,9 @@ Any other path under `/api` or `/bff` is a `404` ProblemDetails, never `index.ht
   Renewing a session that was removed (logout) never brings it back. `ExpiredSessionCleaner` deletes expired rows every
   10 minutes.
 - **Data Protection keys** are in the same database (`PersistKeysToDbContext`), so every replica, and every restart,
-  shares one key ring.
+  shares one key ring. In Azure each key is wrapped with the Key Vault key in `Bff:DataProtection:KeyVaultKeyUri`
+  (`ProtectKeysWithAzureKeyVault`, with the BFF's managed identity), so a copy of the database decrypts nothing, and
+  the Container Apps platform's own key ring is turned off (#60).
 - **Lifetimes** (ADR-018 §1): 30 minutes idle (sliding), 8 hours absolute, whatever the activity. Both are settings.
 - **Refresh.** On each request, when the access token expires within a minute, `SessionCookieEvents` refreshes it
   with the refresh token and stores the new tokens in the ticket. If the identity provider refuses (the session was
@@ -51,20 +53,27 @@ Any other path under `/api` or `/bff` is a `404` ProblemDetails, never `index.ht
 
 ## OpenID Connect
 
-Confidential client `carebridge-bff` (client secret from the AppHost: an Aspire secret parameter locally, Key Vault in
-Azure later, #60). Authorization code flow, PKCE `S256`, `response_mode=query`, scopes `openid profile`,
+Confidential client `carebridge-bff` locally, the `CareBridge <env> BFF` app registration in Entra External ID (client
+secret from the AppHost: an Aspire secret parameter locally, a Key Vault reference in Azure that `infra/entra` fills,
+#60). Authorization code flow, PKCE `S256`, `response_mode=query`, scopes `openid profile` (plus `offline_access` with
+Entra, which issues refresh tokens only then),
 `SaveTokens`, the user's claims from the ID token (no UserInfo call). With Keycloak the handler uses pushed
 authorization requests (PAR) automatically, because the discovery document advertises them. The authority's
 metadata must be fetched over HTTPS except where the AppHost sets `Bff:RequireHttpsMetadata=false` (local Keycloak).
 
-## Token exchange
+## One token per audience
 
 `Tokens/AudienceTokenProvider` gets one access token per context with standard token exchange (RFC 8693, Keycloak
 26.2+): `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, the session's access token as `subject_token`,
 and both `scope=<audience>` and `audience=<audience>` (the realm exposes each audience as an optional client scope;
 see [local development](../../../docs/developer/local-development.md#how-the-realm-is-built)). Tokens are cached in
 memory per audience and per SHA-256 of the session's access token, until 30 seconds before they expire, so a refresh
-or a different user never reuses one. In Entra External ID the same code asks for the target API's scope (#60).
+or a different user never reuses one.
+
+Entra External ID has no token exchange. With `Bff:IdentityProvider=EntraExternalId` the provider redeems the session's
+refresh token (`grant_type=refresh_token`) for the API's delegated scope, `Bff:ApiScopeTemplate` with `{audience}`
+replaced, `api://<tenant ID>/<audience>/access_as_user` (#60, [identity](../../../docs/architecture/identity.md)); the
+cache is the same.
 
 ## CSRF, redirects and headers
 
@@ -116,8 +125,11 @@ everything as environment variables; there is no secret in `appsettings.json`.
 | Key | Default | Set by |
 |---|---|---|
 | `Authority` | none, required | AppHost: Keycloak's realm locally, parameter `bff-oidc-authority` in Azure |
-| `ClientId` | `carebridge-bff` | |
-| `ClientSecret` | none, required | AppHost: parameter `keycloak-bff-secret` locally, `bff-oidc-client-secret` in Azure |
+| `ClientId` | `carebridge-bff` | AppHost: parameter `bff-oidc-client-id` in Azure |
+| `ClientSecret` | none, required | AppHost: parameter `keycloak-bff-secret` locally, Key Vault secret `bff-oidc-client-secret` (reference) in Azure |
+| `IdentityProvider` | `Keycloak` | AppHost: `EntraExternalId` in Azure |
+| `ApiScopeTemplate` | none (the audience is the scope) | AppHost: `api://{entra-tenant-id}/{audience}/access_as_user` in Azure; required with Entra |
+| `DataProtection:KeyVaultKeyUri` | none (keys unwrapped) | AppHost: the Key Vault key `bff-dataprotection` in Azure |
 | `RequireHttpsMetadata` | `true` | AppHost: `false` for local Keycloak |
 | `SessionIdleTimeout`, `SessionAbsoluteLifetime` | `00:30:00`, `08:00:00` | |
 | `TokenRefreshThreshold` | `00:01:00` | |
@@ -150,7 +162,8 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
   server with discovery, JWKS, PKCE checks, refresh, token exchange, revocation and end session) and an echo API. It
   covers the cookie, login and callback, `/bff/user`, logout, refresh, the ticket store, CSRF, the proxy and the
   headers it forwards, security headers, body and rate limits, SPA hosting and the dev-server proxy, the options
-  validator and the `EndpointAuthorizationAudit` allow-list.
+  validator, the `EndpointAuthorizationAudit` allow-list and the Entra External ID mode (`EntraExternalIdTests`: a refresh
+  token redeemed per API scope, `offline_access`, the Key Vault-wrapped key ring).
 - `tests/Bff.Integration.Tests` (Docker): the BFF against the real Keycloak realm and PostgreSQL. Every persona signs
   in through the Keycloak login form; it checks `/bff/user`, a token exchanged per context audience, the logout at
   Keycloak, and that sessions and Data Protection keys are in the database.
@@ -161,7 +174,8 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
 
 - **SignalR** (ADR-018 §1 lists it under the BFF) arrives with the first real-time feature; it will need the same
   session and an equivalent of the CSRF header for the WebSocket handshake.
-- **Entra External ID** in Azure, Key Vault references and a credential without a client secret: #60.
+- **Entra External ID in a real tenant**: the code path and `infra/entra` exist (#60) but have not run against Azure
+  yet; see [identity](../../../docs/architecture/identity.md#what-is-not-verified).
 - **Deployment** and migrators as Container Apps jobs: #59. The container image, with the SPA in `wwwroot`, its SBOM
   and provenance are built by #58 ([container images](../../../docs/deployment/container-images.md)).
 - **End-to-end tests** in a browser (Playwright): #56.

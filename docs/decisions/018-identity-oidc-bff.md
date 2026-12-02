@@ -24,7 +24,7 @@ Constraints: one maintainer; the system must run fully offline with `aspire run`
 
 The `bff` service follows the BFF pattern in [RFC 10017 / BCP 212, *OAuth 2.0 for Browser-Based Applications*](https://www.rfc-editor.org/rfc/rfc10017.html) §6.1, published August 2026 as the final form of `draft-ietf-oauth-browser-based-apps`.
 
-- **Confidential OIDC client.** The BFF runs the authorization code flow with PKCE (`S256`) and authenticates to the token endpoint with a client secret locally and a certificate or federated credential in Azure. It uses the ASP.NET Core OpenID Connect handler. There is no implicit flow and no ROPC.
+- **Confidential OIDC client.** The BFF runs the authorization code flow with PKCE (`S256`) and authenticates to the token endpoint with a client secret locally and a certificate or federated credential in Azure (amended by #60: a client secret kept in Key Vault, see [Amendments](#amendments)). It uses the ASP.NET Core OpenID Connect handler. There is no implicit flow and no ROPC.
 - **Cookie session.** The session cookie is named with the `__Host-` prefix and is `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, with no `Domain` (RFC 10017 §6.1.3.2). The SPA shell is static and anonymous, so `Strict` does not break deep links: the first API call after navigation is same-site. Sessions have an idle timeout of 30 minutes (sliding) and an absolute lifetime of 8 hours.
 - **Tokens stay on the server.** Access, refresh and ID tokens are kept in a server-side ticket store (`ITicketStore` over the BFF's own database). The cookie holds only an opaque session key. Data Protection keys are persisted (Key Vault–protected in Azure). `/bff/user` returns display claims and the user's permissions, never tokens.
 - **CSRF.** Every `/api/*` and `/bff/*` request must carry the custom header `X-CSRF: 1`; otherwise the BFF returns `401`. The custom header triggers a CORS preflight, and the BFF has no CORS policy, so cross-site callers cannot send it (§6.1.3.3.2). `SameSite=Strict` is defense in depth.
@@ -111,6 +111,20 @@ Both IdPs emit roles in a `roles` claim. The services read only `roles`, `sub`, 
 - Getting one token per audience adds token-endpoint round trips and caching logic to the BFF.
 - `Aspire.Hosting.Keycloak` is still a preview package, and its realm import is for local development only (not `aspire publish`/`deploy`). That matches our use, but it may break between Aspire releases.
 - Every new endpoint needs a matrix entry before CI passes. This friction is intended.
+
+## Amendments
+
+**#60, 2026-12-02: the BFF's credential in Azure is a client secret kept in Key Vault.** §1 expected a certificate or
+federated credential. A federated identity credential with a managed identity requires the managed identity and the app
+registration to be in the same tenant, and the BFF's app registration lives in the external tenant while its managed
+identity lives in the subscription's workforce tenant. `infra/entra/setup-entra.ps1` therefore creates a client secret
+with Microsoft Graph and writes it straight into the environment's Key Vault; the BFF's container app reads it through
+a Key Vault reference with its own managed identity. The secret is never a deployment parameter, a Bicep value or part
+of the Container App specification, and it is rotated by rerunning the script. A certificate would have the same
+storage problem (Key Vault) plus renewal, so it buys nothing here. Also from #60: in Azure the Data Protection keys are
+kept in the BFF's database and wrapped with a Key Vault key (the platform's own key ring is turned off), and the BFF
+asks Entra for `offline_access`, because Entra issues refresh tokens only then. See
+[Identity and Access](../architecture/identity.md).
 
 ## Alternatives Considered
 

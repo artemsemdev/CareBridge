@@ -17,14 +17,28 @@ param postgres_outputs_hostname string
 
 param bff_oidc_authority_value string
 
-@secure()
-param bff_oidc_client_secret_value string
+param bff_oidc_client_id_value string
+
+param keyvault_outputs_name string
+
+param entra_tenant_id_value string
+
+param bff_dataprotection_key_outputs_keyuri string
 
 param bff_identity_outputs_clientid string
 
 param aca_outputs_azure_container_registry_endpoint string
 
 param aca_outputs_azure_container_registry_managed_identity_id string
+
+resource keyvault 'Microsoft.KeyVault/vaults@2024-11-01' existing = {
+  name: keyvault_outputs_name
+}
+
+resource keyvault_bff_oidc_client_secret 'Microsoft.KeyVault/vaults/secrets@2024-11-01' existing = {
+  name: 'bff-oidc-client-secret'
+  parent: keyvault
+}
 
 resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
   name: 'bff'
@@ -34,7 +48,8 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
       secrets: [
         {
           name: 'bff--clientsecret'
-          value: bff_oidc_client_secret_value
+          identity: bff_identity_outputs_id
+          keyVaultUrl: keyvault_bff_oidc_client_secret.properties.secretUri
         }
       ]
       activeRevisionsMode: 'Single'
@@ -49,11 +64,6 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
           identity: aca_outputs_azure_container_registry_managed_identity_id
         }
       ]
-      runtime: {
-        dotnet: {
-          autoConfigureDataProtection: true
-        }
-      }
     }
     environmentId: aca_outputs_azure_container_apps_environment_id
     template: {
@@ -103,16 +113,28 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
               value: 'bff'
             }
             {
+              name: 'Bff__IdentityProvider'
+              value: 'EntraExternalId'
+            }
+            {
               name: 'Bff__Authority'
               value: bff_oidc_authority_value
             }
             {
               name: 'Bff__ClientId'
-              value: 'carebridge-bff'
+              value: bff_oidc_client_id_value
             }
             {
               name: 'Bff__ClientSecret'
               secretRef: 'bff--clientsecret'
+            }
+            {
+              name: 'Bff__ApiScopeTemplate'
+              value: 'api://${entra_tenant_id_value}/{audience}/access_as_user'
+            }
+            {
+              name: 'Bff__DataProtection__KeyVaultKeyUri'
+              value: bff_dataprotection_key_outputs_keyuri
             }
             {
               name: 'AZURE_CLIENT_ID'

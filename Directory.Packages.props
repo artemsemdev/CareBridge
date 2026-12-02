@@ -48,6 +48,19 @@
     <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Passwordless Azure access (#60)">
+    <!--
+      Verified on nuget.org on 2026-12-02. Azure.Identity provides the managed identity credential for PostgreSQL, Service
+      Bus and Key Vault. Microsoft.Azure.PostgreSQL.Auth (Microsoft, MIT, GA since 2026-09-01) adds UseEntraAuthentication
+      to NpgsqlDataSourceBuilder: the user name from the token and an Entra access token as the password of every new
+      physical connection. Azure.Extensions.AspNetCore.DataProtection.Keys wraps the BFF's Data Protection keys with a
+      Key Vault key (ProtectKeysWithAzureKeyVault).
+    -->
+    <PackageVersion Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.5" />
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <PackageVersion Include="Microsoft.Azure.PostgreSQL.Auth" Version="1.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="ServiceDefaults">
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />

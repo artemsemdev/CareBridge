@@ -66,8 +66,10 @@ if (builder.ExecutionContext.IsRunMode)
 }
 else
 {
-    // Entra External ID replaces Keycloak in Azure (ADR-018 §2); #60 replaces the client secret parameter.
-    bff.WithIdentityProviderParameters();
+    // Entra External ID replaces Keycloak in Azure (ADR-018 §2, #60): the client secret is a Key Vault reference that
+    // infra/entra writes, and the Data Protection key ring is wrapped with a Key Vault key (docs/architecture/identity.md).
+    var keyVault = builder.AddCareBridgeKeyVault();
+    bff.WithEntraExternalId(keyVault, builder.AddBffDataProtectionKey(keyVault));
     if (web is not null)
     {
         // The `pnpm build` output goes into the BFF's image, which serves it as static files from wwwroot.
