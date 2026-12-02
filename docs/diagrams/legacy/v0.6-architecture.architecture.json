@@ -1,0 +1,988 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CareBridge v0.6 as-is architecture (baseline before the v2 rewrite)",
+    "output": "docs/diagrams/legacy/v0.6-architecture.architecture.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "02962341e869a48342fb3f574d9c4d189b63ebcc"
+    },
+    "views": [
+      {
+        "id": "view-f9",
+        "label": "F9 sync HTTP in event flows",
+        "focus": [
+          "careplan",
+          "caregap",
+          "task",
+          "bus"
+        ],
+        "note": "Care Plan calls Care-Gap inside TaskCompletedHandler; Care-Gap polls Care Plan for milestones."
+      },
+      {
+        "id": "view-f2",
+        "label": "F2 mock auth at the gateway",
+        "focus": [
+          "spa",
+          "mockauth",
+          "gateway"
+        ],
+        "note": "Every request gets a fake CareCoordinator principal; services never authenticate."
+      },
+      {
+        "id": "view-f5",
+        "label": "F5 in-memory audit and read models",
+        "focus": [
+          "audit",
+          "auditstore",
+          "reporting",
+          "readmodels"
+        ],
+        "note": "Audit trail and dashboard live in process memory and vanish on restart."
+      },
+      {
+        "id": "view-f4",
+        "label": "F4 best-effort publish, no outbox",
+        "focus": [
+          "bus",
+          "case",
+          "observation",
+          "appointment",
+          "notification"
+        ],
+        "note": "Each service commits to SQL first, then publishes in try/catch and swallows failures."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "React SPA",
+      "sublabel": "carebridge-ui \u00b7 Vite :3000",
+      "explanation": "React 19 + React Query single-page app with six pages. All data calls go through a fetch wrapper to the gateway at VITE_API_URL (default http://localhost:5000).",
+      "sources": [
+        {
+          "path": "src/web/carebridge-ui/src/api/client.ts",
+          "line": 12,
+          "end_line": 35,
+          "label": "fetch wrapper"
+        },
+        {
+          "path": "src/web/carebridge-ui/src/App.tsx",
+          "line": 21,
+          "end_line": 35,
+          "label": "routes"
+        }
+      ],
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        180,
+        64
+      ]
+    },
+    {
+      "id": "mockauth",
+      "type": "security",
+      "label": "Mock auth middleware",
+      "sublabel": "F2 \u00b7 fake CareCoordinator role",
+      "tag": "Auth:UseMockAuth defaults to true",
+      "emphasis": true,
+      "explanation": "F2: Auth:UseMockAuth defaults to true when configuration is missing. The middleware injects a hard-coded 'dev-user' principal with the CareCoordinator role. No backend service calls AddAuthentication, and the gateway forwards no token, so services answer anonymous calls.",
+      "sources": [
+        {
+          "path": "src/gateway/CareBridge.Gateway/Program.cs",
+          "line": 81,
+          "end_line": 106,
+          "label": "mock auth"
+        }
+      ],
+      "pos": [
+        330,
+        34
+      ],
+      "size": [
+        210,
+        76
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "backend",
+      "label": "Gateway / BFF",
+      "sublabel": "hand-rolled HTTP proxy :5000 \u00b7 F13",
+      "tag": "forces application/json, drops Location/ETag",
+      "explanation": "One named HttpClient per service plus a generic ProxyAsync helper. F13: every response is rewritten as application/json, upstream headers such as Location and ETag are dropped, and CORS is hard-coded to localhost:3000. Notification Service has no gateway route.",
+      "sources": [
+        {
+          "path": "src/gateway/CareBridge.Gateway/Program.cs",
+          "line": 25,
+          "end_line": 73,
+          "label": "clients + CORS"
+        },
+        {
+          "path": "src/gateway/CareBridge.Gateway/Program.cs",
+          "line": 252,
+          "end_line": 301,
+          "label": "ProxyAsync"
+        }
+      ],
+      "pos": [
+        40,
+        170
+      ],
+      "size": [
+        1668,
+        72
+      ]
+    },
+    {
+      "id": "case",
+      "type": "backend",
+      "label": "Case Service",
+      "sublabel": ":5010 \u00b7 Minimal API",
+      "explanation": "Saves the case, then publishes CaseCreated (with patient name and diagnosis, F10) in a try/catch that only logs a warning on failure.",
+      "sources": [
+        {
+          "path": "src/services/case-service/CareBridge.CaseService/Program.cs",
+          "line": 68,
+          "end_line": 89,
+          "label": "save, then publish"
+        }
+      ],
+      "pos": [
+        698,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "careplan",
+      "type": "backend",
+      "label": "Care Plan Service",
+      "sublabel": ":5020 \u00b7 F9 sync caller",
+      "tag": "TaskCompletedHandler",
+      "emphasis": true,
+      "explanation": "F9: TaskCompletedHandler runs inside the RabbitMQ consumer but makes a synchronous HTTP GET /api/v1/alerts/{id} to Care-Gap Engine to learn the alert type before completing a milestone. If Care-Gap is down, the handler logs and returns, so the milestone is silently never completed.",
+      "sources": [
+        {
+          "path": "src/services/careplan-service/CareBridge.CarePlanService/Handlers/TaskCompletedHandler.cs",
+          "line": 29,
+          "end_line": 61,
+          "label": "sync alert lookup"
+        },
+        {
+          "path": "src/services/careplan-service/CareBridge.CarePlanService/Program.cs",
+          "line": 34,
+          "end_line": 54,
+          "label": "HttpClient + consumer"
+        },
+        {
+          "path": "src/services/careplan-service/CareBridge.CarePlanService/Program.cs",
+          "line": 63,
+          "end_line": 63,
+          "label": "GET care-plans"
+        }
+      ],
+      "pos": [
+        524,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "observation",
+      "type": "backend",
+      "label": "Observation Service",
+      "sublabel": ":5030 \u00b7 Minimal API",
+      "sources": [
+        {
+          "path": "src/services/observation-service/CareBridge.ObservationService/Program.cs",
+          "line": 96,
+          "end_line": 116,
+          "label": "save, then publish"
+        }
+      ],
+      "pos": [
+        70,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "caregap",
+      "type": "backend",
+      "label": "Care-Gap Engine",
+      "sublabel": ":5040 \u00b7 F9 HTTP poller",
+      "tag": "MilestoneScan every 15 min",
+      "emphasis": true,
+      "explanation": "F9: MilestoneScanBackgroundService polls Care Plan Service over HTTP (GET /api/v1/care-plans?status=Active, every 15 minutes by default) instead of reacting to events, then raises MissedMilestone alerts. ObservationReceivedHandler evaluates thresholds and raises AbnormalReading alerts.",
+      "sources": [
+        {
+          "path": "src/services/caregap-engine/CareBridge.CareGapEngine/Services/MilestoneScanBackgroundService.cs",
+          "line": 31,
+          "end_line": 73,
+          "label": "HTTP polling scan"
+        },
+        {
+          "path": "src/services/caregap-engine/CareBridge.CareGapEngine/Program.cs",
+          "line": 33,
+          "end_line": 51,
+          "label": "consumer + HttpClient"
+        },
+        {
+          "path": "src/services/caregap-engine/CareBridge.CareGapEngine/Program.cs",
+          "line": 115,
+          "end_line": 115,
+          "label": "GET alert by id"
+        }
+      ],
+      "pos": [
+        244,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "task",
+      "type": "backend",
+      "label": "Task Service",
+      "sublabel": ":5050 \u00b7 Minimal API",
+      "sources": [
+        {
+          "path": "src/services/task-service/CareBridge.TaskService/Program.cs",
+          "line": 32,
+          "end_line": 35,
+          "label": "AlertRaised consumer"
+        },
+        {
+          "path": "src/services/task-service/CareBridge.TaskService/Program.cs",
+          "line": 196,
+          "end_line": 212,
+          "label": "publish TaskCompleted"
+        }
+      ],
+      "pos": [
+        1046,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "appointment",
+      "type": "backend",
+      "label": "Appointment Service",
+      "sublabel": ":5060 \u00b7 Minimal API",
+      "sources": [
+        {
+          "path": "src/services/appointment-service/CareBridge.AppointmentService/Program.cs",
+          "line": 56,
+          "end_line": 72,
+          "label": "publish AppointmentBooked"
+        }
+      ],
+      "pos": [
+        872,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "notification",
+      "type": "backend",
+      "label": "Notification Service",
+      "sublabel": ":5070 \u00b7 no HTTP route",
+      "sources": [
+        {
+          "path": "src/services/notification-service/CareBridge.NotificationService/Program.cs",
+          "line": 34,
+          "end_line": 50,
+          "label": "consumer"
+        },
+        {
+          "path": "src/services/notification-service/CareBridge.NotificationService/Handlers/NotificationEventHandlers.cs",
+          "line": 66,
+          "end_line": 83,
+          "label": "save, then publish"
+        }
+      ],
+      "pos": [
+        1220,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "backend",
+      "label": "Audit Service",
+      "sublabel": ":5080 \u00b7 all 14 events",
+      "sources": [
+        {
+          "path": "src/services/audit-service/CareBridge.AuditService/Program.cs",
+          "line": 44,
+          "end_line": 77,
+          "label": "consumer, 14 keys"
+        }
+      ],
+      "pos": [
+        1394,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "reporting",
+      "type": "backend",
+      "label": "Reporting Service",
+      "sublabel": ":5090 \u00b7 all 14 events",
+      "sources": [
+        {
+          "path": "src/services/reporting-service/CareBridge.ReportingService/Program.cs",
+          "line": 44,
+          "end_line": 76,
+          "label": "consumer, 14 keys"
+        }
+      ],
+      "pos": [
+        1568,
+        300
+      ],
+      "size": [
+        140,
+        76
+      ]
+    },
+    {
+      "id": "casedb",
+      "type": "database",
+      "label": "CaseDb",
+      "sublabel": "SQL Server",
+      "sources": [
+        {
+          "path": "src/services/case-service/CareBridge.CaseService/Program.cs",
+          "line": 16,
+          "end_line": 18
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 2,
+          "end_line": 20,
+          "label": "SQL Server container"
+        }
+      ],
+      "pos": [
+        668,
+        442
+      ],
+      "size": [
+        94,
+        60
+      ]
+    },
+    {
+      "id": "careplandb",
+      "type": "database",
+      "label": "CarePlanDb",
+      "sublabel": "SQL Server",
+      "sources": [
+        {
+          "path": "src/services/careplan-service/CareBridge.CarePlanService/Program.cs",
+          "line": 17,
+          "end_line": 19
+        }
+      ],
+      "pos": [
+        494,
+        442
+      ],
+      "size": [
+        94,
+        60
+      ]
+    },
+    {
+      "id": "observationdb",
+      "type": "database",
+      "label": "ObservationDb",
+      "sublabel": "SQL Server",
+      "sources": [
+        {
+          "path": "src/services/observation-service/CareBridge.ObservationService/Program.cs",
+          "line": 16,
+          "end_line": 18
+        }
+      ],
+      "pos": [
+        40,
+        442
+      ],
+      "size": [
+        94,
+        60
+      ]
+    },
+    {
+      "id": "caregapdb",
+      "type": "database",
+      "label": "CareGapDb",
+      "sublabel": "SQL Server",
+      "sources": [
+        {
+          "path": "src/services/caregap-engine/CareBridge.CareGapEngine/Program.cs",
+          "line": 18,
+          "end_line": 20
+        }
+      ],
+      "pos": [
+        214,
+        442
+      ],
+      "size": [
+        94,
+        60
+      ]
+    },
+    {
+      "id": "taskdb",
+      "type": "database",
+      "label": "TaskDb",
+      "sublabel": "SQL Server",
+      "sources": [
+        {
+          "path": "src/services/task-service/CareBridge.TaskService/Program.cs",
+          "line": 17,
+          "end_line": 19
+        }
+      ],
+      "pos": [
+        1122,
+        442
+      ],
+      "size": [
+        94,
+        60
+      ]
+    },
+    {
+      "id": "appointmentdb",
+      "type": "database",
+      "label": "AppointmentDb",
+      "sublabel": "SQL Server",
+      "sources": [
+        {
+          "path": "src/services/appointment-service/CareBridge.AppointmentService/Program.cs",
+          "line": 16,
+          "end_line": 18
+        }
+      ],
+      "pos": [
+        948,
+        442
+      ],
+      "size": [
+        94,
+        60
+      ]
+    },
+    {
+      "id": "notificationdb",
+      "type": "database",
+      "label": "NotificationDb",
+      "sublabel": "SQL Server",
+      "sources": [
+        {
+          "path": "src/services/notification-service/CareBridge.NotificationService/Program.cs",
+          "line": 15,
+          "end_line": 17
+        }
+      ],
+      "pos": [
+        1296,
+        442
+      ],
+      "size": [
+        94,
+        60
+      ]
+    },
+    {
+      "id": "auditstore",
+      "type": "database",
+      "label": "Audit store",
+      "sublabel": "F5 \u00b7 in-memory",
+      "tag": "lost on restart",
+      "emphasis": true,
+      "explanation": "F5: the 'immutable' audit trail is a ConcurrentDictionary registered as a singleton. A restart wipes every audit record.",
+      "sources": [
+        {
+          "path": "src/services/audit-service/CareBridge.AuditService/Store/InMemoryAuditStore.cs",
+          "line": 8,
+          "end_line": 11,
+          "label": "ConcurrentDictionary"
+        },
+        {
+          "path": "src/services/audit-service/CareBridge.AuditService/Program.cs",
+          "line": 22,
+          "end_line": 24,
+          "label": "singleton"
+        }
+      ],
+      "pos": [
+        1470,
+        442
+      ],
+      "size": [
+        94,
+        72
+      ]
+    },
+    {
+      "id": "readmodels",
+      "type": "database",
+      "label": "Read models",
+      "sublabel": "F5 \u00b7 in-memory",
+      "tag": "lost on restart",
+      "emphasis": true,
+      "explanation": "F5: dashboard and case-timeline read models are ConcurrentDictionaries in process memory. A restart empties the dashboard; there is no replay.",
+      "sources": [
+        {
+          "path": "src/services/reporting-service/CareBridge.ReportingService/Store/InMemoryReadModelStore.cs",
+          "line": 6,
+          "end_line": 10,
+          "label": "ConcurrentDictionary"
+        },
+        {
+          "path": "src/services/reporting-service/CareBridge.ReportingService/Program.cs",
+          "line": 19,
+          "end_line": 22,
+          "label": "singleton"
+        }
+      ],
+      "pos": [
+        1644,
+        442
+      ],
+      "size": [
+        94,
+        72
+      ]
+    },
+    {
+      "id": "bus",
+      "type": "messagebus",
+      "label": "RabbitMQ",
+      "sublabel": "topic exchange carebridge.events \u00b7 F3 no DLQ \u00b7 F4 no outbox",
+      "tag": "routing key = event type; one durable queue per consumer",
+      "emphasis": true,
+      "explanation": "Hand-rolled publisher and consumer. Routing key = event type name; one durable queue per consuming service. F4: publishers run after the DB commit and swallow failures (no outbox, no inbox). F3: the consumer reads an x-retry-count header that nothing writes, so a failing message is nack'ed and requeued forever; there is no dead-letter queue.",
+      "sources": [
+        {
+          "path": "src/shared/CareBridge.Shared.Infrastructure/Eventing/RabbitMqEventPublisher.cs",
+          "line": 17,
+          "end_line": 65,
+          "label": "publisher"
+        },
+        {
+          "path": "src/shared/CareBridge.Shared.Infrastructure/Eventing/EventConsumerBackgroundService.cs",
+          "line": 58,
+          "end_line": 90,
+          "label": "consumer + requeue"
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 22,
+          "end_line": 40,
+          "label": "RabbitMQ container"
+        }
+      ],
+      "pos": [
+        40,
+        624
+      ],
+      "size": [
+        1668,
+        76
+      ]
+    },
+    {
+      "id": "azurite",
+      "type": "cloud",
+      "label": "Azurite",
+      "sublabel": "Storage emulator \u00b7 unused",
+      "tag": "started by docker-compose only",
+      "explanation": "Started by docker-compose, but no service references Azure Storage at this revision.",
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 42,
+          "end_line": 53,
+          "label": "Azurite container"
+        }
+      ],
+      "pos": [
+        1538,
+        34
+      ],
+      "size": [
+        170,
+        76
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "spa-to-auth",
+      "from": "spa",
+      "to": "mockauth",
+      "label": "HTTP /api/*",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "auth-to-gateway",
+      "from": "mockauth",
+      "to": "gateway",
+      "label": "no token check",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "gw-case",
+      "from": "gateway",
+      "to": "case",
+      "label": "HTTP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "gw-careplan",
+      "from": "gateway",
+      "to": "careplan",
+      "label": "HTTP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "gw-observation",
+      "from": "gateway",
+      "to": "observation",
+      "label": "HTTP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "gw-caregap",
+      "from": "gateway",
+      "to": "caregap",
+      "label": "HTTP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "gw-task",
+      "from": "gateway",
+      "to": "task",
+      "label": "HTTP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "gw-appointment",
+      "from": "gateway",
+      "to": "appointment",
+      "label": "HTTP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "gw-reporting",
+      "from": "gateway",
+      "to": "reporting",
+      "label": "HTTP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "gw-audit",
+      "from": "gateway",
+      "to": "audit",
+      "label": "HTTP",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "case-db",
+      "from": "case",
+      "to": "casedb",
+      "label": "EF Core",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "careplan-db",
+      "from": "careplan",
+      "to": "careplandb",
+      "label": "EF Core",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "observation-db",
+      "from": "observation",
+      "to": "observationdb",
+      "label": "EF Core",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "caregap-db",
+      "from": "caregap",
+      "to": "caregapdb",
+      "label": "EF Core",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "task-db",
+      "from": "task",
+      "to": "taskdb",
+      "label": "EF Core",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "appointment-db",
+      "from": "appointment",
+      "to": "appointmentdb",
+      "label": "EF Core",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "notification-db",
+      "from": "notification",
+      "to": "notificationdb",
+      "label": "EF Core",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "audit-store",
+      "from": "audit",
+      "to": "auditstore",
+      "label": "append",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "reporting-store",
+      "from": "reporting",
+      "to": "readmodels",
+      "label": "project",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pub-case",
+      "from": "case",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pub-careplan",
+      "from": "careplan",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pub-observation",
+      "from": "observation",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pub-caregap",
+      "from": "caregap",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pub-task",
+      "from": "task",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pub-appointment",
+      "from": "appointment",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pub-notification",
+      "from": "notification",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "sub-careplan",
+      "from": "bus",
+      "to": "careplan",
+      "label": "Case/Task/Appt events",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "sub-caregap",
+      "from": "bus",
+      "to": "caregap",
+      "label": "ObservationReceived",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "sub-task",
+      "from": "bus",
+      "to": "task",
+      "label": "AlertRaised",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "sub-notification",
+      "from": "bus",
+      "to": "notification",
+      "label": "Alert/Appt/Milestone",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "sub-audit",
+      "from": "bus",
+      "to": "audit",
+      "label": "all 14 events",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "sub-reporting",
+      "from": "bus",
+      "to": "reporting",
+      "label": "all 14 events",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "f9-alert-lookup",
+      "from": "careplan",
+      "to": "caregap",
+      "label": "F9 sync GET alert",
+      "variant": "security",
+      "emphasis": true,
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "f9-milestone-poll",
+      "from": "caregap",
+      "to": "careplan",
+      "label": "F9 HTTP poll plans",
+      "variant": "security",
+      "emphasis": true,
+      "fromSide": "right",
+      "toSide": "left"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Problem spots (the 'before')",
+      "items": [
+        "F9 (red arrows between Care-Gap and Care Plan): Care Plan calls Care-Gap over HTTP inside TaskCompletedHandler; Care-Gap polls Care Plan over HTTP every 15 min for milestones",
+        "F2: gateway injects a mock CareCoordinator principal; flag defaults to on; services never authenticate",
+        "F4: every service commits to SQL, then publishes best-effort and swallows failures; no outbox or inbox",
+        "F3: x-retry-count is never written, so failing messages requeue forever; no dead-letter queue",
+        "F5: audit trail and reporting read models live in process memory and vanish on restart",
+        "F13: hand-rolled proxy forces application/json and drops Location/ETag headers"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Event flows on carebridge.events (routing key = event name)",
+      "items": [
+        "Case \u2192 CaseCreated, CaseUpdated",
+        "Care Plan \u2192 CarePlanActivated, MilestoneCompleted; consumes CaseCreated, TaskCompleted, AppointmentCompleted",
+        "Observation \u2192 ObservationReceived; Care-Gap consumes it \u2192 AlertRaised/Acknowledged/Resolved",
+        "Task consumes AlertRaised \u2192 TaskCreated, TaskCompleted",
+        "Appointment \u2192 AppointmentBooked, AppointmentCompleted, AppointmentMissed",
+        "Notification consumes AlertRaised, AppointmentBooked/Missed, MilestoneCompleted \u2192 NotificationSent",
+        "Audit and Reporting each consume all 14 events"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "How to read this",
+      "items": [
+        "Gray solid arrows: synchronous HTTP; violet dashed arrows: asynchronous AMQP through RabbitMQ (arrow points from publisher to exchange, and from queue to consumer)",
+        "Red dashed arrows: synchronous HTTP problem spots (F2, F9); F-codes in node subtitles refer to the findings in docs/v2/rewrite-plan.md section 2.3",
+        "Local runtime: SQL Server, RabbitMQ and Azurite from docker-compose.yml; services run with dotnet run",
+        "Pinned to commit 0296234; click a component to open its source evidence"
+      ]
+    }
+  ]
+}

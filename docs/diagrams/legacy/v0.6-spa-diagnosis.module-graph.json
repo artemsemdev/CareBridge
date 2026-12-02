@@ -1,0 +1,298 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "02962341e869a48342fb3f574d9c4d189b63ebcc",
+    "sourceKind": "working-tree",
+    "root": "src/web/carebridge-ui",
+    "url": "https://github.com/artemsemdev/CareBridge.git",
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "snapshotId": "93919f20ba3cdc09f94c7f59228898889cc8b87af150beb4c39fa584fc501c3b"
+  },
+  "grouping": {
+    "depth": 2,
+    "packageBoundaries": true,
+    "groups": []
+  },
+  "excluded": {
+    "roles": [
+      "generated",
+      "test"
+    ],
+    "files": 0
+  },
+  "modules": [
+    {
+      "id": "eslint-config",
+      "label": "eslint.config.js",
+      "path": "",
+      "files": 1,
+      "loc": 23,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "eslint.config.js"
+      ]
+    },
+    {
+      "id": "postcss-config",
+      "label": "postcss.config.js",
+      "path": "",
+      "files": 1,
+      "loc": 6,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "postcss.config.js"
+      ]
+    },
+    {
+      "id": "src",
+      "label": "src",
+      "path": "src",
+      "files": 2,
+      "loc": 59,
+      "fanIn": 0,
+      "fanOut": 2,
+      "instability": 1,
+      "entry": [
+        "src/main.tsx",
+        "src/App.tsx"
+      ]
+    },
+    {
+      "id": "src-api",
+      "label": "src/api",
+      "path": "src/api",
+      "files": 2,
+      "loc": 383,
+      "fanIn": 2,
+      "fanOut": 0,
+      "instability": 0,
+      "entry": [
+        "src/api/client.ts",
+        "src/api/types.ts"
+      ]
+    },
+    {
+      "id": "src-components",
+      "label": "src/components",
+      "path": "src/components",
+      "files": 2,
+      "loc": 331,
+      "fanIn": 2,
+      "fanOut": 1,
+      "instability": 0.333,
+      "entry": [
+        "src/components/CaseTimeline.tsx",
+        "src/components/Layout.tsx"
+      ]
+    },
+    {
+      "id": "src-pages",
+      "label": "src/pages",
+      "path": "src/pages",
+      "files": 6,
+      "loc": 1635,
+      "fanIn": 1,
+      "fanOut": 2,
+      "instability": 0.667,
+      "entry": [
+        "src/pages/AlertsPage.tsx",
+        "src/pages/AuditPage.tsx",
+        "src/pages/CaseDetailPage.tsx"
+      ]
+    },
+    {
+      "id": "tailwind-config",
+      "label": "tailwind.config.js",
+      "path": "",
+      "files": 1,
+      "loc": 8,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "tailwind.config.js"
+      ]
+    },
+    {
+      "id": "vite-config",
+      "label": "vite.config.ts",
+      "path": "",
+      "files": 1,
+      "loc": 10,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "vite.config.ts"
+      ]
+    }
+  ],
+  "fileModules": {
+    "eslint.config.js": "eslint-config",
+    "postcss.config.js": "postcss-config",
+    "src/App.tsx": "src",
+    "src/api/client.ts": "src-api",
+    "src/api/types.ts": "src-api",
+    "src/components/CaseTimeline.tsx": "src-components",
+    "src/components/Layout.tsx": "src-components",
+    "src/main.tsx": "src",
+    "src/pages/AlertsPage.tsx": "src-pages",
+    "src/pages/AuditPage.tsx": "src-pages",
+    "src/pages/CaseDetailPage.tsx": "src-pages",
+    "src/pages/CasesPage.tsx": "src-pages",
+    "src/pages/DashboardPage.tsx": "src-pages",
+    "src/pages/TasksPage.tsx": "src-pages",
+    "tailwind.config.js": "tailwind-config",
+    "vite.config.ts": "vite-config"
+  },
+  "edges": [
+    {
+      "from": "src",
+      "to": "src-components",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "src/App.tsx",
+          "line": 2,
+          "to": "src/components/Layout.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src",
+      "to": "src-pages",
+      "weight": 6,
+      "kinds": {
+        "eager": 6,
+        "static": 6
+      },
+      "evidence": [
+        {
+          "file": "src/App.tsx",
+          "line": 3,
+          "to": "src/pages/DashboardPage.tsx"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 4,
+          "to": "src/pages/CasesPage.tsx"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 5,
+          "to": "src/pages/CaseDetailPage.tsx"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 6,
+          "to": "src/pages/AlertsPage.tsx"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 7,
+          "to": "src/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src-components",
+      "to": "src-api",
+      "weight": 3,
+      "kinds": {
+        "eager": 2,
+        "static": 3,
+        "typeOnly": 1
+      },
+      "evidence": [
+        {
+          "file": "src/components/CaseTimeline.tsx",
+          "line": 3,
+          "to": "src/api/client.ts"
+        },
+        {
+          "file": "src/components/CaseTimeline.tsx",
+          "line": 4,
+          "to": "src/api/types.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "src/components/Layout.tsx",
+          "line": 3,
+          "to": "src/api/client.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-pages",
+      "to": "src-api",
+      "weight": 12,
+      "kinds": {
+        "eager": 6,
+        "static": 12,
+        "typeOnly": 6
+      },
+      "evidence": [
+        {
+          "file": "src/pages/AlertsPage.tsx",
+          "line": 4,
+          "to": "src/api/client.ts"
+        },
+        {
+          "file": "src/pages/AlertsPage.tsx",
+          "line": 5,
+          "to": "src/api/types.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "src/pages/AuditPage.tsx",
+          "line": 4,
+          "to": "src/api/client.ts"
+        },
+        {
+          "file": "src/pages/AuditPage.tsx",
+          "line": 5,
+          "to": "src/api/types.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "src/pages/CaseDetailPage.tsx",
+          "line": 4,
+          "to": "src/api/client.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-pages",
+      "to": "src-components",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "src/pages/CaseDetailPage.tsx",
+          "line": 5,
+          "to": "src/components/CaseTimeline.tsx"
+        }
+      ]
+    }
+  ],
+  "unresolved": {
+    "external": 33,
+    "outside": 0,
+    "unknown": 1,
+    "opaque": 0
+  }
+}
