@@ -5,6 +5,7 @@ using CareBridge.Shared.Contracts.Enums;
 using CareBridge.Shared.Contracts.Events;
 using CareBridge.Shared.Contracts.Serialization;
 using CareBridge.Shared.Infrastructure.Eventing;
+using CareBridge.Shared.Infrastructure.Telemetry;
 using Microsoft.EntityFrameworkCore;
 
 namespace CareBridge.CareGapEngine.Services;
@@ -12,10 +13,11 @@ namespace CareBridge.CareGapEngine.Services;
 // Authorization: System-initiated background service — runs under service identity.
 // Audit: AlertRaised events for missed milestones create immutable audit records.
 // Security: Queries CarePlan Service via internal HTTP — trusted within cluster boundary.
-public class MilestoneScanBackgroundService : BackgroundService
+public partial class MilestoneScanBackgroundService : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly DomainMetrics _metrics;
     private readonly ILogger<MilestoneScanBackgroundService> _logger;
     private readonly TimeSpan _scanInterval;
 
@@ -23,10 +25,12 @@ public class MilestoneScanBackgroundService : BackgroundService
         IServiceProvider serviceProvider,
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
+        DomainMetrics metrics,
         ILogger<MilestoneScanBackgroundService> logger)
     {
         _serviceProvider = serviceProvider;
         _httpClientFactory = httpClientFactory;
+        _metrics = metrics;
         _logger = logger;
         var intervalMinutes = configuration.GetValue<int>("MilestoneScan:IntervalMinutes", 15);
         _scanInterval = TimeSpan.FromMinutes(intervalMinutes);
@@ -34,7 +38,7 @@ public class MilestoneScanBackgroundService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("MilestoneScanBackgroundService started. Interval: {Interval}", _scanInterval);
+        LogStarted(_logger, _scanInterval);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -44,7 +48,7 @@ public class MilestoneScanBackgroundService : BackgroundService
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
-                _logger.LogError(ex, "Error during milestone scan.");
+                LogScanFailed(_logger, ex);
             }
 
             await Task.Delay(_scanInterval, stoppingToken);
@@ -60,7 +64,7 @@ public class MilestoneScanBackgroundService : BackgroundService
             var response = await client.GetAsync("/api/v1/care-plans?status=Active", ct);
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Care Plan Service returned {StatusCode} for active plans query.", response.StatusCode);
+                LogActivePlansQueryFailed(_logger, response.StatusCode);
                 return;
             }
             var json = await response.Content.ReadAsStringAsync(ct);
@@ -68,13 +72,13 @@ public class MilestoneScanBackgroundService : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to fetch active care plans from Care Plan Service.");
+            LogActivePlansFetchFailed(_logger, ex);
             return;
         }
 
         if (activePlans is null || activePlans.Count == 0)
         {
-            _logger.LogDebug("No active care plans found during milestone scan.");
+            LogNoActivePlans(_logger);
             return;
         }
 
@@ -123,6 +127,7 @@ public class MilestoneScanBackgroundService : BackgroundService
                 db.Alerts.Add(alert);
                 await db.SaveChangesAsync(ct);
                 createdAlerts++;
+                _metrics.AlertRaised(alert.Severity, alert.Type);
 
                 try
                 {
@@ -140,17 +145,37 @@ public class MilestoneScanBackgroundService : BackgroundService
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "Failed to publish AlertRaised for missed milestone alert {AlertId}.", alert.Id);
+                    LogAlertRaisedPublishFailed(_logger, ex, alert.Id);
                 }
             }
         }
 
-        _logger.LogInformation(
-            "Milestone scan complete. Scanned {Plans} active plans, found {Overdue} overdue milestones, created {Created} new alerts.",
-            scannedPlans, overdueCount, createdAlerts);
+        LogScanCompleted(_logger, scannedPlans, overdueCount, createdAlerts);
     }
 
     // DTOs for deserializing Care Plan Service responses
     private sealed record CarePlanDto(Guid Id, Guid CaseId, string TemplateName, string Status, List<MilestoneDto>? Milestones);
     private sealed record MilestoneDto(Guid Id, string Name, string Description, DateTimeOffset DueAt, string Status, DateTimeOffset? CompletedAt, bool IsOverdue);
+
+    // Log Hygiene: counts and ids only, never milestone names (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "MilestoneScanBackgroundService started. Interval: {Interval}")]
+    private static partial void LogStarted(ILogger logger, TimeSpan interval);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error during milestone scan.")]
+    private static partial void LogScanFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Care Plan Service returned {StatusCode} for active plans query.")]
+    private static partial void LogActivePlansQueryFailed(ILogger logger, System.Net.HttpStatusCode statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch active care plans from Care Plan Service.")]
+    private static partial void LogActivePlansFetchFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No active care plans found during milestone scan.")]
+    private static partial void LogNoActivePlans(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish AlertRaised for missed milestone alert {AlertId}.")]
+    private static partial void LogAlertRaisedPublishFailed(ILogger logger, Exception exception, Guid alertId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Milestone scan complete. Scanned {Plans} active plans, found {Overdue} overdue milestones, created {Created} new alerts.")]
+    private static partial void LogScanCompleted(ILogger logger, int plans, int overdue, int created);
 }

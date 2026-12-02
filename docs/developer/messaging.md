@@ -256,9 +256,10 @@ to the type; outgoing envelopes kept the CLR name.
 at that time (`ScheduledEnqueueTime`). The emulator activates scheduled messages up to a few seconds late; delivery is
 never early.
 
-**Tracing.** Wolverine writes the producing span's W3C `traceparent` into the `parent-id` property, and the consumer's
+**Tracing.** Wolverine writes the publishing span's W3C `traceparent` into the `parent-id` property, and the consumer's
 handler span continues that trace. ServiceDefaults registers Wolverine's `ActivitySource` and meter, so a trace runs
-from the HTTP request through Service Bus into the handler in the Aspire dashboard.
+from the HTTP request through the outbox and Service Bus into the handler in the Aspire dashboard. The span tree, and
+how it differs from the messaging conventions, is in [observability.md](observability.md#v2-wolverine-over-azure-service-bus).
 
 ## 10. Configuration and code generation
 
@@ -306,7 +307,7 @@ with Aspire.Hosting.Testing. Docker-dependent tests are `[IntegrationFact]`.
 | `InboxTests.SameMessageIdDeliveredThreeTimes_IsHandledOnce` | The same message id delivered 3 times is handled once |
 | `ErrorPolicyTests` | A poison message is attempted exactly 3 times with growing gaps, then dead-lettered, and never re-published; a non-transient failure is dead-lettered after 1 attempt; the health check turns `Degraded` |
 | `SchedulingTests` | A scheduled event arrives at, not before, its time |
-| `TracePropagationTests` | The handler runs in the trace of the request that published |
+| `TracePropagationTests` | The handler runs in the trace of the request that published; the span tree from the request through the outbox to the handler |
 | `WireFormatTests` | Alias, CloudEvents properties and body on the wire |
 | `TopologyTests`, `RuntimeTopologyTests` | The AppHost topology matches the declarations and Wolverine's routes and listeners |
 | `AppHostEndToEndTests` | The sample AppHost runs both contexts end to end |

@@ -6,20 +6,20 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CareBridge.Shared.Contracts\CareBridge.Shared.Contracts.csproj" />
+    <!--
+      Telemetry (#42): logs, metrics and traces through ServiceDefaults' ConfigureOpenTelemetry() to the Aspire dashboard,
+      and the CareBridge metric conventions and message trace propagation from the observability building block.
+    -->
+    <ProjectReference Include="..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\CareBridge.BuildingBlocks.Observability\CareBridge.BuildingBlocks.Observability.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AspNetCore.HealthChecks.Rabbitmq" />
     <PackageReference Include="AspNetCore.HealthChecks.SqlServer" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
-    <PackageReference Include="OpenTelemetry.Exporter.Console" />
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
     <PackageReference Include="OpenTelemetry.Instrumentation.SqlClient" />
     <PackageReference Include="RabbitMQ.Client" />
-    <PackageReference Include="Serilog.AspNetCore" />
-    <PackageReference Include="Serilog.Expressions" />
   </ItemGroup>
 
 </Project>

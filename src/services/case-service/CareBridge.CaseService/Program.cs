@@ -6,6 +6,7 @@ using CareBridge.Shared.Contracts.Events;
 using CareBridge.Shared.Infrastructure.Eventing;
 using CareBridge.Shared.Infrastructure.Extensions;
 using CareBridge.Shared.Infrastructure.HealthChecks;
+using CareBridge.Shared.Infrastructure.Telemetry;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,7 +31,7 @@ app.MapCareBridgeHealthChecks();
 // PHI: Creates a new case with patient demographics (PatientId, PatientName, DiagnosisCode).
 // Authorization: In production, restricted to CareCoordinator role via BFF authorization policy.
 // Audit: CaseCreated event triggers immutable audit record in Audit Service per HIPAA §164.312(b).
-app.MapPost("/api/v1/cases", async (CreateCaseRequest request, CaseDbContext db, IEventPublisher publisher, ILogger<Program> logger) =>
+app.MapPost("/api/v1/cases", async (CreateCaseRequest request, CaseDbContext db, IEventPublisher publisher, DomainMetrics metrics, ILogger<Program> logger) =>
 {
     if (string.IsNullOrWhiteSpace(request.PatientId))
         return Results.Problem("PatientId is required.", statusCode: 400, title: "Validation Error");
@@ -67,6 +68,7 @@ app.MapPost("/api/v1/cases", async (CreateCaseRequest request, CaseDbContext db,
 
     db.Cases.Add(entity);
     await db.SaveChangesAsync();
+    metrics.CaseOpened();
 
     // Audit: CaseCreated event carries patient context across service boundary for audit trail.
     try
@@ -85,7 +87,7 @@ app.MapPost("/api/v1/cases", async (CreateCaseRequest request, CaseDbContext db,
     catch (Exception ex)
     {
         // Log Hygiene: Log caseId only — no patient name or diagnosis in warning message.
-        logger.LogWarning(ex, "Failed to publish CaseCreated event for case {CaseId}. Case was still created.", entity.Id);
+        Log.CaseCreatedPublishFailed(logger, ex, entity.Id);
     }
 
     return Results.Created($"/api/v1/cases/{entity.Id}", new CaseResponse(entity));
@@ -163,7 +165,7 @@ app.MapMethods("/api/v1/cases/{id:guid}/status", ["PATCH"], async (Guid id, Upda
     catch (Exception ex)
     {
         // Log Hygiene: Log caseId only — no patient-identifiable data in warning message.
-        logger.LogWarning(ex, "Failed to publish CaseUpdated event for case {CaseId}.", entity.Id);
+        Log.CaseUpdatedPublishFailed(logger, ex, entity.Id);
     }
 
     return Results.Ok(new CaseResponse(entity));
@@ -209,3 +211,13 @@ sealed record CaseResponse(
 }
 
 sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+
+// Log Hygiene: source-generated log messages (#42). Case ids only, never patient names or diagnoses.
+static partial class Log
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish CaseCreated event for case {CaseId}. Case was still created.")]
+    public static partial void CaseCreatedPublishFailed(ILogger logger, Exception exception, Guid caseId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish CaseUpdated event for case {CaseId}.")]
+    public static partial void CaseUpdatedPublishFailed(ILogger logger, Exception exception, Guid caseId);
+}

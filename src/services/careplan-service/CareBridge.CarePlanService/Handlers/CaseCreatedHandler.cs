@@ -12,7 +12,7 @@ namespace CareBridge.CarePlanService.Handlers;
 // Audit: CarePlanActivated event records automatic care plan creation for audit trail.
 // HIPAA Minimum Necessary: Handler receives CaseCreated event with diagnosis code
 // (needed for template selection) but does not store patient name or contact info.
-public class CaseCreatedHandler : IEventHandler<CaseCreated>
+public partial class CaseCreatedHandler : IEventHandler<CaseCreated>
 {
     private readonly CarePlanDbContext _db;
     private readonly IEventPublisher _publisher;
@@ -30,7 +30,7 @@ public class CaseCreatedHandler : IEventHandler<CaseCreated>
         var exists = await _db.CarePlans.AnyAsync(p => p.CaseId == @event.CaseId, ct);
         if (exists)
         {
-            _logger.LogInformation("Care plan already exists for case {CaseId}, skipping.", @event.CaseId);
+            LogCarePlanExists(_logger, @event.CaseId);
             return;
         }
 
@@ -58,8 +58,7 @@ public class CaseCreatedHandler : IEventHandler<CaseCreated>
         _db.CarePlans.Add(plan);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Activated care plan {PlanId} for case {CaseId} with {Count} milestones.",
-            plan.Id, plan.CaseId, plan.Milestones.Count);
+        LogCarePlanActivated(_logger, plan.Id, plan.CaseId, plan.Milestones.Count);
 
         try
         {
@@ -74,7 +73,17 @@ public class CaseCreatedHandler : IEventHandler<CaseCreated>
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to publish CarePlanActivated event for plan {PlanId}.", plan.Id);
+            LogCarePlanActivatedPublishFailed(_logger, ex, plan.Id);
         }
     }
+
+    // Log Hygiene: ids and counts only; the event's patient name and diagnosis are never logged (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "Care plan already exists for case {CaseId}, skipping.")]
+    private static partial void LogCarePlanExists(ILogger logger, Guid caseId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Activated care plan {PlanId} for case {CaseId} with {Count} milestones.")]
+    private static partial void LogCarePlanActivated(ILogger logger, Guid planId, Guid caseId, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish CarePlanActivated event for plan {PlanId}.")]
+    private static partial void LogCarePlanActivatedPublishFailed(ILogger logger, Exception exception, Guid planId);
 }

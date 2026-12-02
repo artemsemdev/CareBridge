@@ -8,7 +8,7 @@ namespace CareBridge.ReportingService.Handlers;
 // Authorization: System-initiated — processes domain events under service identity to build dashboard read models.
 // PHI: CaseCreated events carry PatientName for the RecentCases display widget.
 // No other patient demographics are stored in the dashboard summary.
-public class DashboardEventHandler :
+public partial class DashboardEventHandler :
     IEventHandler<CaseCreated>,
     IEventHandler<CaseUpdated>,
     IEventHandler<AlertRaised>,
@@ -49,7 +49,7 @@ public class DashboardEventHandler :
             if (d.RecentCases.Count > 10) d.RecentCases.RemoveRange(10, d.RecentCases.Count - 10);
         });
 
-        _logger.LogInformation("[Reporting] Processed CaseCreated for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(CaseCreated), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -75,7 +75,7 @@ public class DashboardEventHandler :
             });
         }
 
-        _logger.LogInformation("[Reporting] Processed CaseUpdated for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(CaseUpdated), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -103,7 +103,7 @@ public class DashboardEventHandler :
                 .Take(10)];
         });
 
-        _logger.LogInformation("[Reporting] Processed AlertRaised for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AlertRaised), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -117,7 +117,7 @@ public class DashboardEventHandler :
             d.AlertsByStatus.Acknowledged++;
         });
 
-        _logger.LogInformation("[Reporting] Processed AlertAcknowledged for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AlertAcknowledged), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -131,7 +131,7 @@ public class DashboardEventHandler :
             d.TopAlerts.RemoveAll(a => a.Id == @event.AlertId);
         });
 
-        _logger.LogInformation("[Reporting] Processed AlertResolved for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AlertResolved), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -144,7 +144,7 @@ public class DashboardEventHandler :
             d.OpenTaskCount++;
         });
 
-        _logger.LogInformation("[Reporting] Processed TaskCreated for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(TaskCreated), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -157,7 +157,7 @@ public class DashboardEventHandler :
             d.OpenTaskCount = Math.Max(0, d.OpenTaskCount - 1);
         });
 
-        _logger.LogInformation("[Reporting] Processed TaskCompleted for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(TaskCompleted), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -167,7 +167,7 @@ public class DashboardEventHandler :
 
         _store.UpdateDashboardSummary(d => d.PendingAppointmentCount++);
 
-        _logger.LogInformation("[Reporting] Processed AppointmentBooked for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AppointmentBooked), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -177,7 +177,7 @@ public class DashboardEventHandler :
 
         _store.UpdateDashboardSummary(d => d.PendingAppointmentCount = Math.Max(0, d.PendingAppointmentCount - 1));
 
-        _logger.LogInformation("[Reporting] Processed AppointmentCompleted for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AppointmentCompleted), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -187,7 +187,7 @@ public class DashboardEventHandler :
 
         _store.UpdateDashboardSummary(d => d.PendingAppointmentCount = Math.Max(0, d.PendingAppointmentCount - 1));
 
-        _logger.LogInformation("[Reporting] Processed AppointmentMissed for case {CaseId}", @event.CaseId);
+        LogEventProcessed(_logger, nameof(AppointmentMissed), @event.CaseId);
         return Task.CompletedTask;
     }
 
@@ -195,7 +195,7 @@ public class DashboardEventHandler :
     {
         if (_store.HasProcessedEvent(@event.EventId))
         {
-            _logger.LogDebug("[Reporting] Skipping duplicate event {EventId} ({EventType})", @event.EventId, @event.GetType().Name);
+            LogDuplicateSkipped(_logger, @event.EventId, @event.EventType);
             return false;
         }
         _store.MarkEventProcessed(@event.EventId);
@@ -212,4 +212,11 @@ public class DashboardEventHandler :
             case "Informational": counts.Informational++; break;
         }
     }
+
+    // Log Hygiene: event types and ids only (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Reporting] Processed {EventType} for case {CaseId}")]
+    private static partial void LogEventProcessed(ILogger logger, string eventType, Guid caseId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reporting] Skipping duplicate event {EventId} ({EventType})")]
+    private static partial void LogDuplicateSkipped(ILogger logger, Guid eventId, string eventType);
 }

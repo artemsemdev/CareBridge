@@ -148,7 +148,7 @@ app.MapMethods("/api/v1/alerts/{alertId:guid}/acknowledge", ["PATCH"],
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to publish AlertAcknowledged event for alert {AlertId}.", alert.Id);
+            Log.AlertAcknowledgedPublishFailed(logger, ex, alert.Id);
         }
 
         return Results.Ok(ToResponse(alert));
@@ -187,7 +187,7 @@ app.MapMethods("/api/v1/alerts/{alertId:guid}/resolve", ["PATCH"],
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to publish AlertResolved event for alert {AlertId}.", alert.Id);
+            Log.AlertResolvedPublishFailed(logger, ex, alert.Id);
         }
 
         return Results.Ok(ToResponse(alert));
@@ -243,3 +243,13 @@ sealed record AlertResponse(
     string Age);
 
 sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+
+// Log Hygiene: source-generated log messages (#42). Alert ids only, never titles, descriptions or actor names.
+static partial class Log
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish AlertAcknowledged event for alert {AlertId}.")]
+    public static partial void AlertAcknowledgedPublishFailed(ILogger logger, Exception exception, Guid alertId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish AlertResolved event for alert {AlertId}.")]
+    public static partial void AlertResolvedPublishFailed(ILogger logger, Exception exception, Guid alertId);
+}

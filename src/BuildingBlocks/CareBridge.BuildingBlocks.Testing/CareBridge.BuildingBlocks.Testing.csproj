@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Shared test harness for every v2 test project (#43, ADR-019): PostgreSQL and Service Bus emulator fixtures
+    Shared test harness for every v2 test project (#43, ADR-019): PostgreSQL, Service Bus emulator and RabbitMQ fixtures
     (Testcontainers), a generic Aspire distributed-app fixture, a fake clock, synthetic data builders and Object
     Mothers, persona authentication helpers, poll-until waiting and the acceptance-case catalog loader.
     Only test projects reference it. It must never reference a context project or legacy code
@@ -26,6 +26,7 @@
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.RabbitMq" />
     <PackageReference Include="Testcontainers.ServiceBus" />
     <PackageReference Include="xunit.v3.extensibility.core" />
   </ItemGroup>

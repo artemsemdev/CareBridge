@@ -49,6 +49,16 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Observability (v2, #42)">
+    <!--
+      Verified on nuget.org on 2026-12-02. CareBridge.BuildingBlocks.Observability needs only the OpenTelemetry API
+      (Propagators.DefaultTextMapPropagator, Baggage); the SDK and exporters stay in ServiceDefaults.
+      OpenTelemetry.Exporter.InMemory is for tests that assert on exported spans and metrics.
+    -->
+    <PackageVersion Include="OpenTelemetry.Api" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.InMemory" Version="1.21.0" />
+  </ItemGroup>
+
   <ItemGroup Label="HTTP API (v2, #41)">
     <!-- Verified on nuget.org on 2026-12-02. -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
@@ -85,14 +95,15 @@
     <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
   </ItemGroup>
 
-  <ItemGroup Label="Logging and telemetry">
-    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.21.0" />
+  <ItemGroup Label="Telemetry">
+    <!--
+      Logging goes through ILogger and the OpenTelemetry log exporter in ServiceDefaults (#42, ADR-015); Serilog and
+      the OpenTelemetry console exporter were removed.
+    -->
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.21.0" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.0" />
-    <PackageVersion Include="Serilog.Expressions" Version="5.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">
@@ -141,6 +152,7 @@
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.ServiceBus" Version="4.17.0" />
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.3" />
   </ItemGroup>

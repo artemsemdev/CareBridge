@@ -135,7 +135,7 @@ app.MapMethods("/api/v1/care-plans/{planId:guid}/milestones/{milestoneId:guid}",
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Failed to publish MilestoneCompleted event for milestone {MilestoneId}.", milestone.Id);
+                Log.MilestoneCompletedPublishFailed(logger, ex, milestone.Id);
             }
         }
 
@@ -188,3 +188,10 @@ sealed record CarePlanResponse(
     DateTimeOffset? CompletedAt,
     List<MilestoneResponse> Milestones,
     ProgressSummary Progress);
+
+// Log Hygiene: source-generated log messages (#42). Milestone ids only, never milestone names.
+static partial class Log
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish MilestoneCompleted event for milestone {MilestoneId}.")]
+    public static partial void MilestoneCompletedPublishFailed(ILogger logger, Exception exception, Guid milestoneId);
+}

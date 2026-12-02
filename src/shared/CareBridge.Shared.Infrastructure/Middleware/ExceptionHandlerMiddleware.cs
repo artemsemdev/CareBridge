@@ -13,7 +13,7 @@ namespace CareBridge.Shared.Infrastructure.Middleware;
 // In production, exception messages are NOT returned to clients — only generic error text.
 // Security: Full exception details (which may contain PHI from request bodies)
 // are only exposed in Development environment via ProblemDetails.Detail.
-public class ExceptionHandlerMiddleware
+public partial class ExceptionHandlerMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<ExceptionHandlerMiddleware> _logger;
@@ -37,7 +37,7 @@ public class ExceptionHandlerMiddleware
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unhandled exception occurred. CorrelationId: {CorrelationId}", correlationAccessor.CorrelationId);
+            LogUnhandledException(_logger, ex, correlationAccessor.CorrelationId);
             await HandleExceptionAsync(context, ex, correlationAccessor.CorrelationId);
         }
     }
@@ -66,4 +66,7 @@ public class ExceptionHandlerMiddleware
         context.Response.ContentType = "application/problem+json";
         await context.Response.WriteAsync(JsonSerializer.Serialize(problemDetails, JsonDefaults.Options));
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception occurred. CorrelationId: {CorrelationId}")]
+    private static partial void LogUnhandledException(ILogger logger, Exception exception, string correlationId);
 }

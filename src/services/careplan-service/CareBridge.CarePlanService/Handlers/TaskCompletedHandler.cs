@@ -9,7 +9,7 @@ namespace CareBridge.CarePlanService.Handlers;
 
 // Authorization: System-initiated — processes TaskCompleted events under service identity.
 // Audit: MilestoneCompleted event records automated milestone completion for compliance tracing.
-public class TaskCompletedHandler : IEventHandler<TaskCompleted>
+public partial class TaskCompletedHandler : IEventHandler<TaskCompleted>
 {
     private readonly CarePlanDbContext _db;
     private readonly IEventPublisher _publisher;
@@ -30,7 +30,7 @@ public class TaskCompletedHandler : IEventHandler<TaskCompleted>
     {
         if (@event.AlertId is null)
         {
-            _logger.LogInformation("Task {TaskId} has no AlertId (manual task), skipping milestone completion.", @event.TaskId);
+            LogManualTask(_logger, @event.TaskId);
             return;
         }
 
@@ -42,7 +42,7 @@ public class TaskCompletedHandler : IEventHandler<TaskCompleted>
             var response = await client.GetAsync($"/api/v1/alerts/{@event.AlertId}", ct);
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Could not look up alert {AlertId} — HTTP {StatusCode}.", @event.AlertId, response.StatusCode);
+                LogAlertLookupFailed(_logger, @event.AlertId, response.StatusCode);
                 return;
             }
             alert = await JsonSerializer.DeserializeAsync<AlertDto>(
@@ -50,13 +50,13 @@ public class TaskCompletedHandler : IEventHandler<TaskCompleted>
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to look up alert {AlertId} from CareGap Engine.", @event.AlertId);
+            LogAlertLookupError(_logger, ex, @event.AlertId);
             return;
         }
 
         if (alert is null || alert.Type != "MissedMilestone" || alert.SourceEventId is null)
         {
-            _logger.LogInformation("Alert {AlertId} is not a MissedMilestone alert, skipping.", @event.AlertId);
+            LogNotMissedMilestoneAlert(_logger, @event.AlertId);
             return;
         }
 
@@ -69,13 +69,13 @@ public class TaskCompletedHandler : IEventHandler<TaskCompleted>
 
         if (milestone is null)
         {
-            _logger.LogWarning("Milestone {MilestoneId} not found.", milestoneId);
+            LogMilestoneNotFound(_logger, milestoneId);
             return;
         }
 
         if (milestone.Status is MilestoneStatus.Completed or MilestoneStatus.Skipped)
         {
-            _logger.LogInformation("Milestone {MilestoneId} already in status {Status}, skipping.", milestoneId, milestone.Status);
+            LogMilestoneAlreadyClosed(_logger, milestoneId, milestone.Status);
             return;
         }
 
@@ -91,7 +91,7 @@ public class TaskCompletedHandler : IEventHandler<TaskCompleted>
 
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Milestone {MilestoneId} completed via task {TaskId}.", milestoneId, @event.TaskId);
+        LogMilestoneCompleted(_logger, milestoneId, @event.TaskId);
 
         try
         {
@@ -106,9 +106,34 @@ public class TaskCompletedHandler : IEventHandler<TaskCompleted>
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to publish MilestoneCompleted event for milestone {MilestoneId}.", milestone.Id);
+            LogMilestoneCompletedPublishFailed(_logger, ex, milestone.Id);
         }
     }
 
     private sealed record AlertDto(Guid Id, Guid CaseId, string Type, string Severity, string Title, string Description, Guid? SourceEventId, string Status);
+
+    // Log Hygiene: ids, statuses and HTTP status codes only (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "Task {TaskId} has no AlertId (manual task), skipping milestone completion.")]
+    private static partial void LogManualTask(ILogger logger, Guid taskId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not look up alert {AlertId} — HTTP {StatusCode}.")]
+    private static partial void LogAlertLookupFailed(ILogger logger, Guid? alertId, System.Net.HttpStatusCode statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to look up alert {AlertId} from CareGap Engine.")]
+    private static partial void LogAlertLookupError(ILogger logger, Exception exception, Guid? alertId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Alert {AlertId} is not a MissedMilestone alert, skipping.")]
+    private static partial void LogNotMissedMilestoneAlert(ILogger logger, Guid? alertId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Milestone {MilestoneId} not found.")]
+    private static partial void LogMilestoneNotFound(ILogger logger, Guid milestoneId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Milestone {MilestoneId} already in status {Status}, skipping.")]
+    private static partial void LogMilestoneAlreadyClosed(ILogger logger, Guid milestoneId, MilestoneStatus status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Milestone {MilestoneId} completed via task {TaskId}.")]
+    private static partial void LogMilestoneCompleted(ILogger logger, Guid milestoneId, Guid taskId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish MilestoneCompleted event for milestone {MilestoneId}.")]
+    private static partial void LogMilestoneCompletedPublishFailed(ILogger logger, Exception exception, Guid milestoneId);
 }

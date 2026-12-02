@@ -11,7 +11,7 @@ namespace CareBridge.NotificationService.Handlers;
 // HIPAA Minimum Necessary: Notification content includes alert/appointment summaries
 // but not patient demographics (name, contact info). Case references use truncated IDs only.
 // Security: NotificationSent event payload excludes notification body to limit PHI in transit.
-public class AlertRaisedNotificationHandler : IEventHandler<AlertRaised>
+public partial class AlertRaisedNotificationHandler : IEventHandler<AlertRaised>
 {
     private readonly NotificationDbContext _db;
     private readonly IEventPublisher _publisher;
@@ -66,8 +66,7 @@ public class AlertRaisedNotificationHandler : IEventHandler<AlertRaised>
         _db.Notifications.Add(notification);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("[Notification] Channel={Channel}, To={Recipient}, Subject=\"{Subject}\", Body=\"{Body}\"",
-            channel, recipient, subject, body);
+        LogNotificationCreated(_logger, notification.Id, caseId, channel, triggeredBy);
 
         try
         {
@@ -83,15 +82,23 @@ public class AlertRaisedNotificationHandler : IEventHandler<AlertRaised>
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to publish NotificationSent event for notification {NotificationId}.", notification.Id);
+            LogNotificationSentPublishFailed(_logger, ex, notification.Id);
         }
     }
 
     private static string SanitizeTitle(string title) => title.Length > 100 ? title[..100] + "..." : title;
     private static string FormatId(Guid id) => id.ToString()[..8];
+
+    // Log Hygiene: ids, channel and trigger only. Recipient, subject and body carry contact details and clinical text,
+    // so they are stored with the notification but never logged (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Notification] Created notification {NotificationId} for case {CaseId} on {Channel}, triggered by {TriggeredBy}")]
+    private static partial void LogNotificationCreated(ILogger logger, Guid notificationId, Guid caseId, NotificationChannel channel, string triggeredBy);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish NotificationSent event for notification {NotificationId}.")]
+    private static partial void LogNotificationSentPublishFailed(ILogger logger, Exception exception, Guid notificationId);
 }
 
-public class AppointmentBookedNotificationHandler : IEventHandler<AppointmentBooked>
+public partial class AppointmentBookedNotificationHandler : IEventHandler<AppointmentBooked>
 {
     private readonly NotificationDbContext _db;
     private readonly IEventPublisher _publisher;
@@ -130,8 +137,7 @@ public class AppointmentBookedNotificationHandler : IEventHandler<AppointmentBoo
         _db.Notifications.Add(notification);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("[Notification] Channel={Channel}, To={Recipient}, Subject=\"{Subject}\", Body=\"{Body}\"",
-            channel, recipient, subject, body);
+        LogNotificationCreated(_logger, notification.Id, caseId, channel, triggeredBy);
 
         try
         {
@@ -147,14 +153,22 @@ public class AppointmentBookedNotificationHandler : IEventHandler<AppointmentBoo
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to publish NotificationSent event for notification {NotificationId}.", notification.Id);
+            LogNotificationSentPublishFailed(_logger, ex, notification.Id);
         }
     }
 
     private static string FormatId(Guid id) => id.ToString()[..8];
+
+    // Log Hygiene: ids, channel and trigger only. Recipient, subject and body carry contact details and clinical text,
+    // so they are stored with the notification but never logged (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Notification] Created notification {NotificationId} for case {CaseId} on {Channel}, triggered by {TriggeredBy}")]
+    private static partial void LogNotificationCreated(ILogger logger, Guid notificationId, Guid caseId, NotificationChannel channel, string triggeredBy);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish NotificationSent event for notification {NotificationId}.")]
+    private static partial void LogNotificationSentPublishFailed(ILogger logger, Exception exception, Guid notificationId);
 }
 
-public class AppointmentMissedNotificationHandler : IEventHandler<AppointmentMissed>
+public partial class AppointmentMissedNotificationHandler : IEventHandler<AppointmentMissed>
 {
     private readonly NotificationDbContext _db;
     private readonly IEventPublisher _publisher;
@@ -200,8 +214,7 @@ public class AppointmentMissedNotificationHandler : IEventHandler<AppointmentMis
         _db.Notifications.Add(notification);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("[Notification] Channel={Channel}, To={Recipient}, Subject=\"{Subject}\", Body=\"{Body}\"",
-            channel, recipient, subject, body);
+        LogNotificationCreated(_logger, notification.Id, caseId, channel, triggeredBy);
 
         try
         {
@@ -217,14 +230,22 @@ public class AppointmentMissedNotificationHandler : IEventHandler<AppointmentMis
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to publish NotificationSent event for notification {NotificationId}.", notification.Id);
+            LogNotificationSentPublishFailed(_logger, ex, notification.Id);
         }
     }
 
     private static string FormatId(Guid id) => id.ToString()[..8];
+
+    // Log Hygiene: ids, channel and trigger only. Recipient, subject and body carry contact details and clinical text,
+    // so they are stored with the notification but never logged (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Notification] Created notification {NotificationId} for case {CaseId} on {Channel}, triggered by {TriggeredBy}")]
+    private static partial void LogNotificationCreated(ILogger logger, Guid notificationId, Guid caseId, NotificationChannel channel, string triggeredBy);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish NotificationSent event for notification {NotificationId}.")]
+    private static partial void LogNotificationSentPublishFailed(ILogger logger, Exception exception, Guid notificationId);
 }
 
-public class MilestoneCompletedNotificationHandler : IEventHandler<MilestoneCompleted>
+public partial class MilestoneCompletedNotificationHandler : IEventHandler<MilestoneCompleted>
 {
     private readonly NotificationDbContext _db;
     private readonly IEventPublisher _publisher;
@@ -263,8 +284,7 @@ public class MilestoneCompletedNotificationHandler : IEventHandler<MilestoneComp
         _db.Notifications.Add(notification);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("[Notification] Channel={Channel}, To={Recipient}, Subject=\"{Subject}\", Body=\"{Body}\"",
-            channel, recipient, subject, body);
+        LogNotificationCreated(_logger, notification.Id, caseId, channel, triggeredBy);
 
         try
         {
@@ -280,9 +300,17 @@ public class MilestoneCompletedNotificationHandler : IEventHandler<MilestoneComp
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to publish NotificationSent event for notification {NotificationId}.", notification.Id);
+            LogNotificationSentPublishFailed(_logger, ex, notification.Id);
         }
     }
 
     private static string FormatId(Guid id) => id.ToString()[..8];
+
+    // Log Hygiene: ids, channel and trigger only. Recipient, subject and body carry contact details and clinical text,
+    // so they are stored with the notification but never logged (#42).
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Notification] Created notification {NotificationId} for case {CaseId} on {Channel}, triggered by {TriggeredBy}")]
+    private static partial void LogNotificationCreated(ILogger logger, Guid notificationId, Guid caseId, NotificationChannel channel, string triggeredBy);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish NotificationSent event for notification {NotificationId}.")]
+    private static partial void LogNotificationSentPublishFailed(ILogger logger, Exception exception, Guid notificationId);
 }

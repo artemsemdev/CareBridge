@@ -6,6 +6,7 @@ using CareBridge.Shared.Contracts.Events;
 using CareBridge.Shared.Infrastructure.Eventing;
 using CareBridge.Shared.Infrastructure.Extensions;
 using CareBridge.Shared.Infrastructure.HealthChecks;
+using CareBridge.Shared.Infrastructure.Telemetry;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,7 +31,7 @@ app.MapCareBridgeHealthChecks();
 // PHI: Ingests patient vital sign data (clinical observations) — this is Protected Health Information.
 // Authorization: In production, restricted to system/device identity or CareCoordinator role.
 // Audit: ObservationReceived event triggers audit trail for clinical data ingestion per HIPAA §164.312(b).
-app.MapPost("/api/v1/observations", async (HttpContext ctx, ObservationDbContext db, IEventPublisher publisher, ILogger<Program> logger) =>
+app.MapPost("/api/v1/observations", async (HttpContext ctx, ObservationDbContext db, IEventPublisher publisher, DomainMetrics metrics, ILogger<Program> logger) =>
 {
     var idempotencyKey = ctx.Request.Headers["Idempotency-Key"].FirstOrDefault();
     if (string.IsNullOrWhiteSpace(idempotencyKey))
@@ -75,7 +76,7 @@ app.MapPost("/api/v1/observations", async (HttpContext ctx, ObservationDbContext
     var existing = await db.Observations.FirstOrDefaultAsync(o => o.IdempotencyKey == idempotencyKey);
     if (existing is not null)
     {
-        logger.LogInformation("Duplicate observation for IdempotencyKey {Key}, returning existing {Id}", idempotencyKey, existing.Id);
+        Log.DuplicateObservation(logger, existing.Id);
         return Results.Ok(ToResponse(existing));
     }
 
@@ -95,6 +96,7 @@ app.MapPost("/api/v1/observations", async (HttpContext ctx, ObservationDbContext
 
     db.Observations.Add(entity);
     await db.SaveChangesAsync();
+    metrics.ObservationIngested(entity.Type);
 
     // Audit: ObservationReceived event carries clinical values across service boundary for threshold evaluation and audit trail.
     try
@@ -112,7 +114,7 @@ app.MapPost("/api/v1/observations", async (HttpContext ctx, ObservationDbContext
     catch (Exception ex)
     {
         // Log Hygiene: Log observation ID only — observation values (vital signs) are PHI and must not appear in warning messages.
-        logger.LogWarning(ex, "Failed to publish ObservationReceived event for observation {ObservationId}.", entity.Id);
+        Log.ObservationReceivedPublishFailed(logger, ex, entity.Id);
     }
 
     return Results.Created($"/api/v1/observations/{entity.Id}", ToResponse(entity));
@@ -243,3 +245,14 @@ sealed record ObservationResponse(
     string IdempotencyKey);
 
 sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+
+// Log Hygiene: source-generated log messages (#42). Observation ids only: values and units are clinical PHI, and the
+// client-supplied Idempotency-Key is free text.
+static partial class Log
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Duplicate observation request, returning existing observation {ObservationId}")]
+    public static partial void DuplicateObservation(ILogger logger, Guid observationId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish ObservationReceived event for observation {ObservationId}.")]
+    public static partial void ObservationReceivedPublishFailed(ILogger logger, Exception exception, Guid observationId);
+}

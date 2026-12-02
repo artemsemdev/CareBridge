@@ -4,7 +4,7 @@
 **Status:** Living document
 **Last updated:** 2026-03-31
 
-This document describes how CareBridge is observed in operation — what signals are emitted, how they are collected, and how engineers use them to understand system health and investigate issues. For related runbooks, see [docs/runbooks/](../runbooks/).
+This document describes how CareBridge is observed in operation — what signals are emitted, how they are collected, and how engineers use them to understand system health and investigate issues. For related runbooks, see [docs/runbooks/](../runbooks/). How the code emits telemetry today (ServiceDefaults, the `CareBridge.*` meters, trace context through messages, PHI rules, the Aspire dashboard) is in the developer guide [docs/developer/observability.md](../developer/observability.md).
 
 ---
 
@@ -21,7 +21,7 @@ This document describes how CareBridge is observed in operation — what signals
 ## Logging Strategy
 
 ### Stack
-Application code (.NET 9) → `Microsoft.Extensions.Logging` + Serilog → OTEL Collector (DaemonSet) → Azure Monitor Logs (Log Analytics workspace)
+Application code → `Microsoft.Extensions.Logging` (source-generated `[LoggerMessage]`) → OpenTelemetry log exporter (OTLP) → OTEL Collector → Azure Monitor Logs (Log Analytics workspace). Serilog was removed in #42.
 
 ### Structured Log Format
 Every log entry is structured JSON with consistent fields:
@@ -99,6 +99,8 @@ OpenTelemetry Metrics SDK in each service → Prometheus exposition format on `/
 
 ### Custom Business Metrics
 
+The implemented instruments follow the OpenTelemetry naming conventions (`carebridge.cases.opened` on the `CareBridge.CareManagement` meter; the Prometheus exporter adds the `_total` suffix). The catalog and naming rules are in [docs/developer/observability.md](../developer/observability.md#4-metric-conventions); the names below are the planned set.
+
 | Metric | Service | Type | Description |
 |---|---|---|---|
 | `carebridge_cases_created_total` | Case Service | Counter | Total cases created |
@@ -133,7 +135,8 @@ OpenTelemetry Tracing SDK → automatic instrumentation for ASP.NET Core, HttpCl
 
 ### Trace Propagation
 - **W3C TraceContext** standard for HTTP calls (automatic via OpenTelemetry).
-- **Service Bus:** Trace context injected into message application properties by the Azure SDK. Consumer creates a child span linked to the producer's trace.
+- **Service Bus:** Wolverine writes the W3C trace context into the message's application properties (`parent-id`), and the consumer's handler span continues the producer's trace.
+- **RabbitMQ (v0.6):** the legacy publisher writes `traceparent`/`tracestate` into the AMQP headers and the consumer span is a child of the producer span (#42).
 
 ### Application Map
 Application Insights automatically builds a dependency map showing:

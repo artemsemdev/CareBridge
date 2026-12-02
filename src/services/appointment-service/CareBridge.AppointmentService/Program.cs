@@ -67,7 +67,7 @@ app.MapPost("/api/v1/appointments", async (CreateAppointmentRequest request, App
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to publish AppointmentBooked event for appointment {AppointmentId}.", appointment.Id);
+            Log.AppointmentBookedPublishFailed(logger, ex, appointment.Id);
         }
     }
 
@@ -199,7 +199,7 @@ app.MapMethods("/api/v1/appointments/{id:guid}", ["PATCH"],
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to publish appointment event for appointment {AppointmentId}.", appointment.Id);
+            Log.AppointmentEventPublishFailed(logger, ex, appointment.Id);
         }
 
         return Results.Ok(ToResponse(appointment));
@@ -254,3 +254,13 @@ sealed record AppointmentResponse(
     bool IsOverdue);
 
 sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+
+// Log Hygiene: source-generated log messages (#42). Appointment ids only.
+static partial class Log
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish AppointmentBooked event for appointment {AppointmentId}.")]
+    public static partial void AppointmentBookedPublishFailed(ILogger logger, Exception exception, Guid appointmentId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish appointment event for appointment {AppointmentId}.")]
+    public static partial void AppointmentEventPublishFailed(ILogger logger, Exception exception, Guid appointmentId);
+}

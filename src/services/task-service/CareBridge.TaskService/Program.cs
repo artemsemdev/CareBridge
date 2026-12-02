@@ -90,7 +90,7 @@ app.MapPost("/api/v1/tasks", async (CreateTaskRequest request, TaskDbContext db,
     }
     catch (Exception ex)
     {
-        logger.LogWarning(ex, "Failed to publish TaskCreated event for task {TaskId}.", task.Id);
+        Log.TaskCreatedPublishFailed(logger, ex, task.Id);
     }
 
     return Results.Created($"/api/v1/tasks/{task.Id}", ToResponse(task));
@@ -208,7 +208,7 @@ app.MapMethods("/api/v1/tasks/{taskId:guid}", ["PATCH"],
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Failed to publish TaskCompleted event for task {TaskId}.", task.Id);
+                Log.TaskCompletedPublishFailed(logger, ex, task.Id);
             }
         }
 
@@ -280,3 +280,13 @@ sealed record TaskResponse(
     string Age);
 
 sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+
+// Log Hygiene: source-generated log messages (#42). Task ids only, never titles or descriptions.
+static partial class Log
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish TaskCreated event for task {TaskId}.")]
+    public static partial void TaskCreatedPublishFailed(ILogger logger, Exception exception, Guid taskId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to publish TaskCompleted event for task {TaskId}.")]
+    public static partial void TaskCompletedPublishFailed(ILogger logger, Exception exception, Guid taskId);
+}
