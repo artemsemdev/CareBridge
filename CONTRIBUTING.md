@@ -51,7 +51,7 @@ For additional setup details, see [docs/developer/local-development.md](docs/dev
 
 ## Secret hygiene
 
-- After cloning, install [gitleaks](https://github.com/gitleaks/gitleaks#installing) and [lefthook](https://lefthook.dev), then run `lefthook install` once (see [Git hooks](#git-hooks)). The `pre-commit` hook runs `gitleaks git --pre-commit --staged --redact` and blocks commits that contain secrets.
+- After cloning, install [gitleaks](https://github.com/gitleaks/gitleaks#installing) and [lefthook](https://lefthook.dev), then run `lefthook install` once (see [Git hooks](#git-hooks)). The `pre-commit` hook runs `gitleaks git --pre-commit --staged --redact` and blocks commits that contain secrets. The `gitleaks` [CI check](#continuous-integration) runs the same rules on every pull request's commits, and Trivy's secret scanner runs on the whole tree.
 - Never commit real values: no passwords, keys, tokens, or connection strings with real credentials, not even local-only development ones. Tracked files (`.env.example`, `appsettings*.json`, Docker Compose files, docs, tests) use placeholders such as `<generate-a-strong-local-password>` or `Password=PLACEHOLDER`.
 - Local credentials are Aspire parameters: the AppHost generates them on first run and stores them outside the repository (`aspire secret list`), then injects them into the services as environment variables over the `Password=PLACEHOLDER` values in `appsettings.Development.json`. The deprecated Docker Compose path still reads a gitignored `.env` (`cp .env.example .env`).
 - Do not bypass the hook with `--no-verify`. If gitleaks reports a false positive or a genuinely public value, add a narrowly scoped entry to `.gitleaks.toml` or `.gitleaksignore` with a comment explaining why, and record it in the latest report under `docs/security/`.
@@ -177,6 +177,18 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 [`.github/workflows/pr-title.yml`](.github/workflows/pr-title.yml) runs the `pr-title` check: the pull request title is a Conventional Commit of at most 92 characters (`scripts/check-commit-msg.sh --pr-title`). It is a separate workflow because it also runs when the title is edited. Reproduce it with `printf '%s\n' "<title>" > /tmp/title && scripts/check-commit-msg.sh --pr-title /tmp/title`.
 
 A further workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`, weekly and on demand, and is not a required check.
+
+Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/deployment/ci-cd.md#security-workflows)). Their findings appear in the job summaries and, for the scanners, in the repository's **Security** tab:
+
+| Check (job) | Workflow | What it proves | Reproduce locally |
+|---|---|---|---|
+| `codeql (csharp)`, `codeql (javascript-typescript)`, `codeql (actions)` | [`codeql.yml`](.github/workflows/codeql.yml) | CodeQL (`security-extended`) finds no new alerts in C#, the legacy SPA or the workflows. GitHub's `CodeQL` check run reports new alerts on the pull request. | [CodeQL CLI](https://docs.github.com/code-security/codeql-cli) (optional) |
+| `dependency-review` | [`dependency-review.yml`](.github/workflows/dependency-review.yml) | The pull request adds no dependency with a high or critical vulnerability and none under GPL, AGPL or SSPL. Does not see NuGet versions (central package management); Trivy covers those. | `cd src/web/carebridge-ui && npm audit --audit-level=high` (npm only) |
+| `gitleaks` | [`gitleaks.yml`](.github/workflows/gitleaks.yml) | The pull request's commits contain no secrets (full history on `master`). Same rules as the pre-commit hook. | `gitleaks git --redact --log-opts="origin/master..HEAD" .` |
+| `trivy-fs` | [`trivy.yml`](.github/workflows/trivy.yml) | No fixable HIGH or CRITICAL vulnerability in the pinned NuGet and npm packages (unfixed ones are reported, not gated), no secret, no misconfiguration, except the reviewed entries in `.trivyignore.yaml`. | `trivy fs .` from the repository root (reads `trivy.yaml`) |
+| `scorecard` (push to `master` and weekly only) | [`scorecard.yml`](.github/workflows/scorecard.yml) | OpenSSF Scorecard rating, published to the README badge. Not a gate. | — |
+
+A security finding is fixed, not suppressed. If it is a false positive or a deliberate, documented choice, accept it narrowly with its reason: secrets in `.gitleaks.toml` or `.gitleaksignore` (see [Secret hygiene](#secret-hygiene)), Trivy findings in `.trivyignore.yaml` with the path and a statement (and an `expired_at` date for vulnerabilities), CodeQL alerts by dismissing them in the Security tab with a reason.
 
 All `ci.yml` checks except `coverage`, plus `pr-title`, are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
 

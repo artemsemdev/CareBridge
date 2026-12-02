@@ -1,0 +1,74 @@
+# OpenSSF Scorecard (#45): rates the repository's supply-chain practices (pinned dependencies, token permissions,
+# branch protection, code review, SAST, ...). Results go to the Security tab (code scanning, category "scorecard")
+# and are published to api.scorecard.dev, which serves the README badge.
+#
+# Publishing imposes restrictions on this file (https://github.com/ossf/scorecard-action#workflow-restrictions):
+# no workflow-level env or defaults, no workflow-level write permissions, id-token write only in the Scorecard
+# job, and that job may only use actions/checkout, actions/upload-artifact, github/codeql-action/upload-sarif,
+# ossf/scorecard-action and step-security/harden-runner: no run steps, so the action writes the job summary itself.
+# Keep it that way, or the API rejects the results and the badge goes stale.
+name: Scorecard
+
+on:
+  # The Branch-Protection check; Scorecard supports the default branch only.
+  branch_protection_rule:
+  schedule:
+    # Mondays 05:15 UTC: keeps the Maintained check and the badge current.
+    - cron: "15 5 * * 1"
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# No job reads or writes the Actions cache, so cache poisoning cannot reach the job that holds id-token write.
+cache-mode: none
+
+jobs:
+  analysis:
+    name: scorecard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Scorecard analyzes the default branch only.
+    if: ${{ github.event.repository.default_branch == github.ref_name }}
+    permissions:
+      contents: read
+      # Upload the SARIF report to code scanning.
+      security-events: write
+      # Sign the results published to api.scorecard.dev (GitHub OIDC token).
+      id-token: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the Scorecard analysis
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: true
+          # A rejected publish (for example a broken workflow restriction) fails the run instead of a warning.
+          fail_on_publish_error: true
+
+      - name: Upload the SARIF report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scorecard-sarif
+          path: scorecard.sarif
+          if-no-files-found: ignore
+          retention-days: 5
+
+      - name: Upload the results to code scanning
+        if: ${{ always() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: scorecard.sarif
+          category: scorecard

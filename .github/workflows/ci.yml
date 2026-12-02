@@ -5,9 +5,9 @@
 # The gates and their rationale are in docs/testing/test-strategy.md §4.
 #
 # Supply chain: every action is pinned to a full commit SHA (the comment names its release) and Dependabot keeps
-# the pins current (.github/dependabot.yml). Security workflows (CodeQL, dependency review, gitleaks, Trivy,
-# OpenSSF Scorecard) are added by #45. The pull request title check is in pr-title.yml, because it also runs when a
-# title is edited.
+# the pins current (.github/dependabot.yml). Security scanning runs in its own workflows (#45): codeql.yml,
+# dependency-review.yml, gitleaks.yml, trivy.yml and scorecard.yml (docs/deployment/ci-cd.md, "Security workflows").
+# The pull request title check is in pr-title.yml, because it also runs when a title is edited.
 name: CI
 
 on:

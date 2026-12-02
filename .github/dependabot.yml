@@ -1,8 +1,17 @@
-# Dependabot version updates (#44). Dependabot alerts and security updates are enabled in the repository settings
-# (SECURITY.md); #45 extends the security tooling with CodeQL, dependency review, gitleaks, Trivy and OpenSSF
-# Scorecard.
+# Dependabot version updates (#44, #45). Dependabot alerts and security updates are enabled in the repository
+# settings (SECURITY.md); the security workflows (CodeQL, dependency review, gitleaks, Trivy, OpenSSF Scorecard) run on
+# every Dependabot pull request like on any other (docs/deployment/ci-cd.md, "Security workflows").
 #
 # Commit messages follow Conventional Commits, so a Dependabot pull request title is a valid squash-merge subject.
+# Every pull request is labeled "dependencies" plus an "ecosystem:<name>" label. Setting labels replaces Dependabot's
+# default labels, and Dependabot only applies labels that exist in the repository.
+#
+# Release cooldown: every ecosystem waits 7 days after a release before proposing it. A hijacked or malicious release
+# is usually detected and pulled within days (the malicious trivy-action tags of March 2026, GHSA-69fq-xp46-6x23,
+# were live for about 12 hours). Security updates are not delayed by the cooldown.
+#
+# Not covered by Dependabot: the gitleaks and lefthook binaries (.devcontainer/Dockerfile, gitleaks.yml) and the
+# Trivy binary (.github/actions/install-trivy) are pinned by version and SHA-256 and updated by hand.
 version: 2
 
 updates:
@@ -18,6 +27,11 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "ecosystem:github-actions"
     commit-message:
       prefix: ci
       include: scope
@@ -42,6 +56,11 @@ updates:
       # Moving past 32.x is a licensing decision for the repository owner, not a routine update.
       - dependency-name: Verify.XunitV3
         versions: [">= 33"]
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "ecosystem:nuget"
     commit-message:
       prefix: build
       include: scope
@@ -53,6 +72,14 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    groups:
+      devcontainers:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "ecosystem:devcontainers"
     commit-message:
       prefix: build
       include: scope
@@ -62,6 +89,14 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    groups:
+      docker:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "ecosystem:docker"
     commit-message:
       prefix: build
       include: scope
@@ -75,6 +110,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "ecosystem:npm"
     commit-message:
       prefix: build
       include: scope

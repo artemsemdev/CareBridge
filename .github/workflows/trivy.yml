@@ -1,0 +1,102 @@
+# Trivy filesystem scan (#45): known vulnerabilities in the pinned NuGet and npm packages, committed secrets and
+# misconfigurations (today: the dev container Dockerfile). The configuration is trivy.yaml and the reviewed
+# exceptions are .trivyignore.yaml, so `trivy fs .` from the repository root runs the same scan locally.
+#
+# All findings go to the Security tab (code scanning, category "trivy-fs"). The job fails on HIGH or CRITICAL
+# findings, so a pull request cannot add one silently.
+#
+# Container images: CareBridge builds none yet. Once #57/#58 build them, the image build job adds the
+# .github/actions/trivy-image-scan composite action after the build (docs/deployment/ci-cd.md, "Image scanning").
+#
+# Supply chain: Trivy is installed as a pinned, checksum-verified release binary, never through
+# aquasecurity/trivy-action or aquasecurity/setup-trivy, whose tags were hijacked in March 2026 (CVE-2026-33634,
+# GHSA-69fq-xp46-6x23). See .github/actions/install-trivy/action.yml.
+name: Trivy
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    # Mondays 04:45 UTC: new advisories against unchanged dependencies show up within a week.
+    - cron: "45 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  trivy-fs:
+    name: trivy-fs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Upload the SARIF report to code scanning (Security tab).
+      security-events: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy (pinned, checksum-verified)
+        uses: ./.github/actions/install-trivy
+
+      # One scan, three reports: the JSON result is converted to SARIF (every severity, for the Security tab) and to
+      # a table of the HIGH and CRITICAL findings (job summary and gate). trivy.yaml selects the scanners and loads
+      # .trivyignore.yaml.
+      - name: Scan the repository (vulnerabilities, secrets, misconfigurations)
+        run: trivy fs --format json --output trivy-fs.json .
+
+      - name: Convert the results to SARIF
+        run: trivy convert --format sarif --output trivy-fs.sarif trivy-fs.json
+
+      - name: Upload the results to code scanning
+        # Pull requests from forks get a read-only token that cannot upload; the gate below still applies to them.
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+      # The gate rescans (the vulnerability database is already cached) because only `trivy fs` can skip
+      # vulnerabilities without a fixed version: those cannot be acted on in a pull request, so they are reported in
+      # the Security tab above but do not fail the build. Secrets and misconfigurations always count.
+      - name: Fail on fixable HIGH or CRITICAL findings
+        run: |
+          status=0
+          trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --format table --output trivy-fs.txt . || status=$?
+          {
+            echo "### Trivy filesystem scan"
+            echo
+            if [ "${status}" -eq 0 ]; then
+              echo "No fixable HIGH or CRITICAL vulnerabilities, and no HIGH or CRITICAL secrets or misconfigurations."
+            else
+              echo "HIGH or CRITICAL findings. Fix them, or accept them with a reason in \`.trivyignore.yaml\`."
+            fi
+            echo
+            echo "Every finding, of every severity, is in the Security tab (code scanning, category \`trivy-fs\`)."
+            echo
+            echo '```text'
+            cat trivy-fs.txt
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          cat trivy-fs.txt
+          exit "${status}"
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-fs
+          path: |
+            trivy-fs.json
+            trivy-fs.sarif
+          if-no-files-found: ignore
+          retention-days: 14

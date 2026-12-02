@@ -1,0 +1,18 @@
+# Trivy configuration (#45), loaded automatically when Trivy runs from the repository root, so `trivy fs .` locally
+# runs the same scan as .github/workflows/trivy.yml. See docs/deployment/ci-cd.md, "Security workflows".
+scan:
+  # Known vulnerabilities in the pinned packages (Directory.Packages.props, package-lock.json), committed secrets and
+  # misconfigurations in infrastructure files (today: the dev container Dockerfile).
+  scanners:
+    - vuln
+    - secret
+    - misconfig
+  skip-dirs:
+    # Build outputs and local installs, never committed (.gitignore).
+    - "**/node_modules"
+    - "**/bin"
+    - "**/obj"
+    - artifacts
+
+# Reviewed and accepted findings, each with a reason. Never suppress a finding without one.
+ignorefile: .trivyignore.yaml

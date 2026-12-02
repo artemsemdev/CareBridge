@@ -1,0 +1,94 @@
+# Scans a container image with Trivy (#45) and reports like the filesystem scan in .github/workflows/trivy.yml:
+# every finding goes to code scanning (Security tab), the HIGH and CRITICAL findings go to the job summary, and they
+# fail the step.
+#
+# Not used yet: CareBridge builds no container images until #57/#58. The image build job activates it by adding,
+# after the image is built (or pushed) and before it is published or deployed:
+#
+#   permissions:
+#     contents: read
+#     security-events: write   # SARIF upload
+#   steps:
+#     - uses: actions/checkout@<sha> # with persist-credentials: false
+#     # ... build the image ...
+#     - uses: ./.github/actions/trivy-image-scan
+#       with:
+#         image: ${{ steps.build.outputs.image }}   # a local image, or a registry reference (by digest)
+#         category: trivy-image-<name>
+#
+# The repository must be checked out (this action calls ./.github/actions/install-trivy and reads trivy.yaml and
+# .trivyignore.yaml from the repository root). Pulling from a private registry needs a prior docker login step.
+name: Trivy image scan
+description: Scans a container image for vulnerabilities and secrets, uploads SARIF and fails on HIGH or CRITICAL.
+
+inputs:
+  image:
+    description: Image to scan, as a local image name or a registry reference (prefer a digest).
+    required: true
+  category:
+    description: Code scanning category, unique per image (for example trivy-image-case-api).
+    required: true
+  upload-sarif:
+    description: Upload the SARIF report to code scanning. Needs security-events write and a non-fork token.
+    required: false
+    default: "true"
+  ignore-unfixed:
+    description: >-
+      Leave out vulnerabilities that have no fixed version yet. Base images carry many OS vulnerabilities without a
+      fix (the dev container base image had 198 HIGH and CRITICAL ones, all unfixed, in December 2026), which no
+      change in this repository can resolve.
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Trivy (pinned, checksum-verified)
+      uses: ./.github/actions/install-trivy
+
+    - name: Scan the image (vulnerabilities, secrets)
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        REPORT: ${{ runner.temp }}/${{ inputs.category }}
+        IGNORE_UNFIXED: ${{ inputs.ignore-unfixed }}
+      run: |
+        set -euo pipefail
+        args=(--scanners "vuln,secret" --format json --output "${REPORT}.json")
+        if [ "${IGNORE_UNFIXED}" = "true" ]; then
+          args+=(--ignore-unfixed)
+        fi
+        trivy image "${args[@]}" "${IMAGE}"
+        trivy convert --format sarif --output "${REPORT}.sarif" "${REPORT}.json"
+
+    - name: Upload the results to code scanning
+      if: ${{ inputs.upload-sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ runner.temp }}/${{ inputs.category }}.sarif
+        category: ${{ inputs.category }}
+
+    - name: Fail on HIGH or CRITICAL findings
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        REPORT: ${{ runner.temp }}/${{ inputs.category }}
+      run: |
+        status=0
+        trivy convert --format table --scanners vuln,secret --severity HIGH,CRITICAL \
+          --exit-code 1 --output "${REPORT}.txt" "${REPORT}.json" || status=$?
+        {
+          echo "### Trivy image scan: \`${IMAGE}\`"
+          echo
+          if [ "${status}" -eq 0 ]; then
+            echo "No HIGH or CRITICAL vulnerabilities or secrets."
+          else
+            echo "HIGH or CRITICAL findings. Fix them, or accept them with a reason in \`.trivyignore.yaml\`."
+          fi
+          echo
+          echo '```text'
+          cat "${REPORT}.txt"
+          echo '```'
+        } >> "${GITHUB_STEP_SUMMARY}"
+        cat "${REPORT}.txt"
+        exit "${status}"
