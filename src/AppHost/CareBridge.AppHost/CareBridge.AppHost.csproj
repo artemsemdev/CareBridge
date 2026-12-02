@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Aspire 17 AppHost (ADR-015, ADR-017): orchestrates the v2 infrastructure and, until the legacy cutover,
+    the v0.6 services, SQL Server, RabbitMQ and SPA. Start it with `aspire run` from the repository root.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Generated parameter values (passwords) are stored here, outside the repository. -->
+    <UserSecretsId>carebridge-apphost</UserSecretsId>
+    <!--
+      The SQL Server health checks and database creation run inside the AppHost with Microsoft.Data.SqlClient,
+      which does not support globalization invariant mode.
+    -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <PackageReference Include="Aspire.Hosting.JavaScript" />
+    <PackageReference Include="Aspire.Hosting.Keycloak" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <PackageReference Include="Aspire.Hosting.RabbitMQ" />
+    <PackageReference Include="Aspire.Hosting.SqlServer" />
+    <PackageReference Include="CommunityToolkit.Aspire.Hosting.MailPit" />
+  </ItemGroup>
+
+</Project>

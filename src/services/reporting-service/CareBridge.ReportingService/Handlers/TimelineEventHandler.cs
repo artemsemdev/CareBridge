@@ -202,5 +202,5 @@ public class TimelineEventHandler :
         });
     }
 
-    private static string FormatDate(DateTimeOffset dt) => dt.ToString("MMM dd, yyyy HH:mm");
+    private static string FormatDate(DateTimeOffset dt) => dt.ToString("MMM dd, yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 }

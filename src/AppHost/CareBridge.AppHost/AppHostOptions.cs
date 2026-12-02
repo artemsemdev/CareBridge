@@ -1,0 +1,49 @@
+using System.Runtime.InteropServices;
+using Microsoft.Extensions.Configuration;
+
+namespace CareBridge.AppHost;
+
+/// <summary>
+/// Switches for the AppHost, read from the <c>AppHost</c> configuration section (appsettings.json,
+/// user secrets, environment variables such as <c>AppHost__LegacyGatewayPort</c>, or command-line arguments).
+/// </summary>
+/// <param name="IncludeLegacyUi">Run the legacy React SPA (needs Node.js and npm). Default <see langword="true"/>.</param>
+/// <param name="PersistData">Keep PostgreSQL and legacy SQL Server data in Docker volumes between runs. Default <see langword="true"/>.</param>
+/// <param name="LegacyGatewayPort">Host port of the legacy gateway. Default 5000, the v0.6 port.</param>
+/// <param name="UseAzureSqlEdge">
+/// Use Azure SQL Edge instead of SQL Server 2022 for every SQL Server container. Defaults to <see langword="true"/>
+/// on arm64 hosts, where the amd64-only SQL Server image crashes under QEMU emulation.
+/// </param>
+internal sealed record AppHostOptions(bool IncludeLegacyUi, bool PersistData, int LegacyGatewayPort, bool UseAzureSqlEdge)
+{
+    public const string SectionName = "AppHost";
+
+    public static AppHostOptions From(IConfiguration configuration)
+    {
+        var section = configuration.GetSection(SectionName);
+
+        return new AppHostOptions(
+            IncludeLegacyUi: section.GetValue(nameof(IncludeLegacyUi), true),
+            PersistData: section.GetValue(nameof(PersistData), true),
+            LegacyGatewayPort: section.GetValue(nameof(LegacyGatewayPort), LegacyPorts.Gateway),
+            UseAzureSqlEdge: section.GetValue(nameof(UseAzureSqlEdge), RuntimeInformation.OSArchitecture == Architecture.Arm64));
+    }
+}
+
+/// <summary>Host ports of the v0.6 stack (CLAUDE.md, docs/developer/local-development.md).</summary>
+internal static class LegacyPorts
+{
+    public const int Gateway = 5000;
+    public const int Case = 5010;
+    public const int CarePlan = 5020;
+    public const int Observation = 5030;
+    public const int CareGap = 5040;
+    public const int Task = 5050;
+    public const int Appointment = 5060;
+    public const int Notification = 5070;
+    public const int Audit = 5080;
+    public const int Reporting = 5090;
+
+    /// <summary>The Vite dev server port; the legacy gateway's CORS policy allows only this origin.</summary>
+    public const int Ui = 3000;
+}

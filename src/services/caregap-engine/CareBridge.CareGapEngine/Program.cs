@@ -20,7 +20,7 @@ builder.Services.AddDbContext<CareGapDbContext>(options =>
     options.UseSqlServer(careGapDbConnectionString, sql => sql.EnableRetryOnFailure()));
 
 var rabbitHost = builder.Configuration["RabbitMQ:Host"] ?? "localhost";
-var rabbitPort = int.Parse(builder.Configuration["RabbitMQ:Port"] ?? "5672");
+var rabbitPort = int.Parse(builder.Configuration["RabbitMQ:Port"] ?? "5672", System.Globalization.CultureInfo.InvariantCulture);
 var rabbitUser = builder.Configuration["RabbitMQ:User"] ?? "guest";
 var rabbitPassword = builder.Configuration["RabbitMQ:Password"] ?? "guest";
 builder.Services.AddHealthChecks()

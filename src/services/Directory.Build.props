@@ -2,4 +2,12 @@
   <!-- v0.6 legacy code: root build settings plus the legacy-only analyzer suppressions. -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
   <Import Project="../legacy.analyzers.props" />
+
+  <PropertyGroup>
+    <!--
+      Microsoft.Data.SqlClient throws "Globalization Invariant Mode is not supported" when it opens a
+      connection, so the SQL Server-backed v0.6 services need ICU (found when the Aspire AppHost first ran them).
+    -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
 </Project>
