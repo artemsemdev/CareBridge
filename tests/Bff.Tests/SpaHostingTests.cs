@@ -43,7 +43,7 @@ public sealed class SpaBffHost : BffHost
 public sealed class SpaHostingTests(SpaBffHost host) : IClassFixture<SpaBffHost>
 {
     private const string StrictCsp =
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; "
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
         + "connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; "
         + "form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
 

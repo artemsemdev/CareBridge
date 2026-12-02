@@ -10,13 +10,15 @@ namespace CareBridge.Bff.Security;
 internal sealed class SecurityHeadersMiddleware(RequestDelegate next, string contentSecurityPolicy)
 {
     /// <summary>
-    /// The policy for the production SPA build. Vite emits only external module scripts and stylesheets under
-    /// <c>/assets</c>, so no inline script or style is allowed; small assets may be inlined as <c>data:</c> URLs
-    /// (Vite's <c>assetsInlineLimit</c>). The API and the identity provider are reached by navigation or same-origin
-    /// fetch only.
+    /// The policy for the production SPA build. Vite emits only external module scripts under <c>/assets</c>, so no
+    /// inline script is allowed. Styles allow <c>'unsafe-inline'</c>: the design system's Radix primitives set inline
+    /// <c>style</c> attributes (popover positioning) and Radix and Sonner insert <c>&lt;style&gt;</c> elements at run
+    /// time (#52). Inline styles cannot run code, so script injection stays blocked. Small assets may be inlined as
+    /// <c>data:</c> URLs (Vite's <c>assetsInlineLimit</c>). The API and the identity provider are reached by
+    /// navigation or same-origin fetch only.
     /// </summary>
     public const string StrictPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; "
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
         + "connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; "
         + "form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
 
