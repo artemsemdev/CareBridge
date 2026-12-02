@@ -197,13 +197,12 @@ spikes under `spikes/` have their own `Directory.Build.props`, are not built by 
 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
 `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
-`context-template`, `azure-infra`, `web`, `web-visual`, `legacy-web`, `release-config` and `pr-title` from these
+`context-template`, `azure-infra`, `web`, `web-visual`, `e2e-smoke`, `legacy-web`, `release-config` and `pr-title` from these
 workflows, `images` from `images.yml`, plus `dependency-review`, `gitleaks` and `trivy-fs`
 ([Security workflows](#security-workflows)); CodeQL gates through the ruleset's code scanning rule. `images` is the one
 stable check of the images workflow: it fails unless every `image (<name>)` job passed, so adding an image does not
 change the ruleset ([container images](container-images.md#the-images-workflow)). `coverage` and `web-coverage-comment`
 only report and are not required.
-`e2e-smoke` (#56) is new and not required yet: add it to the ruleset once it has run green on `master` for a while.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 
