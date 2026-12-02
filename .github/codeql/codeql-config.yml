@@ -1,0 +1,9 @@
+# CodeQL configuration (#45), used by .github/workflows/codeql.yml.
+name: CareBridge CodeQL configuration
+
+paths-ignore:
+  # Generated, standalone Archify diagram pages (HTML with a bundled viewer script) that document the architecture.
+  # They are not part of the application, are not served by it, and read no untrusted input. Their findings
+  # (DOM XSS and property injection patterns in the viewer) are not actionable. The diagrams are regenerated, never
+  # hand-edited (docs/diagrams/README.md).
+  - docs/diagrams
