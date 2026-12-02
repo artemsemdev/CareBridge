@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- No package references on purpose: contracts and the publisher seam carry no Wolverine types. -->
+</Project>

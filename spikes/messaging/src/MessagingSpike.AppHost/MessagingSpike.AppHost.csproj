@@ -1,0 +1,17 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>carebridge-messaging-spike-apphost</UserSecretsId>
+    <!-- The spike runs the AppHost with `dotnet run` / Aspire.Hosting.Testing, not the Aspire CLI bundle. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);ASPIRE010</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MessagingSpike.Intake\MessagingSpike.Intake.csproj" />
+    <ProjectReference Include="..\MessagingSpike.Consumer\MessagingSpike.Consumer.csproj" />
+  </ItemGroup>
+</Project>

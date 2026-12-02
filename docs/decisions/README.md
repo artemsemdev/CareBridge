@@ -9,7 +9,7 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 | [001](001-microservices-architecture.md) | Microservices Architecture | Superseded by ADR-014 |
 | [002](002-azure-kubernetes-service.md) | Azure Kubernetes Service for Container Orchestration | Superseded by ADR-017 |
 | [003](003-azure-health-data-services-fhir.md) | Azure Health Data Services FHIR for Clinical Interoperability | Accepted (v0.6) |
-| [004](004-azure-service-bus.md) | Azure Service Bus for Asynchronous Domain Event Messaging | Accepted (v0.6) |
+| [004](004-azure-service-bus.md) | Azure Service Bus for Asynchronous Domain Event Messaging | Superseded by ADR-016 |
 | [005](005-azure-sql-for-transactional-data.md) | Azure SQL for Transactional Service Databases | Superseded by ADR-015 |
 | [006](006-read-models-cosmos-db.md) | Cosmos DB for Read Models and Audit Store | Superseded by ADR-015 |
 | [007](007-workload-identity.md) | AKS Workload Identity for Pod-to-Azure Authentication | Superseded by ADR-017 |
@@ -21,6 +21,7 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 | [013](013-strangler-fig-rewrite.md) | Incremental Strangler-Fig Rewrite on Trunk | Accepted |
 | [014](014-right-sized-service-decomposition.md) | Right-Size the Service Decomposition | Accepted |
 | [015](015-technology-stack-and-version-policy.md) | Technology Stack and Version Support Policy | Accepted |
+| [016](016-messaging-wolverine-outbox.md) | Messaging with Wolverine, Transactional Outbox/Inbox over Azure Service Bus | Accepted |
 | [017](017-azure-container-apps-hosting.md) | Azure Container Apps Hosting | Accepted |
 | [018](018-identity-oidc-bff.md) | Identity: OIDC BFF, Keycloak Locally, Entra External ID in Azure, Zero-Trust Services | Accepted |
 | [019](019-test-strategy-and-quality-gates.md) | Test Strategy and Quality Gates | Accepted |
