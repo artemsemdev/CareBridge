@@ -50,6 +50,18 @@ carebridge/
 
 ## Running Locally with Docker Compose
 
+### Configure Local Credentials
+
+Docker Compose and the .NET services read credentials from a gitignored `.env` file. The tracked `.env.example` holds placeholders only:
+
+```bash
+cp .env.example .env
+# edit .env and replace every <...> placeholder with your own local-only values
+set -a; . ./.env; set +a   # export the values into the shell that runs `dotnet run`
+```
+
+Never commit `.env` or real values. See [Secret hygiene](../../CONTRIBUTING.md#secret-hygiene).
+
 ### Start Infrastructure Dependencies
 
 ```bash
@@ -116,23 +128,21 @@ cd src/services/case-service/CareBridge.CaseService
 dotnet run
 ```
 
-Each service reads `appsettings.Development.json` for local configuration:
+Each service reads `appsettings.Development.json` for local configuration. The tracked file never contains a real password:
 
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost,1433;Database=carebridge-case;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True"
+    "CaseDb": "Server=localhost,1433;Database=carebridge-case-db;User Id=sa;Password=PLACEHOLDER;TrustServerCertificate=True"
   },
-  "ServiceBus": {
-    "ConnectionString": "amqp://guest:guest@localhost:5672"
-  },
-  "Logging": {
-    "LogLevel": {
-      "Default": "Debug"
-    }
+  "RabbitMQ": {
+    "Host": "localhost",
+    "Port": 5672
   }
 }
 ```
+
+Real values are supplied at runtime through the .NET configuration override chain: environment variables exported from your `.env` (for example `ConnectionStrings__CaseDb`, `RabbitMQ__User`, `RabbitMQ__Password`) take precedence over `appsettings.Development.json`.
 
 Services use the **adapter pattern** for cloud dependencies. In development mode, a RabbitMQ adapter replaces the Azure Service Bus SDK, and Azurite replaces Azure Blob Storage. The application code remains the same.
 
@@ -188,7 +198,7 @@ npm run build
 | RabbitMQ connection refused | Wait 10-15 seconds after `docker-compose up` for RabbitMQ to initialize |
 | Migration fails | Ensure SQL container is healthy: `docker-compose ps` |
 | Frontend can't reach API | Ensure the BFF is running on port 5000. Configure an API base URL in the app or add a Vite proxy in `vite.config.ts` if local forwarding is required. |
-| Service Bus messages not processing | Check RabbitMQ management UI at http://localhost:15672 (guest/guest) |
+| Service Bus messages not processing | Check RabbitMQ management UI at http://localhost:15672 (sign in with `RABBITMQ_USER` / `RABBITMQ_PASSWORD` from your `.env`) |
 
 ---
 
