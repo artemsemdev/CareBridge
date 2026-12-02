@@ -9,7 +9,9 @@
     - integration tests (Category=Integration, RabbitMQ in Testcontainers) proving that the legacy RabbitMQ consumer span
       is a child of the producer span, exported through the real ServiceDefaults OpenTelemetry pipeline, and that a
       poison message is attempted three times, keeps its trace context and is then dead-lettered (#168);
-    - unit tests of the legacy retry and dead-letter headers and of the dead-letter counter (#168).
+    - unit tests of the legacy retry and dead-letter headers and of the dead-letter counter (#168);
+    - tests of the legacy error handler on a TestServer: no exception text in any response, a traceId in every problem,
+      in Development and Production (#169).
     The Legacy/ tests exercise CareBridge.Shared.Infrastructure (v0.6) and are deleted with it at the last cutover (#89).
   -->
 
@@ -19,6 +21,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
     <PackageReference Include="Shouldly" />
