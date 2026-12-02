@@ -2,17 +2,19 @@
 
 Thanks for contributing. CareBridge is a portfolio-grade reference implementation of a healthcare care-coordination platform, and contributions should keep that scope clear, technically defensible, and safe to share publicly.
 
+Even as a mostly solo project, every change follows the same visible workflow: **issue → branch → small PR → CI → squash merge**. This document describes that workflow and the Definition of Done every change has to meet.
+
 ## Before You Start
 
 - Read [README.md](README.md) for project context and architecture.
 - Read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before participating.
 - Read [SECURITY.md](SECURITY.md) before reporting vulnerabilities or handling sensitive material.
+- Read the [test strategy](docs/testing/test-strategy.md) and the [architecture decision records](docs/decisions/README.md) for the area you are changing.
 - Search existing issues and pull requests before starting duplicate work.
-- Open an issue before large or cross-cutting changes so the direction can be aligned first.
 
 ## Scope and Guardrails
 
-- This repository uses synthetic data only. Do not add real patient data, PHI, production credentials, or confidential customer information.
+- This repository uses synthetic data only ([ADR-010](docs/decisions/010-synthetic-data-only.md)). Do not add real patient data, PHI, production credentials, or confidential customer information.
 - Keep changes aligned with the stated project goals: cloud-native healthcare workflow design, operational maturity, and clear architectural boundaries.
 - Avoid changing unrelated files in the same pull request.
 - If you change APIs, contracts, infrastructure behavior, or architecture assumptions, update the relevant docs in `docs/`.
@@ -23,8 +25,7 @@ Backend and infrastructure:
 
 ```bash
 docker-compose up -d
-dotnet run --project tools/db-migrator
-dotnet run --project tools/synthetic-data-generator
+dotnet run --project tools/db-migrator/CareBridge.DbMigrator
 dotnet test CareBridge.sln
 ```
 
@@ -47,31 +48,96 @@ For additional setup details, see [docs/developer/local-development.md](docs/dev
 - Do not bypass the hook with `--no-verify`. If gitleaks reports a false positive or a genuinely public value, add a narrowly scoped entry to `.gitleaks.toml` or `.gitleaksignore` with a comment explaining why, and record it in the latest report under `docs/security/`.
 - If a real secret is committed, treat it as compromised: rotate it first, then follow [SECURITY.md](SECURITY.md).
 
-## Workflow
+## Development workflow
 
-1. Fork the repository and create a focused branch such as `feature/...`, `fix/...`, or `docs/...`.
-2. Make the smallest change that solves the problem cleanly.
-3. Add or update tests when behavior changes.
-4. Update documentation when commands, architecture, contracts, or user-visible behavior change.
-5. Open a pull request with a clear description of what changed and how it was validated.
+### 1. Issue first
+
+Every change starts from a GitHub issue, including documentation and chores. Use the issue forms under **New issue** (bug report, feature request, task, documentation). The issue states the context, the scope, the acceptance criteria and the **test requirements** that the pull request has to satisfy. Discuss large or cross-cutting changes in the issue before writing code.
+
+### 2. Branch names
+
+Create one short-lived branch per issue from `master`, named `<type>/<issue>-<slug>`:
+
+| Prefix | Use for | Example |
+|---|---|---|
+| `feature/` | New capability or behavior | `feature/63-create-case-endpoint` |
+| `bugfix/` | Defect fixes | `bugfix/118-cursor-off-by-one` |
+| `docs/` | Documentation and ADRs only | `docs/32-contributing-workflow` |
+| `chore/` | Tooling, CI, dependencies, repository hygiene | `chore/47-lefthook-commitlint` |
+
+The slug is lowercase kebab-case and a few words long. External contributors fork the repository and use the same naming in their fork.
+
+### 3. Conventional Commits
+
+Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```text
+<type>(<optional scope>): <imperative summary in lowercase>
+```
+
+| Type | Use for |
+|---|---|
+| `feat` | A new capability visible to users or API clients |
+| `fix` | A bug fix |
+| `docs` | Documentation and ADRs only |
+| `test` | Adding or fixing tests without changing production behavior |
+| `refactor` | A code change that neither fixes a bug nor adds a feature |
+| `perf` | A performance improvement |
+| `build` | Build system, project files, package versions |
+| `ci` | GitHub Actions workflows and CI configuration |
+| `chore` | Other maintenance that does not touch `src/` or tests |
+| `revert` | Reverting an earlier commit |
+
+The scope is optional. Use a bounded context (`care-management`, `monitoring`, `coordination`, `notifications`, `audit`, `insights`, `bff`) or an area (`adr`, `testing`, `security`, `contributing`). Examples:
+
+```text
+feat(care-management): add discharge milestone to care plans
+fix(bff): forward correlation id on retried requests
+docs(adr): add ADR-019 test strategy and quality gates
+```
+
+Mark breaking changes with `!` after the type or scope (`feat(monitoring)!: …`) and a `BREAKING CHANGE:` footer that explains the migration.
+
+### 4. Small pull requests
+
+- Aim for **100–400 changed lines** per pull request, excluding generated files, lockfiles and snapshots. Smaller is better when the change still makes sense on its own.
+- Split larger work into a sequence of pull requests (for example: domain model, then endpoint, then UI) or into sub-issues. Each pull request must build, pass CI and leave `master` releasable.
+- Keep refactoring and behavior changes in separate pull requests.
+
+### 5. Opening the pull request
+
+- Fill in the [pull request template](.github/pull_request_template.md): summary, why, the test types you ran, screenshots for UI changes, and the checklist.
+- Put `Closes #<issue>` in the body so the issue closes when the pull request merges.
+- Use a Conventional Commit title, because it becomes the commit on `master` (see below).
+- Call out breaking changes, schema changes, or infrastructure changes explicitly.
+
+### 6. Merging
+
+- The `master` ruleset requires a pull request: nobody pushes to `master` directly, force pushes and branch deletion are blocked, and all review threads must be resolved.
+- **Squash merge only.** The pull request becomes a single commit on `master`, and its title becomes the commit subject. For a single-commit pull request GitHub suggests the commit's own message instead, so keep the commit subject and the pull request title identical.
+- History on `master` is **linear**: no merge commits. Update your branch by rebasing on `master` when needed.
+- The head branch is deleted automatically after the merge.
+
+## Definition of Done
+
+A change is done when all of the following are true. Tick what applies in the pull request, and say why for any item that does not apply.
+
+- [ ] **Acceptance criteria** in the issue are met and ticked, including its test requirements.
+- [ ] **Tests per the strategy**: the test types the change needs are implemented and green in CI, as defined in the [test strategy](docs/testing/test-strategy.md) and its [Definition of Done test checklist (§10)](docs/testing/test-strategy.md#10-definition-of-done-test-checklist).
+- [ ] **Docs and ADRs updated**: READMEs, runbooks and developer docs reflect the change, and any architecturally significant decision is recorded as a new or superseding ADR (see [docs/decisions/README.md](docs/decisions/README.md)).
+- [ ] **OpenAPI and contract snapshots updated**: API and integration-event changes update the OpenAPI and JSON Schema snapshots, and breaking changes carry a version bump.
+- [ ] **Telemetry**: new flows emit traces, metrics and structured logs, with trace context propagated across HTTP and messaging.
+- [ ] **Accessibility**: UI changes are checked for WCAG 2.2 AA (automated axe checks plus keyboard and screen-reader spot checks).
+- [ ] **Zero build warnings**: warnings are treated as errors, and lint, format and type checks pass.
+- [ ] **No secrets**: no credentials, tokens or connection strings with real values in code, config, fixtures, logs or screenshots (see [Secret hygiene](#secret-hygiene)).
+- [ ] **Synthetic data only**: fixtures, seed data, snapshots, screenshots and traces contain no real PHI ([ADR-010](docs/decisions/010-synthetic-data-only.md)).
 
 ## Coding Expectations
 
 - Preserve clear service boundaries. Shared code belongs in `src/shared/` only when the dependency is truly cross-cutting.
 - Keep public contracts explicit and versionable. If an API or event contract changes, document it.
-- Prefer small, reviewable commits and pull requests over broad refactors.
 - Match the existing style of the area you touch instead of reformatting unrelated code.
 - Do not introduce placeholder integrations, fake compliance claims, or misleading production-readiness statements.
-
-## Pull Request Expectations
-
-Each pull request should:
-
-- Explain the problem being solved.
-- Link the related issue when one exists.
-- Describe validation performed, including commands run.
-- Include screenshots or recordings for meaningful UI changes.
-- Call out breaking changes, schema changes, or infrastructure changes explicitly.
 
 ## Review Process
 

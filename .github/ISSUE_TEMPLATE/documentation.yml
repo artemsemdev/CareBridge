@@ -1,0 +1,66 @@
+name: Documentation
+description: Report missing, outdated, or unclear documentation, or propose a documentation change.
+title: "[Docs]: "
+labels:
+  - type:docs
+  - area:docs
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for READMEs, developer guides, runbooks, architecture docs, ADRs, and diagrams. For a change in application behavior, use the bug report or feature request instead.
+
+  - type: dropdown
+    id: doc-type
+    attributes:
+      label: Documentation type
+      description: What kind of documentation is affected?
+      options:
+        - README / repository docs
+        - Developer guide
+        - Architecture / diagrams
+        - Architecture decision record (ADR)
+        - Runbook / operations
+        - Testing docs
+        - Security docs
+        - API reference (OpenAPI)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: location
+    attributes:
+      label: Page or area
+      description: Path or link to the affected page, and the section if relevant.
+      placeholder: docs/developer/local-development.md, section "Troubleshooting"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+      description: Describe what is incorrect, outdated, unclear, or absent.
+      placeholder: The setup steps reference a tool that no longer exists ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What should the documentation say or show instead?
+      placeholder: Replace the step with ..., and add a note about ...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and pull requests before opening this request.
+          required: true
+        - label: I removed secrets and real patient data from any examples, logs, or screenshots.
+          required: true
