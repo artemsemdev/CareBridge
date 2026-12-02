@@ -147,25 +147,26 @@ Inside `<Context>.Api`, code is organized by feature, not by technical layer. Ea
 ├── Features/
 │   ├── FeatureRegistration.cs          AddFeatures() and MapFeatures(): one line per feature
 │   ├── OpenExampleItem/
-│   │   ├── OpenExampleItemEndpoint.cs  Route, request and response records, HTTP mapping
-│   │   ├── OpenExampleItemValidator.cs Input validation, returns errors keyed by JSON property
+│   │   ├── OpenExampleItemEndpoint.cs  IEndpoint: route, request and response records, HTTP mapping
+│   │   ├── OpenExampleItemValidator.cs Rules beyond attributes (IValidatableObject); only when needed
 │   │   └── OpenExampleItemHandler.cs   Use case: loads and saves aggregates, calls the domain
 │   └── GetExampleItem/
 │       ├── GetExampleItemEndpoint.cs
-│       ├── GetExampleItemValidator.cs
 │       └── GetExampleItemHandler.cs
 └── Infrastructure/                     Persistence, messaging, projections (shared by the features)
 ```
 
 Rules of thumb:
 
-- **The endpoint is thin.** It binds the request, runs the validator, returns a `ValidationProblem` (RFC 9457) on
-  errors, otherwise calls the handler and maps the result to `TypedResults`.
+- **The endpoint is thin.** It binds the request and calls the handler. Validation runs before it through the
+  built-in Minimal API validation (`AddValidation()`), and the API building block turns every failure into RFC 9457
+  ProblemDetails ([API conventions](api-conventions.md)).
 - **The handler owns the use case.** It loads aggregates, calls domain methods, saves, and (from #39) publishes
   integration events through the outbox. Business rules live in the Domain, not in the handler.
 - **Features do not call each other.** Shared code goes to the Domain (rules) or to `Infrastructure/` (plumbing).
-- **One validator per feature.** The API building block (#41) may move validation to the built-in Minimal API
-  validation; the one-validator-per-feature structure stays.
+- **Validation lives on the request.** Use DataAnnotations (plus `[NotEmptyGuid]` and async validation attributes
+  from the building block); add a `<Feature>Validator.cs` with `IValidatableObject` only for rules attributes cannot
+  express.
 - **Mediator libraries are not used.** Endpoints call handlers directly; MediatR is dropped
   ([ADR-015](../decisions/015-technology-stack-and-version-policy.md)), and Wolverine handles messages (#39).
 
