@@ -46,6 +46,7 @@ Please report issues such as:
 
 - Secret scanning with push protection, Dependabot alerts and Dependabot security updates are enabled.
 - `master` is protected by a repository ruleset: pull request required, linear history, no force pushes or deletion, conversations resolved before merge.
+- The CI workflow runs with a read-only token (`permissions: contents: read`), pins every action to a full commit SHA and uses no repository secrets. Dependabot version updates keep the action pins, NuGet and npm packages current (see [CI/CD Pipeline](docs/deployment/ci-cd.md)).
 - CodeQL, dependency review, gitleaks, Trivy and OpenSSF Scorecard workflows are added during the v2 rewrite (see [#45](https://github.com/artemsemdev/CareBridge/issues/45)).
 
 ## Scope Notes

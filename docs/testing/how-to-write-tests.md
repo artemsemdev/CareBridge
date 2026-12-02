@@ -321,6 +321,10 @@ fixtures, the sample AppHost, generated code (`**/Migrations/*.cs`, `*.g.cs`, `o
 roots, as the [strategy §4.2](test-strategy.md#42-coverage-and-mutation-targets) requires. The ≥ 80 % gate on
 `*.Domain` projects is enforced in CI (#44) once the first domain exists.
 
+In CI every test job collects coverage the same way through `scripts/ci/run-tests.sh`, and the `coverage` job merges
+the results of all jobs with ReportGenerator into its job summary and a `coverage-report` artifact (HTML and
+Cobertura). See [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration) for the jobs and how to reproduce them.
+
 Summary from the first run (2026-12-02; only legacy code is measured until v2 contexts exist):
 
 ```text

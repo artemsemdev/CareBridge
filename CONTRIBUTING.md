@@ -68,7 +68,7 @@ For additional setup details, see [docs/developer/local-development.md](docs/dev
 | `pre-commit` | `eslint-legacy-ui` | Staged files under `src/web/carebridge-ui` pass ESLint. Skipped with a message when `node_modules` is missing. |
 | `commit-msg` | `conventional-commits` | The message follows [Conventional Commits](#3-conventional-commits), checked by [`scripts/check-commit-msg.sh`](scripts/check-commit-msg.sh). Merge, `git revert` and `fixup!`/`squash!`/`amend!` commits pass unchecked. |
 
-The hooks only check; they never rewrite your files. The pre-commit format check is deliberately limited to whitespace so that it stays fast. The full check also covers code style and import order; run it before opening a pull request:
+The hooks only check; they never rewrite your files. The pre-commit format check is deliberately limited to whitespace so that it stays fast. The full check also covers code style and import order, and the required `format` [CI check](#continuous-integration) runs it on every pull request; run it before opening one:
 
 ```bash
 dotnet format --verify-no-changes CareBridge.slnx   # report
@@ -147,6 +147,35 @@ Mark breaking changes with `!` after the type or scope (`feat(monitoring)!: …`
 - **Squash merge only.** The pull request becomes a single commit on `master`, and its title becomes the commit subject. For a single-commit pull request GitHub suggests the commit's own message instead, so keep the commit subject and the pull request title identical.
 - History on `master` is **linear**: no merge commits. Update your branch by rebasing on `master` when needed.
 - The head branch is deleted automatically after the merge.
+- Every required [CI check](#continuous-integration) must be green before the merge.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request, on every push to `master` and on manual dispatch. A new push to a pull request cancels the run it supersedes. The jobs run in parallel and the workflow targets **under 12 minutes**. The workflow token is read-only (`permissions: contents: read`), every action is pinned to a full commit SHA, and [Dependabot](.github/dependabot.yml) keeps the pins, the NuGet and npm packages and the dev container current.
+
+| Check (job) | What it proves | Reproduce locally |
+|---|---|---|
+| `build` | The solution restores and builds in Release with zero warnings (`-warnaserror`). Uploads `artifacts/openapi/*.json` once contexts exist. | `dotnet build CareBridge.slnx -c Release -warnaserror` |
+| `format` | The code follows `.editorconfig`. On failure it uploads a `format-report` artifact. | `dotnet format CareBridge.slnx --verify-no-changes` (drop `--verify-no-changes` to fix) |
+| `migration-bundles` | The EF Core migration bundles build: one per context with migrations, plus the data building block's sample. | `BUNDLE_RUNTIME=linux-x64 scripts/build-migration-bundles.sh` and `scripts/build-migration-bundles.sh tests/Data.Sample/Data.Sample.Persistence` |
+| `unit-tests` | Legacy unit tests, acceptance-case catalogs, building-block tests and context domain and API tests: everything with `Category!=Integration`. | `scripts/ci/run-tests.sh unit` |
+| `architecture-tests` | The ArchUnitNET rules and their self-tests, plus the [architecture skip policy](docs/testing/test-strategy.md#44-the-pr-gate-today-and-skipped-tests). | `scripts/ci/run-tests.sh architecture && scripts/ci/check-architecture-skips.sh` |
+| `contract-tests` | Event schema snapshots, schema compatibility and the PHI guard. | `scripts/ci/run-tests.sh contract` |
+| `integration-tests` | `Category=Integration` tests and `*.Integration.Tests` projects against real containers, with `CAREBRIDGE_REQUIRE_DOCKER=true`. Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh integration` |
+| `apphost-smoke` | The whole AppHost starts and every resource becomes healthy (`tests/CareBridge.AppHost.Tests`). Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh apphost` |
+| `coverage` (not required) | Merges the coverage of all test jobs into one report. | `scripts/test-coverage.sh` |
+
+A second workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`, weekly and on demand, and is not a required check.
+
+All `ci.yml` checks except `coverage` are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
+
+Where to read the results:
+
+- Each test job writes a **job summary** (the run's **Summary** page, linked from the pull request's checks): passed, failed and skipped counts per test project, the failure messages and the skipped tests with their reasons. `scripts/ci/trx-summary.py` builds it from the TRX files.
+- Each test job uploads its TRX files and raw coverage as a `test-results-<suite>` artifact.
+- The `coverage` job adds the merged coverage summary to its job summary and uploads the HTML report as the `coverage-report` artifact.
+
+`scripts/ci/run-tests.sh` writes the same TRX files and coverage locally to `artifacts/test-results/<suite>/`; summarize them with `python3 scripts/ci/trx-summary.py artifacts/test-results/<suite>`. The script builds in Release unless `CONFIGURATION` is set. Test projects are selected by name (`tests/**/*Tests.csproj`), so a new context's `<Context>.Domain.Tests`, `.Api.Tests` and `.Integration.Tests` projects run in the right jobs without workflow changes.
 
 ## Definition of Done
 

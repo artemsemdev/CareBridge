@@ -1,0 +1,53 @@
+# Builds the dev container (.devcontainer) on linux/amd64, the platform of GitHub Codespaces, and builds and tests
+# the solution inside it (#47: "a fresh Codespace runs aspire run and all tests"). Not a required check: it runs
+# only when the container's inputs change, weekly (to catch drift in the base image and features) and on demand.
+name: Dev container
+
+on:
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - global.json
+      - Directory.Packages.props
+      - .github/workflows/devcontainer.yml
+  schedule:
+    # Mondays 05:00 UTC.
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+# Least privilege: read the repository only. The image is built and used locally on the runner, never pushed, so
+# the job needs no packages permission.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  devcontainer:
+    name: devcontainer
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Builds the image with its features (.NET SDK, Node.js, Docker-in-Docker, Aspire CLI), starts the container,
+      # runs post-create.sh, then the commands below. The integration tests and the AppHost smoke test need the
+      # inner Docker engine and run in ci.yml instead.
+      - name: Build the dev container and run the tests inside it
+        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
+        with:
+          push: never
+          env: |
+            CI=true
+          # One command chain, so the step fails at the first failing command whatever shell runs it.
+          runCmd: >-
+            dotnet --version
+            && aspire --version
+            && dotnet build CareBridge.slnx
+            && dotnet test CareBridge.slnx --no-build
+            --filter "Category!=Integration&FullyQualifiedName!~CareBridge.AppHost.Tests"

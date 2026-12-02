@@ -1,0 +1,80 @@
+# Dependabot version updates (#44). Dependabot alerts and security updates are enabled in the repository settings
+# (SECURITY.md); #45 extends the security tooling with CodeQL, dependency review, gitleaks, Trivy and OpenSSF
+# Scorecard.
+#
+# Commit messages follow Conventional Commits, so a Dependabot pull request title is a valid squash-merge subject.
+version: 2
+
+updates:
+  # Workflow and composite-action pins. Actions are pinned to full commit SHAs with a "# vX.Y.Z" comment; Dependabot
+  # updates both the SHA and the comment.
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+      include: scope
+
+  # NuGet packages, pinned centrally in Directory.Packages.props. Minor and patch updates arrive as one weekly pull
+  # request; major updates arrive one per package so each can be reviewed on its own.
+  - package-ecosystem: nuget
+    directory: "/"
+    # The spikes are frozen experiments with their own package versions (spikes/messaging/README.md).
+    exclude-paths:
+      - "spikes/**"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Verify.XunitV3 is held at 32.x, the last MIT-licensed release: from 33.0 Verify ships under the "Open Source
+      # Maintenance Fee" terms (see the comment in Directory.Packages.props and docs/testing/how-to-write-tests.md).
+      # Moving past 32.x is a licensing decision for the repository owner, not a routine update.
+      - dependency-name: Verify.XunitV3
+        versions: [">= 33"]
+    commit-message:
+      prefix: build
+      include: scope
+
+  # Dev container features (.devcontainer/devcontainer.json) and its base image (.devcontainer/Dockerfile). The
+  # gitleaks and lefthook versions in the Dockerfile are pinned with SHA-256 checksums and updated by hand.
+  - package-ecosystem: devcontainers
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: docker
+    directory: "/.devcontainer"
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+      include: scope
+
+  # The legacy React SPA (deleted at the frontend cutover).
+  - package-ecosystem: npm
+    directory: "/src/web/carebridge-ui"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
