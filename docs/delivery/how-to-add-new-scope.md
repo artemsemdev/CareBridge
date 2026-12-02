@@ -172,7 +172,7 @@ If the new work changes service responsibilities, APIs, events, storage, securit
 
 - [`docs/architecture/solution-architecture.md`](/Users/artemsemenov/Desktop/Github/CareBridge/docs/architecture/solution-architecture.md)
 - [`docs/architecture/service-catalog.md`](/Users/artemsemenov/Desktop/Github/CareBridge/docs/architecture/service-catalog.md)
-- ADRs in [`docs/adr/`](/Users/artemsemenov/Desktop/Github/CareBridge/docs/adr)
+- ADRs in [`docs/decisions/`](../decisions/)
 
 ### Step 7: Implement and verify
 

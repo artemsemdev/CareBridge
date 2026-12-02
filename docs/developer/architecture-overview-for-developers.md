@@ -238,4 +238,4 @@ Entra ID → JWT → BFF validates → extracts claims → passes to backend
 | CI/CD workflows | `.github/workflows/` |
 | Synthetic data | `tools/synthetic-data-generator/` |
 | Architecture docs | `docs/architecture/` |
-| ADRs | `docs/adr/` |
+| ADRs | `docs/decisions/` |

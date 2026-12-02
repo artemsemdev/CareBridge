@@ -1,0 +1,27 @@
+# Architecture Decision Records
+
+Decisions are recorded as ADRs: Context, Decision, Consequences, Alternatives Considered. ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one, and the old one is marked `Superseded by ADR-NNN`.
+
+ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 onwards describe the v2 rewrite (see the [rewrite plan](../v2/rewrite-plan.md)).
+
+| ADR | Title | Status |
+|---|---|---|
+| [001](001-microservices-architecture.md) | Microservices Architecture | Accepted (v0.6) |
+| [002](002-azure-kubernetes-service.md) | Azure Kubernetes Service for Container Orchestration | Accepted (v0.6) |
+| [003](003-azure-health-data-services-fhir.md) | Azure Health Data Services FHIR for Clinical Interoperability | Accepted (v0.6) |
+| [004](004-azure-service-bus.md) | Azure Service Bus for Asynchronous Domain Event Messaging | Accepted (v0.6) |
+| [005](005-azure-sql-for-transactional-data.md) | Azure SQL for Transactional Service Databases | Accepted (v0.6) |
+| [006](006-read-models-cosmos-db.md) | Cosmos DB for Read Models and Audit Store | Accepted (v0.6) |
+| [007](007-workload-identity.md) | AKS Workload Identity for Pod-to-Azure Authentication | Accepted (v0.6) |
+| [008](008-opentelemetry-azure-monitor.md) | OpenTelemetry with Azure Monitor for Observability | Accepted (v0.6) |
+| [009](009-react-bff-frontend.md) | React TypeScript SPA with ASP.NET Core BFF | Accepted (v0.6) |
+| [010](010-synthetic-data-only.md) | Synthetic Data Only -- No Real PHI Support | Accepted |
+| [011](011-playwright-e2e-testing.md) | Playwright for End-to-End Testing | Accepted (v0.6) |
+| [012](012-hardening-observability-patterns.md) | Hardening and Observability Patterns | Accepted (v0.6) |
+| [013](013-strangler-fig-rewrite.md) | Incremental Strangler-Fig Rewrite on Trunk | Accepted |
+
+## Adding an ADR
+
+1. Copy the structure of the latest ADR and use the next free number: `NNN-short-slug.md`.
+2. Open a PR that links the issue it resolves; add a row to this table.
+3. If it replaces a decision, set the old ADR's status to `Superseded by ADR-NNN` in the same PR.

@@ -10,7 +10,7 @@
 
 1. **Demonstrate domain-oriented microservices** with clear bounded contexts, not arbitrary service splitting.
 2. **Implement event-driven workflows** where asynchronous processing is the natural fit — discharge intake triggers a cascade of coordination actions, not a synchronous call chain.
-3. **Use Azure services for defensible architectural reasons**, documented in [ADRs](../adr/).
+3. **Use Azure services for defensible architectural reasons**, documented in [ADRs](../decisions/).
 4. **Design for operational visibility** — every service emits structured logs, metrics, and traces. The system's internal state is observable without SSH access.
 5. **Apply healthcare-grade patterns** — audit trails, access control, data sensitivity awareness, FHIR alignment — without making misleading compliance claims.
 6. **Keep the architecture honest** — this is a portfolio reference implementation, not an enterprise deployment. Scope boundaries and trade-offs are explicit.
@@ -360,7 +360,7 @@ CareBridge uses **Azure Health Data Services (FHIR R4)** as an **interoperabilit
 | Care plan | CarePlan | CarePlanActivated |
 | Follow-up appointment | Appointment | AppointmentBooked |
 
-See [ADR-003](../adr/003-azure-health-data-services-fhir.md) for the decision rationale.
+See [ADR-003](../decisions/003-azure-health-data-services-fhir.md) for the decision rationale.
 
 ---
 
@@ -556,4 +556,4 @@ See [Observability](observability.md) for SLIs, SLOs, dashboards, and troublesho
 | **Azure SQL over PostgreSQL** | Vendor alignment over open-source preference | Stronger EF Core integration, native Azure ecosystem alignment for a portfolio showcasing Azure skills |
 | **Synthetic data only** | Cannot demonstrate real-world data volumes or edge cases | Eliminates compliance burden for a public repository; patterns are PHI-ready even if data is not |
 
-Each of these decisions has a corresponding [ADR](../adr/) with full context, alternatives, and consequences.
+Each of these decisions has a corresponding [ADR](../decisions/) with full context, alternatives, and consequences.

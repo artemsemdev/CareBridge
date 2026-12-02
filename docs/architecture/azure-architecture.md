@@ -361,7 +361,7 @@ Azure Key Vault stores secrets that cannot be replaced by RBAC-based managed ide
 | Configuration secrets | Feature flags requiring signed validation, webhook signing keys | Application-level secrets with no Azure RBAC equivalent |
 | Certificates | TLS certificates for NGINX Ingress (if not using Let's Encrypt), mTLS certificates for cross-cluster communication | Certificate lifecycle management requires Key Vault's renewal and notification features |
 
-Key Vault does **not** store Azure SQL connection strings, Service Bus connection strings, or Cosmos DB keys. These services are accessed via Managed Identity and RBAC. Storing connection strings in Key Vault when Managed Identity is available creates unnecessary secret rotation obligations and violates the zero-static-secrets principle described in [ADR-007](../adr/007-workload-identity.md).
+Key Vault does **not** store Azure SQL connection strings, Service Bus connection strings, or Cosmos DB keys. These services are accessed via Managed Identity and RBAC. Storing connection strings in Key Vault when Managed Identity is available creates unnecessary secret rotation obligations and violates the zero-static-secrets principle described in [ADR-007](../decisions/007-workload-identity.md).
 
 ### Access Model
 
@@ -400,7 +400,7 @@ Key Vault uses Azure RBAC (not access policies). Each service's managed identity
 
 ## 9. AKS Workload Identity
 
-AKS Workload Identity is the authentication mechanism for all pod-to-Azure-resource communication. This is a foundational cross-cutting concern documented in detail in [ADR-007](../adr/007-workload-identity.md).
+AKS Workload Identity is the authentication mechanism for all pod-to-Azure-resource communication. This is a foundational cross-cutting concern documented in detail in [ADR-007](../decisions/007-workload-identity.md).
 
 ### How It Works
 
@@ -436,7 +436,7 @@ Pod-managed identity (AAD Pod Identity v1) used a DaemonSet (NMI) to intercept I
 
 ## 10. Azure Monitor / Application Insights / OpenTelemetry
 
-Observability is detailed in [ADR-008](../adr/008-opentelemetry-azure-monitor.md) and the [Observability architecture document](observability.md). This section covers the Azure platform components.
+Observability is detailed in [ADR-008](../decisions/008-opentelemetry-azure-monitor.md) and the [Observability architecture document](observability.md). This section covers the Azure platform components.
 
 ### Instrumentation
 
@@ -884,6 +884,6 @@ The following table summarizes the service selection rationale for every Azure s
 
 - [Solution Architecture](solution-architecture.md) -- system design, service decomposition, communication patterns
 - [Kubernetes Architecture](kubernetes-architecture.md) -- AKS runtime, namespaces, scaling, Helm structure, probes, resource management
-- [ADR-007: Workload Identity](../adr/007-workload-identity.md) -- detailed rationale for the authentication model
-- [ADR-008: OpenTelemetry with Azure Monitor](../adr/008-opentelemetry-azure-monitor.md) -- detailed rationale for the observability stack
+- [ADR-007: Workload Identity](../decisions/007-workload-identity.md) -- detailed rationale for the authentication model
+- [ADR-008: OpenTelemetry with Azure Monitor](../decisions/008-opentelemetry-azure-monitor.md) -- detailed rationale for the observability stack
 - [PRD Section 13: Recommended Azure Architecture](../product/prd.md) -- product-level Azure architecture guidance

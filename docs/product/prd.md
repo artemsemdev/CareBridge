@@ -747,7 +747,7 @@ carebridge/
   docs/
     prd.md
     architecture.md
-    adr/
+    decisions/
     diagrams/
     demo-scenarios/
   src/
