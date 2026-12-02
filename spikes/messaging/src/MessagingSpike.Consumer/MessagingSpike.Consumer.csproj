@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MessagingSpike.Contracts\MessagingSpike.Contracts.csproj" />
+    <ProjectReference Include="..\MessagingSpike.Messaging\MessagingSpike.Messaging.csproj" />
+    <ProjectReference Include="..\MessagingSpike.ServiceDefaults\MessagingSpike.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

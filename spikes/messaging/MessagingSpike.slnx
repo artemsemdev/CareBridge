@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MessagingSpike.AppHost/MessagingSpike.AppHost.csproj" />
+    <Project Path="src/MessagingSpike.Consumer/MessagingSpike.Consumer.csproj" />
+    <Project Path="src/MessagingSpike.Contracts/MessagingSpike.Contracts.csproj" />
+    <Project Path="src/MessagingSpike.Intake/MessagingSpike.Intake.csproj" />
+    <Project Path="src/MessagingSpike.Messaging/MessagingSpike.Messaging.csproj" />
+    <Project Path="src/MessagingSpike.ServiceDefaults/MessagingSpike.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MessagingSpike.Tests/MessagingSpike.Tests.csproj" />
+  </Folder>
+</Solution>

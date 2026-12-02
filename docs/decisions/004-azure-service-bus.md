@@ -1,6 +1,6 @@
 # ADR-004: Azure Service Bus for Asynchronous Domain Event Messaging
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-016](016-messaging-wolverine-outbox.md)
 **Date:** 2026-03-27
 **Deciders:** Solution architect
 
