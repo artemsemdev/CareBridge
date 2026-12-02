@@ -110,5 +110,5 @@ public class TaskCompletedHandler : IEventHandler<TaskCompleted>
         }
     }
 
-    private record AlertDto(Guid Id, Guid CaseId, string Type, string Severity, string Title, string Description, Guid? SourceEventId, string Status);
+    private sealed record AlertDto(Guid Id, Guid CaseId, string Type, string Severity, string Title, string Description, Guid? SourceEventId, string Status);
 }

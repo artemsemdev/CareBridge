@@ -1,0 +1,44 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/gateway/">
+    <Project Path="src/gateway/CareBridge.Gateway/CareBridge.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/src/services/">
+    <Project Path="src/services/appointment-service/CareBridge.AppointmentService/CareBridge.AppointmentService.csproj" />
+    <Project Path="src/services/audit-service/CareBridge.AuditService/CareBridge.AuditService.csproj" />
+    <Project Path="src/services/caregap-engine/CareBridge.CareGapEngine/CareBridge.CareGapEngine.csproj" />
+    <Project Path="src/services/careplan-service/CareBridge.CarePlanService/CareBridge.CarePlanService.csproj" />
+    <Project Path="src/services/case-service/CareBridge.CaseService/CareBridge.CaseService.csproj" />
+    <Project Path="src/services/notification-service/CareBridge.NotificationService/CareBridge.NotificationService.csproj" />
+    <Project Path="src/services/observation-service/CareBridge.ObservationService/CareBridge.ObservationService.csproj" />
+    <Project Path="src/services/reporting-service/CareBridge.ReportingService/CareBridge.ReportingService.csproj" />
+    <Project Path="src/services/task-service/CareBridge.TaskService/CareBridge.TaskService.csproj" />
+  </Folder>
+  <Folder Name="/src/shared/">
+    <Project Path="src/shared/CareBridge.Shared.Contracts/CareBridge.Shared.Contracts.csproj" />
+    <Project Path="src/shared/CareBridge.Shared.Infrastructure/CareBridge.Shared.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/unit/">
+    <Project Path="tests/unit/CareBridge.AppointmentService.UnitTests/CareBridge.AppointmentService.UnitTests.csproj" />
+    <Project Path="tests/unit/CareBridge.AuditService.UnitTests/CareBridge.AuditService.UnitTests.csproj" />
+    <Project Path="tests/unit/CareBridge.CareGapEngine.UnitTests/CareBridge.CareGapEngine.UnitTests.csproj" />
+    <Project Path="tests/unit/CareBridge.CaseService.UnitTests/CareBridge.CaseService.UnitTests.csproj" />
+    <Project Path="tests/unit/CareBridge.Contracts.UnitTests/CareBridge.Contracts.UnitTests.csproj" />
+    <Project Path="tests/unit/CareBridge.ReportingService.UnitTests/CareBridge.ReportingService.UnitTests.csproj" />
+    <Project Path="tests/unit/CareBridge.TaskService.UnitTests/CareBridge.TaskService.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/db-migrator/CareBridge.DbMigrator/CareBridge.DbMigrator.csproj" />
+  </Folder>
+</Solution>

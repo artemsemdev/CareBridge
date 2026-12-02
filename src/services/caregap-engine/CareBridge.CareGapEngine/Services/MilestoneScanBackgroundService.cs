@@ -151,6 +151,6 @@ public class MilestoneScanBackgroundService : BackgroundService
     }
 
     // DTOs for deserializing Care Plan Service responses
-    private record CarePlanDto(Guid Id, Guid CaseId, string TemplateName, string Status, List<MilestoneDto>? Milestones);
-    private record MilestoneDto(Guid Id, string Name, string Description, DateTimeOffset DueAt, string Status, DateTimeOffset? CompletedAt, bool IsOverdue);
+    private sealed record CarePlanDto(Guid Id, Guid CaseId, string TemplateName, string Status, List<MilestoneDto>? Milestones);
+    private sealed record MilestoneDto(Guid Id, string Name, string Description, DateTimeOffset DueAt, string Status, DateTimeOffset? CompletedAt, bool IsOverdue);
 }

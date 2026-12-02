@@ -171,19 +171,19 @@ app.MapMethods("/api/v1/cases/{id:guid}/status", ["PATCH"], async (Guid id, Upda
 
 app.Run();
 
-record CreateCaseRequest(
+sealed record CreateCaseRequest(
     string PatientId,
     string PatientName,
     string DiagnosisCode,
     string DiagnosisDescription,
     DateTimeOffset DischargeDate);
 
-record UpdateStatusRequest(CaseStatus Status);
+sealed record UpdateStatusRequest(CaseStatus Status);
 
 // HIPAA Minimum Necessary: CaseResponse includes PatientId, PatientName, and DiagnosisCode
 // because care coordinators need this context for case management workflows.
 // Contact information (phone, email, address) is NOT included in this response.
-record CaseResponse(
+sealed record CaseResponse(
     Guid Id,
     string PatientId,
     string PatientName,
@@ -208,4 +208,4 @@ record CaseResponse(
     }
 }
 
-record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);

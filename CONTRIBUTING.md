@@ -26,7 +26,7 @@ Backend and infrastructure:
 ```bash
 docker-compose up -d
 dotnet run --project tools/db-migrator/CareBridge.DbMigrator
-dotnet test CareBridge.sln
+dotnet test CareBridge.slnx
 ```
 
 Frontend:

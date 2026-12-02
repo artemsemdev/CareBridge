@@ -52,7 +52,7 @@ app.MapPost("/api/v1/observations", async (HttpContext ctx, ObservationDbContext
     if (request.CaseId == Guid.Empty)
         return Results.Problem("CaseId is required.", statusCode: 400, title: "Validation Error");
 
-    if (!Enum.IsDefined(typeof(ObservationType), request.Type))
+    if (!Enum.IsDefined(request.Type))
         return Results.Problem("Type must be a valid ObservationType.", statusCode: 400, title: "Validation Error");
 
     if (string.IsNullOrWhiteSpace(request.Unit))
@@ -220,7 +220,7 @@ static ObservationResponse ToResponse(Observation entity) => new(
     entity.DeviceId,
     entity.IdempotencyKey);
 
-record CreateObservationRequest(
+sealed record CreateObservationRequest(
     Guid CaseId,
     ObservationType Type,
     decimal Value,
@@ -231,7 +231,7 @@ record CreateObservationRequest(
 // HIPAA Minimum Necessary: ObservationResponse includes the observation value (vital sign reading)
 // because clinicians and coordinators need this data for patient monitoring.
 // Patient name and contact info are NOT included — only the CaseId reference.
-record ObservationResponse(
+sealed record ObservationResponse(
     Guid Id,
     Guid CaseId,
     string Type,
@@ -242,4 +242,4 @@ record ObservationResponse(
     string? DeviceId,
     string IdempotencyKey);
 
-record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);

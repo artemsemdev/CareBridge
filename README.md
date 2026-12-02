@@ -35,7 +35,7 @@ Progress is tracked in GitHub Issues: see [ROADMAP.md](ROADMAP.md) and the [v2 R
 
 ## Quickstart
 
-Prerequisites: `.NET 9`, `Node.js 20+`, `Docker Desktop`
+Prerequisites: `.NET 11 SDK` (pinned in `global.json`), `Node.js 20+`, `Docker Desktop`
 
 Full setup, ports, test commands, and troubleshooting: [Local Development Guide](docs/developer/local-development.md).
 
@@ -47,7 +47,7 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 
 | Layer | Technology |
 |---|---|
-| Backend | .NET 9, ASP.NET Core Minimal APIs, EF Core |
+| Backend | .NET 11, ASP.NET Core Minimal APIs, EF Core |
 | Frontend | React, TypeScript, Tailwind CSS, React Router, React Query |
 | Local runtime | Docker Compose, SQL Server, RabbitMQ, Azurite |
 | Target cloud | Azure, AKS, Azure SQL, Service Bus, Cosmos DB, Key Vault, Azure Monitor |

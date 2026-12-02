@@ -7,7 +7,7 @@ namespace CareBridge.CaseService.UnitTests;
 
 public class CaseDbContextTests
 {
-    private CaseDbContext CreateInMemoryContext()
+    private static CaseDbContext CreateInMemoryContext()
     {
         var options = new DbContextOptionsBuilder<CaseDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())

@@ -103,7 +103,7 @@ app.MapGet("/api/v1/notifications", async (
 
 app.Run();
 
-record NotificationResponse(
+sealed record NotificationResponse(
     Guid Id,
     Guid CaseId,
     string Channel,
@@ -114,4 +114,4 @@ record NotificationResponse(
     string TriggeredBy,
     DateTimeOffset CreatedAt);
 
-record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);

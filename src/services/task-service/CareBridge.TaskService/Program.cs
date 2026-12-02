@@ -251,20 +251,20 @@ static string FormatAge(DateTimeOffset createdAt)
     return $"{(int)elapsed.TotalDays} day{((int)elapsed.TotalDays != 1 ? "s" : "")} ago";
 }
 
-record CreateTaskRequest(
+sealed record CreateTaskRequest(
     Guid CaseId,
     string? Title,
     string? Description,
     TaskPriority? Priority,
     string? AssignedTo);
 
-record UpdateTaskRequest(
+sealed record UpdateTaskRequest(
     CareBridgeTaskStatus? Status,
     string? AssignedTo,
     TaskPriority? Priority,
     string? CompletedBy);
 
-record TaskResponse(
+sealed record TaskResponse(
     Guid Id,
     Guid CaseId,
     Guid? AlertId,
@@ -279,4 +279,4 @@ record TaskResponse(
     string? CompletedBy,
     string Age);
 
-record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);

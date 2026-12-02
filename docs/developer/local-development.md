@@ -1,7 +1,7 @@
 # Local Development Guide
 
 **Document type:** Developer onboarding
-**Last updated:** 2026-04-02
+**Last updated:** 2026-12-02
 
 ---
 
@@ -9,7 +9,7 @@
 
 | Tool | Version | Purpose |
 |---|---|---|
-| .NET SDK | 9.0+ | Build and run backend services |
+| .NET SDK | 11.0.100+ (pinned in `global.json`) | Build and run backend services |
 | Node.js | 20+ | Build and run React frontend |
 | Docker Desktop | Latest | Run infrastructure dependencies |
 | Azure CLI | Latest | Cloud deployment (optional for local dev) |
@@ -178,7 +178,7 @@ For now, walk the system manually through the implemented APIs and UI:
 
 ```bash
 # Run the current .NET test projects in the solution
-dotnet test CareBridge.sln
+dotnet test CareBridge.slnx
 
 # Frontend validation
 cd src/web/carebridge-ui

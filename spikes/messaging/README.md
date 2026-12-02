@@ -4,7 +4,7 @@ Time-boxed spike for [#28](https://github.com/artemsemdev/CareBridge/issues/28).
 [ADR-016](../../docs/decisions/016-messaging-wolverine-outbox.md).
 
 The spike is **throwaway code**. It is self-contained (own `global.json`, solution and
-`Directory.Packages.props`) and is **not** part of `CareBridge.sln`. Milestone M1 issue #39 rebuilds it
+`Directory.Packages.props`) and is **not** part of `CareBridge.slnx`. Milestone M1 issue #39 rebuilds it
 as the messaging building block.
 
 ## What it proves

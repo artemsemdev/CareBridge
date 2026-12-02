@@ -224,9 +224,9 @@ static string FormatAge(DateTimeOffset createdAt)
     return $"{(int)elapsed.TotalDays} day{((int)elapsed.TotalDays != 1 ? "s" : "")} ago";
 }
 
-record AlertActionRequest(string? Actor);
+sealed record AlertActionRequest(string? Actor);
 
-record AlertResponse(
+sealed record AlertResponse(
     Guid Id,
     Guid CaseId,
     string Type,
@@ -242,4 +242,4 @@ record AlertResponse(
     string? ResolvedBy,
     string Age);
 
-record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
+sealed record PaginatedResponse<T>(List<T> Items, string? NextCursor, bool HasMore);
