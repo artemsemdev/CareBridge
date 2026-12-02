@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The "current commit" of the fixture events: compatible and breaking changes against ContractFixture.Baseline,
+    PHI leaks and invalid contract identities, all on purpose.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

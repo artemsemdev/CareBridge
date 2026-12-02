@@ -73,6 +73,13 @@
     -->
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.5" />
+    <!--
+      Contract snapshots (#40). Pinned to 32.0.1, the last MIT-licensed Verify release: from 33.0.0 Verify ships under
+      the Open Source Maintenance Fee EULA with a build-time SponsorCheck that fails the build until a sponsorship or
+      exemption property is declared. Moving to 33.x is a licensing decision for the repository owner (compare ADR-016 on
+      license-key dependencies). 32.0.1 targets xunit.v3.extensibility.core 3.2.2 and runs on 4.0.3.
+    -->
+    <PackageVersion Include="Verify.XunitV3" Version="32.0.1" />
     <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.3" />
   </ItemGroup>
 </Project>

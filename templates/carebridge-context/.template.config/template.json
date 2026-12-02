@@ -13,6 +13,20 @@
     "language": "C#",
     "type": "solution"
   },
+  "symbols": {
+    "contextKebabName": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "kebabCase",
+      "replaces": "sample-context",
+      "description": "The context name in kebab-case, used in integration event type names (carebridge.<context>.<event>)."
+    }
+  },
+  "forms": {
+    "kebabCase": {
+      "identifier": "kebabCase"
+    }
+  },
   "sources": [
     {
       "modifiers": [

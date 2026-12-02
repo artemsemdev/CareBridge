@@ -10,6 +10,9 @@
     <File Path="aspire.config.json" />
     <File Path="global.json" />
   </Folder>
+  <Folder Name="/contracts/">
+    <File Path="contracts/events/README.md" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/BuildingBlocks/">
     <File Path="src/BuildingBlocks/README.md" />
@@ -60,6 +63,15 @@
     <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Contracts/ArchFixture.Beta.Contracts.csproj" />
     <Project Path="tests/Architecture.Fixtures/ArchFixture.Beta.Domain/ArchFixture.Beta.Domain.csproj" />
     <Project Path="tests/Architecture.Fixtures/ArchFixture.BuildingBlocks.Leaky/ArchFixture.BuildingBlocks.Leaky.csproj" />
+  </Folder>
+  <Folder Name="/tests/contracts/">
+    <File Path="tests/Contracts.Tests/.gitattributes" />
+    <Project Path="tests/Contracts.Tests/Contracts.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/contracts/fixtures/">
+    <File Path="tests/Contracts.Fixtures/Directory.Build.props" />
+    <Project Path="tests/Contracts.Fixtures/ContractFixture.Baseline/ContractFixture.Baseline.csproj" />
+    <Project Path="tests/Contracts.Fixtures/ContractFixture.Current/ContractFixture.Current.csproj" />
   </Folder>
   <Folder Name="/tests/unit/">
     <Project Path="tests/unit/CareBridge.AppointmentService.UnitTests/CareBridge.AppointmentService.UnitTests.csproj" />
