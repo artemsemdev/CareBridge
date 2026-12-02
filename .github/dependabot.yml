@@ -59,6 +59,11 @@ updates:
       # Moving past 32.x is a licensing decision for the repository owner, not a routine update.
       - dependency-name: Verify.XunitV3
         versions: [">= 33"]
+      # Microsoft.CodeAnalysis and Microsoft.CodeAnalysis.Scripting are pinned only to lift WolverineFx's Roslyn to the
+      # exact version Microsoft.EntityFrameworkCore.Design depends on (see the comment in Directory.Packages.props).
+      # Any other version fails restore with NU1608, so they move by hand together with EF Core, never on their own.
+      - dependency-name: Microsoft.CodeAnalysis
+      - dependency-name: Microsoft.CodeAnalysis.Scripting
     cooldown:
       default-days: 7
     labels:
@@ -113,6 +118,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Tailwind CSS 4 replaces the JavaScript config and PostCSS plugin the legacy SPA is built on. The legacy SPA is
+      # frozen until it is deleted at the frontend cutover, so it stays on Tailwind 3.
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
     cooldown:
       default-days: 7
     labels:
