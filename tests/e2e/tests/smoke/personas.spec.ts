@@ -2,17 +2,18 @@ import { test } from "../../support/fixtures.ts";
 import { checkScreenAccess, signInFromHome } from "../../support/flows.ts";
 import { allPersonas, screen } from "../../support/personas.ts";
 
-// ADR-018 §5: each persona signs in through the real Keycloak login page, sees the navigation its role allows, is
+// ADR-018 §5: each persona signs in through the identity provider's real login page (Keycloak, or Entra
+// External ID in Azure), sees the navigation its role allows, is
 // denied a screen its role does not grant, and signs out. One test per persona, in a fresh browser: the sign-out ends
 // the session, so the setup project's saved sessions are not used here.
 for (const persona of allPersonas) {
   test.describe(persona.displayName, () => {
     test(
-      "signs in through Keycloak, sees its navigation, is denied what its role lacks and signs out",
+      "signs in, sees its navigation, is denied what its role lacks and signs out",
       { tag: "@smoke" },
-      async ({ page, shell, keycloak }) => {
-        await test.step("signs in through the Keycloak login page", async () => {
-          await signInFromHome(shell, keycloak, persona);
+      async ({ page, shell, login }) => {
+        await test.step("signs in through the identity provider's login page", async () => {
+          await signInFromHome(shell, login, persona);
         });
 
         await test.step("the shell shows the persona's name and exactly its navigation", async () => {
@@ -31,7 +32,7 @@ for (const persona of allPersonas) {
           // A guarded screen now needs a new sign-in: the identity provider's session has ended too, so its login
           // form appears instead of an automatic sign-in.
           await page.goto(screen("Inbox").href);
-          await keycloak.expectVisible();
+          await login.expectVisible();
         });
       },
     );

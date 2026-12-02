@@ -34,6 +34,19 @@ export const defaultBaseUrl = "https://localhost:7100";
 
 const externalBaseUrl = text("E2E_BASE_URL", "");
 
+/** The identity providers the tests can sign in through (support/pages/login-page.ts). */
+export type IdentityProvider = "keycloak" | "entra";
+
+function identityProvider(): IdentityProvider {
+  const value = text("E2E_IDENTITY_PROVIDER", "keycloak").toLowerCase();
+  if (value !== "keycloak" && value !== "entra") {
+    throw new Error(
+      `E2E_IDENTITY_PROVIDER must be keycloak or entra, not "${value}".`,
+    );
+  }
+  return value;
+}
+
 export const environment = {
   /**
    * The BFF's origin, where the browser opens the app. `E2E_BASE_URL` points the tests at a running environment (an
@@ -52,6 +65,12 @@ export const environment = {
    * false: the smoke run starts the v2 stack only). Against an external environment, set it to what runs there.
    */
   legacy: flag("E2E_LEGACY", false),
+
+  /**
+   * The identity provider whose sign-in form the tests fill in: Keycloak (the AppHost, default) or Microsoft Entra
+   * External ID (a deployed environment, #59 and #60). With `entra`, the personas sign in with their e-mail addresses.
+   */
+  identityProvider: identityProvider(),
 
   /**
    * Lets the browser accept an untrusted certificate. Off by default: trust the ASP.NET Core development certificate

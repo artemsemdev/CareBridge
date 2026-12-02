@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Provisions (or updates) one CareBridge environment in Azure with 'aspire deploy' (#57, #60, ADR-017).
 #
-#   scripts/azure/deploy.sh <env> [--key-vault-only] [--dry-run]
+#   scripts/azure/deploy.sh <env> [--key-vault-only | --migration-jobs] [--dry-run]
 #
 #   <env>             dev or demo (2-8 lowercase letters or digits; it becomes part of every resource name)
 #   --key-vault-only  provision only the environment's Key Vault ('aspire do provision-keyvault'), the first step of a
 #                     new environment: infra/entra/setup-entra.ps1 then writes the BFF's client secret and the persona
 #                     passwords into it, and the full deployment reads the client secret from there
+#   --migration-jobs  build and push only the migrators' images and provision their Container Apps jobs
+#                     ('aspire do deploy-<name>' for each job that scripts/azure/run-migration-jobs.sh --list prints),
+#                     with the infrastructure they need. No app gets a new revision. The deploy workflow (#59) runs
+#                     this, then the jobs (run-migration-jobs.sh), then the full deployment, so the schema is migrated
+#                     before the apps that use it change.
 #   --dry-run         check the prerequisites and print the command, but do not deploy
 #
 # Required environment variables (all of them for a full deployment; AZURE_SUBSCRIPTION_ID only for --key-vault-only,
@@ -35,12 +40,12 @@
 # OpenID Connect (CI, #59). The signed-in identity needs Owner (or Contributor + User Access Administrator) on the
 # subscription: the deployment creates the resource group and role assignments for the managed identities.
 #
-# Status: written for #57 and #60 but NOT yet run against Azure (no subscription was available); see
+# Status: written for #57, #59 and #60 but NOT yet run against Azure (no subscription was available); see
 # docs/deployment/azure.md, "What is not verified yet".
 set -euo pipefail
 
 usage() {
-  echo "Usage: $0 <env> [--key-vault-only] [--dry-run]   (env: 2-8 lowercase letters or digits, for example dev or demo)" >&2
+  echo "Usage: $0 <env> [--key-vault-only | --migration-jobs] [--dry-run]   (env: 2-8 lowercase letters or digits, for example dev or demo)" >&2
   exit 2
 }
 
@@ -49,13 +54,18 @@ environment="$1"
 shift
 dry_run=false
 key_vault_only=false
+migration_jobs=false
 for argument in "$@"; do
   case "$argument" in
     --dry-run) dry_run=true ;;
     --key-vault-only) key_vault_only=true ;;
+    --migration-jobs) migration_jobs=true ;;
     *) usage ;;
   esac
 done
+if [ "$key_vault_only" = true ] && [ "$migration_jobs" = true ]; then
+  usage
+fi
 
 if ! printf '%s' "$environment" | grep -Eq '^[a-z][a-z0-9]{1,7}$'; then
   usage
@@ -122,27 +132,45 @@ for entry in "${required[@]}" "${optional[@]}"; do
 done
 
 apphost=src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj
+# One Aspire command per entry; each entry is a whitespace-free argument list joined with '|'.
+commands=()
 if [ "$key_vault_only" = true ]; then
-  command=("$aspire_cli" "do" provision-keyvault --apphost "$apphost" --environment "$environment" --non-interactive)
+  commands+=("do|provision-keyvault")
   what="the Key Vault of environment '$environment'"
+elif [ "$migration_jobs" = true ]; then
+  # 'deploy-<name>' is Aspire's per-resource deployment step: it provisions what the job needs (identity, roles, the
+  # Container Apps environment and registry), builds and pushes its image and provisions the job, nothing else.
+  while IFS= read -r job; do
+    commands+=("do|deploy-$job")
+  done < <(scripts/azure/run-migration-jobs.sh --list)
+  if [ ${#commands[@]} -eq 0 ]; then
+    echo "The AppHost publishes no migration job; nothing to deploy."
+    exit 0
+  fi
+  what="the migration jobs of environment '$environment' (${#commands[@]})"
 else
-  command=("$aspire_cli" deploy --apphost "$apphost" --environment "$environment" --non-interactive)
+  commands+=("deploy")
   what="environment '$environment'"
 fi
 
 echo "Deploying $what to subscription $AZURE_SUBSCRIPTION_ID" \
   "(resource group ${AZURE_RESOURCE_GROUP:-cb-$environment-rg}, region ${AZURE_LOCATION:-eastus})."
 
-if [ "$dry_run" = true ]; then
-  echo "Dry run; would run:"
-  printf '  env'
-  # Print the setting names only, not their values.
-  for setting in "${settings[@]}"; do
-    printf ' %s=...' "${setting%%=*}"
-  done
-  printf ' %s' "${command[@]}"
-  printf '\n'
-  exit 0
-fi
+for entry in "${commands[@]}"; do
+  IFS='|' read -r -a verb <<<"$entry"
+  command=("$aspire_cli" "${verb[@]}" --apphost "$apphost" --environment "$environment" --non-interactive)
 
-env "${settings[@]}" ASPIRE_CLI_TELEMETRY_OPTOUT=true "${command[@]}"
+  if [ "$dry_run" = true ]; then
+    echo "Dry run; would run:"
+    printf '  env'
+    # Print the setting names only, not their values.
+    for setting in "${settings[@]}"; do
+      printf ' %s=...' "${setting%%=*}"
+    done
+    printf ' %s' "${command[@]}"
+    printf '\n'
+    continue
+  fi
+
+  env "${settings[@]}" ASPIRE_CLI_TELEMETRY_OPTOUT=true "${command[@]}"
+done

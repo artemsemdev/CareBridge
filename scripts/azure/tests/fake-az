@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# A stand-in for the Azure CLI, for scripts/azure/tests/cd-scripts.test.sh. It records every call in $FAKE_AZ_LOG
+# (one line per call, the arguments joined by spaces) and answers the read-only queries of the CD scripts from files in
+# $FAKE_AZ_STATE, a directory each test fills in:
+#
+#   apps                    'containerapp list': one app name per line
+#   <app>.latest            'containerapp show --query properties.latestRevisionName'
+#   <app>.latestReady       'containerapp show --query properties.latestReadyRevisionName'
+#   <app>.fqdn              'containerapp show --query properties.configuration.ingress.fqdn' (missing: no ingress)
+#   <app>.traffic           'containerapp ingress traffic show': revision, weight, latestRevision (tab-separated)
+#   <app>.health            'containerapp revision show': provisioning, health and running state (tab-separated)
+#   <app>.active            'containerapp revision list': the active revisions, one per line
+#   <job>.status            'containerapp job execution show': one status per call, the last one repeats
+#   vault                   'keyvault list': the vault name
+#
+# Calls that change something (revision activate/deactivate, ingress traffic set) are only recorded. Anything else
+# fails, so a script cannot call something the tests do not know about.
+set -euo pipefail
+
+: "${FAKE_AZ_LOG:?}" "${FAKE_AZ_STATE:?}"
+echo "$*" >>"$FAKE_AZ_LOG"
+
+value_of() {
+  local option="$1"
+  shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "$option" ] && [ $# -ge 2 ]; then
+      echo "$2"
+      return
+    fi
+    shift
+  done
+}
+
+state() {
+  local file="$FAKE_AZ_STATE/$1"
+  if [ -f "$file" ]; then
+    cat "$file"
+  fi
+}
+
+# Prints the first line of a file and removes it, unless it is the last one.
+next_line() {
+  local file="$FAKE_AZ_STATE/$1"
+  [ -f "$file" ] || return 0
+  head -n 1 "$file"
+  if [ "$(wc -l <"$file")" -gt 1 ]; then
+    tail -n +2 "$file" >"$file.rest"
+    mv "$file.rest" "$file"
+  fi
+}
+
+name="$(value_of --name "$@")"
+query="$(value_of --query "$@")"
+
+case "$1 $2 ${3:-}" in
+  "containerapp list "*)
+    state apps
+    ;;
+  "containerapp show "*)
+    case "$query" in
+      properties.latestRevisionName) state "$name.latest" ;;
+      properties.latestReadyRevisionName) state "$name.latestReady" ;;
+      properties.configuration.ingress.fqdn) state "$name.fqdn" ;;
+      *) echo "fake-az: unexpected query $query" >&2; exit 1 ;;
+    esac
+    ;;
+  "containerapp ingress traffic")
+    case "${4:-}" in
+      show) state "$name.traffic" ;;
+      set) echo "[]" ;;
+      *) echo "fake-az: unexpected call: $*" >&2; exit 1 ;;
+    esac
+    ;;
+  "containerapp revision show") state "$name.health" ;;
+  "containerapp revision list") state "$name.active" ;;
+  "containerapp revision activate" | "containerapp revision deactivate") echo "{}" ;;
+  "containerapp job start") echo "$name-execution-1" ;;
+  "containerapp job execution") next_line "$name.status" ;;
+  "keyvault list "*) state vault ;;
+  "keyvault secret show") echo "synthetic-password-$name" ;;
+  *)
+    echo "fake-az: unexpected call: $*" >&2
+    exit 1
+    ;;
+esac

@@ -2,7 +2,7 @@ import { environment } from "../../support/environment.ts";
 import { expect, test } from "../../support/fixtures.ts";
 import { signInFromHome } from "../../support/flows.ts";
 import { AppShell } from "../../support/pages/app-shell.ts";
-import { passwordOf, personas, screen } from "../../support/personas.ts";
+import { personas, screen } from "../../support/personas.ts";
 
 /** The BFF's session cookie (src/Bff/CareBridge.Bff/README.md, "Session"). */
 const sessionCookie = "__Host-carebridge-session";
@@ -16,16 +16,16 @@ test.describe("a session that ends while the app is open", () => {
     browser,
     page,
     shell,
-    keycloak,
+    login,
     axe,
   }) => {
     const persona = personas.drLee;
     const address = "/cases?status=monitoring";
-    await signInFromHome(shell, keycloak, persona);
+    await signInFromHome(shell, login, persona);
     await page.goto(address);
     await shell.expectScreen(screen("Cases"), persona);
 
-    // A second browser with a copy of this session signs out: the BFF deletes the session on the server and Keycloak
+    // A second browser with a copy of this session signs out: the BFF deletes the session on the server and the identity
     // ends its own. This browser still holds the BFF's cookie, which no longer names a session.
     const other = await browser.newContext({
       storageState: await page.context().storageState(),
@@ -44,7 +44,7 @@ test.describe("a session that ends while the app is open", () => {
     expect(
       new URL((await signInStarted).url()).searchParams.get("returnUrl"),
     ).toBe(address);
-    await keycloak.signIn(persona.userName, passwordOf(persona));
+    await login.signIn(persona);
     await expect(page).toHaveURL(`${environment.baseUrl}${address}`);
     await shell.expectScreen(screen("Cases"), persona);
   });
@@ -52,11 +52,11 @@ test.describe("a session that ends while the app is open", () => {
   test("its cookie deleted: the next page load signs in again through the identity provider's session", async ({
     page,
     shell,
-    keycloak,
+    login,
   }) => {
     const persona = personas.omar;
     const address = "/insights";
-    await signInFromHome(shell, keycloak, persona);
+    await signInFromHome(shell, login, persona);
     await page.goto(address);
     await shell.expectScreen(screen("Insights"), persona);
 
@@ -69,7 +69,7 @@ test.describe("a session that ends while the app is open", () => {
     expect(
       new URL((await signInStarted).url()).searchParams.get("returnUrl"),
     ).toBe(address);
-    // Keycloak's session is still valid, so it signs the user in again without the form, and the BFF issues a new
+    // The identity provider's session is still valid, so it signs the user in again without the form, and the BFF issues a new
     // session cookie.
     await expect(page).toHaveURL(`${environment.baseUrl}${address}`);
     await shell.expectScreen(screen("Insights"), persona);

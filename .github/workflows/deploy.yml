@@ -1,0 +1,270 @@
+# Continuous deployment to Azure Container Apps (#59, ADR-017). See docs/deployment/ci-cd.md, "Deploy workflow".
+#
+#   config   decides the environment (a push to master deploys dev; a manual run deploys the chosen one) and whether
+#            Azure is configured at all. Without the repository variables AZURE_CLIENT_ID, AZURE_TENANT_ID and
+#            AZURE_SUBSCRIPTION_ID it writes "Azure not configured, deploy skipped" to the job summary and the deploy
+#            job is skipped, so the workflow stays green until a subscription exists. For demo it also checks that
+#            the commit has passed a deployment to dev.
+#   deploy   in the GitHub Environment of that name (demo requires a reviewer's approval, set in the repository
+#            settings): signs in to Azure with OpenID Connect (a federated credential, no secret), records the revisions
+#            that serve traffic, deploys and runs the migration jobs, deploys everything with 'aspire deploy', sends
+#            traffic to the new revisions, waits until they are healthy, probes the BFF and runs the Playwright @smoke
+#            tests against it. If anything after the migrations fails, it moves the traffic back to the recorded
+#            revisions and the run fails.
+#
+# No scheduled runs. No secrets: the Azure IDs and every deployment parameter are repository or environment variables
+# (none of them is a secret, #60); the BFF's client secret and the persona passwords live in the environment's Key Vault.
+# Every action is pinned to a full commit SHA.
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy (demo waits for a reviewer's approval)
+        type: choice
+        options: [dev, demo]
+        default: dev
+      smoke-tests:
+        description: >-
+          Run the Playwright @smoke tests after the deployment. Turn off only for an environment's first full
+          deployment, before infra/entra/setup-entra.ps1 -BffUrl has registered the BFF's redirect URIs.
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  config:
+    name: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Read the runs of this workflow for the demo gate below.
+      actions: read
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+      environment: ${{ steps.check.outputs.environment }}
+      smoke-tests: ${{ steps.check.outputs.smoke-tests }}
+    steps:
+      # Repository variables, visible to every job (environment variables are visible only inside the environment,
+      # and entering demo would ask for an approval just to find out that Azure is not configured).
+      - name: Check the Azure configuration
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_SMOKE: ${{ inputs.smoke-tests }}
+          HAS_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID != '' }}
+          HAS_TENANT_ID: ${{ vars.AZURE_TENANT_ID != '' }}
+          HAS_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID != '' }}
+        run: |
+          set -euo pipefail
+          environment=dev
+          smoke=true
+          if [ "$EVENT" = workflow_dispatch ]; then
+            environment="$INPUT_ENVIRONMENT"
+            smoke="$INPUT_SMOKE"
+          fi
+          case "$environment" in
+            dev | demo) ;;
+            *) echo "::error::Unknown environment '$environment'."; exit 1 ;;
+          esac
+          missing=()
+          [ "$HAS_CLIENT_ID" = true ] || missing+=(AZURE_CLIENT_ID)
+          [ "$HAS_TENANT_ID" = true ] || missing+=(AZURE_TENANT_ID)
+          [ "$HAS_SUBSCRIPTION_ID" = true ] || missing+=(AZURE_SUBSCRIPTION_ID)
+          {
+            echo "environment=$environment"
+            echo "smoke-tests=$smoke"
+            if [ ${#missing[@]} -eq 0 ]; then echo "configured=true"; else echo "configured=false"; fi
+          } >> "$GITHUB_OUTPUT"
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::notice::Azure not configured, deploy skipped (missing repository variables: ${missing[*]})."
+            {
+              echo "### Azure not configured, deploy skipped"
+              echo
+              echo "The repository variables ${missing[*]} are not set, so nothing was deployed to \`$environment\`."
+              echo "Set them as described in [docs/deployment/ci-cd.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/master/docs/deployment/ci-cd.md#one-time-setup) to turn on continuous deployment."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Deploying to $environment (smoke tests: $smoke)."
+          fi
+
+      # Test strategy §4.1: demo gets only a commit that has passed a deployment to dev, smoke tests included.
+      - name: Check that this commit passed on dev (demo only)
+        if: ${{ steps.check.outputs.configured == 'true' && steps.check.outputs.environment == 'demo' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            --jq '.workflow_runs[].id')"
+          for run in $runs; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" \
+              --jq '.jobs[] | select(.name == "deploy (dev)" and .conclusion == "success") | .id' | grep -q .; then
+              echo "Commit $GITHUB_SHA was deployed to dev successfully in run $run."
+              exit 0
+            fi
+          done
+          echo "::error::Commit $GITHUB_SHA has no successful deployment to dev; deploy it to dev first (test strategy §4.1)."
+          exit 1
+
+  deploy:
+    name: deploy (${{ needs.config.outputs.environment }})
+    needs: config
+    if: ${{ needs.config.outputs.configured == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: ${{ needs.config.outputs.environment }}
+      url: ${{ steps.url.outputs.url }}
+    # One deployment per environment at a time; a newer one waits and never cancels a running one halfway.
+    concurrency:
+      group: deploy-${{ needs.config.outputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # The GitHub OIDC token that azure/login exchanges for an Entra token (federated credential, no secret).
+      id-token: write
+    env:
+      CI: true
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      ASPIRE_CLI_TELEMETRY_OPTOUT: true
+      ENVIRONMENT: ${{ needs.config.outputs.environment }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || format('cb-{0}-rg', needs.config.outputs.environment) }}
+      REVISIONS_FILE: artifacts/deploy/previous-revisions.tsv
+      # scripts/azure/deploy.sh turns these into Azure__* and Parameters__* for the AppHost. None is a secret (#60).
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      CAREBRIDGE_BUDGET_ALERT_EMAIL: ${{ vars.CAREBRIDGE_BUDGET_ALERT_EMAIL }}
+      CAREBRIDGE_BUDGET_MONTHLY_USD: ${{ vars.CAREBRIDGE_BUDGET_MONTHLY_USD }}
+      CAREBRIDGE_BFF_OIDC_AUTHORITY: ${{ vars.CAREBRIDGE_BFF_OIDC_AUTHORITY }}
+      CAREBRIDGE_BFF_OIDC_CLIENT_ID: ${{ vars.CAREBRIDGE_BFF_OIDC_CLIENT_ID }}
+      CAREBRIDGE_ENTRA_TENANT_ID: ${{ vars.CAREBRIDGE_ENTRA_TENANT_ID }}
+      CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID: ${{ vars.CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID }}
+      CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME: ${{ vars.CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The .NET SDK and the Aspire CLI that 'aspire deploy' runs; Docker (preinstalled) builds the images.
+      - name: Prepare .NET and the Aspire CLI
+        uses: ./.github/actions/prepare-dotnet
+
+      # OpenID Connect: the job's GitHub token, with the subject repo:<owner>/<repo>:environment:<name>, is exchanged for
+      # a token of the app registration whose federated credential trusts that subject. No client secret exists.
+      - name: Sign in to Azure (OpenID Connect)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # What serves traffic now, for the rollback. Empty on an environment's first deployment.
+      - name: Record the revisions that serve traffic
+        id: capture
+        run: scripts/azure/revisions.sh capture "$RESOURCE_GROUP" "$REVISIONS_FILE"
+
+      # Each migrator's image and Container Apps job, with what they need; no app changes yet.
+      - name: Deploy the migration jobs (aspire do deploy-<migrator>)
+        run: scripts/azure/deploy.sh "$ENVIRONMENT" --migration-jobs
+
+      # Every migration job once, one after the other; a failed job stops the deployment before any app changes.
+      - name: Run the migration jobs
+        run: scripts/azure/run-migration-jobs.sh "$RESOURCE_GROUP"
+
+      # Everything else: infrastructure, images, and a new revision of every app.
+      - name: Deploy the environment (aspire deploy)
+        id: deploy
+        run: scripts/azure/deploy.sh "$ENVIRONMENT"
+
+      - name: Send the traffic to the new revisions
+        run: scripts/azure/revisions.sh activate "$RESOURCE_GROUP"
+
+      - name: Wait until the new revisions are healthy
+        run: scripts/azure/revisions.sh wait-healthy "$RESOURCE_GROUP" --timeout 600
+
+      - name: Find the BFF's URL
+        id: url
+        run: echo "url=$(scripts/azure/revisions.sh url "$RESOURCE_GROUP" bff)" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare the end-to-end tests (pnpm, Chromium)
+        if: ${{ needs.config.outputs.smoke-tests == 'true' }}
+        uses: ./.github/actions/prepare-e2e
+
+      # /health/live and /health/ready through the public ingress, then the @smoke tests signed in through Entra
+      # External ID with the personas' passwords from the environment's Key Vault (masked, never written to disk).
+      - name: Health probes and Playwright @smoke against the environment
+        env:
+          BFF_URL: ${{ steps.url.outputs.url }}
+          SMOKE: ${{ needs.config.outputs.smoke-tests }}
+        run: |
+          if [ "$SMOKE" = true ]; then
+            scripts/azure/post-deploy-smoke.sh "$RESOURCE_GROUP" "$BFF_URL"
+          else
+            echo "::warning::Smoke tests turned off for this run; health probes only."
+            scripts/azure/post-deploy-smoke.sh "$RESOURCE_GROUP" "$BFF_URL" --probes-only
+          fi
+
+      # Anything from 'aspire deploy' on failed: the traffic goes back to the recorded revisions and the new ones are
+      # deactivated. The run stays failed. Migrations are not reverted: they must be backward compatible
+      # (expand/contract), so the previous revisions run on the migrated schema.
+      - name: Roll back to the previous revisions
+        if: ${{ failure() && steps.capture.outcome == 'success' && steps.deploy.outcome != 'skipped' }}
+        run: |
+          echo "::error::The deployment to $ENVIRONMENT failed after 'aspire deploy' started; rolling back."
+          scripts/azure/revisions.sh rollback "$RESOURCE_GROUP" "$REVISIONS_FILE"
+          {
+            echo "### Rolled back"
+            echo
+            echo "The deployment to \`$ENVIRONMENT\` failed; traffic is back on the revisions recorded before it:"
+            echo
+            echo '```text'
+            cat "$REVISIONS_FILE"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The new revisions passed: the previous ones stop running (inactive revisions cost nothing).
+      - name: Deactivate the previous revisions
+        if: ${{ success() }}
+        run: scripts/azure/revisions.sh retire "$RESOURCE_GROUP"
+
+      - name: Write the deployment summary
+        if: ${{ !cancelled() }}
+        env:
+          BFF_URL: ${{ steps.url.outputs.url }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "### Deployment to \`$ENVIRONMENT\`"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| Resource group | \`$RESOURCE_GROUP\` |"
+            echo "| BFF | ${BFF_URL:-not deployed} |"
+            echo "| Result | $OUTCOME |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f tests/e2e/results/results.json ]; then
+            (cd tests/e2e && node scripts/summary.ts "Post-deployment smoke tests ($ENVIRONMENT)") >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the smoke test report and the recorded revisions
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-${{ needs.config.outputs.environment }}
+          path: |
+            artifacts/deploy
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+            tests/e2e/results
+          if-no-files-found: warn
+          retention-days: 14

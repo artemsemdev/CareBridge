@@ -1,0 +1,393 @@
+#!/usr/bin/env bash
+# Tests of the deploy workflow's scripts (#59) against a fake Azure CLI (scripts/azure/tests/fake-az), a fake Aspire
+# CLI, curl and pnpm: the migration jobs, the revision capture, the switch to the new revisions, the health wait, the
+# rollback and the clean-up, the post-deployment smoke script and deploy.sh --migration-jobs. Nothing here talks to
+# Azure. Run by the azure-infra job in .github/workflows/ci.yml.
+#
+#   scripts/azure/tests/cd-scripts.test.sh
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+scripts="$repo_root/scripts/azure"
+work="$(mktemp -d "${TMPDIR:-/tmp}/carebridge-cd-tests.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+
+export AZ="$scripts/tests/fake-az"
+export POLL_INTERVAL=0
+export FAKE_AZ_LOG FAKE_AZ_STATE
+rg=cb-dev-rg
+tab=$'\t'
+
+passed=0
+failed=0
+tests=0
+current=""
+
+# Starts a test with an empty fake Azure.
+begin() {
+  current="$1"
+  tests=$((tests + 1))
+  FAKE_AZ_STATE="$work/test-$tests/state"
+  FAKE_AZ_LOG="$work/test-$tests/az.log"
+  rm -rf "$FAKE_AZ_STATE"
+  mkdir -p "$FAKE_AZ_STATE"
+  : >"$FAKE_AZ_LOG"
+}
+
+# Reports a failed expectation; a test counts as failed once, however many of its expectations fail.
+fail() {
+  echo "FAIL: ${current:-(same test)}: $*" >&2
+  if [ -n "$current" ]; then
+    failed=$((failed + 1))
+    current=""
+  fi
+}
+
+end() {
+  if [ -n "$current" ]; then
+    echo "ok: $current"
+    passed=$((passed + 1))
+  fi
+}
+
+# Runs a command, keeps its output in $output and its exit status in $status.
+run() {
+  status=0
+  output="$("$@" 2>&1)" || status=$?
+}
+
+expect_status() {
+  [ "$status" -eq "$1" ] || fail "exit status $status, expected $1. Output:"$'\n'"$output"
+}
+
+expect_output() {
+  grep -q -F -- "$1" <<<"$output" || fail "output lacks '$1'. Output:"$'\n'"$output"
+}
+
+expect_call() {
+  grep -q -x -F -- "$1" "$FAKE_AZ_LOG" || fail "az was not called with '$1'. Calls:"$'\n'"$(cat "$FAKE_AZ_LOG")"
+}
+
+expect_no_call() {
+  if grep -q -E -- "$1" "$FAKE_AZ_LOG"; then
+    fail "az was called matching '$1'. Calls:"$'\n'"$(cat "$FAKE_AZ_LOG")"
+  fi
+}
+
+# The line number of a call in the log (0 when missing), to check the order of calls.
+line_of() {
+  grep -n -x -F -- "$1" "$FAKE_AZ_LOG" | head -n 1 | cut -d : -f 1 || true
+}
+
+expect_order() {
+  local first second
+  first="$(line_of "$1")"
+  second="$(line_of "$2")"
+  if [ -z "$first" ] || [ -z "$second" ] || [ "$first" -ge "$second" ]; then
+    fail "expected '$1' before '$2'. Calls:"$'\n'"$(cat "$FAKE_AZ_LOG")"
+  fi
+}
+
+# An environment with the BFF: external ingress, revision bff--new deployed, bff--old serving before.
+bff_state() {
+  echo bff >"$FAKE_AZ_STATE/apps"
+  echo bff.example.azurecontainerapps.io >"$FAKE_AZ_STATE/bff.fqdn"
+  echo bff--new >"$FAKE_AZ_STATE/bff.latest"
+  echo bff--old >"$FAKE_AZ_STATE/bff.latestReady"
+  printf '\t100\tTrue\n' >"$FAKE_AZ_STATE/bff.traffic"
+}
+
+# --- run-migration-jobs.sh ------------------------------------------------------------------------------------------
+
+begin "run-migration-jobs --list names the migrators that infra/azure publishes as jobs"
+run "$scripts/run-migration-jobs.sh" --list
+expect_status 0
+expect_output "bff-migrator"
+[ "$(grep -c . <<<"$output")" -eq "$(grep -l "'Microsoft.App/jobs@" "$repo_root"/infra/azure/*/*.bicep | wc -l | tr -d ' ')" ] ||
+  fail "--list printed a different number of jobs than infra/azure has: $output"
+end
+
+begin "run-migration-jobs starts each job and waits until it succeeds"
+printf 'Running\nRunning\nSucceeded\n' >"$FAKE_AZ_STATE/bff-migrator.status"
+run "$scripts/run-migration-jobs.sh" "$rg"
+expect_status 0
+expect_call "containerapp job start --name bff-migrator --resource-group $rg --query name --output tsv"
+expect_call "containerapp job execution show --name bff-migrator --resource-group $rg --job-execution-name bff-migrator-execution-1 --query properties.status --output tsv"
+[ "$(grep -c "job execution show" "$FAKE_AZ_LOG")" -eq 3 ] || fail "expected three status checks"
+expect_output "Migration job bff-migrator succeeded"
+end
+
+begin "run-migration-jobs fails when a job fails"
+printf 'Running\nFailed\n' >"$FAKE_AZ_STATE/bff-migrator.status"
+run "$scripts/run-migration-jobs.sh" "$rg"
+expect_status 1
+expect_output "ended with status Failed"
+end
+
+begin "run-migration-jobs fails when a job does not finish in time"
+echo Running >"$FAKE_AZ_STATE/bff-migrator.status"
+run "$scripts/run-migration-jobs.sh" "$rg" --timeout 0
+expect_status 1
+expect_output "did not finish within 0 s"
+end
+
+begin "run-migration-jobs --dry-run starts nothing"
+run "$scripts/run-migration-jobs.sh" "$rg" --dry-run
+expect_status 0
+expect_output "DRY-RUN: $AZ containerapp job start --name bff-migrator --resource-group $rg"
+expect_no_call "job start"
+end
+
+# --- revisions.sh capture -------------------------------------------------------------------------------------------
+
+begin "capture records the latest ready revision behind 'latest' traffic"
+bff_state
+run "$scripts/revisions.sh" capture "$rg" "$work/previous.tsv"
+expect_status 0
+[ "$(cat "$work/previous.tsv")" = "bff${tab}bff--old${tab}100${tab}yes" ] || fail "capture wrote: $(cat "$work/previous.tsv")"
+end
+
+begin "capture records a traffic split by revision name, without revisions at 0 %"
+bff_state
+printf 'bff--a\t80\tFalse\nbff--b\t20\tFalse\nbff--c\t0\tFalse\n' >"$FAKE_AZ_STATE/bff.traffic"
+run "$scripts/revisions.sh" capture "$rg" "$work/split.tsv"
+expect_status 0
+[ "$(cat "$work/split.tsv")" = "bff${tab}bff--a${tab}80${tab}yes"$'\n'"bff${tab}bff--b${tab}20${tab}yes" ] ||
+  fail "capture wrote: $(cat "$work/split.tsv")"
+end
+
+begin "capture records an app without ingress with its latest ready revision"
+echo worker >"$FAKE_AZ_STATE/apps"
+echo worker--1 >"$FAKE_AZ_STATE/worker.latestReady"
+run "$scripts/revisions.sh" capture "$rg" "$work/worker.tsv"
+expect_status 0
+[ "$(cat "$work/worker.tsv")" = "worker${tab}worker--1${tab}100${tab}no" ] || fail "capture wrote: $(cat "$work/worker.tsv")"
+expect_no_call "ingress traffic show"
+end
+
+begin "capture writes an empty file before the first deployment"
+: >"$FAKE_AZ_STATE/apps"
+run "$scripts/revisions.sh" capture "$rg" "$work/empty.tsv"
+expect_status 0
+[ ! -s "$work/empty.tsv" ] || fail "expected an empty file"
+end
+
+# --- revisions.sh activate, wait-healthy, retire, url ---------------------------------------------------------------
+
+begin "activate sends all traffic of every app with ingress to its latest revision"
+bff_state
+printf 'bff\nworker\n' >"$FAKE_AZ_STATE/apps"
+run "$scripts/revisions.sh" activate "$rg"
+expect_status 0
+expect_call "containerapp ingress traffic set --name bff --resource-group $rg --revision-weight latest=100"
+expect_no_call "traffic set --name worker"
+end
+
+begin "wait-healthy passes when every latest revision is provisioned and healthy"
+bff_state
+printf 'Provisioned\tHealthy\tRunning\n' >"$FAKE_AZ_STATE/bff.health"
+run "$scripts/revisions.sh" wait-healthy "$rg"
+expect_status 0
+expect_call "containerapp revision show --name bff --resource-group $rg --revision bff--new --query [properties.provisioningState, properties.healthState, properties.runningState] --output tsv"
+end
+
+begin "wait-healthy fails on a failed revision"
+bff_state
+printf 'Failed\tUnhealthy\tFailed\n' >"$FAKE_AZ_STATE/bff.health"
+run "$scripts/revisions.sh" wait-healthy "$rg"
+expect_status 1
+expect_output "bff: revision bff--new is Failed"
+end
+
+begin "wait-healthy fails when a revision stays unhealthy past the timeout"
+bff_state
+printf 'Provisioned\tUnhealthy\tActivating\n' >"$FAKE_AZ_STATE/bff.health"
+run "$scripts/revisions.sh" wait-healthy "$rg" --timeout 0
+expect_status 1
+expect_output "was not healthy within 0 s"
+end
+
+begin "retire deactivates every active revision except the latest"
+bff_state
+printf 'bff--old\nbff--new\n' >"$FAKE_AZ_STATE/bff.active"
+run "$scripts/revisions.sh" retire "$rg"
+expect_status 0
+expect_call "containerapp revision deactivate --name bff --resource-group $rg --revision bff--old"
+expect_no_call "deactivate .*--revision bff--new"
+end
+
+begin "url prints the app's https address"
+bff_state
+run "$scripts/revisions.sh" url "$rg" bff
+expect_status 0
+[ "$output" = "https://bff.example.azurecontainerapps.io" ] || fail "url printed: $output"
+end
+
+# --- revisions.sh rollback ------------------------------------------------------------------------------------------
+
+begin "rollback reactivates the previous revision, gives it the traffic back, then deactivates the new one"
+bff_state
+printf 'bff\tbff--old\t100\tyes\n' >"$work/rollback.tsv"
+run "$scripts/revisions.sh" rollback "$rg" "$work/rollback.tsv"
+expect_status 0
+activate_call="containerapp revision activate --name bff --resource-group $rg --revision bff--old"
+traffic_call="containerapp ingress traffic set --name bff --resource-group $rg --revision-weight bff--old=100"
+deactivate_call="containerapp revision deactivate --name bff --resource-group $rg --revision bff--new"
+expect_call "$activate_call"
+expect_call "$traffic_call"
+expect_call "$deactivate_call"
+expect_order "$activate_call" "$traffic_call"
+expect_order "$traffic_call" "$deactivate_call"
+end
+
+begin "rollback restores a traffic split"
+bff_state
+printf 'bff\tbff--a\t80\tyes\nbff\tbff--b\t20\tyes\n' >"$work/rollback-split.tsv"
+run "$scripts/revisions.sh" rollback "$rg" "$work/rollback-split.tsv"
+expect_status 0
+expect_call "containerapp revision activate --name bff --resource-group $rg --revision bff--a"
+expect_call "containerapp revision activate --name bff --resource-group $rg --revision bff--b"
+expect_call "containerapp ingress traffic set --name bff --resource-group $rg --revision-weight bff--a=80 bff--b=20"
+expect_call "containerapp revision deactivate --name bff --resource-group $rg --revision bff--new"
+end
+
+begin "rollback does not deactivate a revision that was already serving"
+bff_state
+echo bff--old >"$FAKE_AZ_STATE/bff.latest"
+printf 'bff\tbff--old\t100\tyes\n' >"$work/unchanged.tsv"
+run "$scripts/revisions.sh" rollback "$rg" "$work/unchanged.tsv"
+expect_status 0
+expect_no_call "revision deactivate"
+end
+
+begin "rollback of an app without ingress reactivates its revision without a traffic call"
+echo worker >"$FAKE_AZ_STATE/apps"
+echo worker--2 >"$FAKE_AZ_STATE/worker.latest"
+printf 'worker\tworker--1\t100\tno\n' >"$work/worker-rollback.tsv"
+run "$scripts/revisions.sh" rollback "$rg" "$work/worker-rollback.tsv"
+expect_status 0
+expect_call "containerapp revision activate --name worker --resource-group $rg --revision worker--1"
+expect_call "containerapp revision deactivate --name worker --resource-group $rg --revision worker--2"
+expect_no_call "traffic set"
+end
+
+begin "rollback warns about apps this deployment created and leaves them"
+bff_state
+printf 'bff\nreporting\n' >"$FAKE_AZ_STATE/apps"
+printf 'bff\tbff--old\t100\tyes\n' >"$work/new-app.tsv"
+run "$scripts/revisions.sh" rollback "$rg" "$work/new-app.tsv"
+expect_status 0
+expect_output "reporting did not exist before this deployment"
+expect_no_call "--name reporting --resource-group $rg --revision"
+end
+
+begin "rollback --dry-run changes nothing"
+bff_state
+printf 'bff\tbff--old\t100\tyes\n' >"$work/dry.tsv"
+run "$scripts/revisions.sh" rollback "$rg" "$work/dry.tsv" --dry-run
+expect_status 0
+expect_output "DRY-RUN: $AZ containerapp ingress traffic set --name bff --resource-group $rg --revision-weight bff--old=100"
+expect_no_call "revision activate|revision deactivate|traffic set"
+end
+
+begin "rollback fails without a capture file"
+bff_state
+run "$scripts/revisions.sh" rollback "$rg" "$work/missing.tsv"
+expect_status 1
+expect_output "were not captured"
+end
+
+# --- post-deploy-smoke.sh -------------------------------------------------------------------------------------------
+
+fakes="$work/bin"
+mkdir -p "$fakes"
+cat >"$fakes/curl" <<'EOF'
+#!/usr/bin/env bash
+echo "curl $*" >>"$FAKE_AZ_LOG"
+printf '%s' "${FAKE_HTTP_STATUS:-200}"
+EOF
+# Reports which E2E variables are set, never their values.
+cat >"$fakes/pnpm" <<'EOF'
+#!/usr/bin/env bash
+echo "pnpm $* in $(basename "$PWD")"
+echo "base=$E2E_BASE_URL provider=$E2E_IDENTITY_PROVIDER"
+for name in E2E_PASSWORD_CORA E2E_PASSWORD_DR_LEE E2E_PASSWORD_OMAR E2E_PASSWORD_AVA; do
+  if [ -n "${!name:-}" ]; then echo "$name=set"; fi
+done
+exit "${FAKE_PNPM_STATUS:-0}"
+EOF
+chmod +x "$fakes/curl" "$fakes/pnpm"
+export CURL="$fakes/curl" PNPM="$fakes/pnpm"
+
+begin "post-deploy-smoke probes the BFF, reads the persona passwords from Key Vault and runs @smoke against Entra"
+echo cb-dev-kv-abc123 >"$FAKE_AZ_STATE/vault"
+run env GITHUB_ACTIONS=true "$scripts/post-deploy-smoke.sh" "$rg" https://bff.example.azurecontainerapps.io
+expect_status 0
+grep -q "curl .*https://bff.example.azurecontainerapps.io/health/live" "$FAKE_AZ_LOG" || fail "no liveness probe"
+grep -q "curl .*https://bff.example.azurecontainerapps.io/health/ready" "$FAKE_AZ_LOG" || fail "no readiness probe"
+expect_call "keyvault secret show --vault-name cb-dev-kv-abc123 --name persona-dr-lee-password --query value --output tsv"
+expect_output "pnpm test:smoke in e2e"
+expect_output "base=https://bff.example.azurecontainerapps.io provider=entra"
+for persona in CORA DR_LEE OMAR AVA; do
+  expect_output "E2E_PASSWORD_$persona=set"
+done
+expect_output "::add-mask::synthetic-password-persona-cora-password"
+end
+
+begin "post-deploy-smoke fails when the smoke tests fail"
+echo cb-dev-kv-abc123 >"$FAKE_AZ_STATE/vault"
+run env FAKE_PNPM_STATUS=1 "$scripts/post-deploy-smoke.sh" "$rg" https://bff.example.azurecontainerapps.io
+expect_status 1
+end
+
+begin "post-deploy-smoke fails when a health probe does not answer 200"
+run env FAKE_HTTP_STATUS=503 PROBE_TIMEOUT=0 "$scripts/post-deploy-smoke.sh" "$rg" https://bff.example.azurecontainerapps.io
+expect_status 1
+expect_output "answered 503"
+expect_no_call "keyvault"
+end
+
+begin "post-deploy-smoke rejects a URL that is not https"
+run "$scripts/post-deploy-smoke.sh" "$rg" http://bff.example.azurecontainerapps.io
+expect_status 2
+end
+
+# --- deploy.sh --migration-jobs -------------------------------------------------------------------------------------
+
+cat >"$fakes/aspire" <<'EOF'
+#!/usr/bin/env bash
+echo "aspire $*" >>"$FAKE_AZ_LOG"
+EOF
+chmod +x "$fakes/aspire"
+
+deploy_env=(
+  AZURE_SUBSCRIPTION_ID=00000000-0000-0000-0000-000000000000
+  CAREBRIDGE_BUDGET_ALERT_EMAIL=alerts@example.com
+  CAREBRIDGE_BFF_OIDC_AUTHORITY=https://example.ciamlogin.com/00000000-0000-0000-0000-000000000000/v2.0
+  CAREBRIDGE_BFF_OIDC_CLIENT_ID=00000000-0000-0000-0000-000000000001
+  CAREBRIDGE_ENTRA_TENANT_ID=00000000-0000-0000-0000-000000000000
+  CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID=00000000-0000-0000-0000-000000000002
+  CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME=carebridge-operators
+)
+
+begin "deploy.sh --migration-jobs deploys each migration job with its Aspire step, and nothing else"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev --migration-jobs
+expect_status 0
+expect_call "aspire do deploy-bff-migrator --apphost src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj --environment dev --non-interactive"
+expect_no_call "^aspire deploy"
+end
+
+begin "deploy.sh deploys the whole environment"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev
+expect_status 0
+expect_call "aspire deploy --apphost src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj --environment dev --non-interactive"
+end
+
+begin "deploy.sh refuses --key-vault-only together with --migration-jobs"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev --key-vault-only --migration-jobs
+expect_status 2
+end
+
+echo
+echo "$passed passed, $failed failed."
+[ "$failed" -eq 0 ]

@@ -270,6 +270,17 @@ Azure Container Apps pulls from the environment's own registry, `cb<env>cr<suffi
 - **Fallback:** let `aspire deploy` build and push, and scan the ACR image with the same Trivy gate before the new
   revision gets traffic. Simpler, but the attested image is not the one that runs.
 
+**What #59 does: `aspire deploy` builds and pushes (the fallback), for now.** In Aspire 17 every project resource
+requires an image build (`RequiresImageBuild` is true for projects), and each container app's provisioning step depends
+on its `push-<resource>` step. Deploying a promoted digest instead would mean replacing the projects with container
+resources in publish mode, or rewriting the `build-`/`push-` steps with the pipeline configuration API; neither
+could be checked without a subscription, and a mistake would deploy an image nobody built for that commit. So the
+deploy job builds the images itself, from the same commit and with the same SDK container publishing settings as
+`images.yml`, whose gates (size, non-root, smoke test, Trivy, SBOM) every pull request already passed. What is lost
+until promotion lands: the image that runs has a different digest from the attested GHCR one, so `gh attestation
+verify` does not apply to it, and the ACR image is not scanned again. Promotion stays the target (a #59 follow-up):
+`az acr import` by digest plus one of the two AppHost changes above, verified on a real environment.
+
 ## Verified only on `master`
 
 Pull requests cover the build, the gates, the smoke test, the scan and the SBOM. These parts run only after a merge:

@@ -105,6 +105,49 @@ public sealed partial class AppHostAzurePublishTests
         Assert.Contains("exportable: false", key, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task PublishModel_Migrator_IsAContainerAppsJob_AndTheBffIsNot()
+    {
+        var migrator = await GetPublishedResourceAsync("bff-migrator");
+        var bff = await GetPublishedResourceAsync("bff");
+
+        Assert.True(migrator.HasAnnotationOfType<AzureContainerAppJobCustomizationAnnotation>());
+        Assert.False(bff.HasAnnotationOfType<AzureContainerAppJobCustomizationAnnotation>());
+    }
+
+    [Fact]
+    public void Bicep_EveryMigrator_IsAManuallyTriggeredJob_ThatRunsOnceWithoutRetries()
+    {
+        // The deploy workflow runs these jobs before the apps get new revisions (#59). scripts/azure/run-migration-jobs.sh
+        // finds them as the modules that declare a Microsoft.App/jobs resource, so every migrator must be one.
+        var migrators = Directory.GetDirectories(InfraDirectory(), "*-migrator");
+        Assert.NotEmpty(migrators);
+        foreach (var directory in migrators)
+        {
+            var name = Path.GetFileName(directory);
+            var job = ReadBicep(name, $"{name}.bicep");
+
+            Assert.Contains($"resource {name.Replace('-', '_')} 'Microsoft.App/jobs@", job, StringComparison.Ordinal);
+            Assert.DoesNotContain("Microsoft.App/containerApps@", job, StringComparison.Ordinal);
+            Assert.Contains("triggerType: 'Manual'", job, StringComparison.Ordinal);
+            Assert.Contains("replicaRetryLimit: 0", job, StringComparison.Ordinal);
+            Assert.Contains("parallelism: 1", job, StringComparison.Ordinal);
+            Assert.DoesNotContain("@secure()", job, StringComparison.Ordinal);
+            Assert.DoesNotContain("secrets:", job, StringComparison.Ordinal);
+            // It signs in to PostgreSQL with its own managed identity, never with a password.
+            Assert.Contains($"value: {name.Replace('-', '_')}_identity_outputs_clientid", job, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Bicep_Bff_KeepsItsPreviousRevisionActive_ForARollback()
+    {
+        var bff = ReadBicep("bff", "bff.bicep");
+
+        Assert.Contains("resource bff 'Microsoft.App/containerApps@", bff, StringComparison.Ordinal);
+        Assert.Contains("activeRevisionsMode: 'Multiple'", bff, StringComparison.Ordinal);
+    }
+
     private static bool IsLocalOnly(string parameterName) =>
         // Generated for Keycloak and the legacy stack, which never go to Azure (ExcludeFromAzure in the AppHost).
         parameterName.StartsWith("keycloak", StringComparison.Ordinal)
