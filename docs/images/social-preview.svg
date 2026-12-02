@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
+  <title id="title">CareBridge</title>
+  <desc id="desc">CareBridge: post-discharge care coordination for the first 30 days after hospital discharge. Event-driven .NET microservices, React and TypeScript, OpenTelemetry, synthetic data only. v2 rewrite to .NET 11, Aspire and Azure in progress.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B2233"/>
+      <stop offset="1" stop-color="#0F3446"/>
+    </linearGradient>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5EEAD4"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: Inter, "SF Pro Display", -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1280" height="8" fill="url(#arc)"/>
+
+  <!-- Subtle grid on the right -->
+  <g stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1">
+    <path d="M760 80 V560 M840 80 V560 M920 80 V560 M1000 80 V560 M1080 80 V560 M1160 80 V560"/>
+    <path d="M740 120 H1200 M740 200 H1200 M740 280 H1200 M740 360 H1200 M740 440 H1200 M740 520 H1200"/>
+  </g>
+
+  <!-- Left column: text -->
+  <g class="sans">
+    <text x="80" y="132" fill="#5EEAD4" font-size="22" font-weight="600" letter-spacing="3">OPEN-SOURCE REFERENCE IMPLEMENTATION</text>
+    <text x="76" y="240" fill="#FFFFFF" font-size="104" font-weight="700" letter-spacing="-2">CareBridge</text>
+    <text x="80" y="300" fill="#E2E8F0" font-size="34" font-weight="500">Post-discharge care coordination</text>
+    <text x="80" y="344" fill="#94A3B8" font-size="26" font-weight="400">The first 30 days after hospital discharge</text>
+  </g>
+
+  <!-- Keyword chips -->
+  <g class="sans" font-size="21" font-weight="600">
+    <rect x="80" y="396" width="236" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
+    <text x="198" y="427" fill="#E2E8F0" text-anchor="middle">Event-driven .NET</text>
+
+    <rect x="330" y="396" width="236" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
+    <text x="448" y="427" fill="#E2E8F0" text-anchor="middle">React + TypeScript</text>
+
+    <rect x="80" y="458" width="216" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
+    <text x="188" y="489" fill="#E2E8F0" text-anchor="middle">OpenTelemetry</text>
+
+    <rect x="310" y="458" width="236" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
+    <text x="428" y="489" fill="#E2E8F0" text-anchor="middle">Synthetic data only</text>
+  </g>
+
+  <!-- Footer status line -->
+  <g class="sans">
+    <circle cx="88" cy="564" r="7" fill="#FBBF24"/>
+    <text x="106" y="571" fill="#CBD5E1" font-size="21" font-weight="500">v2 rewrite in progress: .NET 11 · Aspire · Azure Container Apps</text>
+  </g>
+
+  <!-- Right column: the "bridge" from discharge to day 30 -->
+  <g class="sans">
+    <!-- Bridge arc -->
+    <path d="M800 400 Q980 150 1160 400" fill="none" stroke="url(#arc)" stroke-width="8" stroke-linecap="round"/>
+    <!-- Deck -->
+    <line x1="780" y1="400" x2="1180" y2="400" stroke="#E2E8F0" stroke-opacity="0.85" stroke-width="4" stroke-linecap="round"/>
+    <!-- Hangers -->
+    <g stroke="#5EEAD4" stroke-opacity="0.45" stroke-width="2">
+      <line x1="860" y1="333" x2="860" y2="400"/>
+      <line x1="920" y1="294" x2="920" y2="400"/>
+      <line x1="980" y1="281" x2="980" y2="400"/>
+      <line x1="1040" y1="294" x2="1040" y2="400"/>
+      <line x1="1100" y1="333" x2="1100" y2="400"/>
+    </g>
+    <!-- Milestone nodes on the deck -->
+    <circle cx="800" cy="400" r="14" fill="#0B2233" stroke="#5EEAD4" stroke-width="4"/>
+    <circle cx="880" cy="400" r="9" fill="#5EEAD4"/>
+    <circle cx="960" cy="400" r="9" fill="#5EEAD4"/>
+    <circle cx="1040" cy="400" r="9" fill="#38BDF8"/>
+    <circle cx="1160" cy="400" r="14" fill="#0B2233" stroke="#38BDF8" stroke-width="4"/>
+    <!-- Labels -->
+    <text x="800" y="452" fill="#E2E8F0" font-size="22" font-weight="600" text-anchor="middle">Discharge</text>
+    <text x="1160" y="452" fill="#E2E8F0" font-size="22" font-weight="600" text-anchor="middle">Day 30</text>
+    <text x="980" y="488" fill="#94A3B8" font-size="19" font-weight="500" text-anchor="middle">Care plan · Monitoring · Alerts · Tasks</text>
+  </g>
+</svg>
