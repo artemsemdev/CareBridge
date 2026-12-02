@@ -24,6 +24,11 @@ echo "==> .NET packages"
 # Locked mode: the committed packages.lock.json files decide every package version and content hash (#172).
 dotnet restore CareBridge.slnx --locked-mode
 
+echo "==> v2 SPA packages (pnpm)"
+# The exact versions in pnpm-lock.yaml. Run from the app folder, so corepack uses the pnpm version pinned in its
+# package.json ("packageManager").
+(cd src/Frontend && pnpm install --frozen-lockfile)
+
 echo "==> legacy SPA packages (npm)"
 npm ci --prefix src/web/carebridge-ui --no-audit --no-fund
 

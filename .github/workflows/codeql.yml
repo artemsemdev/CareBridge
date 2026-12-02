@@ -1,4 +1,4 @@
-# CodeQL code scanning (#45) for C#, the legacy SPA's JavaScript/TypeScript and the GitHub Actions workflows.
+# CodeQL code scanning (#45) for C#, the JavaScript/TypeScript of both SPAs and the GitHub Actions workflows.
 # Results go to the Security tab (code scanning). On a pull request, new alerts are annotated on the diff, and
 # GitHub's "CodeQL" check run fails when they reach the severity threshold set in the code scanning settings.
 #

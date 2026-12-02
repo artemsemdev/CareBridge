@@ -45,7 +45,7 @@ CareBridge/
 │   │       ├── <Context>.Contracts/
 │   │       └── <Context>.Migrator/
 │   ├── Bff/                          v2  OIDC session, YARP, SignalR (M2, not created yet)
-│   ├── Web/                          v2  React SPA (M2, not created yet)
+│   ├── Frontend/                     v2  React SPA: pnpm, Vite, React, TypeScript, Tailwind (#51)
 │   │
 │   ├── gateway/                      legacy  CareBridge.Gateway
 │   ├── services/                     legacy  9 CareBridge.*Service / CareGapEngine projects
@@ -96,7 +96,11 @@ CareBridge/
 - **`src/AppHost` and `src/ServiceDefaults` are created by #37**, not by this issue. The template wires the context
   into them since #174: `AddServiceDefaults()` in `Program.cs`, and an AppHost snippet in the generated
   `src/Contexts/<Name>/README.md`.
-- **`src/Bff` and `src/Web` are created in M2.** They are listed here so the layout is complete.
+- **`src/Frontend/` instead of `src/Web/` for the v2 SPA.** The rewrite plan and #51 call it `src/Web`, which would
+  be the same folder as the legacy `src/web/` on a case-insensitive file system, for the same reason as
+  `src/Contexts`. Its own layout (`src/app`, `src/features/<context>`, `src/shared`) is described in
+  [its README](../../src/Frontend/README.md).
+- **`src/Bff` is created in M2** (#49). It is listed here so the layout is complete.
 
 ### Naming
 

@@ -32,6 +32,16 @@ builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", o
 // Mailpit: local SMTP server with a web inbox, for notification e-mails.
 builder.AddMailPit("mailpit");
 
+// v2 React SPA (src/Frontend, #51) on the Vite dev server, with the pnpm version pinned in its package.json. The
+// installer resource ("web-installer") runs `pnpm install --frozen-lockfile` first, so it never rewrites the lockfile.
+// The BFF (#49, ADR-018) will serve the SPA from its own origin: the `pnpm build` output in production, and this
+// resource behind the BFF in Aspire. Until the BFF exists, open the Vite dev server's URL directly.
+if (options.IncludeWeb)
+{
+    builder.AddViteApp("web", "../../Frontend")
+        .WithPnpm(install: true, installArgs: ["--frozen-lockfile"]);
+}
+
 // ------------------------------------------------------------------------------------------------
 // Legacy v0.6 stack (ADR-013 strangler fig). Kept running until the legacy cutover, then deleted.
 // Ports, connection-string names and configuration keys match the v0.6 services unchanged.

@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-02
 **Verified on:** macOS 27 (Apple Silicon) and Linux (Ubuntu 24.04 arm64 in the dev container); see the [verification record](#verification-record).
 
-CareBridge runs locally with one command: `aspire run`. The [Aspire](https://aspire.dev) AppHost in `src/AppHost/CareBridge.AppHost` starts the containers, the v0.6 services, the database migrations and the React SPA in the right order, wires their configuration, and opens a dashboard with logs, traces, metrics and health for every resource. No `.env` file, no Docker Compose and no extra terminals are needed.
+CareBridge runs locally with one command: `aspire run`. The [Aspire](https://aspire.dev) AppHost in `src/AppHost/CareBridge.AppHost` starts the containers, the v0.6 services, the database migrations and both React SPAs (v2 and legacy) in the right order, wires their configuration, and opens a dashboard with logs, traces, metrics and health for every resource. No `.env` file, no Docker Compose and no extra terminals are needed.
 
 There are two ways to get a working environment:
 
@@ -38,7 +38,8 @@ dotnet test CareBridge.slnx                                                     
 | .NET SDK | 11.0.100+ (pinned in `global.json`, `rollForward: latestFeature`) | Builds the AppHost and the services |
 | Aspire CLI | 17.x | `aspire run`, `aspire describe`, `aspire logs`, `aspire stop` |
 | Docker Desktop (or another OCI runtime) | Latest | Runs PostgreSQL, the Service Bus emulator, Keycloak, Mailpit, SQL Server and RabbitMQ |
-| Node.js + npm | LTS; at least 20.19 or 22.12 (required by Vite 8) | The legacy React SPA (Vite dev server) |
+| Node.js + npm | LTS: 24.11+ or 26.13+ for the v2 SPA (`engines` in `src/Frontend/package.json`); the legacy SPA needs 20.19 or 22.12+ (Vite 8) | Both React SPAs (Vite dev server) |
+| pnpm | The version pinned in `src/Frontend/package.json` (`packageManager`) | The v2 SPA's package manager. Install it with corepack: `npm install --global corepack && corepack enable pnpm` (Node.js 25 and later no longer bundle corepack) |
 | Git | 2.40+ | |
 | gitleaks | 8.x | Pre-commit secret scan |
 | lefthook | 2.x | Runs the git hooks in `lefthook.yml` |
@@ -67,6 +68,7 @@ With [Homebrew](https://brew.sh):
 ```bash
 brew install --cask dotnet-sdk docker-desktop
 brew install node gitleaks lefthook
+npm install --global corepack && corepack enable pnpm
 curl -sSL https://aspire.dev/install.sh | bash
 ```
 
@@ -95,6 +97,7 @@ Then choose one of two setups:
   ```powershell
   winget install Microsoft.DotNet.SDK.11
   winget install OpenJS.NodeJS.LTS
+  npm install --global corepack; corepack enable pnpm
   winget install Git.Git
   winget install Gitleaks.Gitleaks
   winget install evilmartians.lefthook
@@ -123,8 +126,9 @@ echo 'export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$HOME/.dotn
 # Docker Engine: https://docs.docker.com/engine/install/ubuntu/ then run Docker without sudo
 sudo usermod -aG docker "$USER"   # log out and back in
 
-# Node.js LTS, e.g. with nvm (https://github.com/nvm-sh/nvm)
+# Node.js LTS, e.g. with nvm (https://github.com/nvm-sh/nvm), and pnpm through corepack
 nvm install --lts
+npm install --global corepack && corepack enable pnpm
 
 # Aspire CLI
 curl -sSL https://aspire.dev/install.sh | bash
@@ -167,7 +171,7 @@ The CLI builds the AppHost and prints the dashboard URL with a one-time login to
 Dashboard:  https://localhost:17000/login?t=<token>
 ```
 
-Open it to see every resource, its state, health, endpoints, console logs and telemetry. The first start pulls about 4 GB of container images and runs `npm install` for the SPA, so it takes a few minutes; later starts take well under a minute.
+Open it to see every resource, its state, health, endpoints, console logs and telemetry. The first start pulls about 4 GB of container images and installs the packages of both SPAs (`pnpm install`, `npm install`), so it takes a few minutes; later starts take well under a minute.
 
 Stop with `Ctrl+C` (or `aspire stop` from another terminal). Aspire removes the containers it started; named data volumes are kept.
 
@@ -195,6 +199,7 @@ aspire stop                         # stop the running AppHost
 | `messaging` | Azure Service Bus emulator | ADR-016. Topics and subscriptions are declared in the AppHost as contexts are built. Uses its own SQL container, `messaging-mssql`. |
 | `keycloak` | Keycloak 26 (local OIDC provider) | ADR-018. Imports the `carebridge` realm from `infra/keycloak/carebridge-realm.json` on every start: roles, the BFF client, the context audiences and the four demo personas ([below](#signing-in-keycloak-and-the-demo-personas)). Admin user `admin`, password in the parameters (below). |
 | `mailpit` | Mailpit SMTP server and web inbox | Notification e-mails during development. |
+| `web` | The v2 React SPA (`src/Frontend`) on the Vite dev server | Installs its packages first with `pnpm install --frozen-lockfile` (`web-installer`). Open its URL from the dashboard. The BFF (#49) will serve it from its own origin; see [The v2 SPA](#the-v2-spa). |
 
 These ports are assigned by Aspire; read them from the dashboard or `aspire describe`.
 
@@ -233,6 +238,27 @@ Use synthetic data only (ADR-010).
 
 ---
 
+## The v2 SPA
+
+The v2 React SPA lives in `src/Frontend` ([#51](https://github.com/artemsemdev/CareBridge/issues/51); not `src/Web`, which would be the same folder as the legacy `src/web` on case-insensitive file systems). It uses pnpm, Vite 8, React 19 with the React Compiler, TypeScript 7 and Tailwind CSS 4; its [README](../../src/Frontend/README.md) has the details, including why ESLint runs on TypeScript 6.
+
+**With Aspire:** `aspire run` starts it as the `web` resource. Aspire runs `pnpm install --frozen-lockfile` (`web-installer`) and then `pnpm dev`, and assigns the port; open the `web` URL from the dashboard or `aspire describe`. Start the stack without it with `aspire run -- --AppHost:IncludeWeb=false`.
+
+**On its own:**
+
+```bash
+cd src/Frontend
+pnpm install          # installs the exact versions in pnpm-lock.yaml
+pnpm dev              # http://localhost:5173
+pnpm build            # type-check and production build into dist/
+```
+
+It calls no API yet: the BFF ([#49](https://github.com/artemsemdev/CareBridge/issues/49)) and the API client ([#53](https://github.com/artemsemdev/CareBridge/issues/53)) come next. The BFF will serve the SPA from its own origin ([ADR-018](../decisions/018-identity-oidc-bff.md)): in production the `pnpm build` output, in Aspire the `web` resource behind it.
+
+pnpm installs only package versions that are at least 7 days old (`minimumReleaseAge` in `src/Frontend/pnpm-workspace.yaml`). If `pnpm add` fails because the version you asked for is too new, wait until it is 7 days old or pick an older one.
+
+---
+
 ## Parameters and secrets
 
 Every credential is an Aspire **parameter**. Nothing is stored in the repository:
@@ -267,6 +293,7 @@ The `AppHost` section of `src/AppHost/CareBridge.AppHost/appsettings.json` can b
 
 | Key | Default | Effect |
 |---|---|---|
+| `AppHost:IncludeWeb` | `true` | Start the v2 SPA, `web` (needs Node.js and pnpm). |
 | `AppHost:IncludeLegacyUi` | `true` | Start the legacy SPA (needs Node.js). |
 | `AppHost:PersistData` | `true` | Keep PostgreSQL and legacy SQL Server data in Docker volumes. |
 | `AppHost:LegacyGatewayPort` | `5000` | Host port of the legacy gateway (the SPA follows it automatically). |
@@ -362,7 +389,7 @@ dotnet test CareBridge.slnx --filter "FullyQualifiedName!~CareBridge.AppHost.Tes
 dotnet test CareBridge.slnx
 ```
 
-This adds `tests/CareBridge.AppHost.Tests`, an Aspire.Hosting.Testing smoke test that starts the whole AppHost (without the SPA and without data volumes), waits until every resource is healthy and the migrator has exited with code 0, then calls the gateway's list endpoints and checks that Keycloak imported the `carebridge` realm. It **needs a running Docker engine** and takes a few minutes on a cold image cache (it pulls the same images as `aspire run`).
+This adds `tests/CareBridge.AppHost.Tests`, an Aspire.Hosting.Testing smoke test that starts the whole AppHost (without the two SPAs and without data volumes), waits until every resource is healthy and the migrator has exited with code 0, then calls the gateway's list endpoints and checks that Keycloak imported the `carebridge` realm. `AppHostModelTests` in the same project checks how the v2 SPA is wired without starting anything. The smoke test **needs a running Docker engine** and takes a few minutes on a cold image cache (it pulls the same images as `aspire run`).
 
 The identity tests need Docker as well, but start only Keycloak (about 30 seconds): `dotnet test tests/Identity.Integration.Tests`. They import the realm file with generated secrets, sign each persona in through the login form with the authorization code flow and PKCE, check the `roles`, `sub` and `name` claims and the token exchange to every context audience, and check that a wrong password, a request without PKCE and the password grant are refused. Without Docker they are skipped; in CI they run in the `integration-tests` job.
 
@@ -373,10 +400,17 @@ dotnet format --verify-no-changes CareBridge.slnx   # report
 dotnet format CareBridge.slnx                       # fix
 ```
 
-Frontend checks:
+Frontend checks, the same as the `web` and `legacy-web` CI jobs:
 
 ```bash
-cd src/web/carebridge-ui
+cd src/Frontend                 # v2 SPA
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm format:check               # pnpm format fixes it
+pnpm build
+
+cd src/web/carebridge-ui        # legacy SPA
 npm install
 npm run lint
 npm run build
@@ -397,7 +431,7 @@ npm run build
 | gitleaks, lefthook | `.devcontainer/Dockerfile` (pinned versions, SHA-256 verified) |
 | VS Code extensions | C# Dev Kit, ESLint, EditorConfig, Aspire |
 
-On creation, `.devcontainer/post-create.sh` enables pnpm, runs `lefthook install`, restores the .NET packages and runs `npm ci` for the legacy SPA. On every start, `aspire certs trust` creates and trusts the HTTPS development certificate inside the container.
+On creation, `.devcontainer/post-create.sh` enables pnpm, runs `lefthook install`, restores the .NET packages, runs `pnpm install --frozen-lockfile` for the v2 SPA and `npm ci` for the legacy SPA. On every start, `aspire certs trust` creates and trusts the HTTPS development certificate inside the container.
 
 Containers that the AppHost starts run in the dev container's own Docker engine, not in your host's. Their images are cached in a Docker volume (`dind-var-lib-docker-…`) and survive container rebuilds.
 
@@ -435,6 +469,7 @@ If you open a **git worktree** in a dev container, its `.git` file points to the
 |---|---|---|
 | `pre-commit` | gitleaks on the staged changes | Blocks commits that contain secrets. |
 | `pre-commit` | `dotnet format whitespace` on staged `*.cs` files | Whitespace and formatting only, about two seconds. Fix with `dotnet format whitespace --folder --include <files>`. |
+| `pre-commit` | Prettier and ESLint on staged files in `src/Frontend` (`lint-web`) | Skipped, with a message, until `pnpm install` has created `node_modules`. Fix formatting with `pnpm format`. |
 | `pre-commit` | ESLint on staged files in `src/web/carebridge-ui` | Skipped, with a message, until `npm install` has created `node_modules`. |
 | `commit-msg` | Conventional Commits header (`scripts/check-commit-msg.sh`) | `<type>(<scope>)!: <subject>`; merge, `git revert` and `fixup!` commits pass. |
 
@@ -459,6 +494,7 @@ Run the AppHost and stop the resource you want to debug (dashboard → resource 
 | Login failed for `sa` / RabbitMQ `ACCESS_REFUSED` after changing a password | The data volume still holds the old password. Delete the volume (`docker volume ls`, then `docker volume rm carebridge.apphost-<hash>-legacy-sql-data`) or restore the old parameter value. |
 | Port 5000 in use | On macOS, the AirPlay Receiver listens on `*:5000`. Aspire binds `localhost:5000` explicitly and wins for local requests, but if the gateway fails to start, turn off AirPlay Receiver (System Settings → General → AirDrop & Handoff) or set `AppHost__LegacyGatewayPort=5100`. |
 | Port 3000 in use | Stop the other process; the gateway's CORS policy only allows `http://localhost:3000`, so the SPA must use that port. |
+| `web-installer` fails | Check Node.js and pnpm (`node -v`, then `pnpm -v` in `src/Frontend`), then run `pnpm install --frozen-lockfile` in `src/Frontend` to see the error. `ERR_PNPM_OUTDATED_LOCKFILE` means `package.json` changed without `pnpm install`: run `pnpm install` and commit `pnpm-lock.yaml`. Or start without the SPA: `aspire run -- --AppHost:IncludeWeb=false`. |
 | `legacy-ui-installer` fails | Check Node.js/npm (`node -v`), then run `npm install` in `src/web/carebridge-ui` to see the error. Or start without the SPA: `aspire run -- --AppHost:IncludeLegacyUi=false`. |
 | Dashboard asks for a token | Use the login URL printed by `aspire run` (it contains `?t=`). |
 | Leftover containers after a crash | `aspire stop`, or remove the containers named after the resources (`docker ps`). |
@@ -467,6 +503,7 @@ Run the AppHost and stop the resource you want to debug (dashboard → resource 
 | Containers are slow, restart, or get `OOMKilled` | Docker needs at least 6 GB of memory, 8 GB recommended (Docker Desktop → Settings → Resources; on Windows also the `memory=` limit in `.wslconfig`). Check free disk with `docker system df` and reclaim space with `docker system prune` (it removes stopped containers and dangling images; add `--volumes` only if you want to lose the data volumes). |
 | `A compatible .NET SDK was not found` (build, tests or the pre-commit format check) | `global.json` needs SDK 11.0.100 or a later 11.0 feature band. Check `dotnet --list-sdks`; if the SDK lives in `~/.dotnet`, put it first on `PATH` (the hook uses the same `dotnet` as your shell, and GUI git clients use the login `PATH`). |
 | The pre-commit `dotnet-format` job fails on every line of a file (Windows) | Git converted line endings to CRLF. Set `git config --global core.autocrlf input`, then re-checkout the file (`git checkout -- <file>`), or work in WSL2. |
+| The pre-commit `lint-web` job says "Skipping the web lint" | Run `pnpm install` in `src/Frontend` once. |
 | The pre-commit `eslint-legacy-ui` job says "Skipping ESLint" | Run `npm install` in `src/web/carebridge-ui` once. |
 | The `commit-msg` hook rejects the message | Use `<type>(<optional scope>): <subject>` with a type from [CONTRIBUTING.md](../../CONTRIBUTING.md#3-conventional-commits), for example `fix(bff): forward correlation id on retries`. Your message is kept in `.git/COMMIT_EDITMSG`. |
 | Codespace or dev container runs out of memory or disk | Use a machine with at least 4 cores and 16 GB (the `hostRequirements`). Inside the container, `docker system df` and `docker system prune` work on its own Docker engine. |

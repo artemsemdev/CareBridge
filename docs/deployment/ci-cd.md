@@ -26,11 +26,11 @@ planned AKS and Helm pipeline with `develop` and `main` branches that was never 
 | [`scorecard.yml`](../../.github/workflows/scorecard.yml) | Every push to `master`, weekly, branch protection changes, manual dispatch | OpenSSF Scorecard; publishes the README badge | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 
 [Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions (workflows and the
-composite actions in `.github/actions/*`), NuGet packages, the legacy SPA's npm packages, and the dev container's
-features and base image. Updates are grouped (one pull request per ecosystem for minor and patch updates; NuGet and
-npm major updates one per package), labeled `dependencies` plus `ecosystem:<name>`, and proposed only after a 7-day
-release cooldown (security updates are not delayed). `Verify.XunitV3` is held below 33.0 for licensing reasons
-([how to write tests §3](../testing/how-to-write-tests.md#3-snapshot-tests-verify)). A NuGet update changes
+composite actions in `.github/actions/*`), NuGet packages, the npm packages of both SPAs (pnpm for the v2 SPA), and
+the dev container's features and base image. Updates are grouped (one pull request per ecosystem for minor and patch
+updates; NuGet and npm major updates one per package), labeled `dependencies` plus `ecosystem:<name>`, and proposed
+only after a 7-day release cooldown (security updates are not delayed). `Verify.XunitV3` is held below 33.0 for
+licensing reasons ([how to write tests §3](../testing/how-to-write-tests.md#3-snapshot-tests-verify)). A NuGet update changes
 `Directory.Packages.props` and the `packages.lock.json` files: Dependabot's NuGet updater runs
 `dotnet restore --force-evaluate` for each project it updates, which rewrites that project's lock file
 ([NuGet lock files](#nuget-lock-files-and-locked-restores)).
@@ -48,6 +48,7 @@ graph LR
     T --> X[context-template]
     T --> I[integration-tests]
     T --> S[apphost-smoke]
+    T --> WEB[web]
     T --> W[legacy-web]
     T --> R[release-config]
     U --> V[coverage]
@@ -80,7 +81,8 @@ All jobs run in parallel on `ubuntu-latest`; only `coverage` waits for the test 
 | `context-template` (not yet required) | `scripts/ci/verify-context-template.sh`: generates a context from `templates/carebridge-context` into a throwaway copy of the repository, then in that copy builds it with `-warnaserror`, checks its formatting, runs its tests with `CAREBRIDGE_REQUIRE_DOCKER=true`, the architecture tests with the skip policy and the contract tests ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)) | 20 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
-| `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until #51 replaces it) | 10 min |
+| `web` (not yet required) | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check` and `pnpm build`. #55 adds the frontend tests | 10 min |
+| `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until the frontend cutover) | 10 min |
 | `release-config` | Validates `release-please-config.json` and `.release-please-manifest.json` against the schemas of the pinned release-please, then runs `scripts/release.sh release-pr --dry-run --preview-ref HEAD` and writes the next version and changelog entry to the job summary ([releasing](../developer/releasing.md#ci-checks)) | 10 min |
 | `coverage` (not required) | Downloads the test results, merges coverage with ReportGenerator, writes the summary and uploads `coverage-report` | 10 min |
 
@@ -151,8 +153,8 @@ spikes under `spikes/` have their own `Directory.Build.props`, are not built by 
 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
 `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
-`legacy-web`, `release-config` and `pr-title`. `context-template` (#174) is to be added to the ruleset once it has
-run on `master`.
+`legacy-web`, `release-config` and `pr-title`. `context-template` (#174) and `web` (#51) are to be added to the
+ruleset once they have run on `master`.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 
@@ -184,8 +186,9 @@ CodeQL runs as **advanced setup** (this workflow). GitHub's CodeQL **default set
 
 ### CodeQL
 
-- **Languages:** `csharp`, `javascript-typescript` (the legacy SPA in `src/web/carebridge-ui`) and `actions` (the
-  workflows and composite actions), one matrix job each, with the `security-extended` query suite.
+- **Languages:** `csharp`, `javascript-typescript` (the v2 SPA in `src/Frontend` and the legacy SPA in
+  `src/web/carebridge-ui`) and `actions` (the workflows and composite actions), one matrix job each, with the
+  `security-extended` query suite.
 - **C# build:** `build-mode: manual`. The job runs [`prepare-dotnet`](../../.github/actions/prepare-dotnet/action.yml)
   (the SDK from `global.json`, the NuGet cache and the Aspire CLI, whose bundle the AppHosts need at build time)
   before CodeQL starts tracing, then `dotnet build CareBridge.slnx -c Release --no-incremental

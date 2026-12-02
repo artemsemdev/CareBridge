@@ -114,6 +114,52 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The v2 SPA (src/Frontend, #51): a frozen pnpm install (the committed pnpm-lock.yaml, with the supply-chain settings
+  # in pnpm-workspace.yaml), ESLint with zero warnings, TypeScript 7, Prettier and the production build. The frontend
+  # tests (#55) are added to this job.
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/Frontend
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Installs the pnpm version pinned in package.json ("packageManager"). It runs before setup-node, whose pnpm
+      # cache needs pnpm.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/Frontend/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: src/Frontend/pnpm-lock.yaml
+
+      - name: Install dependencies (pnpm install --frozen-lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (ESLint)
+        run: pnpm lint
+
+      - name: Type-check (TypeScript 7)
+        run: pnpm typecheck
+
+      - name: Check formatting (Prettier)
+        run: pnpm format:check
+
+      # `pnpm build` type-checks again (tsc -b, incremental, so it is quick) and then runs vite build.
+      - name: Build (vite build)
+        run: pnpm build
+
   # The legacy v0.6 SPA (src/web/carebridge-ui) is replaced in the frontend milestone (#51, #55), which brings its
   # own test suite. Until then this job keeps dependency updates honest: a clean install, ESLint and the production
   # build (tsc -b && vite build) must pass.

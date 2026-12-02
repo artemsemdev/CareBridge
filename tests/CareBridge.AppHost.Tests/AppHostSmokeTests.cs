@@ -25,7 +25,9 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
 
         var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
             [
-                // The SPA needs `npm install`; the smoke test covers the .NET services and containers only.
+                // The SPAs need `pnpm install` / `npm install`; the smoke test covers the .NET services and containers
+                // only. AppHostModelTests checks how the v2 SPA is wired.
+                "--AppHost:IncludeWeb=false",
                 "--AppHost:IncludeLegacyUi=false",
                 // Throwaway containers: no Docker volumes, so generated passwords never meet stale data.
                 "--AppHost:PersistData=false",
