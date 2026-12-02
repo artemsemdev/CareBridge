@@ -1,12 +1,14 @@
 # Kubernetes Architecture
 
 **Document type:** Runtime architecture
-**Status:** Living document
+**Status:** Historical (superseded by ADR-017)
 **Last updated:** 2026-03-27
 
 This document describes how CareBridge services run on Azure Kubernetes Service. For Azure resource design, see [Azure Architecture](azure-architecture.md). For per-service details, see [Service Catalog](service-catalog.md).
 
 ---
+
+> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
 
 ## Namespace Strategy
 
@@ -458,6 +460,8 @@ graph LR
 ---
 
 ## Helm Chart Structure
+
+Planned, never built. Kubernetes is a stretch goal in v2: #116 generates a Helm chart into `deploy/kubernetes` from the AppHost.
 
 ```
 deploy/helm/

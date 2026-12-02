@@ -1,0 +1,53 @@
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
+  name: 'cb-dev-psql-${take(uniqueString(resourceGroup().id), 6)}'
+  location: location
+  properties: {
+    authConfig: {
+      activeDirectoryAuth: 'Enabled'
+      passwordAuth: 'Disabled'
+    }
+    availabilityZone: '1'
+    backup: {
+      backupRetentionDays: 7
+      geoRedundantBackup: 'Disabled'
+    }
+    highAvailability: {
+      mode: 'Disabled'
+    }
+    storage: {
+      storageSizeGB: 32
+    }
+    version: '18'
+  }
+  sku: {
+    name: 'Standard_B1ms'
+    tier: 'Burstable'
+  }
+  tags: {
+    'aspire-resource-name': 'postgres'
+    app: 'carebridge'
+    'cost-center': 'carebridge-portfolio'
+    env: 'dev'
+    owner: 'artemsemdev'
+  }
+}
+
+resource postgreSqlFirewallRule_AllowAllAzureIps 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2024-08-01' = {
+  name: 'AllowAllAzureIps'
+  properties: {
+    endIpAddress: '0.0.0.0'
+    startIpAddress: '0.0.0.0'
+  }
+  parent: postgres
+}
+
+output connectionString string = 'Host=${postgres.properties.fullyQualifiedDomainName}'
+
+output name string = postgres.name
+
+output id string = postgres.id
+
+output hostName string = postgres.properties.fullyQualifiedDomainName

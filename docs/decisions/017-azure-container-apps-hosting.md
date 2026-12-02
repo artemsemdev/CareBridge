@@ -36,7 +36,7 @@ Host CareBridge v2 on **Azure Container Apps**, provisioned and deployed with **
 | Observability | One Log Analytics workspace + workspace-based Application Insights; OpenTelemetry exporters from ServiceDefaults. |
 | Identity | **User-assigned managed identities, one per container app and job** (Aspire's default since 9.2), each with least-privilege role assignments. Code uses `DefaultAzureCredential`, so nothing changes between local, CI and Azure. |
 
-**Provisioning:** the Bicep that `aspire publish --environment <name>` generates from the AppHost is **committed under `infra/`** and reviewed like code; CI runs Aspire's output-diffing check so the committed files cannot drift from the AppHost. Customizations (budgets, tags, Entra-only auth, log caps) live in that Bicep or in the AppHost's `ConfigureInfrastructure` callbacks, never as portal changes.
+**Provisioning:** the Bicep that `aspire publish --environment dev` generates from the AppHost is **committed under `infra/azure/`** and reviewed like code; the CI job `azure-infra` regenerates it, fails on any difference, and runs `bicep build` and `bicep lint`, so the committed files cannot drift from the AppHost (#57). Customizations (budgets, tags, naming, Entra-only auth, log caps) live in the AppHost's `ConfigureInfrastructure` callbacks, an Azure.Provisioning naming resolver, or a hand-written Bicep module that the AppHost adds (the budget), never as portal changes. The topology, naming convention, parameters and the deploy and teardown scripts are described in [Azure landing zone](../deployment/azure.md).
 
 **Environments:**
 
@@ -65,13 +65,32 @@ Assumptions: region **East US**, pay-as-you-go retail prices in USD from the Azu
 
 **Estimated range: $25–65/month**, a tenth to a quarter of the v0.6 AKS estimate. Caveats: the ACA free grant, the Log Analytics free 5 GB and the Service Bus base charge are shared per subscription or billing account, so `dev` and `demo` in one subscription share the grants and pay the Service Bus base once. A running `dev` environment mainly adds its own PostgreSQL server and registry (about $15–21/month) unless it is torn down when idle. If the warm BFF does not qualify for idle billing (it must stay below 0.01 vCPU), the high case rises by about $25. Entra External ID costs are covered by ADR-018.
 
+### Estimated monthly cost: `dev` environment
+
+Added with the landing zone (#57). Same source and assumptions as above: region **East US** (`eastus`, the landing zone's default), pay-as-you-go retail prices in USD from the [Azure Retail Prices API](https://prices.azure.com/api/retail/prices), queried **2026-12-02** (meter names below). `dev` is the landing zone in `infra/azure` plus the walking skeleton: two or three small apps (0.25–0.5 vCPU) that scale to zero and are used about one hour per working day. "Typical" keeps PostgreSQL running around the clock, because the stop schedule arrives with #97. "Upper bound" is what the guardrails are meant to catch: the Log Analytics daily cap reached every day and one app kept warm. **This is an estimate, not a quote.** Taxes, currency conversion and future price changes are excluded.
+
+| Resource | Retail meter and unit price | Typical | Upper bound |
+|---|---|---|---|
+| PostgreSQL Flexible Server B1ms | "B1MS" $0.017/hour × 730 h = $12.41; "Storage Data Stored" $0.115/GB-month × 32 GB = $3.68; backup storage free up to the provisioned size | $16.09 | $16.09 |
+| Service Bus Standard | "Standard Base Unit" $10/month (hourly meter $0.013441/h); first 13 M operations included, then $0.80 per million | $10.00 | $11 |
+| Container Apps (Consumption, scale to zero) | vCPU $0.000024/s active, $0.000003/s idle; memory $0.000003/GiB-s; $0.40 per million requests; free per subscription: 180,000 vCPU-s, 360,000 GiB-s, 2 M requests. Typical use (3 apps × 0.5 vCPU × 1 h × 22 days ≈ 119,000 vCPU-s) stays in the free grant; the upper bound keeps one 0.5 vCPU / 1 GiB app warm at the idle rate all month | $0 | $12 |
+| Container Registry Basic | "Basic Registry Unit" $0.1666/day × 30.4 days; 10 GB storage included | $5.07 | $5.07 |
+| Log Analytics + Application Insights | "Analytics Logs Data Ingestion": first 5 GB/month free per billing account, then $2.30/GB; retention up to 31 days included. Daily cap 0.5 GB, so at most 15.2 GB/month | $0 | $23.46 |
+| Key Vault Standard | "Operations" $0.03 per 10,000 | < $0.01 | < $0.01 |
+| Managed identities, ACA environment (Consumption only), budget | No charge | $0 | $0 |
+| Aspire dashboard component in ACA | No meter in the Retail Prices API; to be confirmed on the first deployment | $0 | $0 |
+| Outbound data transfer | Within the free 100 GB/month | $0 | $0 |
+| **Total** | | **≈ $31** | **≈ $68** |
+
+With the #97 stop schedule (PostgreSQL stopped 12 hours a day) the typical case drops to **≈ $25**, and a torn-down `dev` costs nothing. The `dev` budget defaults to **$50/month** (`budget-monthly-usd`), above the typical case and below the upper bound, so a runaway log volume or a forgotten warm replica triggers the 80 % or 100 % alert well before the month ends. If `dev` and `demo` share a subscription, the Service Bus base charge, the ACA free grant and the free 5 GB of Log Analytics are shared, so the second environment adds less than its table suggests (see the caveats of the `demo` estimate).
+
 **Cost guardrails** (implemented in #57 and #97, verified in M7):
 
-1. **Budgets** per resource group with alerts at 50 %, 80 % and 100 % of actual spend and 100 % of forecast. The `demo` budget starts at **$75/month**, just above the high estimate. Budgets alert; they do not stop spending.
+1. **Budgets** per resource group with alerts at 50 %, 80 % and 100 % of actual spend and 100 % of forecast. The amount is the AppHost parameter `budget-monthly-usd` (default $50, used for `dev`); the `demo` budget is set to **$75/month**, just above the high estimate. Budgets alert; they do not stop spending. Implemented in #57 (`budget/` module in `infra/azure`).
 2. **Scale to zero by default.** Any `minReplicas > 0` needs a comment justifying it.
 3. **Stop schedule.** A scheduled GitHub Actions workflow (OIDC) stops PostgreSQL outside demo hours and starts it again. Azure restarts a stopped server automatically after 7 days, so the schedule must keep re-stopping it.
 4. **Log Analytics daily cap** and sampling in ServiceDefaults, so a noisy loop cannot run up ingestion charges.
-5. **Teardown.** A manual `teardown.yml` workflow deletes the environment's resource group (`az group delete`, then purges the soft-deleted Key Vault), and `spin-up.yml` recreates an environment from `infra/`. The demo data is synthetic and reseeded, so teardown loses nothing (ADR-013).
+5. **Teardown.** `scripts/azure/teardown.sh <env>` (#57) deletes the environment's resource group (`az group delete`, after force-deleting the Log Analytics workspace and the budget), then purges the soft-deleted Key Vault; `scripts/azure/deploy.sh <env>` recreates it with `aspire deploy`. #97 wraps both in manual `teardown.yml` and `spin-up.yml` workflows. The demo data is synthetic and reseeded, so teardown loses nothing (ADR-013).
 
 ### Kubernetes readiness (stretch, M9)
 

@@ -3,6 +3,7 @@
   <!--
     Aspire.Hosting.Testing smoke test (ADR-019): starts the real AppHost with Docker and checks that every
     resource reaches a healthy or completed state. Needs Docker; takes a few minutes on a cold image cache.
+    AppHostRunModeModelTests only builds the model (no Docker): run mode has no Azure landing zone resources (#57).
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

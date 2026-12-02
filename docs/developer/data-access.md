@@ -205,7 +205,11 @@ the last legacy service.
 
 `src/AppHost/CareBridge.Hosting` is a plain library (not an AppHost) shared by `src/AppHost/CareBridge.AppHost` and
 test AppHosts such as `tests/Data.Sample/Data.Sample.AppHost`. The real AppHost adds the shared server with
-`builder.AddCareBridgePostgres(persistData)` and each context with:
+`builder.AddCareBridgePostgres(persistData)` and each context with the call below. The server is declared as an Azure
+Database for PostgreSQL Flexible Server that runs as the `postgres:18` container locally (`RunAsContainer`): `aspire run`
+and the test AppHosts get the container, and `aspire publish` emits the Flexible Server with one database per context
+([Azure landing zone](../deployment/azure.md)). The context's database resource is therefore an
+`AzurePostgresFlexibleServerDatabaseResource`; its connection name and local connection string are unchanged.
 
 ```csharp
 builder.AddCareBridgeContext(

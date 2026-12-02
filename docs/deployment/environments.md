@@ -1,10 +1,12 @@
 # Environment Strategy
 
 **Document type:** Environment reference
-**Status:** Living document
+**Status:** Historical (superseded by ADR-017)
 **Last updated:** 2026-03-27
 
 ---
+
+> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
 
 ## Environment Overview
 
