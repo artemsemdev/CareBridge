@@ -802,8 +802,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # Merges the coverage of every test job into one report. Coverage is reported, not gated, until the first
-  # *.Domain project exists (test strategy §4.2), so this job is not a required check.
+  # Merges the coverage of every test job into one report and gates the *.Domain projects at 80 % line coverage
+  # (test strategy §4.2). A required check since the first *.Domain project (#61); other coverage is reported only.
   coverage:
     name: coverage
     needs: [unit-tests, architecture-tests, contract-tests, integration-tests, apphost-smoke]
@@ -844,6 +844,13 @@ jobs:
 
       - name: Write the coverage summary
         run: cat artifacts/coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test the domain coverage gate
+        run: python3 scripts/ci/domain-coverage-gate.py --self-test
+
+      # Fails when a *.Domain project is below 80 % line coverage, or when one is missing from the report.
+      - name: Check the domain coverage gate (≥ 80 % lines per *.Domain project)
+        run: python3 scripts/ci/domain-coverage-gate.py artifacts/coverage/report/Cobertura.xml >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

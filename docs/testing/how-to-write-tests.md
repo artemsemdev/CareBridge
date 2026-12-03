@@ -343,7 +343,13 @@ The script restores the local tools (`.config/dotnet-tools.json`: ReportGenerato
 [`coverage.runsettings`](../../coverage.runsettings) excludes test projects, the test harness, the architecture
 fixtures, the sample AppHost, generated code (`**/Migrations/*.cs`, `*.g.cs`, `obj/`) and `Program.cs` composition
 roots, as the [strategy §4.2](test-strategy.md#42-coverage-and-mutation-targets) requires. The ≥ 80 % gate on
-`*.Domain` projects is enforced in CI (#44) once the first domain exists.
+`*.Domain` projects is enforced in CI since the first domain (#61). Check it locally after the script:
+
+```bash
+python3 scripts/ci/domain-coverage-gate.py artifacts/coverage/report/Cobertura.xml
+```
+
+It fails when a `*.Domain` project under `src/Contexts` is below 80 % line coverage or missing from the report.
 
 In CI every test job collects coverage the same way through `scripts/ci/run-tests.sh`, and the `coverage` job merges
 the results of all jobs with ReportGenerator into its job summary and a `coverage-report` artifact (HTML and
