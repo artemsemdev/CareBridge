@@ -484,6 +484,11 @@ pnpm 12 reads its settings from `pnpm-workspace.yaml` (each one is explained the
 - `minimumReleaseAge: 10080`: only versions published at least 7 days ago are installed, the same cooldown as
   Dependabot. pnpm picks the newest version in range that is old enough, and fails when there is none (for example
   `pnpm add vite@<a version released yesterday>`). A frozen install checks every lockfile entry again.
+- `overrides`: forces a fixed version of a vulnerable transitive dependency when no release of its parent depends on
+  one, scoped to that parent. The one entry moves the glob of Storybook's
+  `@joshwooding/vite-plugin-react-docgen-typescript` from 13 to 14.0.6+, which also replaces its minimatch 10 with
+  minimatch 11 (GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Remove an entry once the parent allows a
+  fixed version itself.
 - `trustPolicy: no-downgrade`: a version published with weaker trust evidence than its predecessors fails the install.
 - `strictPeerDependencies: true`: peer dependency mismatches fail the install. The one accepted mismatch,
   `peerDependencyRules`, lets openapi-typescript 7.13 (which declares `typescript: ^5.x`) use TypeScript 6.
