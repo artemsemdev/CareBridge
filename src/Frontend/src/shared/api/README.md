@@ -12,6 +12,7 @@ type by hand. How features use it: [features/README.md](../../features/README.md
 | `error-mapping.ts`         | `toFormErrors` (validation errors → field errors) and `toErrorNotice` (any error → toast text)                                                                         |
 | `query-client.ts`          | `createQueryClient` (defaults, retry policy, `onUnauthorized` hook) and `shouldRetry`                                                                                  |
 | `query-keys.ts`            | `createQueryKeys`, the key factory every feature uses                                                                                                                  |
+| `submission-key.ts`        | `SubmissionKey`: one `Idempotency-Key` per form submission, reused when the user retries it (case intake, recording an observation)                                    |
 | `index.ts`                 | The public surface: `import { unwrap, ApiError, createQueryKeys } from "@/shared/api"`                                                                                 |
 | `generated/`               | **Generated, committed, never edited**: `<context>.ts` (types and the context's client) and `testing/` (MSW handlers)                                                  |
 | `__fixtures__/`            | OpenAPI documents that are not a real context's snapshot: the template's `sample-context.v1.json`                                                                      |

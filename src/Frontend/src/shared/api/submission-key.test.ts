@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SubmissionKey } from "@/features/care-management/intake/submission-key";
+import { SubmissionKey } from "@/shared/api/submission-key";
 
 function counter() {
   let next = 0;

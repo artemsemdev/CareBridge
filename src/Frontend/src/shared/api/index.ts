@@ -33,3 +33,4 @@ export {
 } from "@/shared/api/query-client";
 export type { QueryClientOptions } from "@/shared/api/query-client";
 export { createQueryKeys } from "@/shared/api/query-keys";
+export { SubmissionKey } from "@/shared/api/submission-key";

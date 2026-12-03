@@ -128,7 +128,7 @@ export function closeCaseMutationOptions(queryClient: QueryClient) {
 ```
 
 Generate the `Idempotency-Key` once per submit (`crypto.randomUUID()`) and reuse it when the user retries that submit
-(`intake/submission-key.ts`).
+(`SubmissionKey` from `@/shared/api`, which the case intake and the record-observation form share).
 
 A create that navigates to what it created (`openCaseMutationOptions`) seeds the detail query with the response
 (`setQueryData`) and marks the lists stale without refetching them (`refetchType: "none"`), so the new page shows at
