@@ -2,16 +2,17 @@
 
 The monitoring bounded context ([ADR-014](../../../docs/decisions/014-right-sized-service-decomposition.md)): the
 readings a patient's devices and care team record after discharge, the rules that grade them
-([#70](https://github.com/artemsemdev/CareBridge/issues/70)) and, with #72, the alerts the rules raise. It will replace
+([#70](https://github.com/artemsemdev/CareBridge/issues/70)) and the alerts the rules raise
+([#72](https://github.com/artemsemdev/CareBridge/issues/72)). It will replace
 the v0.6 Observation Service and Care-Gap Engine. The context was scaffolded from the `carebridge-context` template
 ([templates/carebridge-context](../../../templates/carebridge-context/README.md)) and started with observation
 ingestion ([#69](https://github.com/artemsemdev/CareBridge/issues/69)).
 
 | Project | What it holds | Status |
 |---------|---------------|--------|
-| `Monitoring.Domain` | The `Observation` aggregate and the coded observation catalog (`ObservationType`), with the unit, value and time rules; the rules engine (`Rules/`: the rule catalog, threshold and trend rules, rule hits) and its versioned JSON definitions. No infrastructure. | Ingestion (#69) and rules (#70) done; alerts follow (#72) |
-| `Monitoring.Api` | The host: the ingestion and query slices, rule evaluation on a durable local queue, the observation-types endpoint, `MonitoringDbContext` and its migrations, messaging and telemetry. | Ingestion (#69) and rule evaluation (#70) done |
-| `Monitoring.Contracts` | `ObservationRecorded` (see [Integration events](#integration-events)). The only project other contexts may reference. | Done for #69; alert events follow (#70, #72) |
+| `Monitoring.Domain` | The `Observation` aggregate and the coded observation catalog (`ObservationType`), with the unit, value and time rules; the rules engine (`Rules/`: the rule catalog, threshold and trend rules, rule hits) and its versioned JSON definitions; the `Alert` aggregate, its lifecycle and de-duplication (`Alerts/`). No infrastructure. | Ingestion (#69), rules (#70) and alerts (#72) done |
+| `Monitoring.Api` | The host: the ingestion and query slices, rule evaluation on a durable local queue, alert raising, escalation and the triage API, the observation-types endpoint, `MonitoringDbContext` and its migrations, messaging and telemetry. | Ingestion (#69), rule evaluation (#70) and alerts (#72) done |
+| `Monitoring.Contracts` | `ObservationRecorded` and the alert events `AlertRaised`, `AlertAcknowledged`, `AlertResolved`, `AlertEscalated` (see [Integration events](#integration-events)). The only project other contexts may reference. | Done (#69, #72) |
 | `Monitoring.Migrator` | Applies the migrations, creates Wolverine's message store and seeds a synthetic week of readings. Runs before the API. | Done (#69) |
 
 Tests: `tests/Monitoring.Domain.Tests` (unit and CsCheck property-based tests, ADR-019 layers 1 and 2),
@@ -184,7 +185,8 @@ POST /observations[:batch] --> ObservationIngestion --> one transaction: the obs
                            <-- 201 / 200: the request does not wait for the rules
 local queue "rule-evaluation" --> EvaluateObservationRulesHandler
     loads the observations by id, and each case's weights within 7 days of them
-    RuleCatalog.Evaluate --> IRuleHitHandler (the port #72 implements)
+    RuleCatalog.Evaluate --> IRuleHitHandler --> RuleHitAlerting: alerts, alert-raised, scheduled escalations
+                                             (same transaction as the handled message)
 ```
 
 - **Durable hand-off.** `RuleEvaluationQueue` stages one `EvaluateObservationRules` (the request's observation ids)
@@ -193,32 +195,150 @@ local queue "rule-evaluation" --> EvaluateObservationRulesHandler
   runs the handler on the local queue `rule-evaluation`, whose inbox is durable (`wolverine_incoming_envelopes`); no
   broker is involved. If the process stops first, the durability agent runs the message again.
 - **Failure and retry.** The handler follows the messaging building block's error policy: retried in process after
-  200 ms and 1 s, then moved to `wolverine_dead_letters`, which the dead-letter monitor counts. The handler runs in one
-  transaction with the inbox, so what #72's port writes commits with the handled message. A retry evaluates again and
-  may hand the same hits to the port again: the port must be idempotent.
+  200 ms and 1 s, then moved to `wolverine_dead_letters`, which the dead-letter monitor counts; a lost race for an alert
+  is retried sooner and more often (see [De-duplication](#de-duplication)). The handler runs in one transaction with
+  the inbox, so the alerts the port writes commit with the handled message. A retry evaluates again and may hand the
+  same hits to the port again: the port is idempotent.
 - **Latency.** The rules never run inside the request, so the ingestion budget holds (500 readings in under a second,
   `RecordObservationBatchTests`); `RuleEvaluationTests.Record_DoesNotWaitForTheRules` holds the port and shows that the
   request answers anyway.
 
-### The port to alerts (#72)
+### The port to alerts
 
-`Features/EvaluateRules/IRuleHitHandler` receives the hits of one evaluation: `HandleAsync(IReadOnlyList<RuleHit>)`.
-A `RuleHit` carries the rule (`RuleReference`: id, version, kind), the severity, the observation type, the case id, the
-anchor observation id, a title, a description (which contains the reading: PHI) and the evidence.
+`Features/EvaluateRules/IRuleHitHandler` receives the hits of one evaluation:
+`HandleAsync(IReadOnlyList<RuleHit>, MonitoringDbContext, CancellationToken)`, on the handler's context and in its
+transaction, and returns the messages to cascade (`OutgoingMessages`). A `RuleHit` carries the rule (`RuleReference`:
+id, version, kind), the severity, the observation type, the case id, the anchor observation id, a title, a description
+(which contains the reading: PHI) and the evidence. Its implementation is `Features/RaiseAlerts/RuleHitAlerting` (see
+[Alerts](#alerts)): it keeps the interim handler's log (one structured log per hit: rule id and version, severity, kind,
+code, case id, observation id, evidence observation ids; never the values, title or description) and its metric
+`carebridge.rule_hits.recorded`, and turns the hits into alerts. The context is passed in, not injected, so the port
+always writes in the evaluation's transaction. Register it as a plain type mapping (`AddScoped<IRuleHitHandler,
+RuleHitAlerting>()`): Wolverine generates the handler's code from the registration and refuses an opaque factory lambda.
 
-**Boundary.** #70 stops at the port. Its only implementation, `LoggingRuleHitHandler`, writes one structured log per
-hit (rule id and version, severity, kind, code, case id, observation id, evidence observation ids; never the values,
-title or description) and counts the hits in `carebridge.rule_hits.recorded`. It keeps nothing. The alert lifecycle
-(open, acknowledge, resolve), de-duplication, suppression and the `AlertRaised` integration event are #72, which
-replaces this implementation.
+## Alerts
+
+An `Alert` (`Monitoring.Domain/Alerts`) is something about a case that needs a person: a reading a threshold rule graded
+as abnormal (`threshold`), a trend in a case's readings (`trend`) or, from #71, a missed care-plan milestone
+(`missedMilestone`). It records what raised it (rule id and version, the observation code, the anchor observation, the
+evidence, or the milestone id), its severity and where triage stands.
+
+### Lifecycle
+
+```text
+          acknowledge               resolve (note)
+  Open ---------------> Acknowledged ---------------> Resolved
+    |                                                    ^
+    +----------------------- resolve (note) -------------+     escalation: a fact on an Open Critical alert, status unchanged
+```
+
+- **Open → Acknowledged** records who (the token's `sub`) and when. **Open or Acknowledged → Resolved** needs a note of
+  1 to 1000 characters (trimmed) and records who and when. Resolved is terminal.
+- **Open → Resolved directly is allowed.** The PRD (FR-4) lists "dismissed" as a triage outcome: a clinician who sees at
+  a glance that a reading needs no follow-up resolves it with a note. The alert then has no acknowledgement, so the
+  acknowledgement time (and any SLA report built on it) is never faked.
+- Every other move (acknowledging an acknowledged or resolved alert, anything on a resolved one) is
+  `DomainError.InvalidTransition`, a `409` problem, and changes nothing. `Alert.TargetStatus` is the state machine.
+- **Escalation** is a recorded fact, not a status: an Open Critical alert that nobody acknowledged within
+  `Monitoring:Alerts:CriticalAcknowledgementSla` (default 15 minutes, 1 second to 1 day) gets `escalatedAt` and
+  publishes `alert-escalated`; it stays Open, so acknowledging and resolving work the same afterwards. Only Critical
+  alerts escalate; an acknowledged or resolved alert never does; escalating twice changes nothing.
+
+### De-duplication
+
+The hits of one rule for one case collapse into one alert while it is current (`AlertDeduplication.Decide`):
+
+1. **Duplicate** when an alert of the rule for the case already holds the hit's observation (`observation_ids`): the
+   evaluation was retried, redelivered, or the trend rule reported the same anchor again. Nothing changes.
+2. **New alert** when the case has no current alert of the rule: none was raised, or the last one was resolved.
+3. **New alert** when the hit is **more severe** than the current alert: a critical reading must not disappear into an
+   acknowledged high alert.
+4. **New alert** when the hit was evaluated more than `Monitoring:Alerts:DeduplicationWindow` (default 24 hours, 1
+   second to 30 days) after the current alert was **raised**, so a problem that persists for days is raised again and a
+   stream of readings cannot keep one alert open forever.
+5. Otherwise a **repeat**: the observation joins `observationIds`, `repeatCount` grows and `lastOccurredAt` moves; the
+   severity, evidence and status stay as they are, and nothing is published.
+
+An acknowledged alert still absorbs repeats (its readings are being looked at); a new alert in case 3 or 4 takes over
+as the case's current alert of the rule. The hits of one evaluation are decided in a fixed order (by case and rule, the
+most severe first, then the oldest anchor), so a batch with several abnormal readings of one rule raises one alert at
+the highest severity, whatever order the readings came in.
+
+**Race safety.** At most one alert per case and rule is current: `alerts.deduplication_key` holds the rule id while the
+alert absorbs repeats, under the partial unique index `ux_alerts_case_id_deduplication_key`. Two evaluations of the same
+case that both decide to raise cannot both commit; the loser's transaction (alert, events and inbox row) rolls back.
+Two evaluations that both count a repeat meet the alert's `xmin`. Either way `EvaluateObservationRulesHandler` retries
+the evaluation quickly (`LostRaceRetryDelays`: 50 ms to 1.5 s, six times; other failures keep the building block's
+policy), and the retry finds the winner's alert. A missed-milestone alert has no rule: the unique index
+`ux_alerts_milestone_id` makes it one per milestone.
+
+### Raising, escalating, missed milestones
+
+- `RuleHitAlerting` adds the alerts to the evaluation's context and stages, through `AlertOutbox`, `alert-raised` and,
+  for a Critical alert, an `EscalateAlert` scheduled at raised time + SLA on the durable local queue `alert-escalation`.
+  Wolverine commits the alerts, the events, the scheduled message and the handled evaluation in one transaction: an
+  alert that is not stored sends nothing, and a stored Critical alert always has its escalation scheduled. The metric
+  `carebridge.rule_hits.recorded` is still emitted for every hit.
+- `EscalateAlertHandler` runs `AlertEscalator` when the message is due, with the host's clock. The escalator loads the
+  alert and asks the aggregate; it is idempotent (an alert escalated, acknowledged or resolved in the meantime, or gone,
+  is left alone), and a message that fires early (clock skew between replicas) is scheduled again for the due time.
+  Tests call `AlertEscalator.EscalateAsync(id, now)` with explicit instants instead of waiting 15 minutes; the
+  integration tests run the real scheduled message with a 3-second SLA.
+- `MissedMilestoneAlerting.RaiseAsync(db, MissedMilestone, now, ct)` is the entry point for #71's handler of
+  care-management's `milestone-missed`: it raises a `missedMilestone` alert unless one names the milestone already (in
+  any status), on the handler's context, and returns the `OutgoingMessages` to cascade. A redelivered event raises
+  nothing; a concurrent delivery loses on the unique index and its retry finds the alert.
+
+### Triage API
+
+| Endpoint | Permission | What it does |
+|---|---|---|
+| `GET /api/v1/alerts` | `alerts.read` | The triage queue in pages, in **triage order**: severity descending, then raised time ascending (the oldest unhandled first), the id breaking ties; the cursor carries all three. Filters combine with AND: `status` (`open`, `acknowledged`, `resolved`), `severity` (`low` to `critical`) and `type` (`threshold`, `trend`, `missedMilestone`), each repeatable (OR among its values); `caseId`; `escalated` (`true`/`false`). Every item has its `etag`. |
+| `GET /api/v1/alerts/{id}` | `alerts.read` | One alert; its version in the `ETag` header and the `etag` field. `404` when it does not exist. |
+| `POST /api/v1/alerts/{id}:acknowledge` | `alerts.triage` | Open → Acknowledged. No body. `If-Match` is required: `428` without it, `412` (with the current `ETag`) when stale, `409` when the status does not allow it. `200` with the alert and its new `ETag`. |
+| `POST /api/v1/alerts/{id}:resolve` | `alerts.triage` | Open or Acknowledged → Resolved: `{ "note": "..." }`, 1 to 1000 characters (`400` otherwise). Same `If-Match` rules and status codes as acknowledge. |
+| `POST /api/v1/alerts:batchAcknowledge` | `alerts.triage` | `{ "items": [ { "id", "etag" } ] }`, 1 to 100 alerts, each id once, each etag a strong entity tag as the list gives it (`400` otherwise, and nothing is acknowledged). **Not atomic**: each item runs in its own transaction, and the response is `200` with one result per item, in request order: `outcome` `acknowledged` (with the alert and its new `etag`), `notFound`, `preconditionFailed` (stale; `etag` is the current version) or `conflict` (acknowledged or resolved already), plus a `detail` for the user. A stale or handled alert never undoes the others, and a coordinator acknowledging a page of alerts sees exactly which ones changed under them. |
+| `GET /api/v1/alerts:summarize` | `alerts.read` | The counters of the queue, for every case or one (`caseId`): `open` and `acknowledged` counts by severity (with `total`), and `escalated`, the open alerts that are escalated. Resolved alerts are not counted. |
+
+Coordinators and clinicians (Cora, Dr. Lee) read and triage; the operations manager (Omar) reads the queue and the
+counters but cannot triage; the auditor (Ava) has neither (ADR-018 §4, `AuthorizationMatrixTests`). Through the BFF the
+routes are `/api/monitoring/v1/alerts...`. An alert in JSON:
+
+```json
+{
+  "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+  "type": "threshold",
+  "severity": "critical",
+  "status": "open",
+  "title": "Critical oxygen saturation",
+  "description": "Oxygen saturation of 86 % is below 90 %.",
+  "ruleId": "threshold.oxygen-saturation",
+  "ruleVersion": 1,
+  "observationCode": "59408-5",
+  "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+  "observationIds": [ "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30" ],
+  "evidence": { "readings": [ { "observationId": "019ad6f2-...", "value": 86, "unit": "%", "effectiveAt": "..." } ], "limit": 90, "change": null, "windowStart": null, "windowEnd": null },
+  "milestoneId": null,
+  "raisedAt": "2026-12-01T08:00:01.204518+00:00",
+  "lastOccurredAt": "2026-12-01T08:00:01.204518+00:00",
+  "repeatCount": 0,
+  "acknowledgedAt": null, "acknowledgedBy": null,
+  "resolvedAt": null, "resolvedBy": null, "resolutionNote": null,
+  "escalatedAt": null,
+  "etag": "\"4711\""
+}
+```
+
+The evidence values are written without trailing zeros, like an observation's value.
 
 ## API
 
-`Monitoring.Api` serves `/api/v1/observations`, per case `/api/v1/cases/{caseId}/observations`, and the reference data
-`/api/v1/observation-types`; through the BFF
-the SPA calls them as `/api/monitoring/v1/...` (ADR-018). Every endpoint needs a token for the audience
-`carebridge-monitoring` and a permission (`AuthorizationMatrixTests`, ADR-018 §4): coordinators and clinicians have
-both, the operations manager and the auditor neither.
+`Monitoring.Api` serves `/api/v1/observations`, per case `/api/v1/cases/{caseId}/observations`, the reference data
+`/api/v1/observation-types` and the alerts (`/api/v1/alerts`, see [Triage API](#triage-api)); through the BFF the SPA
+calls them as `/api/monitoring/v1/...` (ADR-018). Every endpoint needs a token for the audience
+`carebridge-monitoring` and a permission (`AuthorizationMatrixTests`, ADR-018 §4): for observations, coordinators and
+clinicians have both, the operations manager and the auditor neither.
 
 | Endpoint | Permission | What it does |
 |---|---|---|
@@ -290,6 +410,16 @@ does not know), `value numeric(6,2)`, `unit`, `effective_at`, `source`, `recorde
 the token that recorded it. Two indexes serve the case's list and the per-type windows the rules engine will read:
 `(case_id, effective_at desc, id desc)` and `(case_id, code, effective_at desc, id desc)`.
 
+Table `alerts` (migration `AddAlerts`): the alert's columns (`type`, `severity`, `status` as text; `title`,
+`description`; `rule_id`, `rule_version`, `observation_code`, `observation_id`; the hit observations as
+`observation_ids uuid[]`; the evidence as `jsonb`; `milestone_id`; `raised_at`, `last_occurred_at`, `repeat_count`;
+`acknowledged_at`/`_by`, `resolved_at`/`_by`, `resolution_note`, `escalated_at`; `deduplication_key`), the audit
+columns and `xmin` (the alert's ETag). A stored generated column `severity_rank` (Low 0 to Critical 3) gives the triage
+order an index. Indexes: `ux_alerts_case_id_deduplication_key` (unique where the key is set: one current alert per case
+and rule), `ux_alerts_milestone_id` (unique where set: one alert per missed milestone), `ix_alerts_triage`
+(`severity_rank desc, raised_at, id`), `ix_alerts_case_id_rule_id` (de-duplication's reads) and
+`ix_alerts_status_severity` (the summary).
+
 ## Integration events
 
 `Monitoring.Contracts` holds the events the context publishes; their JSON Schemas are in
@@ -299,6 +429,10 @@ the token that recorded it. Two indexes serve the case's list and the per-type w
 | Event | Published when | Payload |
 |---|---|---|
 | `carebridge.monitoring.observation-recorded` v1 | Every stored observation, one per item of a batch | `observationId`, `caseId`, `observationCode` (LOINC), `effectiveAt`, `recordedAt` |
+| `carebridge.monitoring.alert-raised` v1 | A new alert (not a repeat or a duplicate) | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `ruleCode?` (the rule id), `ruleVersion?`, `observationId?`, `milestoneId?` |
+| `carebridge.monitoring.alert-acknowledged` v1 | Open → Acknowledged | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `acknowledgedAt`, `ruleCode?`, `milestoneId?`, `escalatedAt?` |
+| `carebridge.monitoring.alert-resolved` v1 | → Resolved | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `resolvedAt`, `ruleCode?`, `milestoneId?`, `acknowledgedAt?` (absent for a direct resolve), `escalatedAt?` |
+| `carebridge.monitoring.alert-escalated` v1 | An Open Critical alert passed its acknowledgement SLA | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `escalatedAt`, `ruleCode?`, `milestoneId?` |
 
 **PHI-minimized.** The event says that a reading of a kind was taken for a case, not what it was: the value and unit
 stay in the context. Rule evaluation runs inside monitoring (ADR-014), so no other context needs the reading; audit and
@@ -307,10 +441,21 @@ is the LOINC code rather than an enum, so a new observation type is an additive 
 change of the contract. `Features/Shared/IntegrationEventMapper.cs` maps the domain events, dequeued before the commit,
 so an event is published if and only if its observation is stored; a refused request or a replay publishes nothing.
 
+The alert events carry identifiers, codes, the type and severity and the lifecycle's instants: never the title,
+description, evidence or resolution note (they can describe the patient), and not the user either. The acting user is
+the token's `sub`, which is not a GUID in this realm (`synthetic-persona-cora`) and which the contract's PHI guard
+would refuse as free text; it stays on the alert (`acknowledgedBy`, `resolvedBy`) and in the audit columns. Every
+alert event is staged in the same transaction as the change (the evaluation's for `alert-raised`, the command's for
+the others), so an event is published if and only if the change is stored.
+
 `carebridge.observations.recorded` on the `CareBridge.Monitoring` meter counts stored observations by
 `carebridge.observation.source` (`Manual`, `Device`); `carebridge.rule_hits.recorded` counts rule hits by
 `carebridge.rule.kind` (`Threshold`, `Trend`) and `carebridge.rule_hit.severity`. Readings, cases and observations are
-never a tag. The evaluation has its own span, `EvaluateObservationRules`, with the number of observations and of hits.
+never a tag. The evaluation has its own span, `EvaluateObservationRules`, with the number of observations, of hits and
+of alerts raised. Alerts add `carebridge.alerts.raised` (by `carebridge.alert.type` and `carebridge.alert.severity`),
+`carebridge.alerts.transitioned` (by `carebridge.alert.action`: `Acknowledge`, `Resolve`, `Escalate`) and
+`carebridge.rule_hits.deduplicated` (by `carebridge.deduplication.outcome`: `Repeat`, `Duplicate`), each recorded
+after its transaction committed; an alert or a case is never a tag.
 
 ## Demo data
 
@@ -320,7 +465,9 @@ morning and evening), COPD (`PT-900002`: SpO2 and heart rate) and type 2 diabete
 typed in by the coordinator). 98 readings, computed rather than random, so every run seeds the same series; the
 heart-failure weight rises by 1.1 kg a day over the last three days, 2.2 kg within 48 hours on each of the last two,
 which `trend.weight-gain` grades as high (`MigratorTests` evaluates the seeded weights). The running API does not
-evaluate the seeded readings: they bypass ingestion, so no evaluation is queued for them.
+evaluate the seeded readings: they bypass ingestion, so no evaluation is queued for them, and the migrator seeds **no
+alerts**: an alert in the demo comes from a reading that goes through the API (the device simulator, #73), so it has
+real evidence, its events and, when Critical, its scheduled escalation.
 Each reading goes through `Observation.Record` with the same checks as the API. It does nothing when the table already
 has an observation.
 
@@ -364,11 +511,26 @@ dotnet test tests/Monitoring.Integration.Tests    # Docker: PostgreSQL and the S
   heart-failure week raises the weight-gain hits within a bounded wait, out-of-order requests raise the same hits, a
   critical systolic reading, one evaluation per request and none for a refused batch or a replay, and a request that
   answers while the port is held); the observation types; the authorization matrix of every endpoint and persona, and
-  the OpenAPI snapshot.
+  the OpenAPI snapshot. For alerts: the triage order and the cursor across severities, every filter, invalid filters;
+  `GET` with its `ETag`; acknowledge and resolve with `428`, `412` (and the current `ETag`), `409` for every refused
+  transition, `400` for the note, and the event each publishes (`alert-resolved` without the note); the batch
+  acknowledge with every per-item outcome and every invalid request; the summary; and de-duplication (repeats within
+  the window, a more severe hit, a hit after resolution, a redelivered evaluation that raises and publishes nothing,
+  and concurrent evaluations of one case and rule that raise exactly one alert), the scheduled escalation and its
+  run at explicit instants (not due, due, once only, not after an acknowledgement), and missed-milestone alerts, also
+  delivered concurrently.
 - **Integration tests** (`Monitoring.Integration.Tests`): the migrator on an empty database (migrations, message store,
   demo readings) and again on a migrated one, and the API connected to the Service Bus emulator: a reading delivers
-  `observation-recorded` with the CloudEvents properties and without the value or unit, and the outbox drains.
-- **Contract tests** (`tests/Contracts.Tests`): the schema, snapshot and PHI guard of `ObservationRecorded`.
+  `observation-recorded` with the CloudEvents properties and without the value or unit, and the outbox drains; an
+  abnormal reading raises an alert within 30 s and delivers `alert-raised`; a Critical alert nobody acknowledges is
+  escalated by its scheduled message (a 3-second SLA) and delivers `alert-escalated`; acknowledge and resolve deliver
+  their events without the note.
+- **Alert unit and property tests** (`Monitoring.Domain.Tests/Alerts`, `Properties/AlertProperties`): the state machine
+  for every status and action, every refused transition, escalation, repeats and every branch of de-duplication; any
+  sequence of actions follows the state machine and records exactly its facts; any stream of hits with retries keeps
+  one current alert and every observation in exactly one alert.
+- **Contract tests** (`tests/Contracts.Tests`): the schema, snapshot and PHI guard of `ObservationRecorded` and the
+  four alert events.
 
 ## Wire it into the AppHost
 
@@ -377,6 +539,12 @@ dotnet test tests/Monitoring.Integration.Tests    # Docker: PostgreSQL and the S
 ```csharp
 // observation-recorded carries no reading, so only audit subscribes for now.
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
+
+// The alert lifecycle (#72). Audit subscribes for now; notifications (M6) and insights (M7) add theirs.
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertAcknowledged>("audit");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertResolved>("audit");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("audit");
 
 var monitoring = builder.AddCareBridgeContext(
         "monitoring",
@@ -393,4 +561,4 @@ The resources are `monitoring-db`, `monitoring-migrator` (run to completion befo
 In Azure the API accepts tokens with its own app registration's client ID in `aud` (parameter
 `monitoring-api-client-id`, `CAREBRIDGE_MONITORING_API_CLIENT_ID` for `scripts/azure/deploy.sh`) and the BFF's in
 `azp`. `infra/azure` has the context's Container App, migration job, managed identities and role assignments, and the
-topic in `messaging/messaging.bicep` (`scripts/ci/verify-azure-infra.sh --update` regenerates it).
+topics in `messaging/messaging.bicep` (`scripts/ci/verify-azure-infra.sh --update` regenerates it).
