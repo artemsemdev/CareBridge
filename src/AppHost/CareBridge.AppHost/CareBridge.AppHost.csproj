@@ -39,6 +39,7 @@
     <!-- Libraries, not resources: the integration event types the Service Bus topology is declared from (#65). -->
     <ProjectReference Include="..\..\Contexts\CareManagement\CareManagement.Contracts\CareManagement.Contracts.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\Contexts\Coordination\Coordination.Contracts\Coordination.Contracts.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\Contexts\Monitoring\Monitoring.Contracts\Monitoring.Contracts.csproj" IsAspireProjectResource="false" />
   </ItemGroup>
 
 </Project>

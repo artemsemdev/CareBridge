@@ -1403,6 +1403,12 @@
           "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
         }
       },
+      "monitoring.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
       "AspNetCore.HealthChecks.Rabbitmq": {
         "type": "CentralTransitive",
         "requested": "[9.0.0, )",

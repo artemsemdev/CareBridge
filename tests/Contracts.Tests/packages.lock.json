@@ -198,6 +198,12 @@
           "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
         }
       },
+      "monitoring.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
       "xunit.v3.extensibility.core": {
         "type": "CentralTransitive",
         "requested": "[4.0.3, )",

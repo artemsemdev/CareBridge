@@ -112,6 +112,16 @@ resource coordination_appointment_completed_v1_audit 'Microsoft.ServiceBus/names
   parent: coordination_appointment_completed_v1
 }
 
+resource monitoring_observation_recorded_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.monitoring.observation-recorded.v1'
+  parent: messaging
+}
+
+resource monitoring_observation_recorded_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: monitoring_observation_recorded_v1
+}
+
 output serviceBusEndpoint string = messaging.properties.serviceBusEndpoint
 
 output serviceBusHostName string = split(replace(messaging.properties.serviceBusEndpoint, 'https://', ''), ':')[0]

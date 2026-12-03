@@ -1,0 +1,790 @@
+{
+  "openapi": "3.1.2",
+  "info": {
+    "title": "Monitoring",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/observations": {
+      "post": {
+        "tags": [
+          "Observations"
+        ],
+        "summary": "Record an observation",
+        "description": "Records one reading for a case: a LOINC code, a value in the code's UCUM unit, when it was taken and where it came from. The value must be plausible for the code. The Idempotency-Key header is required, so that a retry does not record the reading twice.",
+        "operationId": "RecordObservation",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A client-generated unique key (for example a UUID) that makes retries of this request safe. A repeat with the same key and request replays the first response; the same key with a different request returns 422.",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordObservationRequest"
+              },
+              "example": {
+                "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                "code": "8867-4",
+                "value": 72,
+                "unit": "/min",
+                "effectiveAt": "2026-12-01T08:00:00+00:00",
+                "source": "manual"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationResponse"
+                },
+                "example": {
+                  "id": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a20",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "code": "8867-4",
+                  "display": "Heart rate",
+                  "value": 72,
+                  "unit": "/min",
+                  "effectiveAt": "2026-12-01T08:00:00+00:00",
+                  "source": "manual",
+                  "recordedAt": "2026-12-01T08:02:11.482915+00:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "value": [
+                      "The value is not a plausible Heart rate: it must be from 20 to 300 /min."
+                    ]
+                  },
+                  "instance": "/api/v1/observations",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/observations/{id}": {
+      "get": {
+        "tags": [
+          "Observations"
+        ],
+        "summary": "Get an observation",
+        "description": "Returns one recorded reading.",
+        "operationId": "GetObservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The observation id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationResponse"
+                },
+                "example": {
+                  "id": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a20",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "code": "8867-4",
+                  "display": "Heart rate",
+                  "value": 72,
+                  "unit": "/min",
+                  "effectiveAt": "2026-12-01T08:00:00+00:00",
+                  "source": "manual",
+                  "recordedAt": "2026-12-01T08:02:11.482915+00:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Observation 019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a20 does not exist.",
+                  "instance": "/api/v1/observations/019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a20",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/observations:batch": {
+      "post": {
+        "tags": [
+          "Observations"
+        ],
+        "summary": "Record a batch of observations",
+        "description": "Records 1 to 500 readings in one transaction, all or nothing: if any item is invalid, the 400 response lists every problem by item (items[3].value) and no reading is stored. On success the response lists the observations in the order of the request. The Idempotency-Key header is required, so that a retry replays the first outcome instead of recording the batch twice.",
+        "operationId": "RecordObservationBatch",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A client-generated unique key (for example a UUID) that makes retries of this request safe. A repeat with the same key and request replays the first response; the same key with a different request returns 422.",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordObservationBatchRequest"
+              },
+              "example": {
+                "items": [
+                  {
+                    "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                    "code": "8480-6",
+                    "value": 128,
+                    "unit": "mm[Hg]",
+                    "effectiveAt": "2026-12-01T07:55:00+00:00",
+                    "source": "device"
+                  },
+                  {
+                    "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                    "code": "8462-4",
+                    "value": 82,
+                    "unit": "mm[Hg]",
+                    "effectiveAt": "2026-12-01T07:55:00+00:00",
+                    "source": "device"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordObservationBatchResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a21",
+                      "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                      "code": "8480-6",
+                      "display": "Systolic blood pressure",
+                      "value": 128,
+                      "unit": "mm[Hg]",
+                      "effectiveAt": "2026-12-01T07:55:00+00:00",
+                      "source": "device",
+                      "recordedAt": "2026-12-01T07:55:03.104220+00:00"
+                    },
+                    {
+                      "id": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a22",
+                      "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                      "code": "8462-4",
+                      "display": "Diastolic blood pressure",
+                      "value": 82,
+                      "unit": "mm[Hg]",
+                      "effectiveAt": "2026-12-01T07:55:00+00:00",
+                      "source": "device",
+                      "recordedAt": "2026-12-01T07:55:03.104220+00:00"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "items[0].unit": [
+                      "Systolic blood pressure is recorded in mm[Hg] (UCUM, case-sensitive); convert the value first."
+                    ],
+                    "items[1].value": [
+                      "The value is not a plausible Diastolic blood pressure: it must be from 20 to 200 mm[Hg]."
+                    ]
+                  },
+                  "instance": "/api/v1/observations:batch",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/{caseId}/observations": {
+      "get": {
+        "tags": [
+          "Observations"
+        ],
+        "summary": "List a case's observations",
+        "description": "Returns a case's readings one page at a time, newest effective time first; the id breaks ties. Pass nextCursor as cursor, with the same case, for the next page. Filters combine with AND; a client that changes them starts again from the first page.",
+        "operationId": "ListCaseObservations",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "description": "The case id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "description": "Only readings of these LOINC codes. Repeat the parameter for several: code=8480-6&code=8462-4.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "in": "query",
+            "description": "Only readings taken at or after this time (ISO 8601, with an offset).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "effectiveBefore",
+            "in": "query",
+            "description": "Only readings taken before this time (ISO 8601, with an offset).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page of the same case. Omit it for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Items per page, 1 to 100. Default 25.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfObservationResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a20",
+                      "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                      "code": "8867-4",
+                      "display": "Heart rate",
+                      "value": 72,
+                      "unit": "/min",
+                      "effectiveAt": "2026-12-01T08:00:00+00:00",
+                      "source": "manual",
+                      "recordedAt": "2026-12-01T08:02:11.482915+00:00"
+                    },
+                    {
+                      "id": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a21",
+                      "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                      "code": "8480-6",
+                      "display": "Systolic blood pressure",
+                      "value": 128,
+                      "unit": "mm[Hg]",
+                      "effectiveAt": "2026-12-01T07:55:00+00:00",
+                      "source": "device",
+                      "recordedAt": "2026-12-01T07:55:03.104220+00:00"
+                    },
+                    {
+                      "id": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a22",
+                      "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                      "code": "8462-4",
+                      "display": "Diastolic blood pressure",
+                      "value": 82,
+                      "unit": "mm[Hg]",
+                      "effectiveAt": "2026-12-01T07:55:00+00:00",
+                      "source": "device",
+                      "recordedAt": "2026-12-01T07:55:03.104220+00:00"
+                    }
+                  ],
+                  "nextCursor": "CfDJ8Example-cursor",
+                  "hasMore": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "code": [
+                      "The observation code is not one the context records. Use a LOINC code: 8867-4, 8480-6, 8462-4, 59408-5, 29463-7, 2339-0, 8310-5."
+                    ]
+                  },
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/observations",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ObservationResponse": {
+        "required": [
+          "id",
+          "caseId",
+          "code",
+          "display",
+          "value",
+          "unit",
+          "effectiveAt",
+          "source",
+          "recordedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "The LOINC code of what was measured, for example 8867-4 (heart rate)."
+          },
+          "display": {
+            "type": "string",
+            "description": "The name of the code, for display."
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The value, in unit, with at most 2 decimal places.",
+            "format": "double"
+          },
+          "unit": {
+            "type": "string",
+            "description": "The UCUM unit of the value, for example /min, mm[Hg], %, kg, mg/dL or Cel."
+          },
+          "effectiveAt": {
+            "type": "string",
+            "description": "When the reading was taken, in UTC.",
+            "format": "date-time"
+          },
+          "source": {
+            "description": "manual for an entry by a coordinator or clinician, device for a reading from a device feed.",
+            "$ref": "#/components/schemas/ObservationSource"
+          },
+          "recordedAt": {
+            "type": "string",
+            "description": "When monitoring recorded the reading, in UTC.",
+            "format": "date-time"
+          }
+        }
+      },
+      "ObservationSource": {
+        "enum": [
+          "manual",
+          "device"
+        ]
+      },
+      "PagedResponseOfObservationResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObservationResponse"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecordObservationBatchRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecordObservationRequest"
+            },
+            "description": "1 to 500 readings, of one case or of several. Each is checked like the body of POST /api/v1/observations."
+          }
+        }
+      },
+      "RecordObservationBatchResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObservationResponse"
+            },
+            "description": "The recorded observations, in the order of the request's items."
+          }
+        }
+      },
+      "RecordObservationRequest": {
+        "required": [
+          "caseId",
+          "code",
+          "value",
+          "unit",
+          "effectiveAt",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The case the reading belongs to.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The LOINC code of what was measured: 8867-4 heart rate, 8480-6 systolic and 8462-4 diastolic blood pressure, 59408-5 oxygen saturation, 29463-7 body weight, 2339-0 blood glucose, 8310-5 body temperature."
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The value, with at most 2 decimal places, within the plausible range of the code.",
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The UCUM unit of the code, exactly and case-sensitive: /min, mm[Hg], %, kg, mg/dL or Cel. Display units such as bpm, mmHg or °C are refused."
+          },
+          "effectiveAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the reading was taken, with an offset. At most 5 minutes ahead of the server's clock and at most 365 days old. Stored in UTC, to the microsecond.",
+            "format": "date-time"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "manual for an entry by a coordinator or clinician, device for a reading from a device feed.",
+                "$ref": "#/components/schemas/ObservationSource"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Observations"
+    }
+  ]
+}

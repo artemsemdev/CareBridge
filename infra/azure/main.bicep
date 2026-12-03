@@ -203,6 +203,54 @@ module care_management_roles_postgres 'care-management-roles-postgres/care-manag
   }
 }
 
+module monitoring_migrator_identity 'monitoring-migrator-identity/monitoring-migrator-identity.bicep' = {
+  name: 'monitoring-migrator-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module monitoring_migrator_roles_postgres 'monitoring-migrator-roles-postgres/monitoring-migrator-roles-postgres.bicep' = {
+  name: 'monitoring-migrator-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: monitoring_migrator_identity.outputs.principalId
+    principalName: monitoring_migrator_identity.outputs.principalName
+  }
+}
+
+module monitoring_identity 'monitoring-identity/monitoring-identity.bicep' = {
+  name: 'monitoring-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module monitoring_roles_messaging 'monitoring-roles-messaging/monitoring-roles-messaging.bicep' = {
+  name: 'monitoring-roles-messaging'
+  scope: rg
+  params: {
+    location: location
+    messaging_outputs_name: messaging.outputs.name
+    principalId: monitoring_identity.outputs.principalId
+  }
+}
+
+module monitoring_roles_postgres 'monitoring-roles-postgres/monitoring-roles-postgres.bicep' = {
+  name: 'monitoring-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: monitoring_identity.outputs.principalId
+    principalName: monitoring_identity.outputs.principalName
+  }
+}
+
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
 
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_ID
@@ -240,3 +288,11 @@ output messaging_serviceBusEndpoint string = messaging.outputs.serviceBusEndpoin
 output messaging_serviceBusHostName string = messaging.outputs.serviceBusHostName
 
 output care_management_identity_clientId string = care_management_identity.outputs.clientId
+
+output monitoring_migrator_identity_id string = monitoring_migrator_identity.outputs.id
+
+output monitoring_migrator_identity_clientId string = monitoring_migrator_identity.outputs.clientId
+
+output monitoring_identity_id string = monitoring_identity.outputs.id
+
+output monitoring_identity_clientId string = monitoring_identity.outputs.clientId

@@ -83,11 +83,12 @@ multiple-revision mode, its database on the server, a migration job, and one man
 job with their PostgreSQL roles. `WithCareBridgeMessaging` adds *Azure Service Bus Data Sender* and *Data Receiver* on
 the namespace (`<context>-roles-messaging/`). Care Management (#63) is the first: `care-management`,
 `care-management-db` (database `care_management`) and `care-management-migrator`, and the BFF routes
-`/api/care-management/...` to it. The context APIs validate Keycloak tokens locally and Entra External ID tokens in
-Azure (#203): each container app gets the tenant's authority, the issuer `https://<tenant ID>.ciamlogin.com/<tenant
-ID>/v2.0`, its own API app registration's client ID as the audience (parameter `<context>-api-client-id`) and the BFF's
-client ID as the only authorized party, as `CareBridge__Security__*` settings ([what the context APIs
-validate](../architecture/identity.md#what-the-context-apis-validate)).
+`/api/care-management/...` to it. Monitoring (#69) follows with `monitoring`, `monitoring-db` (database
+`monitoring`) and `monitoring-migrator`, routed as `/api/monitoring/...`. The context APIs validate Keycloak tokens
+locally and Entra External ID tokens in Azure (#203): each container app gets the tenant's authority, the issuer
+`https://<tenant ID>.ciamlogin.com/<tenant ID>/v2.0`, its own API app registration's client ID as the audience
+(parameter `<context>-api-client-id`) and the BFF's client ID as the only authorized party, as
+`CareBridge__Security__*` settings ([what the context APIs validate](../architecture/identity.md#what-the-context-apis-validate)).
 
 ## Topology
 
@@ -156,7 +157,7 @@ convention as an Azure.Provisioning infrastructure resolver, so it also covers t
 | Log Analytics workspace | `cb-<env>-log` | `cb-dev-log` | 63 |
 | Application Insights | `cb-<env>-appi` | `cb-dev-appi` | 255 |
 | Budget | `cb-<env>-budget` | `cb-dev-budget` | 63 |
-| Container app | the Aspire resource name | `bff`, `care-management` | 32 |
+| Container app | the Aspire resource name | `bff`, `care-management`, `monitoring` | 32 |
 
 `<env>` is the lowercased Aspire environment (`--environment`): 2-8 lowercase letters or digits, so the Key Vault name
 stays within 24 characters. Publishing without `--environment` (Aspire's default is `Production`) fails on purpose
@@ -191,6 +192,7 @@ fills, not a parameter. No module has a `@secure()` parameter; `AppHostAzurePubl
 | `bff-oidc-client-id` | Aspire parameter, `Parameters__bff-oidc-client-id` (`CAREBRIDGE_BFF_OIDC_CLIENT_ID`) | none, required | The BFF app registration's client ID (a GUID), printed by `infra/entra`; `Bff__ClientId` |
 | `entra-tenant-id` | Aspire parameter, `Parameters__entra-tenant-id` (`CAREBRIDGE_ENTRA_TENANT_ID`) | none, required | The external tenant; `Bff__ApiScopeTemplate` = `api://<tenant ID>/{audience}/access_as_user`, and the issuer every context API accepts, `CareBridge__Security__Issuer` = `https://<tenant ID>.ciamlogin.com/<tenant ID>/v2.0`. `bff-oidc-authority` and `bff-oidc-client-id` are also the context APIs' `CareBridge__Security__Authority` and `__AuthorizedParty` |
 | `care-management-api-client-id` | Aspire parameter, `Parameters__care-management-api-client-id` (`CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID`) | none, required | The care-management API app registration's client ID (a GUID), printed by `infra/entra`; `CareBridge__Security__Audience` of the `care-management` container app (#203). Every context API added to the AppHost gets one, `<context>-api-client-id` (`CAREBRIDGE_<CONTEXT>_API_CLIENT_ID`), which `deploy.sh` and `deploy.yml` then list as well |
+| `monitoring-api-client-id` | Aspire parameter, `Parameters__monitoring-api-client-id` (`CAREBRIDGE_MONITORING_API_CLIENT_ID`) | none, required | The monitoring API app registration's client ID, printed by `infra/entra`; `CareBridge__Security__Audience` of the `monitoring` container app (#69) |
 | `postgres-admin-group-object-id`, `postgres-admin-group-name` | Aspire parameters (`CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID`, `CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME`) | none, required | A Microsoft Entra group in the subscription's tenant that becomes a PostgreSQL Entra administrator; its members sign in as the group's name with their own token |
 | Key Vault secret `bff-oidc-client-secret` | Written by `infra/entra/setup-entra.ps1` | none, required before the full deployment | Container app secret `bff--clientsecret` with `keyVaultUrl` and the BFF's identity; the value never passes through Aspire or Bicep |
 | `AzureLandingZone:Owner`, `:CostCenter` | `src/AppHost/CareBridge.AppHost/appsettings.json` | see above | Baked into the generated tags |
@@ -215,6 +217,9 @@ infra/azure/
   care-management/ care-management-identity/ care-management-roles-postgres/ care-management-roles-messaging/
   care-management-migrator/ care-management-migrator-identity/ care-management-migrator-roles-postgres/
                           the Care Management context (#63): its API and its migrator, a Container Apps job
+  monitoring/ monitoring-identity/ monitoring-roles-postgres/ monitoring-roles-messaging/
+  monitoring-migrator/ monitoring-migrator-identity/ monitoring-migrator-roles-postgres/
+                          the Monitoring context (#69): its API and its migrator, a Container Apps job
   README.md               hand-written: do not edit the rest
 ```
 
@@ -311,7 +316,7 @@ Every check below runs without Azure credentials, on a developer machine with Do
 |---|---|---|
 | Drift, `bicep build`, `bicep lint` | [`scripts/ci/verify-azure-infra.sh`](../../scripts/ci/verify-azure-infra.sh), CI job `azure-infra` ([drift check](#drift-check)) | `infra/azure` is exactly what `aspire publish --environment dev` generates from the AppHost, compiles, and lints clean apart from the documented Aspire warnings |
 | Trivy's Azure checks | the same script, with the Trivy pinned in [`install-trivy`](../../.github/actions/install-trivy/action.yml) | Every module, compiled to an ARM template, passes Trivy's `azure-arm` misconfiguration checks apart from the two reviewed Key Vault exceptions in [`.trivyignore.yaml`](../../.trivyignore.yaml) (no network ACL and no purge protection, both explained under [Security notes](#security-notes)). Trivy's Azure checks cover few of the resource types used here (Key Vault, today); a trial of checkov found no more coverage and only findings that restate these design choices, so it is not used |
-| AppHost publish tests | `AppHostAzurePublishTests`, `AppHostCareManagementModelTests`, `AppHostRunModeModelTests` in `tests/CareBridge.AppHost.Tests`, CI job `unit-tests` | No `@secure()` parameter, password, SAS or account key in the Bicep; PostgreSQL with Entra authentication only; Service Bus without local authentication; the BFF's client secret as a Key Vault reference read with its own identity; every migrator a manually triggered Container Apps job that runs once without retries; the BFF in multiple-revision mode; the care-management API with the complete Entra External ID trust configuration (authority, issuer, its client ID as audience, the BFF as authorized party, no HTTP metadata, #203); `aspire run` never touching Azure |
+| AppHost publish tests | `AppHostAzurePublishTests`, `AppHostCareManagementModelTests`, `AppHostMonitoringModelTests`, `AppHostRunModeModelTests` in `tests/CareBridge.AppHost.Tests`, CI job `unit-tests` | No `@secure()` parameter, password, SAS or account key in the Bicep; PostgreSQL with Entra authentication only; Service Bus without local authentication; the BFF's client secret as a Key Vault reference read with its own identity; every migrator a manually triggered Container Apps job that runs once without retries; the BFF in multiple-revision mode; the care-management and monitoring APIs with the complete Entra External ID trust configuration (authority, issuer, its client ID as audience, the BFF as authorized party, no HTTP metadata, #203); `aspire run` never touching Azure |
 | Entra-shaped tokens | `EntraExternalIdTokenTests` in `tests/BuildingBlocks.Security.Tests`, CI job `unit-tests` | A service configured as a context API is in Azure accepts v2 access tokens of Entra's shape, signed by a test key, with the permissions of their `roles`, and rejects a wrong `aud`, `azp` or `iss` (401) and a token without a known role (403) |
 | Deployment scripts against a fake `az` | [`scripts/azure/tests/cd-scripts.test.sh`](../../scripts/azure/tests/cd-scripts.test.sh) with [`fake-az`](../../scripts/azure/tests/fake-az), after ShellCheck, CI job `azure-infra` ([testing the deployment scripts](ci-cd.md#testing-the-deployment-scripts)) | The exact `az` and `aspire` calls of `deploy.sh`, `run-migration-jobs.sh`, `revisions.sh` (capture, switch, health wait, rollback, retire), `post-deploy-smoke.sh` and `teardown.sh`: its `--dry-run` deletes nothing, it refuses to delete without `--yes` when there is no terminal to confirm on, and it deletes the budget, the workspace (with `--force`) and the resource group, then purges the vault, in that order and always in the named subscription |
 | Entra setup against a fake Microsoft Graph | [`scripts/ci/verify-entra-setup.ps1`](../../scripts/ci/verify-entra-setup.ps1), CI job `azure-infra` ([checking the script](../../infra/entra/README.md#checking-the-script)) | `setup-entra.ps1` passes PSScriptAnalyzer; `-PlanOnly` derives the APIs, roles and personas from the realm file and invalid input is rejected; against in-memory fakes of Graph and Key Vault, a first run creates everything without printing a secret, a second run changes nothing, a recreated vault gets a new client secret and new persona passwords, `-RotateClientSecret` keeps one previous secret, and `-WhatIf` writes nothing |
