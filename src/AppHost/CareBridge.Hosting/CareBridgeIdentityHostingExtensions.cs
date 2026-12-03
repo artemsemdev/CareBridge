@@ -35,7 +35,7 @@ public static class CareBridgeIdentityHostingExtensions
 
     // The configuration section of the security building block (CareBridgeSecurityOptions.SectionName), as an
     // environment variable prefix. The AppHost does not reference the service-side building block.
-    private const string SecuritySection = "CareBridge__Security";
+    internal const string SecuritySection = "CareBridge__Security";
 
     /// <summary>
     /// Gets the context audiences (ADR-018 §3). Each is a client in the realm and an optional client scope of the BFF
@@ -110,31 +110,31 @@ public static class CareBridgeIdentityHostingExtensions
     }
 
     /// <summary>
-    /// Makes a bounded context's API trust the CareBridge realm (ADR-018 §3, #50): it accepts only tokens that the realm
-    /// issued to the BFF (<c>azp</c> <see cref="BffClientId"/>) for the context's own audience. The audience is
-    /// <c>carebridge-{name}</c>, where name is the context name given to <c>AddCareBridgeContext</c>, unless
-    /// <paramref name="audience"/> says otherwise.
+    /// Makes a bounded context's API trust the identity provider of the current mode (ADR-018 §3, #50, #203): the local
+    /// realm in run mode (<see cref="AddCareBridgeKeycloak"/>), Entra External ID when published
+    /// (<see cref="CareBridgeEntraExternalIdHostingExtensions.AddCareBridgeEntraExternalId"/>). Either way the API accepts
+    /// only tokens issued to the BFF for the context's own audience, <c>carebridge-{name}</c> locally and that API app
+    /// registration's client ID in Azure, where name is the context name given to <c>AddCareBridgeContext</c>.
     /// </summary>
     /// <example>
     /// <code>
-    /// var identity = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
-    /// builder.AddCareBridgeContext("care-management", apiProjectPath, migratorProjectPath)
-    ///     .WithCareBridgeIdentity(identity);   // audience carebridge-care-management
+    /// ICareBridgeIdentityProvider identity = builder.ExecutionContext.IsRunMode
+    ///     ? builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl)
+    ///     : builder.AddCareBridgeEntraExternalId();
+    /// builder.AddCareBridgeContext("care-management", apiProjectPath, migratorProjectPath, postgres)
+    ///     .WithCareBridgeIdentity(identity);   // carebridge-care-management, or parameter care-management-api-client-id
     /// </code>
     /// </example>
     /// <param name="context">The context's resources.</param>
-    /// <param name="identity">The identity resources from <see cref="AddCareBridgeKeycloak"/>.</param>
-    /// <param name="audience">The context audience; one of <see cref="Audiences"/>.</param>
+    /// <param name="identity">The identity provider: Keycloak's or Entra External ID's resources.</param>
     /// <returns>The same context resources.</returns>
-    /// <exception cref="ArgumentException">The audience is not one of the realm's <see cref="Audiences"/>.</exception>
-    public static CareBridgeContextResources WithCareBridgeIdentity(
-        this CareBridgeContextResources context,
-        CareBridgeIdentityResources identity,
-        string? audience = null)
+    /// <exception cref="ArgumentException">The context's audience is not one of the realm's <see cref="Audiences"/>.</exception>
+    public static CareBridgeContextResources WithCareBridgeIdentity(this CareBridgeContextResources context, ICareBridgeIdentityProvider identity)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(identity);
 
-        context.Api.WithCareBridgeIdentity(identity, audience ?? AudienceFor(context.Api.Resource.Name));
+        identity.ConfigureContextApi(context.Api, context.Api.Resource.Name);
         return context;
     }
 
@@ -158,6 +158,25 @@ public static class CareBridgeIdentityHostingExtensions
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(identity);
+        EnsureKnownAudience(audience);
+
+        return service
+            .WithEnvironment($"{SecuritySection}__Authority", identity.Authority)
+            .WithEnvironment($"{SecuritySection}__Audience", audience)
+            .WithEnvironment($"{SecuritySection}__AuthorizedParty", BffClientId)
+            .WithEnvironment($"{SecuritySection}__AllowHttpMetadata", "true")
+            .WaitFor(identity.Keycloak);
+    }
+
+    /// <summary>
+    /// Throws unless <paramref name="audience"/> is one of the realm's <see cref="Audiences"/>: no token could ever be
+    /// issued for another one, locally (no realm client) or in Azure (<c>setup-entra.ps1</c> registers an API for each
+    /// bearer-only client of the realm file and for nothing else).
+    /// </summary>
+    /// <param name="audience">The context audience.</param>
+    /// <exception cref="ArgumentException">The audience is not one of <see cref="Audiences"/>.</exception>
+    internal static void EnsureKnownAudience(string audience)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(audience);
         if (!Audiences.Contains(audience, StringComparer.Ordinal))
         {
@@ -167,13 +186,6 @@ public static class CareBridgeIdentityHostingExtensions
                 + $"{nameof(CareBridgeIdentityHostingExtensions)}.{nameof(Audiences)}. Known audiences: {string.Join(", ", Audiences)}.",
                 nameof(audience));
         }
-
-        return service
-            .WithEnvironment($"{SecuritySection}__Authority", identity.Authority)
-            .WithEnvironment($"{SecuritySection}__Audience", audience)
-            .WithEnvironment($"{SecuritySection}__AuthorizedParty", BffClientId)
-            .WithEnvironment($"{SecuritySection}__AllowHttpMetadata", "true")
-            .WaitFor(identity.Keycloak);
     }
 
     /// <summary>Gets the audience of a context: <c>carebridge-{name}</c>, for example <c>carebridge-care-management</c>.</summary>
@@ -198,6 +210,26 @@ public static class CareBridgeIdentityHostingExtensions
 /// <param name="PasswordVariable">The environment variable the realm file reads the password from.</param>
 public sealed record CareBridgePersonaAccount(string UserName, string PasswordParameterName, string PasswordVariable);
 
+/// <summary>
+/// The identity provider the v2 context APIs trust (ADR-018 §2): Keycloak in run mode
+/// (<see cref="CareBridgeIdentityResources"/>), Microsoft Entra External ID when published
+/// (<see cref="CareBridgeEntraExternalIdResources"/>). A context trusts it with one call,
+/// <see cref="CareBridgeIdentityHostingExtensions.WithCareBridgeIdentity(CareBridgeContextResources, ICareBridgeIdentityProvider)"/>.
+/// </summary>
+public interface ICareBridgeIdentityProvider
+{
+    /// <summary>
+    /// Passes the trust configuration of the security building block (section <c>CareBridge:Security</c>: authority,
+    /// optional issuer, audience, authorized party, whether HTTP metadata is allowed) to a context API.
+    /// </summary>
+    /// <typeparam name="TResource">The service resource.</typeparam>
+    /// <param name="service">The context API.</param>
+    /// <param name="contextName">The context name in kebab case, for example <c>care-management</c>.</param>
+    /// <returns>The same resource builder.</returns>
+    IResourceBuilder<TResource> ConfigureContextApi<TResource>(IResourceBuilder<TResource> service, string contextName)
+        where TResource : IResourceWithEnvironment, IResourceWithWaitSupport;
+}
+
 /// <summary>The identity resources added by <see cref="CareBridgeIdentityHostingExtensions.AddCareBridgeKeycloak"/>.</summary>
 /// <param name="Keycloak">The Keycloak container.</param>
 /// <param name="Authority">The OIDC authority (issuer) of the realm: <c>{keycloak http endpoint}/realms/carebridge</c>.</param>
@@ -207,4 +239,17 @@ public sealed record CareBridgeIdentityResources(
     IResourceBuilder<KeycloakResource> Keycloak,
     ReferenceExpression Authority,
     IResourceBuilder<ParameterResource> BffClientSecret,
-    IReadOnlyDictionary<string, IResourceBuilder<ParameterResource>> PersonaPasswords);
+    IReadOnlyDictionary<string, IResourceBuilder<ParameterResource>> PersonaPasswords) : ICareBridgeIdentityProvider
+{
+    /// <summary>
+    /// Makes a context API trust the realm for the audience <c>carebridge-{context}</c>
+    /// (<see cref="CareBridgeIdentityHostingExtensions.WithCareBridgeIdentity{TResource}(IResourceBuilder{TResource}, CareBridgeIdentityResources, string)"/>).
+    /// </summary>
+    /// <typeparam name="TResource">The service resource.</typeparam>
+    /// <param name="service">The context API.</param>
+    /// <param name="contextName">The context name in kebab case.</param>
+    /// <returns>The same resource builder.</returns>
+    public IResourceBuilder<TResource> ConfigureContextApi<TResource>(IResourceBuilder<TResource> service, string contextName)
+        where TResource : IResourceWithEnvironment, IResourceWithWaitSupport =>
+        service.WithCareBridgeIdentity(this, CareBridgeIdentityHostingExtensions.AudienceFor(contextName));
+}

@@ -149,9 +149,9 @@ public sealed partial class AppHostAzurePublishTests
     }
 
     private static bool IsLocalOnly(string parameterName) =>
-        // Generated for Keycloak and the legacy stack, which never go to Azure (ExcludeFromAzure in the AppHost).
-        parameterName.StartsWith("keycloak", StringComparison.Ordinal)
-        || parameterName.StartsWith("legacy-", StringComparison.Ordinal);
+        // Generated for the legacy stack, which never goes to Azure (ExcludeFromAzure in the AppHost). Keycloak and its
+        // generated secrets are not in the publish model at all (Entra External ID replaces it, #203).
+        parameterName.StartsWith("legacy-", StringComparison.Ordinal);
 
     [GeneratedRegex(@"Password\s*=|SharedAccessKey|AccountKey|connectionStrings?\s*:\s*'[^']*Key", RegexOptions.IgnoreCase)]
     private static partial Regex CredentialPattern();
