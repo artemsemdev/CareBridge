@@ -99,6 +99,19 @@ bff_state() {
 
 # --- run-migration-jobs.sh ------------------------------------------------------------------------------------------
 
+# Every migration job that infra/azure publishes, in the order run-migration-jobs.sh starts them.
+migration_jobs=()
+while IFS= read -r job; do migration_jobs+=("$job"); done < <("$scripts/run-migration-jobs.sh" --list)
+[ "${#migration_jobs[@]}" -gt 0 ] || { echo "run-migration-jobs.sh --list printed no jobs" >&2; exit 1; }
+
+# Gives every migration job the same status sequence. A job without one would report an empty status forever.
+set_job_statuses() {
+  local job
+  for job in "${migration_jobs[@]}"; do
+    printf '%b' "$1" >"$FAKE_AZ_STATE/$job.status"
+  done
+}
+
 begin "run-migration-jobs --list names the migrators that infra/azure publishes as jobs"
 run "$scripts/run-migration-jobs.sh" --list
 expect_status 0
@@ -108,24 +121,26 @@ expect_output "bff-migrator"
 end
 
 begin "run-migration-jobs starts each job and waits until it succeeds"
-printf 'Running\nRunning\nSucceeded\n' >"$FAKE_AZ_STATE/bff-migrator.status"
+set_job_statuses 'Running\nRunning\nSucceeded\n'
 run "$scripts/run-migration-jobs.sh" "$rg"
 expect_status 0
-expect_call "containerapp job start --name bff-migrator --resource-group $rg --query name --output tsv"
-expect_call "containerapp job execution show --name bff-migrator --resource-group $rg --job-execution-name bff-migrator-execution-1 --query properties.status --output tsv"
-[ "$(grep -c "job execution show" "$FAKE_AZ_LOG")" -eq 3 ] || fail "expected three status checks"
-expect_output "Migration job bff-migrator succeeded"
+for job in "${migration_jobs[@]}"; do
+  expect_call "containerapp job start --name $job --resource-group $rg --query name --output tsv"
+  expect_call "containerapp job execution show --name $job --resource-group $rg --job-execution-name $job-execution-1 --query properties.status --output tsv"
+  [ "$(grep -c "job execution show --name $job " "$FAKE_AZ_LOG")" -eq 3 ] || fail "expected three status checks of $job"
+  expect_output "Migration job $job succeeded"
+done
 end
 
 begin "run-migration-jobs fails when a job fails"
-printf 'Running\nFailed\n' >"$FAKE_AZ_STATE/bff-migrator.status"
+set_job_statuses 'Running\nFailed\n'
 run "$scripts/run-migration-jobs.sh" "$rg"
 expect_status 1
 expect_output "ended with status Failed"
 end
 
 begin "run-migration-jobs fails when a job does not finish in time"
-echo Running >"$FAKE_AZ_STATE/bff-migrator.status"
+set_job_statuses 'Running\n'
 run "$scripts/run-migration-jobs.sh" "$rg" --timeout 0
 expect_status 1
 expect_output "did not finish within 0 s"
@@ -134,7 +149,9 @@ end
 begin "run-migration-jobs --dry-run starts nothing"
 run "$scripts/run-migration-jobs.sh" "$rg" --dry-run
 expect_status 0
-expect_output "DRY-RUN: $AZ containerapp job start --name bff-migrator --resource-group $rg"
+for job in "${migration_jobs[@]}"; do
+  expect_output "DRY-RUN: $AZ containerapp job start --name $job --resource-group $rg"
+done
 expect_no_call "job start"
 end
 
