@@ -3,7 +3,7 @@
 <!-- The script refuses to publish a version that does not match reviewed-for. See docs/developer/releasing.md. -->
 <!-- Lines that hold only an HTML comment are dropped and {{tag}} and {{version}} are replaced. Do not wrap lines: -->
 <!-- GitHub renders every line break in release notes. -->
-<!-- reviewed-for: 2.0.0-alpha.3 -->
+<!-- reviewed-for: 2.0.0-alpha.4 -->
 
 ## Known limitations
 
