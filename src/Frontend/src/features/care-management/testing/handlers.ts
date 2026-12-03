@@ -4,13 +4,18 @@
 import { http, HttpResponse } from "msw";
 import type { HttpHandler } from "msw";
 import {
+  buildCarePlan,
   buildCaseResponse,
+  carePlanSummaryOf,
   caseOpenedFrom,
+  progressOf,
   sampleCaseload,
 } from "@/features/care-management/testing/case-fixtures";
 import type {
+  CarePlanResponse,
   CaseListItem,
   CaseResponse,
+  MilestoneResponse,
   OpenCaseRequest,
   PagedResponseOfCaseListItem,
 } from "@/shared/api/generated/care-management";
@@ -121,9 +126,183 @@ export function openCaseHandler(
   });
 }
 
-/** The feature's default handlers: the sample caseload, its first case's detail, and intake. */
+/** `GET /v1/cases/{id}/care-plan`: the plan of `plans` whose `caseId` is the case's, with an ETag, or `404`. */
+export function carePlanHandler(
+  plans: readonly CarePlanResponse[] = [buildCarePlan()],
+  etag = '"1"',
+): HttpHandler {
+  return http.get(`${casesUrl}/:id/care-plan`, ({ request, params }) => {
+    const rejected = rejectWithoutCsrfHeader(request);
+    if (rejected !== undefined) {
+      return rejected;
+    }
+    const found = plans.find((plan) => plan.caseId === params.id);
+    return found === undefined
+      ? problemResponse(404, {
+          title: "Not Found",
+          detail: `Case ${String(params.id)} has no care plan.`,
+        })
+      : HttpResponse.json(found, { headers: { ETag: etag } });
+  });
+}
+
+/** One milestone change the fake received: what, on which milestone, over which version, and with which body. */
+export interface MilestoneChangeCall {
+  action: "complete" | "skip";
+  milestoneId: string;
+  ifMatch: string | null;
+  body: unknown;
+}
+
+/** When the fake resolves a milestone. */
+const resolvedAt = "2026-12-03T10:00:00+00:00";
+
+/**
+ * A stateful fake of one case and its care plan, behaving like the API: `GET` the case (whose plan summary follows the
+ * plan) and the plan with its ETag, and complete and skip a milestone under `If-Match` (`428` without it, `412` for a
+ * stale one, `409` for a milestone or plan that can no longer change, `400` for a skip without a reason). A change bumps
+ * the version and completes the plan once every milestone is resolved. `calls` records each change; `respond` may
+ * answer one instead (an error, for example); `changeElsewhere()` moves the version on, as another user would.
+ */
+export class CarePlanApiFake {
+  plan: CarePlanResponse;
+  version = 1;
+  readonly calls: MilestoneChangeCall[] = [];
+  respond: ((call: MilestoneChangeCall) => Response | undefined) | undefined;
+  private readonly caseItem: CaseResponse;
+
+  constructor(
+    caseItem: CaseResponse = buildCaseResponse(),
+    plan: CarePlanResponse = buildCarePlan({ caseId: caseItem.id }),
+  ) {
+    this.caseItem = caseItem;
+    this.plan = plan;
+  }
+
+  get etag(): string {
+    return `"${String(this.version)}"`;
+  }
+
+  changeElsewhere(): void {
+    this.version += 1;
+  }
+
+  handlers(): HttpHandler[] {
+    const caseUrl = `${casesUrl}/${this.caseItem.id}`;
+    return [
+      http.get(caseUrl, ({ request }) => {
+        return (
+          rejectWithoutCsrfHeader(request) ??
+          HttpResponse.json({
+            ...this.caseItem,
+            carePlan: carePlanSummaryOf(this.plan),
+          })
+        );
+      }),
+      http.get(`${caseUrl}/care-plan`, ({ request }) => {
+        return rejectWithoutCsrfHeader(request) ?? this.planResponse();
+      }),
+      http.post(
+        `${caseUrl}/care-plan/milestones/:change`,
+        async ({ request, params }) => {
+          const rejected = rejectWithoutCsrfHeader(request);
+          if (rejected !== undefined) {
+            return rejected;
+          }
+          const [milestoneId = "", action] = String(params.change).split(":");
+          if (action !== "complete" && action !== "skip") {
+            return problemResponse(404);
+          }
+          const text = await request.text();
+          const call: MilestoneChangeCall = {
+            action,
+            milestoneId,
+            ifMatch: request.headers.get("If-Match"),
+            body: text === "" ? undefined : (JSON.parse(text) as unknown),
+          };
+          this.calls.push(call);
+          return this.respond?.(call) ?? this.change(call);
+        },
+      ),
+    ];
+  }
+
+  private planResponse(): Response {
+    return HttpResponse.json(this.plan, { headers: { ETag: this.etag } });
+  }
+
+  private change(call: MilestoneChangeCall): Response {
+    if (call.ifMatch === null || call.ifMatch === "") {
+      return problemResponse(428, { title: "Precondition Required" });
+    }
+    const milestone = this.plan.milestones.find(
+      (candidate) => candidate.id === call.milestoneId,
+    );
+    if (milestone === undefined) {
+      return problemResponse(404, { title: "Not Found" });
+    }
+    // Completing a completed milestone changes nothing, so it succeeds over any version, as the API does.
+    if (call.action === "complete" && milestone.status === "completed") {
+      return this.planResponse();
+    }
+    if (call.ifMatch !== this.etag) {
+      return problemResponse(412, {
+        title: "Precondition Failed",
+        detail: "The care plan changed since the If-Match version was read.",
+      });
+    }
+    if (
+      this.plan.status !== "active" ||
+      (milestone.status !== "pending" && milestone.status !== "due")
+    ) {
+      return problemResponse(409, {
+        title: "Conflict",
+        detail: `A ${milestone.status} milestone cannot be changed.`,
+      });
+    }
+    const reason = (call.body as { reason?: string } | undefined)?.reason;
+    if (call.action === "skip" && (reason ?? "").trim() === "") {
+      return problemResponse(400, {
+        title: "One or more validation errors occurred.",
+        errors: { reason: ["A reason is required."] },
+      });
+    }
+    const changed: MilestoneResponse =
+      call.action === "complete"
+        ? {
+            ...milestone,
+            status: "completed",
+            resolvedAt,
+            completedBy: { kind: "manual", referenceId: null },
+          }
+        : {
+            ...milestone,
+            status: "skipped",
+            resolvedAt,
+            skipReason: reason ?? null,
+          };
+    const milestones = this.plan.milestones.map((candidate) =>
+      candidate.id === milestone.id ? changed : candidate,
+    );
+    const done = milestones.every(
+      (candidate) =>
+        candidate.status !== "pending" && candidate.status !== "due",
+    );
+    this.plan = {
+      ...this.plan,
+      milestones,
+      progress: progressOf(milestones),
+      ...(done ? { status: "completed", endedAt: resolvedAt } : {}),
+    };
+    this.version += 1;
+    return this.planResponse();
+  }
+}
+
+/** The feature's default handlers: the sample caseload, its first case's detail and care plan, and intake. */
 export const careManagementHandlers: HttpHandler[] = [
   caseListHandler(),
   caseDetailHandler(),
+  carePlanHandler(),
   openCaseHandler(),
 ];

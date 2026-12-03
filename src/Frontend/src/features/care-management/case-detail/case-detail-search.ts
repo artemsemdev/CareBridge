@@ -1,0 +1,60 @@
+import * as z from "zod/mini";
+
+/** The sections of a case, in the order of its tabs. */
+export const caseTabs = [
+  "overview",
+  "care-plan",
+  "observations",
+  "alerts",
+  "tasks",
+  "appointments",
+  "timeline",
+  "audit",
+] as const;
+
+export type CaseTab = (typeof caseTabs)[number];
+
+export const caseTabLabels: Record<CaseTab, string> = {
+  overview: "Overview",
+  "care-plan": "Care plan",
+  observations: "Observations",
+  alerts: "Alerts",
+  tasks: "Tasks",
+  appointments: "Appointments",
+  timeline: "Timeline",
+  audit: "Audit",
+};
+
+/** The tabs whose data belongs to a bounded context that has not been rewritten yet (docs/v2/rewrite-plan.md). */
+export type PlaceholderCaseTab = Exclude<CaseTab, "overview" | "care-plan">;
+
+export const placeholderCaseTabs = [
+  "observations",
+  "alerts",
+  "tasks",
+  "appointments",
+  "timeline",
+  "audit",
+] as const satisfies readonly PlaceholderCaseTab[];
+
+/** The tab a case opens on, which stays out of the address. */
+export const defaultCaseTab: CaseTab = "overview";
+
+export function isCaseTab(value: string): value is CaseTab {
+  return (caseTabs as readonly string[]).includes(value);
+}
+
+/**
+ * The search params of `/cases/$caseId`: the open tab (`/cases/{id}?tab=care-plan`), so a link, a bookmark or a reload
+ * opens the same section. Overview, the default, has no param; an unknown tab falls back to it.
+ */
+export const caseDetailSearchSchema = z.object({
+  tab: z.catch(z.optional(z.enum(caseTabs)), undefined),
+});
+
+export type CaseDetailSearch = z.infer<typeof caseDetailSearchSchema>;
+
+/** The `tab` param for a tab: none for the default. */
+export function toTabParam(tab: CaseTab): CaseTab | undefined {
+  return tab === defaultCaseTab ? undefined : tab;
+}

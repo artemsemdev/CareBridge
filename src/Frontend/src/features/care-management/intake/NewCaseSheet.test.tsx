@@ -235,10 +235,10 @@ describe("the intake form", () => {
     expect(queryClient.getQueryData(caseKeys.detail(caseId(99)))).toMatchObject(
       { patientRef: "PT-000777" },
     );
-    const plan = screen.getByRole("region", { name: "Care plan" });
-    expect(plan).toHaveTextContent("heart-failure, version 1");
-    expect(plan).toHaveTextContent("Plan statusActive");
-    expect(plan).toHaveTextContent("Milestones3");
+    expect(screen.getByText("heart-failure")).toBeVisible();
+    const plan = screen.getByRole("region", { name: "Care plan progress" });
+    expect(plan).toHaveTextContent("Active plan");
+    expect(plan).toHaveTextContent("0 of 3 milestones resolved");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await screen.findByText("Case opened for PT-000777")).toBeVisible();
     expect(await axe(container)).toHaveNoViolations();

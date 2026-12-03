@@ -157,19 +157,19 @@ The SPA routes with [TanStack Router](https://tanstack.com/router) 1 and file-ba
 The user comes from the BFF's session ([ADR-018](../../docs/decisions/018-identity-oidc-bff.md)); the SPA never sees a
 token.
 
-| Address                                                    | Route file                 | Guard: permission (navigation.ts) | Page                                                     |
-| ---------------------------------------------------------- | -------------------------- | --------------------------------- | -------------------------------------------------------- |
-| `/`                                                        | `routes/index.tsx`         | none                              | Home; signed out: a Sign in prompt                       |
-| `/inbox`                                                   | `routes/inbox.tsx`         | `notifications.inbox`             | Placeholder (M5)                                         |
-| `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=` | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write` |
-| `/cases/$caseId`                                           | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case summary and care plan (minimal, #67 completes it)   |
-| `/alerts`                                                  | `routes/alerts.tsx`        | `alerts.read`                     | Placeholder (M4)                                         |
-| `/tasks`                                                   | `routes/tasks.tsx`         | `coordination.read`               | Placeholder (M5)                                         |
-| `/appointments`                                            | `routes/appointments.tsx`  | `coordination.read`               | Placeholder (M5)                                         |
-| `/insights`                                                | `routes/insights.tsx`      | `insights.read`                   | Placeholder (M6)                                         |
-| `/audit`                                                   | `routes/audit.tsx`         | `audit.read`                      | Placeholder (M6)                                         |
-| `/admin`                                                   | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                 |
-| anything else                                              | (none)                     | none                              | The 404 page, in the shell                               |
+| Address                                                    | Route file                 | Guard: permission (navigation.ts) | Page                                                                           |
+| ---------------------------------------------------------- | -------------------------- | --------------------------------- | ------------------------------------------------------------------------------ |
+| `/`                                                        | `routes/index.tsx`         | none                              | Home; signed out: a Sign in prompt                                             |
+| `/inbox`                                                   | `routes/inbox.tsx`         | `notifications.inbox`             | Placeholder (M5)                                                               |
+| `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=` | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write`                       |
+| `/cases/$caseId?tab=`                                      | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail, a tab per section (#67); milestone actions need `careplans.write` |
+| `/alerts`                                                  | `routes/alerts.tsx`        | `alerts.read`                     | Placeholder (M4)                                                               |
+| `/tasks`                                                   | `routes/tasks.tsx`         | `coordination.read`               | Placeholder (M5)                                                               |
+| `/appointments`                                            | `routes/appointments.tsx`  | `coordination.read`               | Placeholder (M5)                                                               |
+| `/insights`                                                | `routes/insights.tsx`      | `insights.read`                   | Placeholder (M6)                                                               |
+| `/audit`                                                   | `routes/audit.tsx`         | `audit.read`                      | Placeholder (M6)                                                               |
+| `/admin`                                                   | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                                       |
+| anything else                                              | (none)                     | none                              | The 404 page, in the shell                                                     |
 
 ### How it fits together
 
@@ -236,6 +236,9 @@ A list keeps its filters in the address, so a link, a bookmark, the back button 
   `useState`: the address is the only state. (A text box keeps what is being typed until the debounce writes it.)
 - The case list's pages are not in the address: the API pages with an opaque, forward-only cursor and no total, so the
   list shows "Load more" (`useInfiniteQuery`), and a reload starts again from the first page with the same filters.
+- A page's open tab is a search param too (`/cases/{id}?tab=care-plan`, `caseDetailSearchSchema`), with the default
+  tab left out. Switching tabs navigates with `replace: true`, so the tabs add no history entries and the back button
+  leaves the page.
 - Deep links survive a reload because the BFF serves `index.html` for every path without a file extension, as the
   Vite dev server does. A path segment with a dot (`/files/report.pdf`) would be a missing file (`404`) instead, so
   routes avoid dots in paths.

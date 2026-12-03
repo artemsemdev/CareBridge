@@ -25,10 +25,20 @@ Rules:
   through `index.ts`: the router's code splitting moves only what the route file imports directly into the route's
   chunk, so a page exported from `index.ts` would land in the main bundle. `index.ts` exports what the route options
   need before the page loads: search schemas and their defaults, `queryOptions` for loaders.
+- No feature component over ~200 lines (#67): ESLint's `max-lines` fails a `.tsx` file in `src/features` over 220
+  lines of code (blank lines and comments do not count; tests and stories are left out). A big screen is a module per
+  section, each with small components, as the case page is.
 
-`care-management` holds the case list and the intake form (`cases/`, `intake/`, #66) and a minimal case summary
-(`case-detail/`, which #67 completes), on the Care Management API. `cases/CaseListPage.tsx`,
-`intake/NewCaseSheet.tsx` and `api/cases.ts` are the worked examples of a list, a form and the API calls.
+`care-management` holds, on the Care Management API:
+
+- the case list and the intake form (`cases/`, `intake/`, #66);
+- the case page (`case-detail/`, #67): the header and the tabs, the open tab in the address (`?tab=care-plan`). Each
+  tab is a module of its own: `overview/` (key dates, plan progress), `care-plan/` (milestones, complete and skip), and
+  one shared placeholder (`case-detail/PlaceholderTab.tsx`) for the tabs whose context has not been rewritten yet
+  (observations, alerts, tasks, appointments, timeline, audit).
+
+`cases/CaseListPage.tsx`, `intake/NewCaseSheet.tsx` and `api/cases.ts` are the worked examples of a list, a form and
+the API calls; `api/care-plan.ts` and `care-plan/CarePlanTab.tsx` of a change under optimistic concurrency.
 
 ## Search params
 
@@ -119,6 +129,13 @@ Generate the `Idempotency-Key` once per submit (`crypto.randomUUID()`) and reuse
 A create that navigates to what it created (`openCaseMutationOptions`) seeds the detail query with the response
 (`setQueryData`) and marks the lists stale without refetching them (`refetchType: "none"`), so the new page shows at
 once and the list refetches when it is shown again.
+
+**Optimistic concurrency (`ETag` / `If-Match`).** A resource the API versions (a case, a care plan) is read with
+`unwrapVersioned`, which keeps the response's `ETag` next to the body in the cache (`{ data, etag }`), and a change
+sends that ETag back in `If-Match` (`api/care-plan.ts`). The API answers the change with the resource and its new
+ETag, which replaces the cached one (`setQueryData`, no refetch); what else the change touched is invalidated. A `412`
+means someone changed the resource since it was read: refetch it and tell the user to retry, without blocking the
+screen (`care-plan/CarePlanTab.tsx`).
 
 **Errors are typed.** A failed call throws `ApiError` (with `status`, `title`, `detail`, `traceId` and the
 validation `errors`), `UnauthorizedError` for a `401`, or `NetworkError`. In a form, `toFormErrors(error, { fields })`

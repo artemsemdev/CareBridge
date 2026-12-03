@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import {
+  caseDetailSearchSchema,
+  caseTabs,
+  isCaseTab,
+  toTabParam,
+} from "@/features/care-management/case-detail/case-detail-search";
+
+describe("caseDetailSearchSchema", () => {
+  it.each(caseTabs)("keeps the tab %s", (tab) => {
+    expect(caseDetailSearchSchema.parse({ tab })).toEqual({ tab });
+  });
+
+  it.each([{}, { tab: "billing" }, { tab: 3 }, { tab: ["care-plan"] }])(
+    "falls back to no tab (the Overview) for %j",
+    (search) => {
+      expect(caseDetailSearchSchema.parse(search)).toEqual({ tab: undefined });
+    },
+  );
+});
+
+describe("toTabParam", () => {
+  it("leaves the default tab out of the address", () => {
+    expect(toTabParam("overview")).toBeUndefined();
+    expect(toTabParam("care-plan")).toBe("care-plan");
+  });
+});
+
+describe("isCaseTab", () => {
+  it("tells a tab from any other value", () => {
+    expect(isCaseTab("audit")).toBe(true);
+    expect(isCaseTab("Audit")).toBe(false);
+  });
+});

@@ -10,6 +10,12 @@ export {
   caseQueryOptions,
 } from "@/features/care-management/api/cases";
 export {
+  carePlanKeys,
+  carePlanQueryOptions,
+} from "@/features/care-management/api/care-plan";
+export { caseDetailSearchSchema } from "@/features/care-management/case-detail/case-detail-search";
+export type { CaseDetailSearch } from "@/features/care-management/case-detail/case-detail-search";
+export {
   caseListSearchSchema,
   caseStatuses,
 } from "@/features/care-management/cases/case-list-search";
