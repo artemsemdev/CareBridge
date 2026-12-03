@@ -21,8 +21,16 @@ namespace CareManagement.Migrator;
 /// and the API's milestone scheduler moves the rest on its first run, so the demo shows due and missed milestones too.
 /// </summary>
 /// <remarks>
+/// <para>
+/// The cases have fixed ids (<see cref="CaseIdOf"/>): <c>PT-900001</c> is <c>0190d000-0000-7000-8000-000000900001</c>.
+/// Monitoring's demo readings and the device simulator (tools/DeviceSimulator) use the same ids as literals, because no
+/// context references another's projects; docs/developer/demo-data.md is the one list of them. Change them there and in
+/// every copy together.
+/// </para>
+/// <para>
 /// Idempotent: it does nothing when the table already has a case, because the migrator runs on every start. Seeders run
 /// in the migrator only, after the migrations, and publish no integration events: seed data is not a business fact.
+/// </para>
 /// </remarks>
 internal sealed class DemoCaseSeeder(CarePlanTemplateCatalog templates, TimeProvider timeProvider) : ISeeder<CareManagementDbContext>
 {
@@ -41,6 +49,18 @@ internal sealed class DemoCaseSeeder(CarePlanTemplateCatalog templates, TimeProv
         new("PT-900007", "N39.0", DaysSinceDischarge: 40, CaseStatus.Closed, DaysAfterIntake: 35, CaseOutcome.GoalsMet),
         new("PT-900008", "I63.9", DaysSinceDischarge: 30, CaseStatus.Closed, DaysAfterIntake: 10, CaseOutcome.PatientDeclined),
     ];
+
+    /// <summary>
+    /// The fixed demo case id of a synthetic patient (docs/developer/demo-data.md): <c>0190d000-0000-7000-8000-</c> and the
+    /// reference's six digits padded to twelve. <c>PT-900001</c> is <c>0190d000-0000-7000-8000-000000900001</c>.
+    /// </summary>
+    /// <param name="patientRef">The synthetic patient reference, <c>PT-</c> and six digits.</param>
+    /// <returns>The case id.</returns>
+    public static Guid CaseIdOf(string patientRef)
+    {
+        ArgumentNullException.ThrowIfNull(patientRef);
+        return Guid.Parse($"0190d000-0000-7000-8000-{patientRef["PT-".Length..].PadLeft(12, '0')}");
+    }
 
     /// <summary>The hold reason of the seeded on-hold case. Synthetic.</summary>
     public const string HoldReason = "The patient is staying with family out of state until next week.";
@@ -82,7 +102,8 @@ internal sealed class DemoCaseSeeder(CarePlanTemplateCatalog templates, TimeProv
             Expect(DiagnosisCode.Create(demo.PrimaryDiagnosis)),
             Expect(DischargeDate.Create(discharged, openedAt)),
             templates,
-            openedAt));
+            openedAt,
+            CaseIdOf(demo.PatientRef)));
         var (@case, plan) = (opened.Case, opened.CarePlan);
         Work(demo, plan, openedAt);
 

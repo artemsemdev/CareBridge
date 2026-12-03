@@ -527,6 +527,11 @@ skipped with a reason, each on its due date. The rest are still pending; the API
 first run, so the demo also shows due milestones and, on the on-hold case, a missed one. It does nothing when the table
 already has a case.
 
+The cases have fixed ids, `0190d000-0000-7000-8000-` and the patient reference's digits padded to twelve
+(`0190d000-0000-7000-8000-000000900001` for `PT-900001`), so monitoring's demo readings and the device simulator
+(`tools/DeviceSimulator`, #73) refer to the same cases without referencing this context. [Demo
+data](../../../docs/developer/demo-data.md) is the one list of them.
+
 ## Tests
 
 ```bash
