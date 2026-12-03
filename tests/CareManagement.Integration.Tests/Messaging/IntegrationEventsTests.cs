@@ -8,6 +8,7 @@ using CareBridge.BuildingBlocks.Contracts;
 using CareBridge.BuildingBlocks.Messaging.Outbox;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
+using CareBridge.BuildingBlocks.Testing.Time;
 using CareBridge.BuildingBlocks.Testing.Waiting;
 using CareManagement.Api.Features.AdvanceMilestones;
 using CareManagement.Contracts;
@@ -135,22 +136,27 @@ public sealed class IntegrationEventsTests(CareManagementIntegrationFixture fixt
     }
 
     [IntegrationFact]
-    public async Task TheScheduler_DeliversMilestoneMissed()
+    public async Task TheScheduler_DeliversMilestoneMissed_ExactlyOnce()
     {
+        // The producer's half of #71's acceptance test ("a missed milestone in a test with a fake clock raises exactly one
+        // alert"): the scheduler runs at instants of a fake clock, and the milestone is published missed once, however
+        // often it runs afterwards. Monitoring.Integration.Tests' MilestoneMissedConsumerTests consumes this message.
         using var client = fixture.CreateClient(Personas.Cora);
         var caseId = await OpenCaseAsync(client, "PT-700103");
         var (_, activated) = await fixture.ReadAsync<CarePlanActivated>(e => e.CaseId == caseId);
         var call = activated.Milestones.Single(m => m.MilestoneCode == Call);
-        var missedAt = new DateTimeOffset(call.DueOn.AddDays(10).ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero);
+        var clock = TestClock.Create(new DateTimeOffset(call.DueOn.AddDays(10).ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero));
+        var missedAt = clock.GetUtcNow();
 
-        await using (var scope = fixture.Services.CreateAsyncScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<MilestoneScheduler>().RunOnceAsync(missedAt, CancellationToken);
-        }
+        await RunSchedulerAsync(clock.GetUtcNow());
+        clock.Advance(TimeSpan.FromDays(1));
+        await RunSchedulerAsync(clock.GetUtcNow());
 
         var (message, missed) = await fixture.ReadAsync<MilestoneMissed>(e => e.MilestoneId == call.MilestoneId);
         missed.ShouldBe(new MilestoneMissed(call.MilestoneId, activated.CarePlanId, caseId, Call, call.DueOn, missedAt));
         message.Subject.ShouldBe("carebridge.care-management.milestone-missed.v1");
+        (await fixture.ReadAllAsync<MilestoneMissed>(e => e.MilestoneId == call.MilestoneId, TimeSpan.FromSeconds(3)))
+            .Count.ShouldBe(1, "a missed milestone is terminal: a later run publishes nothing for it");
     }
 
     private static async Task<Guid> OpenCaseAsync(HttpClient client, string patientRef)
@@ -191,6 +197,12 @@ public sealed class IntegrationEventsTests(CareManagementIntegrationFixture fixt
 
     private static string TraceParentOf(ServiceBusReceivedMessage message) =>
         message.ApplicationProperties.TryGetValue("parent-id", out var value) ? value?.ToString() ?? string.Empty : string.Empty;
+
+    private async Task RunSchedulerAsync(DateTimeOffset now)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<MilestoneScheduler>().RunOnceAsync(now, CancellationToken);
+    }
 
     private sealed record IdOnly(Guid Id);
 }

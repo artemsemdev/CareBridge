@@ -35,6 +35,9 @@ internal static class MonitoringTelemetry
     /// <summary>The span attribute that carries the id of an alert.</summary>
     public const string AlertIdAttribute = "carebridge.alert.id";
 
+    /// <summary>The span attribute that carries the id of a care-plan milestone (care-management's id).</summary>
+    public const string MilestoneIdAttribute = "carebridge.milestone.id";
+
     /// <summary>Gets the context's spans: one per use case that is worth its own span in a trace.</summary>
     public static ActivitySource ActivitySource { get; } = new(Name);
 }

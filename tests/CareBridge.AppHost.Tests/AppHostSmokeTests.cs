@@ -8,8 +8,9 @@ namespace CareBridge.AppHost.Tests;
 /// <summary>
 /// Starts the real AppHost (containers and services) and checks that every resource becomes healthy,
 /// or, for run-to-completion resources such as the database migrators, finishes with exit code 0; then checks the
-/// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm, and that the device simulator's
-/// readings land in monitoring and raise alerts there (#73).
+/// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm, that the device simulator's
+/// readings land in monitoring and raise alerts there (#73), and that a milestone care-management's scheduler marks
+/// missed raises monitoring's alert through the Service Bus emulator (#71).
 /// </summary>
 public sealed class AppHostSmokeTests(ITestOutputHelper output)
 {
@@ -17,6 +18,9 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
 
     // The demo promise of #73: starting the simulator produces alerts within two minutes on a fresh environment.
     private static readonly TimeSpan FirstAlertTimeout = TimeSpan.FromMinutes(2);
+
+    // Care-management's scheduler runs when its API starts; monitoring handles milestone-missed once it listens.
+    private static readonly TimeSpan MissedMilestoneAlertTimeout = TimeSpan.FromMinutes(2);
 
     // Resources that run once and exit instead of staying up.
     private static readonly HashSet<string> RunToCompletionResources = new(StringComparer.OrdinalIgnoreCase)
@@ -28,7 +32,7 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_And_DeviceReadingsRaiseAlerts()
+    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_And_AMissedMilestoneRaisesAnAlert()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -114,13 +118,25 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
         // Observations.Ingest role, or a monitoring that does not trust the client, would be logged as refused instead.
         // The readings then raise alerts within the same two minutes: rule evaluation runs after the batch is stored, and
         // the deteriorating heart-failure scenario crosses the SpO2 and weight-gain rules early in its cycle. Seeded
-        // readings bypass evaluation, so every "Raised alert" in a fresh environment comes from the simulator.
+        // readings bypass evaluation, so every rule alert in a fresh environment comes from the simulator.
         using var demo = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         demo.CancelAfter(FirstAlertTimeout);
         var stored = await WaitForLogAsync(app, "device-simulator", "Stored a batch", demo.Token);
         output.WriteLine($"device-simulator: {stored}");
-        var raised = await WaitForLogAsync(app, "monitoring", "Raised alert", demo.Token);
+        // A rule alert logs "Raised alert {id}: rule {ruleId}"; a missed-milestone alert logs "... for missed milestone",
+        // so matching ": rule " counts only the alerts the simulator's readings raised.
+        var raised = await WaitForLogAsync(app, "monitoring", ": rule ", demo.Token);
         output.WriteLine($"monitoring: {raised}");
+
+        // #71 across both contexts: care-management's demo caseload has an on-hold case whose earliest milestones are
+        // past their grace period, so the milestone scheduler marks them missed on its first run and publishes
+        // milestone-missed through its outbox; monitoring consumes it from its own subscription on the emulator and
+        // raises the alert (MilestoneMissedHandler logs it once it has saved the alert). The fake-clock halves are
+        // CareManagement.Integration.Tests (the scheduler at an explicit instant) and Monitoring.Integration.Tests.
+        using var missedMilestone = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        missedMilestone.CancelAfter(MissedMilestoneAlertTimeout);
+        var missed = await WaitForLogAsync(app, "monitoring", "for missed milestone", missedMilestone.Token);
+        output.WriteLine($"monitoring: {missed}");
     }
 
     private async Task<string> WaitForLogAsync(DistributedApplication app, string name, string text, CancellationToken cancellationToken)

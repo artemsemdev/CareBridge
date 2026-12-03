@@ -49,7 +49,7 @@ public sealed class AppHostCareManagementModelTests
     [InlineData("carebridge.care-management.care-plan-activated.v1", "audit")]
     [InlineData("carebridge.care-management.milestone-completed.v1", "audit")]
     [InlineData("carebridge.care-management.milestone-skipped.v1", "audit")]
-    [InlineData("carebridge.care-management.milestone-missed.v1", "audit")]
+    [InlineData("carebridge.care-management.milestone-missed.v1", "audit,monitoring")]
     [InlineData("carebridge.coordination.task-completed.v1", "audit,care-management")]
     [InlineData("carebridge.coordination.appointment-completed.v1", "audit,care-management")]
     public async Task Messaging_HasATopicPerCareManagementEvent_WithItsSubscriptions(string topicName, string subscriptions)

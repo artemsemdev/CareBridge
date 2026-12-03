@@ -24,7 +24,8 @@ namespace Monitoring.Api.Features;
 /// <summary>
 /// The single place where the context's vertical slices are registered. Each feature folder under Features/ holds its
 /// endpoint and handler (<c>EvaluateRules</c> holds a message handler and the rules' port instead, <c>RaiseAlerts</c> the
-/// port's implementation, <c>EscalateAlerts</c> the scheduled escalation); <c>Features/Shared</c> holds the observation
+/// port's implementation, <c>EscalateAlerts</c> the scheduled escalation, <c>RaiseMissedMilestoneAlerts</c> the handler
+/// of care-management's <c>milestone-missed</c>, which Wolverine discovers); <c>Features/Shared</c> holds the observation
 /// and alert representations, the ingestion path that both record slices share (<see cref="ObservationIngestion"/>), the
 /// alert command runner (<see cref="AlertCommandRunner"/>), the domain-error mapping and the OpenAPI examples. Add a
 /// handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
@@ -48,7 +49,7 @@ internal static class FeatureRegistration
         services.AddScoped<IRuleHitHandler, RuleHitAlerting>();
 
         // The alert lifecycle (#72): the SLA and the de-duplication window, validated at startup; the entry point of
-        // missed-milestone alerts (#71); the scheduled escalation; and the triage slices.
+        // missed-milestone alerts, which MilestoneMissedHandler calls (#71); the scheduled escalation; and the triage slices.
         services.AddOptions<AlertOptions>()
             .BindConfiguration(AlertOptions.SectionName)
             .Validate(options => options.IsValid(), AlertOptions.ValidationMessage)

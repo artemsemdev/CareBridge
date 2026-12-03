@@ -259,7 +259,13 @@ to browsers (ADR-014, rule 3); they are listed as "all" below.
 | `care-plan-activated` | `CarePlanActivated` | monitoring, all | `carePlanId`, `caseId`, `templateCode`, `templateVersion`, `milestones[]` (`milestoneId`, `milestoneCode`, `kind` (`MilestoneKind`), `dueOn` (date)), `activatedAt` | `TemplateName` becomes `templateCode`. The milestone list with due dates replaces `MilestoneCount`, so monitoring can detect missed milestones from its own projection instead of polling (ADR-014, F9). Due dates are calendar dates. |
 | `milestone-completed` | `MilestoneCompleted` | monitoring, notifications, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `source` (`MilestoneCompletionSource`), `completedAt`, `taskId?`, `appointmentId?` | `MilestoneName` becomes `milestoneCode`. `source` and the task or appointment id say what completed it. |
 | `milestone-skipped` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `skippedAt` | New. The coordinator's reason stays in the context. |
-| `milestone-missed` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `dueOn`, `missedAt` | New: care-management's milestone scheduler marks a due milestone missed after its grace period. |
+| `milestone-missed` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `dueOn`, `missedAt` | New: care-management's milestone scheduler marks a due milestone missed after its grace period. Monitoring consumes it (#71) and raises one alert per milestone. |
+
+Monitoring raises missed-milestone alerts from `milestone-missed` (#71) instead of running its own due-date scheduler
+over a projection of `care-plan-activated`, as F9 first planned: care-management owns the plan and the grace period,
+and the event carries all the alert needs. Monitoring consumes no other care-management event yet; the other rows list
+it as a planned consumer, for a projection of the caseload or for resolving alerts on completion should a missed
+milestone ever be completable late (see the [monitoring README](../../src/Contexts/Monitoring/README.md#missed-milestones)).
 
 ### monitoring (M4) — `Monitoring.Contracts` (observation-recorded committed, #69; the alert events, #72)
 

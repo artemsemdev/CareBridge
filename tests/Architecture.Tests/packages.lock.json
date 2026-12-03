@@ -1684,6 +1684,7 @@
           "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
           "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "CareManagement.Contracts": "[1.0.0, )",
           "Microsoft.CodeAnalysis": "[5.9.0, )",
           "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",
           "Monitoring.Contracts": "[1.0.0, )",
