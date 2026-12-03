@@ -1,0 +1,45 @@
+{
+  "$schema": "./care-plan-template.schema.json",
+  "code": "heart-failure",
+  "version": 1,
+  "title": "Heart failure post-discharge follow-up",
+  "diagnosisPrefixes": ["I50", "I11.0", "I13.0", "I13.2"],
+  "milestones": [
+    {
+      "code": "follow-up-call-48h",
+      "title": "Follow-up phone call within 48 hours of discharge",
+      "kind": "PhoneCall",
+      "dueAfterDays": 2
+    },
+    {
+      "code": "medication-reconciliation",
+      "title": "Reconcile discharge medications, including diuretics",
+      "kind": "MedicationReview",
+      "dueAfterDays": 3
+    },
+    {
+      "code": "daily-weight-monitoring",
+      "title": "Daily weight self-monitoring set up and first readings received",
+      "kind": "SelfMonitoring",
+      "dueAfterDays": 3
+    },
+    {
+      "code": "symptom-and-diet-education",
+      "title": "Education on warning signs, low-sodium diet and fluid guidance",
+      "kind": "Education",
+      "dueAfterDays": 5
+    },
+    {
+      "code": "cardiology-follow-up",
+      "title": "Cardiology or primary care follow-up appointment",
+      "kind": "Appointment",
+      "dueAfterDays": 7
+    },
+    {
+      "code": "thirty-day-review",
+      "title": "30-day post-discharge review",
+      "kind": "Other",
+      "dueAfterDays": 30
+    }
+  ]
+}

@@ -6,4 +6,17 @@
     tests/Architecture.Tests enforces this (docs/developer/solution-structure.md).
   -->
 
+  <!--
+    Care plan templates (#62) are data: every Templates/*.json file is compiled in as an embedded resource named
+    CareManagement.Domain.Templates.<file name>, and CarePlanTemplateCatalog.LoadEmbedded() loads every such resource.
+    Adding a template or a new template version is adding a JSON file; nothing here or in code lists them.
+    The JSON Schema next to the templates is for editors and reviewers, so it is not embedded.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Templates/*.json"
+                      Exclude="Templates/*.schema.json"
+                      LogicalName="CareManagement.Domain.Templates.%(Filename)%(Extension)"
+                      WithCulture="false" />
+  </ItemGroup>
+
 </Project>
