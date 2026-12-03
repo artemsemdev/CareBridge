@@ -49,7 +49,7 @@ public sealed class AppHostCoordinationModelTests
     [InlineData("carebridge.coordination.task-assigned.v1", "audit")]
     [InlineData("carebridge.coordination.task-status-changed.v1", "audit")]
     [InlineData("carebridge.coordination.task-completed.v1", "audit,care-management")]
-    [InlineData("carebridge.monitoring.alert-raised.v1", "audit,coordination")]
+    [InlineData("carebridge.monitoring.alert-raised.v1", "audit,coordination,notifications")]
     public async Task Messaging_HasATopicPerCoordinationEvent_WithItsSubscriptions(string topicName, string subscriptions)
     {
         var appHost = await CreateRunModelAsync();

@@ -60,6 +60,25 @@ module bff_dataprotection_key 'bff-dataprotection-key/bff-dataprotection-key.bic
   }
 }
 
+module notifications_identity 'notifications-identity/notifications-identity.bicep' = {
+  name: 'notifications-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module notifications_email 'notifications-email/notifications-email.bicep' = {
+  name: 'notifications-email'
+  scope: rg
+  params: {
+    location: location
+    namePrefix: 'cb-dev'
+    principalId: notifications_identity.outputs.principalId
+    tagsJson: '{"app":"carebridge","cost-center":"carebridge-portfolio","env":"dev","owner":"artemsemdev"}'
+  }
+}
+
 module logs 'logs/logs.bicep' = {
   name: 'logs'
   scope: rg
@@ -299,6 +318,46 @@ module coordination_roles_postgres 'coordination-roles-postgres/coordination-rol
   }
 }
 
+module notifications_migrator_identity 'notifications-migrator-identity/notifications-migrator-identity.bicep' = {
+  name: 'notifications-migrator-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module notifications_migrator_roles_postgres 'notifications-migrator-roles-postgres/notifications-migrator-roles-postgres.bicep' = {
+  name: 'notifications-migrator-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: notifications_migrator_identity.outputs.principalId
+    principalName: notifications_migrator_identity.outputs.principalName
+  }
+}
+
+module notifications_roles_messaging 'notifications-roles-messaging/notifications-roles-messaging.bicep' = {
+  name: 'notifications-roles-messaging'
+  scope: rg
+  params: {
+    location: location
+    messaging_outputs_name: messaging.outputs.name
+    principalId: notifications_identity.outputs.principalId
+  }
+}
+
+module notifications_roles_postgres 'notifications-roles-postgres/notifications-roles-postgres.bicep' = {
+  name: 'notifications-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: notifications_identity.outputs.principalId
+    principalName: notifications_identity.outputs.principalName
+  }
+}
+
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
 
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_ID
@@ -352,3 +411,15 @@ output coordination_migrator_identity_clientId string = coordination_migrator_id
 output coordination_identity_id string = coordination_identity.outputs.id
 
 output coordination_identity_clientId string = coordination_identity.outputs.clientId
+
+output notifications_migrator_identity_id string = notifications_migrator_identity.outputs.id
+
+output notifications_migrator_identity_clientId string = notifications_migrator_identity.outputs.clientId
+
+output notifications_identity_id string = notifications_identity.outputs.id
+
+output notifications_email_endpoint string = notifications_email.outputs.endpoint
+
+output notifications_email_senderAddress string = notifications_email.outputs.senderAddress
+
+output notifications_identity_clientId string = notifications_identity.outputs.clientId
