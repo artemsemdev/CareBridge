@@ -15,7 +15,7 @@ export interface paths {
     };
     /**
      * List cases
-     * @description Returns the caseload newest discharge first (discharge date descending, then id descending), one page at a time: pass nextCursor as cursor for the next page. Filters combine with AND.
+     * @description Returns the caseload one page at a time, in the order sort names (default -dischargeDate: newest discharge first). The id breaks ties in the same direction. Pass nextCursor as cursor, with the same sort, for the next page; a cursor issued for another sort is refused. Filters combine with AND.
      */
     get: operations["ListCases"];
     put?: never;
@@ -204,6 +204,8 @@ export interface components {
       /** Format: date */
       dischargeDate: string;
       status: components["schemas"]["CaseStatus"];
+      /** Format: date-time */
+      openedAt: string;
       /** Format: date-time */
       statusChangedAt: string;
     };
@@ -401,7 +403,18 @@ export interface operations {
         dischargedTo?: string;
         /** @description Only cases whose patient reference starts with this prefix, for example PT-0001. Case-insensitive. */
         patientRef?: string;
-        /** @description The nextCursor of the previous page. Omit it for the first page. */
+        /**
+         * @description The order: a field, ascending, or -field, descending; the id breaks ties in the same direction. status follows the lifecycle (open, active, onHold, readmitted, closed), not the alphabet. Default -dischargeDate, newest discharge first.
+         * @example status
+         */
+        sort?:
+          | "-dischargeDate"
+          | "dischargeDate"
+          | "-openedAt"
+          | "openedAt"
+          | "status"
+          | "-status";
+        /** @description The nextCursor of the previous page, requested with the same sort. Omit it for the first page. */
         cursor?: string;
         /** @description Items per page, 1 to 100. Default 25. */
         pageSize?: number | string;
@@ -427,6 +440,7 @@ export interface operations {
            *           "primaryDiagnosis": "I50.9",
            *           "dischargeDate": "2026-11-28",
            *           "status": "active",
+           *           "openedAt": "2026-11-29T09:15:00+00:00",
            *           "statusChangedAt": "2026-11-29T09:15:00+00:00"
            *         },
            *         {
@@ -435,6 +449,7 @@ export interface operations {
            *           "primaryDiagnosis": "J44.1",
            *           "dischargeDate": "2026-11-20",
            *           "status": "onHold",
+           *           "openedAt": "2026-11-21T10:30:00+00:00",
            *           "statusChangedAt": "2026-11-25T14:02:00+00:00"
            *         }
            *       ],

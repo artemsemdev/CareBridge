@@ -1,6 +1,7 @@
 using System.Diagnostics.Metrics;
 using System.Net;
 using CareBridge.BuildingBlocks.Testing.Categories;
+using CareManagement.Api.Features.ListCases;
 using CareManagement.Api.Infrastructure.Persistence;
 using CareManagement.Api.Infrastructure.Telemetry;
 using CareManagement.Domain.CarePlans;
@@ -69,7 +70,29 @@ public sealed class HostWiringTests(CareManagementApiFactory factory)
             .Select(index => index.GetDatabaseName())
             .ToList();
 
-        indexes.ShouldBe(["ix_cases_discharge_date_id", "ix_cases_patient_ref", "ix_cases_status_discharge_date_id"], ignoreOrder: true);
+        indexes.ShouldBe(
+            [
+                "ix_cases_discharge_date_id",
+                "ix_cases_opened_at_id",
+                "ix_cases_patient_ref",
+                "ix_cases_status_discharge_date_id",
+                "ix_cases_status_rank_id",
+            ],
+            ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Model_ComputesTheStatusRankOfTheListInLifecycleOrder()
+    {
+        using var db = new CareManagementDesignTimeDbContextFactory().CreateDbContext([]);
+
+        var rank = db.Model.FindEntityType(typeof(Case)).ShouldNotBeNull().FindProperty(CaseConfiguration.StatusRankProperty).ShouldNotBeNull();
+
+        rank.GetColumnName().ShouldBe("status_rank");
+        rank.GetIsStored().ShouldBe(true);
+        rank.GetComputedColumnSql().ShouldBe(
+            "CASE status WHEN 'Open' THEN 0 WHEN 'Active' THEN 1 WHEN 'OnHold' THEN 2 WHEN 'Readmitted' THEN 3 WHEN 'Closed' THEN 4 END");
+        CaseListSort.StatusOrder.ShouldBe(Enum.GetValues<CaseStatus>(), ignoreOrder: true, "every status has exactly one rank");
     }
 
     [Fact]

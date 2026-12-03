@@ -323,13 +323,18 @@ PostgreSQL's `xmin` as the concurrency token of every row
 
 | Table | Rows | Notes |
 |---|---|---|
-| `cases` | `Case` | `PatientRef`, `DiagnosisCode` and `DischargeDate` are complex properties (one column each), so the list can filter and sort on them; `HoldReason` is a converted `Reason`. |
+| `cases` | `Case` | `PatientRef`, `DiagnosisCode` and `DischargeDate` are complex properties (one column each), so the list can filter and sort on them; `HoldReason` is a converted `Reason`. `status_rank` is a stored generated column (a shadow property): the status's position in the list's lifecycle order. |
 | `care_plans` | `CarePlan` | `TemplateRef` as `template_code` and `template_version`; a foreign key to `cases` (restrict). |
 | `milestones` | `Milestone` | Owned by the plan through `_milestones` (cascade); a shadow `position` keeps the template's order, unique per plan; `MilestoneSource` as `completed_by_kind` and `completed_by_reference_id`. |
 
-Indexes serve the case list ([API](#api)): `ix_cases_discharge_date_id` (discharge date and id, both descending: the
-list order and its keyset), `ix_cases_status_discharge_date_id` (the status filter in the same order) and
-`ix_cases_patient_ref` (`text_pattern_ops`, for the prefix search). `ix_milestones_open_due_date` is a partial index on
+Indexes serve the case list ([API](#api)), one per sort key, each ending with the id that breaks ties (PostgreSQL scans
+a B-tree index both ways, so one index serves a sort ascending and descending): `ix_cases_discharge_date_id` (the
+default order and the discharge date sorts), `ix_cases_opened_at_id` (the opened-date sorts) and
+`ix_cases_status_rank_id` (the status sorts, on the generated `status_rank`). `ix_cases_status_discharge_date_id`
+serves the status filter in the default order and `ix_cases_patient_ref` (`text_pattern_ops`) the prefix search. A
+status filter combined with the opened-date sort has no index of its own: the planner filters while it walks
+`ix_cases_opened_at_id`, or sorts the matching rows, which is cheap at a caseload's size and not worth a fourth
+composite index. `ix_milestones_open_due_date` is a partial index on
 the due date of the milestones that can still move (`status IN ('Pending', 'Due')`), for the
 [milestone scheduler](#milestone-scheduler)'s query. A model change needs a migration
 (`HostWiringTests.Migrations_MatchTheModel` fails without one):
@@ -362,7 +367,7 @@ them as `/api/care-management/v1/...` (ADR-018). Every endpoint needs a token fo
 | Endpoint | Permission | What it does |
 |---|---|---|
 | `POST /api/v1/cases` | `cases.write` | Intake. Opens the case, selects its care-plan template from the catalog, creates the plan and activates it with `CaseLifecyclePolicy.ActivateCarePlan`, in one transaction: the new case is **Active**. `201` with `Location`, `ETag` and the case with its plan. An `Idempotency-Key` makes retries safe: a repeat replays the first response, `ETag` included. |
-| `GET /api/v1/cases` | `cases.read` | The caseload in pages (cursor pagination). Order: discharge date descending, then id descending, a total order, so pages never overlap or skip. Filters combine with AND: `status` (repeat it for several), `dischargedFrom` and `dischargedTo` (inclusive), `patientRef` (a prefix such as `PT-0001`, case-insensitive). |
+| `GET /api/v1/cases` | `cases.read` | The caseload in pages (cursor pagination). `sort` ([API conventions, "Sorting"](../../../docs/developer/api-conventions.md#sorting)): `-dischargeDate` (the default, newest discharge first), `dischargeDate`, `-openedAt`, `openedAt`, `status` or `-status`; anything else is a `400` on `sort`. `status` follows the lifecycle, not the alphabet: open, active, onHold, readmitted, closed (`CaseListSort.StatusOrder`: the states a case passes through while it is followed up, then the terminal ones, readmitted, an adverse end, before closed). The id breaks ties in the sort's direction, so every order is total and pages never overlap or skip. The cursor holds the sort, its value and the id: a cursor used with another sort is a `400` on `cursor`. Filters combine with AND: `status` (repeat it for several), `dischargedFrom` and `dischargedTo` (inclusive), `patientRef` (a prefix such as `PT-0001`, case-insensitive). Each item carries `openedAt`. |
 | `GET /api/v1/cases/{id}` | `cases.read` | One case with its current care plan and milestones, and its `ETag`. |
 | `POST /api/v1/cases/{id}:transition` | `cases.write` | `{ "action": "putOnHold" \| "resume" \| "close" \| "markReadmitted", "reason"?, "outcome"? }`. `If-Match` is required. `reason` goes with `putOnHold` only, `outcome` with `close` only. Closing and readmission cancel the care plan in the same transaction (`CaseLifecyclePolicy`). |
 | `GET /api/v1/cases/{id}/care-plan` | `careplans.read` | The case's current plan in full: template code and version, status, dates, cancellation reason, `progress` (milestones per status) and every milestone with its kind, due date, status, `becameDueAt`, `resolvedAt`, `completedBy` (`{ kind, referenceId }`) and `skipReason`. `ETag` is the plan's version. `404` when the case does not exist or has no plan. |

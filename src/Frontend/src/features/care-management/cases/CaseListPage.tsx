@@ -5,9 +5,11 @@ import { caseListQueryOptions } from "@/features/care-management/api/cases";
 import { CaseFilters } from "@/features/care-management/cases/CaseFilters";
 import type { SearchChangeOptions } from "@/features/care-management/cases/CaseFilters";
 import {
+  caseSortOf,
   hasFilters,
   noCaseFilters,
-  toCaseFilters,
+  toCaseListParams,
+  toSortParam,
 } from "@/features/care-management/cases/case-list-search";
 import type { CaseListSearch } from "@/features/care-management/cases/case-list-search";
 import { CaseTable } from "@/features/care-management/cases/CaseTable";
@@ -27,6 +29,9 @@ const route = getRouteApi("/cases/");
  * - **Filters** (status, discharge date range, patient reference) are search params (`caseListSearchSchema`): the
  *   page reads them with `useSearch` and changes them by navigating, so a link, the back button or a reload restores
  *   them. Each combination of filters is its own cached query.
+ * - **Sort**: the discharge date, opened date and status headers sort the list (the API sorts it, `GET /v1/cases?sort=`).
+ *   The order is the `sort` search param, beside the filters, so it also survives a reload; the default order (newest
+ *   discharge first) is left out of the address. Clearing the filters keeps the order.
  * - **Pagination** follows the API's cursor: the first page, then "Load more" appends the next one to the same table,
  *   until the API says there is no more. The cursor is opaque and only goes forward, and the API has no total, so
  *   there are no page numbers to show or link to.
@@ -41,8 +46,8 @@ export function CaseListPage() {
     select: ({ user }) => hasPermission(user, "cases.write"),
   });
   const query = useInfiniteQuery({
-    ...caseListQueryOptions(toCaseFilters(search)),
-    // While new filters load, the table keeps the previous rows (marked busy) instead of flashing a skeleton.
+    ...caseListQueryOptions(toCaseListParams(search)),
+    // While new filters or a new order load, the table keeps the previous rows (marked busy) instead of flashing a skeleton.
     placeholderData: keepPreviousData,
   });
   const cases = query.data?.pages.flatMap((page) => page.items) ?? [];
@@ -63,8 +68,9 @@ export function CaseListPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-3xl font-semibold tracking-tight">Cases</h1>
           <p className="text-muted-foreground">
-            Post-discharge cases, newest discharge first. The filters are part
-            of the address, so a link or a reload shows the same list.
+            Post-discharge cases. Sort by a column heading; the filters and the
+            order are part of the address, so a link or a reload shows the same
+            list.
           </p>
         </div>
         {canOpenCases && <NewCaseSheet />}
@@ -119,7 +125,14 @@ export function CaseListPage() {
         )
       ) : (
         <div className="flex flex-col gap-4">
-          <CaseTable cases={cases} busy={query.isPlaceholderData} />
+          <CaseTable
+            cases={cases}
+            sort={caseSortOf(search)}
+            onSortChange={(sort) => {
+              changeSearch({ sort: toSortParam(sort) });
+            }}
+            busy={query.isPlaceholderData}
+          />
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p
               role="status"

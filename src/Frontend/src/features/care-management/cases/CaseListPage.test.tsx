@@ -61,31 +61,45 @@ describe("CaseListPage", () => {
       "Patient",
       "Diagnosis",
       "Discharged",
+      "Opened",
       "Status",
     ]);
     expect(headers[2]).toHaveAttribute("aria-sort", "descending");
+    // Only the sorted column has aria-sort (the WAI-ARIA sortable table pattern).
+    expect(
+      headers.filter((header) => header.hasAttribute("aria-sort")),
+    ).toHaveLength(1);
     expect(rowsOf(table)).toHaveLength(sampleCaseload.length);
 
     const first = sampleCaseload[0];
     const link = within(table).getByRole("link", { name: first?.patientRef });
     expect(link).toHaveAttribute("href", `/cases/${first?.id ?? ""}`);
     expect(within(table).getByText("On hold")).toBeVisible();
-    expect(within(table).getByText("28 Nov 2026")).toBeVisible();
+    const firstRow = within(link.closest("tr") as HTMLElement);
+    expect(firstRow.getByText("28 Nov 2026")).toBeVisible();
+    expect(firstRow.getByText("29 Nov 2026")).toHaveAttribute(
+      "datetime",
+      "2026-11-29T09:15:00+00:00",
+    );
     expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
       `Showing all ${String(sampleCaseload.length)} cases.`,
     );
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("is usable with the keyboard: the filters, then each case's link", async () => {
+  it("is usable with the keyboard: the filters, the sortable headers, then each case's link", async () => {
     const { user } = await renderCases("/cases");
     await findTable();
 
     const firstLink = screen.getByRole("link", {
       name: sampleCaseload[0]?.patientRef,
     });
-    // Tab from the last filter to the first case.
+    // Tab from the last filter through the sort buttons to the first case.
     screen.getByLabelText("Discharged to").focus();
+    for (const header of ["Discharged", "Opened", "Status"]) {
+      await user.tab();
+      expect(screen.getByRole("button", { name: header })).toHaveFocus();
+    }
     await user.tab();
     expect(firstLink).toHaveFocus();
     await user.tab();
@@ -375,6 +389,166 @@ describe("CaseListPage filters", () => {
       expect(screen.getByLabelText("Patient reference")).toHaveValue("PT-9");
     });
     expect(statusFilter("Closed")).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("CaseListPage sorting", () => {
+  function sortButton(name: string) {
+    return screen.getByRole("button", { name });
+  }
+
+  function columnHeader(name: string) {
+    return screen.getByRole("columnheader", { name });
+  }
+
+  function patientRefs() {
+    return rowsOf(screen.getByRole("table")).map(
+      (row) => within(row).getByRole("link").textContent,
+    );
+  }
+
+  it("sorts by a column header: the address, the request, the rows and aria-sort", async () => {
+    const requests = recordListRequests();
+    const { router, user } = await renderCases("/cases");
+    await findTable();
+    expect(requests.at(-1)?.has("sort")).toBe(false);
+
+    await user.click(sortButton("Status"));
+
+    // The status sorts in lifecycle order first: open, active, on hold, readmitted, closed.
+    expect(router.state.location.href).toBe("/cases?sort=status");
+    expect(
+      await screen.findByRole("table", { name: "Cases by status, open first" }),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(patientRefs()).toEqual([
+        "PT-900006",
+        "PT-900001",
+        "PT-900003",
+        "PT-900002",
+        "PT-900004",
+        "PT-900005",
+      ]);
+    });
+    expect(requests.at(-1)?.get("sort")).toBe("status");
+    expect(columnHeader("Status")).toHaveAttribute("aria-sort", "ascending");
+    expect(columnHeader("Discharged")).not.toHaveAttribute("aria-sort");
+
+    // The same header again reverses the order.
+    await user.click(sortButton("Status"));
+
+    expect(router.state.location.href).toBe("/cases?sort=-status");
+    await waitFor(() => {
+      expect(patientRefs()[0]).toBe("PT-900005");
+    });
+    expect(requests.at(-1)?.get("sort")).toBe("-status");
+    expect(columnHeader("Status")).toHaveAttribute("aria-sort", "descending");
+
+    // A date column starts with the newest; the default order leaves the address and the request without a sort.
+    await user.click(sortButton("Discharged"));
+
+    // (The default list was the first request, so it comes from the cache.)
+    expect(router.state.location.href).toBe("/cases");
+    await findTable();
+    await waitFor(() => {
+      expect(patientRefs()[0]).toBe("PT-900001");
+    });
+    expect(requests.map((request) => request.get("sort"))).toEqual([
+      null,
+      "status",
+      "-status",
+    ]);
+    expect(columnHeader("Discharged")).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+    expect(columnHeader("Status")).not.toHaveAttribute("aria-sort");
+  });
+
+  it("sorts with the keyboard", async () => {
+    const requests = recordListRequests();
+    const { router, user } = await renderCases("/cases");
+    await findTable();
+
+    sortButton("Opened").focus();
+    await user.keyboard("{Enter}");
+
+    expect(router.state.location.href).toBe("/cases?sort=-openedAt");
+    await waitFor(() => {
+      expect(requests.at(-1)?.get("sort")).toBe("-openedAt");
+    });
+    expect(columnHeader("Opened")).toHaveAttribute("aria-sort", "descending");
+    expect(sortButton("Opened")).toHaveFocus();
+
+    await user.keyboard(" ");
+
+    expect(router.state.location.href).toBe("/cases?sort=openedAt");
+    expect(columnHeader("Opened")).toHaveAttribute("aria-sort", "ascending");
+  });
+
+  it("restores the sort with the filters from the address, as after a reload", async () => {
+    const requests = recordListRequests();
+    const address = "/cases?status=active%2ConHold&sort=openedAt";
+
+    const { router, container } = await renderCases(address);
+
+    expect(
+      await screen.findByRole("table", {
+        name: "Cases, earliest opened first",
+      }),
+    ).toBeVisible();
+    expect(router.state.location.href).toBe(address);
+    expect(columnHeader("Opened")).toHaveAttribute("aria-sort", "ascending");
+    const sent = requests.at(-1);
+    expect(sent?.get("sort")).toBe("openedAt");
+    expect(sent?.getAll("status")).toEqual(["active", "onHold"]);
+    expect(patientRefs()).toEqual(["PT-900003", "PT-900002", "PT-900001"]);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it.each([
+    ["the default sort", "/cases?sort=-dischargeDate"],
+    ["an unknown sort", "/cases?sort=name"],
+    ["a sort in another case", "/cases?sort=Status"],
+  ])("leaves %s out of the address and the request", async (_case, path) => {
+    const requests = recordListRequests();
+    const { router } = await renderCases(path);
+    await findTable();
+
+    expect(router.state.location.href).toBe("/cases");
+    expect(requests.at(-1)?.has("sort")).toBe(false);
+    expect(columnHeader("Discharged")).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+  });
+
+  it("keeps the sort when the filters are cleared", async () => {
+    const { router, user } = await renderCases(
+      "/cases?status=closed&sort=-openedAt",
+    );
+    await screen.findByRole("table");
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    expect(router.state.location.href).toBe("/cases?sort=-openedAt");
+  });
+
+  it("loads the next page in the same order", async () => {
+    const requests = recordListRequests(buildCaseList(30));
+    const { user } = await renderCases("/cases?sort=status");
+    const table = await screen.findByRole("table", {
+      name: "Cases by status, open first",
+    });
+    expect(rowsOf(table)).toHaveLength(25);
+
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+
+    await waitFor(() => {
+      expect(rowsOf(table)).toHaveLength(30);
+    });
+    expect(requests.at(-1)?.get("cursor")).toBe("25");
+    expect(requests.at(-1)?.get("sort")).toBe("status");
   });
 });
 

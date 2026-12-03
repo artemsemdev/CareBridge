@@ -4,6 +4,12 @@
 import { http, HttpResponse } from "msw";
 import type { HttpHandler } from "msw";
 import {
+  caseSorts,
+  caseStatuses,
+  parseCaseSort,
+} from "@/features/care-management/cases/case-list-search";
+import type { CaseSort } from "@/features/care-management/cases/case-list-search";
+import {
   buildCarePlan,
   buildCaseResponse,
   carePlanSummaryOf,
@@ -29,10 +35,38 @@ const casesUrl = "/api/care-management/v1/cases";
 /** The API's default page size. */
 const defaultPageSize = 25;
 
+/** The value of a list item that a sort field orders by: the status by its lifecycle rank, as the API does. */
+function sortValue(
+  item: CaseListItem,
+  field: ReturnType<typeof parseCaseSort>["field"],
+): string | number {
+  return field === "status" ? caseStatuses.indexOf(item.status) : item[field];
+}
+
+/** `cases` in the order of a `sort` value: the sort field, then the id, both in the sort's direction. */
+function sortCases(
+  cases: readonly CaseListItem[],
+  sort: CaseSort,
+): CaseListItem[] {
+  const { field, direction } = parseCaseSort(sort);
+  const sign = direction === "ascending" ? 1 : -1;
+  return [...cases].sort(
+    (a, b) =>
+      sign *
+      (compare(sortValue(a, field), sortValue(b, field)) ||
+        compare(a.id, b.id)),
+  );
+}
+
+function compare<T extends string | number>(left: T, right: T): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 /**
- * `GET /v1/cases` over `cases` (in the API's order, newest discharge first): the status, discharge date and patient
- * reference filters, and cursor pagination (the cursor here is the index of the next item, as text; the API's is
- * opaque). `onRequest` sees every request URL, to assert the params the page sent.
+ * `GET /v1/cases` over `cases` (given in the API's default order, newest discharge first): the status, discharge date
+ * and patient reference filters, the `sort` param (a request without one keeps the given order; an unknown one is a
+ * `400` on `sort`, as the API answers), and cursor pagination (the cursor here is the index of the next item, as text;
+ * the API's is opaque). `onRequest` sees every request URL, to assert the params the page sent.
  */
 export function caseListHandler(
   cases: readonly CaseListItem[] = sampleCaseload,
@@ -50,13 +84,22 @@ export function caseListHandler(
     const from = searchParams.get("dischargedFrom");
     const to = searchParams.get("dischargedTo");
     const patientRef = searchParams.get("patientRef")?.toUpperCase();
-    const matching = cases.filter(
+    const sort = searchParams.get("sort");
+    if (sort !== null && !caseSorts.some((known) => known === sort)) {
+      return problemResponse(400, {
+        title: "One or more validation errors occurred.",
+        errors: { sort: [`A sort is one of: ${caseSorts.join(", ")}.`] },
+      });
+    }
+    const filtered = cases.filter(
       (item) =>
         (statuses.length === 0 || statuses.includes(item.status)) &&
         (from === null || item.dischargeDate >= from) &&
         (to === null || item.dischargeDate <= to) &&
         (patientRef === undefined || item.patientRef.startsWith(patientRef)),
     );
+    const matching =
+      sort === null ? filtered : sortCases(filtered, sort as CaseSort);
     const start = Number(searchParams.get("cursor") ?? "0");
     const pageSize = Number(searchParams.get("pageSize") ?? defaultPageSize);
     const items = matching.slice(start, start + pageSize);

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { CaseTable } from "@/features/care-management/cases/CaseTable";
 import { sampleCaseload } from "@/features/care-management/testing/case-fixtures";
 import { withRouter } from "../../../../.storybook/router";
@@ -8,16 +8,19 @@ const meta = {
   title: "Care Management/Case table",
   component: CaseTable,
   decorators: [withRouter("/cases")],
-  args: { cases: [...sampleCaseload] },
+  args: { cases: [...sampleCaseload], onSortChange: fn() },
 } satisfies Meta<typeof CaseTable>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A synthetic caseload with every case status: each status has its own badge, icon and label. */
+/**
+ * A synthetic caseload with every case status: each status has its own badge, icon and label. The discharge date,
+ * opened date and status headers sort the list; the default order is newest discharge first.
+ */
 export const Caseload: Story = {
   tags: ["visual"],
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ args, canvas, userEvent }) => {
     const table = canvas.getByRole("table", {
       name: "Cases, newest discharge first",
     });
@@ -28,13 +31,42 @@ export const Caseload: Story = {
     await expect(
       canvas.getByRole("columnheader", { name: "Discharged" }),
     ).toHaveAttribute("aria-sort", "descending");
-    // Every row's patient reference is a link, reached with Tab.
+    await expect(
+      canvas.getByRole("columnheader", { name: "Status" }),
+    ).not.toHaveAttribute("aria-sort");
+    // The sortable headers are buttons, reached with Tab before the rows' links.
+    await userEvent.tab();
+    await expect(
+      canvas.getByRole("button", { name: "Discharged" }),
+    ).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onSortChange).toHaveBeenCalledWith("dischargeDate");
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.keyboard(" ");
+    await expect(args.onSortChange).toHaveBeenLastCalledWith("status");
     await userEvent.tab();
     await expect(canvas.getByRole("link", { name: "PT-900001" })).toHaveFocus();
   },
 };
 
-/** While new filters load, the previous rows stay, marked busy. */
+/** Sorted by status in lifecycle order: the status header shows the direction and carries `aria-sort`. */
+export const SortedByStatus: Story = {
+  args: { sort: "status" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("table", { name: "Cases by status, open first" }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole("columnheader", { name: "Status" }),
+    ).toHaveAttribute("aria-sort", "ascending");
+    await expect(
+      canvas.getByRole("columnheader", { name: "Discharged" }),
+    ).not.toHaveAttribute("aria-sort");
+  },
+};
+
+/** While new filters or a new order load, the previous rows stay, marked busy. */
 export const Busy: Story = {
   args: { busy: true },
   play: async ({ canvas }) => {

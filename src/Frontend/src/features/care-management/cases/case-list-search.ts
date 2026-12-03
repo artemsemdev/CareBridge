@@ -1,9 +1,13 @@
 import * as z from "zod/mini";
-import type { CaseStatus } from "@/shared/api/generated/care-management";
+import type {
+  CaseStatus,
+  operations,
+} from "@/shared/api/generated/care-management";
 
 /**
- * Every case status, in the order the filter shows them. They are the API's `CaseStatus` values
- * (`contracts/openapi/care-management.v1.json`); `contract.test.ts` fails when the API adds or removes one.
+ * Every case status, in the order the filter shows them: the lifecycle order, which is also the API's `sort=status`
+ * order. They are the API's `CaseStatus` values (`contracts/openapi/care-management.v1.json`); `api/cases.test.ts`
+ * fails when the API adds or removes one.
  */
 export const caseStatuses = [
   "open",
@@ -20,6 +24,56 @@ export const caseStatusLabels: Record<CaseStatus, string> = {
   readmitted: "Readmitted",
   closed: "Closed",
 };
+
+/** An order of the case list: the API's `sort` values (`GET /v1/cases?sort=`). */
+export type CaseSort = NonNullable<
+  NonNullable<operations["ListCases"]["parameters"]["query"]>["sort"]
+>;
+
+/**
+ * Every order the API accepts: a field, ascending, or `-field`, descending; the API breaks ties by id. `api/cases.test.ts`
+ * fails when the API adds or removes one.
+ */
+export const caseSorts = [
+  "-dischargeDate",
+  "dischargeDate",
+  "-openedAt",
+  "openedAt",
+  "status",
+  "-status",
+] as const satisfies readonly CaseSort[];
+
+/** The API's default order, newest discharge first: left out of the address and of the request. */
+export const defaultCaseSort = "-dischargeDate" satisfies CaseSort;
+
+/** A column the list sorts by: the field of a `sort` value. */
+export type CaseSortField = "dischargeDate" | "openedAt" | "status";
+
+export type SortDirection = "ascending" | "descending";
+
+/** The column and direction of a `sort` value, as `aria-sort` names the direction. */
+export function parseCaseSort(sort: CaseSort): {
+  field: CaseSortField;
+  direction: SortDirection;
+} {
+  return sort.startsWith("-")
+    ? { field: sort.slice(1) as CaseSortField, direction: "descending" }
+    : { field: sort as CaseSortField, direction: "ascending" };
+}
+
+/**
+ * The order after activating a column's header: the other direction when the list is already sorted by that column,
+ * else the column's first direction, newest first for the dates and the lifecycle order (open first) for the status.
+ */
+export function nextCaseSort(
+  current: CaseSort,
+  field: CaseSortField,
+): CaseSort {
+  const { field: currentField, direction } = parseCaseSort(current);
+  const descending =
+    currentField === field ? direction === "ascending" : field !== "status";
+  return descending ? `-${field}` : field;
+}
 
 /**
  * A patient reference search as the API accepts it (`GET /v1/cases?patientRef=`): the start of a reference, `PT-`
@@ -69,10 +123,11 @@ const dateParam = z.catch(
  *   filter's order. One param rather than a JSON array, so the address stays readable.
  * - `dischargedFrom`, `dischargedTo`: calendar dates (`yyyy-MM-dd`), inclusive.
  * - `patientRef`: the start of a patient reference (`PT-0001`), upper-cased.
+ * - `sort`: one of `caseSorts` (`/cases?sort=status`). The default, `-dischargeDate`, is left out of the address, so
+ *   `/cases` and `/cases?sort=-dischargeDate` are the same list and the router writes back the shorter one.
  *
  * The list has no page param: the API pages with an opaque cursor, and the page loads more rows into the same list
- * ("Load more"), so a reload starts again at the first page of the same filters. The API has no sort param either: the
- * caseload is always newest discharge first (see the feature's README entry in src/Frontend/README.md).
+ * ("Load more"), so a reload starts again at the first page of the same filters and sort.
  */
 export const caseListSearchSchema = z.object({
   status: z.catch(
@@ -96,17 +151,53 @@ export const caseListSearchSchema = z.object({
     ),
     undefined,
   ),
+  sort: z.catch(
+    z.optional(
+      z.pipe(
+        z.enum(caseSorts),
+        z.transform((value) => toSortParam(value)),
+      ),
+    ),
+    undefined,
+  ),
 });
+
+/** The `sort` param for an order: `undefined` (left out of the address) for the default. */
+export function toSortParam(sort: CaseSort): CaseSort | undefined {
+  return sort === defaultCaseSort ? undefined : sort;
+}
 
 /** The validated search params of `/cases`, as `useSearch` returns them. */
 export type CaseListSearch = z.output<typeof caseListSearchSchema>;
 
-/** The list's filters as the API takes them (`GET /v1/cases`), and as the list's query key holds them. */
+/** The list's filters as the API takes them (`GET /v1/cases`). */
 export interface CaseFilters {
   status?: CaseStatus[];
   dischargedFrom?: string;
   dischargedTo?: string;
   patientRef?: string;
+}
+
+/**
+ * The list's query as the API takes it, and as the list's query key holds it: the filters and the order, which is left
+ * out when it is the default (the API's default is the same).
+ */
+export interface CaseListParams extends CaseFilters {
+  sort?: CaseSort;
+}
+
+/** The API's query for the address's search params; params that are not set are left out. */
+export function toCaseListParams(search: CaseListSearch): CaseListParams {
+  const params: CaseListParams = toCaseFilters(search);
+  if (search.sort !== undefined) {
+    params.sort = search.sort;
+  }
+  return params;
+}
+
+/** The order of the address's search params, the default when it has none. */
+export function caseSortOf(search: CaseListSearch): CaseSort {
+  return search.sort ?? defaultCaseSort;
 }
 
 /** The API's filters for the address's search params; params that are not set are left out. */
@@ -128,13 +219,13 @@ export function toCaseFilters(search: CaseListSearch): CaseFilters {
   return filters;
 }
 
-/** No filter at all: what "Clear filters" sets. */
+/** No filter at all: what "Clear filters" sets. The order stays as it is. */
 export const noCaseFilters = {
   status: undefined,
   dischargedFrom: undefined,
   dischargedTo: undefined,
   patientRef: undefined,
-} as const satisfies Record<keyof CaseListSearch, undefined>;
+} as const satisfies Record<keyof CaseFilters, undefined>;
 
 /** What a patient reference search box holds: nothing, the start of `PT-`, a valid prefix, or something else. */
 export function parsePatientRefSearch(

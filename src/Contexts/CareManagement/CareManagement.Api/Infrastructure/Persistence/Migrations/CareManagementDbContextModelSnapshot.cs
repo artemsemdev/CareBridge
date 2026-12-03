@@ -17,7 +17,7 @@ partial class CareManagementDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203023226_AddOpenMilestoneDueDateIndex";
+    public override string LastMigrationId => "20261203033512_AddCaseListSortIndexes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -259,6 +259,12 @@ partial class CareManagementDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("status_changed_at");
 
+                b.Property<int>("StatusRank")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("integer")
+                    .HasColumnName("status_rank")
+                    .HasComputedColumnSql("CASE status WHEN 'Open' THEN 0 WHEN 'Active' THEN 1 WHEN 'OnHold' THEN 2 WHEN 'Readmitted' THEN 3 WHEN 'Closed' THEN 4 END", true);
+
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
@@ -306,6 +312,13 @@ partial class CareManagementDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_cases_patient_ref");
 
                 NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "text_pattern_ops" });
+
+                b.HasIndex("OpenedAt", "Id")
+                    .IsDescending()
+                    .HasDatabaseName("ix_cases_opened_at_id");
+
+                b.HasIndex("StatusRank", "Id")
+                    .HasDatabaseName("ix_cases_status_rank_id");
 
                 b.HasIndex("DischargeDate.Value", "Id")
                     .IsDescending()

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using CareManagement.Api.Features.ListCases;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using static CareManagement.Api.Features.Shared.OpenApiExamples;
@@ -83,9 +84,23 @@ internal static class CaseApiExamples
         return Task.CompletedTask;
     }
 
-    /// <summary>The examples of <c>GET /api/v1/cases</c>.</summary>
+    /// <summary>
+    /// The examples of <c>GET /api/v1/cases</c>, and the accepted values of its <c>sort</c> parameter as an enum with
+    /// its default, so clients (the SPA's generated client) see the fixed set.
+    /// </summary>
     public static Task ListCases(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
+        if (operation.Parameters?.FirstOrDefault(parameter => parameter.Name == "sort") is OpenApiParameter sort)
+        {
+            sort.Schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [.. CaseListSort.All.Select(value => (JsonNode)JsonValue.Create(value.Value))],
+                Default = JsonValue.Create(CaseListSort.Default.Value),
+            };
+            sort.Example = JsonValue.Create("status");
+        }
+
         SetResponseExample(operation, "200", Json, """
             {
               "items": [
@@ -95,6 +110,7 @@ internal static class CaseApiExamples
                   "primaryDiagnosis": "I50.9",
                   "dischargeDate": "2026-11-28",
                   "status": "active",
+                  "openedAt": "2026-11-29T09:15:00+00:00",
                   "statusChangedAt": "2026-11-29T09:15:00+00:00"
                 },
                 {
@@ -103,6 +119,7 @@ internal static class CaseApiExamples
                   "primaryDiagnosis": "J44.1",
                   "dischargeDate": "2026-11-20",
                   "status": "onHold",
+                  "openedAt": "2026-11-21T10:30:00+00:00",
                   "statusChangedAt": "2026-11-25T14:02:00+00:00"
                 }
               ],

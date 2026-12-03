@@ -4,9 +4,20 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "lucide-react";
+import {
+  defaultCaseSort,
+  nextCaseSort,
+  parseCaseSort,
+} from "@/features/care-management/cases/case-list-search";
+import type {
+  CaseSort,
+  CaseSortField,
+} from "@/features/care-management/cases/case-list-search";
 import { CaseStatusBadge } from "@/features/care-management/components/CaseStatusBadge";
 import { formatCalendarDate } from "@/features/care-management/components/format";
 import type { CaseListItem } from "@/shared/api/generated/care-management";
+import { Button } from "@/shared/ui/button";
 import {
   Table,
   TableBody,
@@ -45,53 +56,116 @@ const columns = column.columns([
       <time dateTime={getValue()}>{formatCalendarDate(getValue())}</time>
     ),
   }),
+  column.accessor("openedAt", {
+    header: "Opened",
+    // The day the case was opened, in UTC like every date the list shows (the API sends UTC times).
+    cell: ({ getValue }) => (
+      <time dateTime={getValue()}>{formatCalendarDate(getValue())}</time>
+    ),
+  }),
   column.accessor("status", {
     header: "Status",
     cell: ({ getValue }) => <CaseStatusBadge status={getValue()} />,
   }),
 ]);
 
-/** The column the API sorts by (newest discharge first, `GET /v1/cases`): announced with `aria-sort`. */
-const sortedColumn = "dischargeDate";
+/** The columns the API can sort by: their ids are the fields of the `sort` values. */
+const sortableColumns: ReadonlySet<string> = new Set<CaseSortField>([
+  "dischargeDate",
+  "openedAt",
+  "status",
+]);
+
+/** How the caption reads each order, so the table's accessible name says how it is sorted. */
+const sortCaptions: Record<CaseSort, string> = {
+  "-dischargeDate": "Cases, newest discharge first",
+  dischargeDate: "Cases, oldest discharge first",
+  "-openedAt": "Cases, most recently opened first",
+  openedAt: "Cases, earliest opened first",
+  status: "Cases by status, open first",
+  "-status": "Cases by status, closed first",
+};
 
 interface CaseTableProps {
   cases: CaseListItem[];
-  /** True while the rows are being replaced (new filters): marks the table busy for assistive technology. */
+  /** The order the rows are in (the API sorted them): announced with `aria-sort` on its column. */
+  sort?: CaseSort;
+  /** Asks for another order: the column header buttons call it with the order they lead to. */
+  onSortChange: (sort: CaseSort) => void;
+  /** True while the rows are being replaced (new filters or sort): marks the table busy for assistive technology. */
   busy?: boolean;
 }
 
 /**
- * The caseload as a table: one row per case, newest discharge first. The patient reference links to the case, so
- * every row has one focusable element and the table reads as a table (caption, column headers with `scope`, the sort
- * order as `aria-sort`).
+ * The caseload as a table: one row per case, in the order the API returned them. The patient reference links to the
+ * case, so every row has one focusable element, and the table reads as a table (caption, column headers with `scope`).
+ *
+ * The discharge date, opened date and status headers are buttons that sort by their column (the WAI-ARIA sortable
+ * table pattern): the sorted column has `aria-sort`, its button shows the direction, and activating it again reverses
+ * the order. The caption names the order, so the table's accessible name changes with it.
  */
-export function CaseTable({ cases, busy = false }: CaseTableProps) {
+export function CaseTable({
+  cases,
+  sort = defaultCaseSort,
+  onSortChange,
+  busy = false,
+}: CaseTableProps) {
   const table = useTable({
     features,
     columns,
     data: cases,
     getRowId: (row) => row.id,
   });
+  const sorted = parseCaseSort(sort);
 
   return (
     <Table aria-busy={busy || undefined}>
-      <TableCaption className="sr-only">
-        Cases, newest discharge first
-      </TableCaption>
+      <TableCaption className="sr-only">{sortCaptions[sort]}</TableCaption>
       <TableHeader>
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id}>
-            {group.headers.map((header) => (
-              <TableHead
-                key={header.id}
-                scope="col"
-                aria-sort={
-                  header.column.id === sortedColumn ? "descending" : undefined
-                }
-              >
-                <table.FlexRender header={header} />
-              </TableHead>
-            ))}
+            {group.headers.map((header) => {
+              const field = header.column.id;
+              if (!sortableColumns.has(field)) {
+                return (
+                  <TableHead key={header.id} scope="col">
+                    <table.FlexRender header={header} />
+                  </TableHead>
+                );
+              }
+              const direction =
+                sorted.field === field ? sorted.direction : undefined;
+              const SortIcon =
+                direction === "ascending"
+                  ? ArrowUpIcon
+                  : direction === "descending"
+                    ? ArrowDownIcon
+                    : ChevronsUpDownIcon;
+              return (
+                <TableHead key={header.id} scope="col" aria-sort={direction}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-2.5 text-sm"
+                    onClick={() => {
+                      onSortChange(nextCaseSort(sort, field as CaseSortField));
+                    }}
+                  >
+                    <table.FlexRender header={header} />
+                    <SortIcon
+                      aria-hidden="true"
+                      data-icon="inline-end"
+                      className={
+                        direction === undefined
+                          ? "text-muted-foreground"
+                          : undefined
+                      }
+                    />
+                  </Button>
+                </TableHead>
+              );
+            })}
           </TableRow>
         ))}
       </TableHeader>

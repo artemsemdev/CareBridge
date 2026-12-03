@@ -29,7 +29,9 @@ export function buildCaseListItem(
     primaryDiagnosis: ["I50.9", "J44.1", "E11.9", "N18.3"][n % 4] ?? "I50.9",
     dischargeDate,
     status: "active",
-    statusChangedAt: `${dischargeDate}T12:00:00+00:00`,
+    // Opened at intake, the morning after the discharge.
+    openedAt: `2026-11-${String(day + 1).padStart(2, "0")}T09:15:00+00:00`,
+    statusChangedAt: `2026-11-${String(day + 1).padStart(2, "0")}T09:15:00+00:00`,
     ...overrides,
   };
 }
