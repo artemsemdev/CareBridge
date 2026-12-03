@@ -50,6 +50,7 @@ internal static class AlertApiExamples
           "resolvedBy": null,
           "resolutionNote": null,
           "escalatedAt": null,
+          "escalationDueAt": "2026-12-01T08:15:01.204518+00:00",
           "etag": "\"4711\""
         }
         """;
@@ -88,6 +89,7 @@ internal static class AlertApiExamples
           "resolvedBy": null,
           "resolutionNote": null,
           "escalatedAt": null,
+          "escalationDueAt": null,
           "etag": "\"4720\""
         }
         """;
@@ -121,6 +123,7 @@ internal static class AlertApiExamples
         acknowledged["status"] = "acknowledged";
         acknowledged["acknowledgedAt"] = "2026-12-01T08:06:12.450128+00:00";
         acknowledged["acknowledgedBy"] = "synthetic-persona-cora";
+        acknowledged["escalationDueAt"] = null;
         acknowledged["etag"] = "\"4712\"";
         SetResponseExample(operation, "200", Json, acknowledged.ToJsonString());
         SetCommandProblems(operation, AlertPath + ":acknowledge", "Alert " + AlertId + " is Acknowledged; acknowledging it is not allowed in that status.");
@@ -138,6 +141,7 @@ internal static class AlertApiExamples
         resolved["resolvedAt"] = "2026-12-01T08:21:47.003911+00:00";
         resolved["resolvedBy"] = "synthetic-persona-dr-lee";
         resolved["resolutionNote"] = "Called the patient; reading repeated at 95 %. Probe was loose.";
+        resolved["escalationDueAt"] = null;
         resolved["etag"] = "\"4713\"";
         SetResponseExample(operation, "200", Json, resolved.ToJsonString());
         SetResponseExample(operation, "400", ProblemJson, ValidationProblem("note", "A resolution note is required.", AlertPath + ":resolve"));
@@ -161,6 +165,7 @@ internal static class AlertApiExamples
         acknowledged["status"] = "acknowledged";
         acknowledged["acknowledgedAt"] = "2026-12-01T08:06:12.450128+00:00";
         acknowledged["acknowledgedBy"] = "synthetic-persona-cora";
+        acknowledged["escalationDueAt"] = null;
         acknowledged["etag"] = "\"4712\"";
         SetResponseExample(operation, "200", Json, new JsonObject
         {

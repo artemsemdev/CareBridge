@@ -1,6 +1,8 @@
 using CareBridge.BuildingBlocks.Api.Concurrency;
 using CareBridge.BuildingBlocks.Messaging;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Monitoring.Api.Features.RaiseAlerts;
 using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Api.Infrastructure.Telemetry;
 using Monitoring.Domain.Alerts;
@@ -26,12 +28,14 @@ namespace Monitoring.Api.Features.Shared;
 /// <param name="unitOfWork">Commits the alert and the outbox.</param>
 /// <param name="metrics">The context's metrics.</param>
 /// <param name="clock">The clock, at the database's precision.</param>
+/// <param name="options">The alert settings: the SLA behind <c>escalationDueAt</c>.</param>
 internal sealed class AlertCommandRunner(
     MonitoringDbContext db,
     IIntegrationEventPublisher events,
     IUnitOfWork unitOfWork,
     MonitoringMetrics metrics,
-    TimeProvider clock)
+    TimeProvider clock,
+    IOptions<AlertOptions> options)
 {
     /// <summary>Runs a command.</summary>
     /// <param name="id">The alert.</param>
@@ -87,7 +91,7 @@ internal sealed class AlertCommandRunner(
         }
 
         metrics.Transitioned(action);
-        return new AlertCommandResult.Changed(AlertResponse.From(alert, db.VersionOf(alert)));
+        return new AlertCommandResult.Changed(AlertResponse.From(alert, db.VersionOf(alert), options.Value.CriticalAcknowledgementSla));
     }
 }
 

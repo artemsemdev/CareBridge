@@ -5,6 +5,8 @@ using CareBridge.BuildingBlocks.Api.Errors;
 using CareBridge.BuildingBlocks.Api.Validation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Monitoring.Api.Features.RaiseAlerts;
 using Monitoring.Api.Features.Shared;
 using Monitoring.Api.Infrastructure.Persistence;
 
@@ -46,12 +48,13 @@ internal sealed class GetAlertEndpoint : IEndpoint
 
 /// <summary>Loads an alert with its version, or returns <see langword="null"/> when it does not exist.</summary>
 /// <param name="db">The context.</param>
-internal sealed class GetAlertHandler(MonitoringDbContext db)
+/// <param name="options">The alert settings: the SLA behind <c>escalationDueAt</c>.</param>
+internal sealed class GetAlertHandler(MonitoringDbContext db, IOptions<AlertOptions> options)
 {
     public async Task<AlertResponse?> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
         // Tracked, not AsNoTracking: the version (xmin) is a shadow property, read from the entry.
         var alert = await db.Alerts.SingleOrDefaultAsync(alert => alert.Id == id, cancellationToken);
-        return alert is null ? null : AlertResponse.From(alert, db.VersionOf(alert));
+        return alert is null ? null : AlertResponse.From(alert, db.VersionOf(alert), options.Value.CriticalAcknowledgementSla);
     }
 }
