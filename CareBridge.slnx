@@ -95,6 +95,7 @@
     <Project Path="tests/CareManagement.Api.Tests/CareManagement.Api.Tests.csproj" />
     <Project Path="tests/CareManagement.Domain.Tests/CareManagement.Domain.Tests.csproj" />
     <Project Path="tests/CareManagement.Integration.Tests/CareManagement.Integration.Tests.csproj" />
+    <Project Path="tests/DeviceSimulator.Tests/DeviceSimulator.Tests.csproj" />
     <Project Path="tests/Identity.Integration.Tests/Identity.Integration.Tests.csproj" />
     <Project Path="tests/Monitoring.Api.Tests/Monitoring.Api.Tests.csproj" />
     <Project Path="tests/Monitoring.Domain.Tests/Monitoring.Domain.Tests.csproj" />
@@ -165,6 +166,8 @@
     <File Path="scripts/build-migration-bundles.sh" />
   </Folder>
   <Folder Name="/tools/">
+    <File Path="tools/DeviceSimulator/README.md" />
+    <Project Path="tools/DeviceSimulator/CareBridge.DeviceSimulator.csproj" />
     <Project Path="tools/db-migrator/CareBridge.DbMigrator/CareBridge.DbMigrator.csproj" />
   </Folder>
 </Solution>

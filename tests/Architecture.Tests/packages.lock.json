@@ -1614,6 +1614,12 @@
           "xunit.v3.extensibility.core": "[4.0.3, )"
         }
       },
+      "carebridge.devicesimulator": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.ServiceDefaults": "[1.0.0, )"
+        }
+      },
       "carebridge.servicedefaults": {
         "type": "Project",
         "dependencies": {

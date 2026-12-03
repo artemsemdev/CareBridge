@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests of the device simulator (tools/DeviceSimulator, #73). The scenario, run, option and client tests need no Docker.
+    The [IntegrationFact] tests post the simulator's batches to the real Monitoring API (WebApplicationFactory on
+    PostgreSQL 18, migrated by the real migrator) with its client credentials identity: skipped without Docker, unless
+    CAREBRIDGE_REQUIRE_DOCKER=true.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- Lift EF Core Design and Roslyn as Monitoring.Api does (docs/developer/messaging.md, section 10). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Contexts\Monitoring\Monitoring.Api\Monitoring.Api.csproj" />
+    <!-- Test projects may reference the Migrator (production projects may not): the fixture migrates with it. -->
+    <ProjectReference Include="..\..\src\Contexts\Monitoring\Monitoring.Migrator\Monitoring.Migrator.csproj" />
+    <ProjectReference Include="..\..\tools\DeviceSimulator\CareBridge.DeviceSimulator.csproj" />
+  </ItemGroup>
+
+</Project>

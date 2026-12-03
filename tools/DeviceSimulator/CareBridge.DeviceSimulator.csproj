@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The remote-monitoring device simulator (#73): a worker that plays scripted scenarios for the synthetic demo patients
+    (stable, deteriorating heart failure, missed readings) and sends the readings to the monitoring context's batch API
+    with its own client credentials identity. A web host only for the ServiceDefaults health probes, which the AppHost and
+    Azure Container Apps call. It references ServiceDefaults and nothing of a context: the readings go over HTTP, so the
+    LOINC codes, units and ranges it sends are literals checked by its tests. See README.md.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- Container image carebridge-device-simulator (#58, Directory.Build.targets). -->
+    <CareBridgeImageName>device-simulator</CareBridgeImageName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeviceSimulator.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>
