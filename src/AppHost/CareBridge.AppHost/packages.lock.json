@@ -1391,6 +1391,18 @@
           "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
         }
       },
+      "caremanagement.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "coordination.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
       "AspNetCore.HealthChecks.Rabbitmq": {
         "type": "CentralTransitive",
         "requested": "[9.0.0, )",

@@ -14,14 +14,16 @@ public sealed class SolutionLayoutTests
     private static readonly string[] HostReferenceFolders = ["BuildingBlocks", "ServiceDefaults", "Bff"];
 
     /// <summary>
-    /// Contexts that are built domain-first and do not have all their required projects yet, with the issues that add
-    /// the rest. Such a context must already have its Domain project; every architecture rule still runs against the
-    /// projects it has. The layout test fails as soon as the context is complete, so the entry is removed by the issue
-    /// that completes it (docs/developer/solution-structure.md, section 5).
+    /// Contexts that do not have all their required projects yet, with the project they were started with and the issues
+    /// that add the rest. Most contexts are built domain-first: the Domain project comes first. A context whose events
+    /// another context consumes before it is built is contracts-first: its Contracts project comes first, because the
+    /// producer owns the contract (docs/architecture/event-contract-policy.md). Every architecture rule still runs against
+    /// the projects the context has. The layout test fails as soon as the context is complete, so the entry is removed by
+    /// the issue that completes it (docs/developer/solution-structure.md, section 5).
     /// </summary>
-    private static readonly Dictionary<string, string> ContextsUnderConstruction = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (ContextLayer StartedWith, string CompletedBy)> ContextsUnderConstruction = new(StringComparer.Ordinal)
     {
-        ["CareManagement"] = "#65 adds CareManagement.Contracts, the only project it still lacks",
+        ["Coordination"] = (ContextLayer.Contracts, "#77 and #78 add Coordination.Domain and Coordination.Api; #65 added the Contracts that care-management consumes"),
     };
 
     public static TheoryData<string> ContextProjects => [.. RepositoryLayout.ContextProjects().Select(project => project.Path)];
@@ -71,11 +73,12 @@ public sealed class SolutionLayoutTests
         var required = layers.Where(layer => layer != ContextLayer.Migrator).ToList();
         ContextLayer[] complete = [ContextLayer.Domain, ContextLayer.Api, ContextLayer.Contracts];
 
-        if (ContextsUnderConstruction.TryGetValue(context, out var completedBy))
+        if (ContextsUnderConstruction.TryGetValue(context, out var underConstruction))
         {
-            required.ShouldContain(ContextLayer.Domain, $"{context} is built domain-first, so its Domain project comes first.");
+            underConstruction.StartedWith.ShouldBeOneOf(ContextLayer.Domain, ContextLayer.Contracts);
+            required.ShouldContain(underConstruction.StartedWith, $"{context} is built {underConstruction.StartedWith}-first, so that project comes first.");
             required.ToHashSet().SetEquals(complete).ShouldBeFalse(
-                $"{context} now has its Domain, Api and Contracts projects; remove it from {nameof(ContextsUnderConstruction)} ({completedBy}).");
+                $"{context} now has its Domain, Api and Contracts projects; remove it from {nameof(ContextsUnderConstruction)} ({underConstruction.CompletedBy}).");
             return;
         }
 

@@ -4,7 +4,9 @@ using CareBridge.BuildingBlocks.Messaging;
 using CareManagement.Api.Infrastructure.Persistence;
 using CareManagement.Api.Infrastructure.Security;
 using CareManagement.Api.Infrastructure.Telemetry;
+using CareManagement.Contracts;
 using CareManagement.Domain.Templates;
+using Coordination.Contracts;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wolverine;
 
@@ -52,12 +54,20 @@ internal static class InfrastructureHostingExtensions
 
         // The DbContext (through AddCareBridgeDbContext), Wolverine over Service Bus, the transactional outbox and
         // durable inbox in the context's database, and IIntegrationEventPublisher / IUnitOfWork for the handlers
-        // (docs/developer/messaging.md). The context publishes no integration event yet: CareManagement.Contracts and
-        // its events (case-opened, care-plan-activated, ...) are #65, which adds .Publish<TEvent>() here. Until then the
-        // handlers commit through IUnitOfWork, so the outbox is already in the transaction when the first event arrives.
-        // Add .Subscribe<TEvent>() for every event the context consumes, with a Wolverine handler for it in this
-        // assembly, and declare the subscription in the AppHost.
-        builder.AddCareBridgeMessaging<CareManagementDbContext>(ContextName, CareManagementDbContext.ConnectionName);
+        // (docs/developer/messaging.md). Every published event goes to its own topic and every consumed one comes from
+        // this context's subscription on the producer's topic; the AppHost declares both (AddCareBridgeIntegrationEvent).
+        // The endpoints and the scheduler map domain events to integration events (Features/Shared/IntegrationEventMapper)
+        // and stage them in the same transaction as the aggregates; the Wolverine handlers in
+        // Features/CompleteMilestoneFromCoordination cascade theirs through the same outbox.
+        builder.AddCareBridgeMessaging<CareManagementDbContext>(ContextName, CareManagementDbContext.ConnectionName, messaging => messaging
+            .Publish<CaseOpened>()
+            .Publish<CaseStatusChanged>()
+            .Publish<CarePlanActivated>()
+            .Publish<MilestoneCompleted>()
+            .Publish<MilestoneSkipped>()
+            .Publish<MilestoneMissed>()
+            .Subscribe<TaskCompleted>()
+            .Subscribe<AppointmentCompleted>());
 
         if (buildTimeOpenApi)
         {

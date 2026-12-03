@@ -11,11 +11,12 @@ namespace CareManagement.Api.Features.OpenCase;
 /// <summary>
 /// Intake: runs <see cref="CaseIntake"/> and saves the case, its plan and the plan's milestones in one transaction through
 /// <see cref="IUnitOfWork"/>, so a case is never stored without its active plan. The plan is activated in the same
-/// command, with no event hop (#63). Integration events (<c>case-opened</c> and others) join the same transaction
-/// through the outbox in #65.
+/// command, with no event hop (#63). The integration events <c>case-opened</c>, <c>case-status-changed</c> and
+/// <c>care-plan-activated</c> join the same transaction through the outbox (#65).
 /// </summary>
 internal sealed class OpenCaseHandler(
     CareManagementDbContext db,
+    IIntegrationEventPublisher events,
     IUnitOfWork unitOfWork,
     CarePlanTemplateCatalog templates,
     CareManagementMetrics metrics,
@@ -58,11 +59,13 @@ internal sealed class OpenCaseHandler(
 
         db.Cases.Add(opened.Case);
         db.CarePlans.Add(opened.CarePlan);
-        await unitOfWork.CommitAsync(cancellationToken);
 
-        // The domain events stay in-process until #65 maps them to integration events.
-        _ = opened.Case.DequeueDomainEvents();
-        _ = opened.CarePlan.DequeueDomainEvents();
+        // case-opened, case-status-changed (Open to Active) and care-plan-activated join the same transaction through the
+        // outbox: committed with the case and its plan, or not at all.
+        await events.PublishAllAsync(
+            IntegrationEventMapper.Map([.. opened.Case.DequeueDomainEvents(), .. opened.CarePlan.DequeueDomainEvents()], opened.CarePlan),
+            cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
 
         metrics.CaseOpened();
         return CaseRepresentation.From(opened.Case, opened.CarePlan, db.VersionOf(opened.Case));

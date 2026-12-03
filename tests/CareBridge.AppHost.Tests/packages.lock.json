@@ -1112,7 +1112,9 @@
           "Aspire.Hosting.RabbitMQ": "[17.0.0, )",
           "Aspire.Hosting.SqlServer": "[17.0.0, )",
           "CareBridge.Hosting": "[1.0.0, )",
-          "CommunityToolkit.Aspire.Hosting.MailPit": "[17.0.0, )"
+          "CareManagement.Contracts": "[1.0.0, )",
+          "CommunityToolkit.Aspire.Hosting.MailPit": "[17.0.0, )",
+          "Coordination.Contracts": "[1.0.0, )"
         }
       },
       "carebridge.buildingblocks.contracts": {
@@ -1128,6 +1130,18 @@
           "Aspire.Hosting.Dotnet": "[17.0.0, )",
           "Aspire.Hosting.Keycloak": "[17.0.0-preview.1.26567.5, )",
           "Aspire.Hosting.PostgreSQL": "[17.0.0, )",
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "caremanagement.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "coordination.contracts": {
+        "type": "Project",
+        "dependencies": {
           "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
         }
       },

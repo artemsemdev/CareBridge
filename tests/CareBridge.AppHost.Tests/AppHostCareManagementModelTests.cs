@@ -43,6 +43,29 @@ public sealed class AppHostCareManagementModelTests
         Assert.DoesNotContain(appHost.Resources, resource => resource.Name == "care-management-api-client-id");
     }
 
+    [Theory]
+    [InlineData("carebridge.care-management.case-opened.v1", "audit")]
+    [InlineData("carebridge.care-management.case-status-changed.v1", "audit")]
+    [InlineData("carebridge.care-management.care-plan-activated.v1", "audit")]
+    [InlineData("carebridge.care-management.milestone-completed.v1", "audit")]
+    [InlineData("carebridge.care-management.milestone-skipped.v1", "audit")]
+    [InlineData("carebridge.care-management.milestone-missed.v1", "audit")]
+    [InlineData("carebridge.coordination.task-completed.v1", "audit,care-management")]
+    [InlineData("carebridge.coordination.appointment-completed.v1", "audit,care-management")]
+    public async Task Messaging_HasATopicPerCareManagementEvent_WithItsSubscriptions(string topicName, string subscriptions)
+    {
+        var appHost = await CreateRunModelAsync();
+
+        var topic = Assert.Single(appHost.Resources.OfType<AzureServiceBusTopicResource>(), resource => resource.TopicName == topicName);
+
+        Assert.Equal(
+            subscriptions.Split(','),
+            appHost.Resources.OfType<AzureServiceBusSubscriptionResource>()
+                .Where(subscription => subscription.Parent == topic)
+                .Select(subscription => subscription.SubscriptionName)
+                .Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task Bff_RoutesCareManagement_WithATokenForItsAudience()
     {

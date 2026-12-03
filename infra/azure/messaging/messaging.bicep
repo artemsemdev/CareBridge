@@ -22,6 +22,96 @@ resource messaging 'Microsoft.ServiceBus/namespaces@2024-01-01' = {
   }
 }
 
+resource care_management_case_opened_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.care-management.case-opened.v1'
+  parent: messaging
+}
+
+resource care_management_case_opened_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: care_management_case_opened_v1
+}
+
+resource care_management_case_status_changed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.care-management.case-status-changed.v1'
+  parent: messaging
+}
+
+resource care_management_case_status_changed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: care_management_case_status_changed_v1
+}
+
+resource care_management_care_plan_activated_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.care-management.care-plan-activated.v1'
+  parent: messaging
+}
+
+resource care_management_care_plan_activated_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: care_management_care_plan_activated_v1
+}
+
+resource care_management_milestone_completed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.care-management.milestone-completed.v1'
+  parent: messaging
+}
+
+resource care_management_milestone_completed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: care_management_milestone_completed_v1
+}
+
+resource care_management_milestone_skipped_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.care-management.milestone-skipped.v1'
+  parent: messaging
+}
+
+resource care_management_milestone_skipped_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: care_management_milestone_skipped_v1
+}
+
+resource care_management_milestone_missed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.care-management.milestone-missed.v1'
+  parent: messaging
+}
+
+resource care_management_milestone_missed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: care_management_milestone_missed_v1
+}
+
+resource coordination_task_completed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.coordination.task-completed.v1'
+  parent: messaging
+}
+
+resource coordination_task_completed_v1_care_management 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'care-management'
+  parent: coordination_task_completed_v1
+}
+
+resource coordination_task_completed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: coordination_task_completed_v1
+}
+
+resource coordination_appointment_completed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.coordination.appointment-completed.v1'
+  parent: messaging
+}
+
+resource coordination_appointment_completed_v1_care_management 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'care-management'
+  parent: coordination_appointment_completed_v1
+}
+
+resource coordination_appointment_completed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: coordination_appointment_completed_v1
+}
+
 output serviceBusEndpoint string = messaging.properties.serviceBusEndpoint
 
 output serviceBusHostName string = split(replace(messaging.properties.serviceBusEndpoint, 'https://', ''), ':')[0]

@@ -36,6 +36,9 @@
   <ItemGroup>
     <!-- A library, not a resource: AddCareBridgePostgres and AddCareBridgeContext (#38). -->
     <ProjectReference Include="..\CareBridge.Hosting\CareBridge.Hosting.csproj" IsAspireProjectResource="false" />
+    <!-- Libraries, not resources: the integration event types the Service Bus topology is declared from (#65). -->
+    <ProjectReference Include="..\..\Contexts\CareManagement\CareManagement.Contracts\CareManagement.Contracts.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\Contexts\Coordination\Coordination.Contracts\Coordination.Contracts.csproj" IsAspireProjectResource="false" />
   </ItemGroup>
 
 </Project>

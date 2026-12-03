@@ -39,9 +39,10 @@ internal static class CareManagementTelemetry
 /// <summary>
 /// The context's domain metrics on the <c>CareBridge.CareManagement</c> meter. Instruments follow the metric conventions
 /// (<c>carebridge.&lt;things&gt;.&lt;what happened&gt;</c>, UCUM units, bounded tag values), which
-/// <see cref="CareBridgeMeterExtensions"/> checks when the meter is created.
+/// <see cref="CareBridgeMeterExtensions"/> checks when the meter is created. Public only because the Wolverine message
+/// handlers, whose generated code lives in another assembly, take it as a parameter.
 /// </summary>
-internal sealed class CareManagementMetrics
+public sealed class CareManagementMetrics
 {
     /// <summary>The counter of cases opened at intake.</summary>
     public const string CasesOpened = "carebridge.cases.opened";
@@ -58,14 +59,25 @@ internal sealed class CareManagementMetrics
     /// <summary>The counter of care plans that completed because their last milestone was resolved.</summary>
     public const string CarePlansCompleted = "carebridge.care_plans.completed";
 
+    /// <summary>
+    /// The counter of task and appointment completions received from coordination, tagged with the source
+    /// (<see cref="MilestoneSourceKind"/>) and what care-management did with them (<see cref="MilestoneCompletionOutcome"/>).
+    /// </summary>
+    public const string MilestoneCompletionsReceived = "carebridge.milestone_completions.received";
+
     private static readonly MetricTagKey CaseStatusTag = MetricTagKey.Create("carebridge.case.status");
     private static readonly MetricTagKey MilestoneStatusTag = MetricTagKey.Create("carebridge.milestone.status");
+    private static readonly MetricTagKey CompletionSourceTag = MetricTagKey.Create("carebridge.completion.source");
+    private static readonly MetricTagKey CompletionOutcomeTag = MetricTagKey.Create("carebridge.completion.outcome");
 
     private readonly Counter<long> _casesOpened;
     private readonly Counter<long> _casesTransitioned;
     private readonly Counter<long> _milestonesTransitioned;
     private readonly Counter<long> _carePlansCompleted;
+    private readonly Counter<long> _milestoneCompletionsReceived;
 
+    /// <summary>Initializes a new instance of the <see cref="CareManagementMetrics"/> class.</summary>
+    /// <param name="meterFactory">The meter factory.</param>
     public CareManagementMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.CreateCareBridgeMeter(CareManagementTelemetry.Name);
@@ -76,6 +88,10 @@ internal sealed class CareManagementMetrics
             "{milestone}",
             "Milestone status changes, by target status: due and missed from the scheduler, completed and skipped from coordinators.");
         _carePlansCompleted = meter.CreateCareBridgeCounter(CarePlansCompleted, "{care_plan}", "Care plans completed because every milestone was resolved.");
+        _milestoneCompletionsReceived = meter.CreateCareBridgeCounter(
+            MilestoneCompletionsReceived,
+            "{event}",
+            "Task and appointment completions received from coordination, by source and by what care-management did with them.");
     }
 
     /// <summary>Records an opened case, after its transaction committed.</summary>
@@ -114,4 +130,32 @@ internal sealed class CareManagementMetrics
             }
         }
     }
+
+    /// <summary>Records a task or appointment completion received from coordination, after its transaction committed.</summary>
+    /// <param name="source">Task or appointment.</param>
+    /// <param name="outcome">What care-management did with it.</param>
+    public void MilestoneCompletionReceived(MilestoneSourceKind source, MilestoneCompletionOutcome outcome) =>
+        _milestoneCompletionsReceived.Add(1, CompletionSourceTag.With(source), CompletionOutcomeTag.With(outcome));
+}
+
+/// <summary>What care-management did with a task or appointment completion from coordination.</summary>
+public enum MilestoneCompletionOutcome
+{
+    /// <summary>The milestone was completed.</summary>
+    Completed,
+
+    /// <summary>The milestone was already completed: nothing changed (a redelivery, or a second task for it).</summary>
+    AlreadyCompleted,
+
+    /// <summary>The task or appointment is not linked to a milestone: nothing to do.</summary>
+    NotLinked,
+
+    /// <summary>No care plan has the milestone: logged and dropped.</summary>
+    UnknownMilestone,
+
+    /// <summary>The milestone belongs to another case than the event names: logged and dropped.</summary>
+    CaseMismatch,
+
+    /// <summary>The plan is no longer active, or the milestone was missed or skipped: logged and dropped.</summary>
+    NotCompletable,
 }

@@ -7,9 +7,25 @@ Each schema describes the event payload (the CloudEvents `data`) as it travels o
 `IntegrationEventJson.Options` (camelCase, enums as names). It is exported from the event's C# record with the
 built-in `System.Text.Json` `JsonSchemaExporter`. Do not edit these files by hand.
 
-The folder is empty until the first context publishes events (M3). Concrete events are added and exported when each
-context is scaffolded; the planned catalog is in
+Events are added and exported as each context is built; the catalog with the events still planned is in
 [docs/architecture/event-contract-policy.md](../../docs/architecture/event-contract-policy.md#7-planned-v2-event-catalog).
+
+## Catalog
+
+| Event type | Version | Producer (Contracts project) | Consumers so far |
+|---|---|---|---|
+| `carebridge.care-management.case-opened` | 1 | care-management (`CareManagement.Contracts`, #65) | audit (placeholder subscription) |
+| `carebridge.care-management.case-status-changed` | 1 | care-management | audit |
+| `carebridge.care-management.care-plan-activated` | 1 | care-management | audit |
+| `carebridge.care-management.milestone-completed` | 1 | care-management | audit |
+| `carebridge.care-management.milestone-skipped` | 1 | care-management | audit |
+| `carebridge.care-management.milestone-missed` | 1 | care-management | audit |
+| `carebridge.coordination.task-completed` | 1 | coordination (`Coordination.Contracts`, contracts-first, #65; published from #77) | care-management, audit |
+| `carebridge.coordination.appointment-completed` | 1 | coordination (published from #78) | care-management, audit |
+
+The consumers are the subscriptions the AppHost declares (`AddCareBridgeIntegrationEvent`); what each event carries and
+why is in the producer's README ([care-management](../../src/Contexts/CareManagement/README.md#integration-events),
+[coordination](../../src/Contexts/Coordination/README.md#events)).
 
 ## How the files are checked
 

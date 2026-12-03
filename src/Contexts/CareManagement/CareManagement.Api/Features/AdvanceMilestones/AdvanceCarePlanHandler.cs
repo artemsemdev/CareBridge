@@ -1,5 +1,6 @@
 using CareBridge.BuildingBlocks.Data.Conventions;
 using CareBridge.BuildingBlocks.Messaging;
+using CareManagement.Api.Features.Shared;
 using CareManagement.Api.Infrastructure.Persistence;
 using CareManagement.Api.Infrastructure.Telemetry;
 using CareManagement.Domain.CarePlans;
@@ -20,6 +21,7 @@ namespace CareManagement.Api.Features.AdvanceMilestones;
 /// </remarks>
 internal sealed class AdvanceCarePlanHandler(
     CareManagementDbContext db,
+    IIntegrationEventPublisher events,
     IUnitOfWork unitOfWork,
     CareManagementMetrics metrics)
 {
@@ -60,6 +62,11 @@ internal sealed class AdvanceCarePlanHandler(
             return AdvanceCarePlanResult.Unchanged;
         }
 
+        // milestone-missed joins the transaction through the outbox; a milestone that only became due publishes nothing
+        // (consumers have its due date from care-plan-activated). A skipped save publishes nothing either.
+        var domainEvents = plan.DequeueDomainEvents();
+        await events.PublishAllAsync(IntegrationEventMapper.Map(domainEvents, plan), cancellationToken);
+
         try
         {
             await unitOfWork.CommitAsync(cancellationToken);
@@ -70,9 +77,7 @@ internal sealed class AdvanceCarePlanHandler(
             return AdvanceCarePlanResult.Skipped;
         }
 
-        // The domain events stay in-process until #65 maps them to integration events (MilestoneBecameDue,
-        // MilestoneMissed, CarePlanCompleted).
-        metrics.CarePlanChanged(plan.DequeueDomainEvents());
+        metrics.CarePlanChanged(domainEvents);
         return AdvanceCarePlanResult.Advanced;
     }
 }

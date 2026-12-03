@@ -92,7 +92,19 @@ else
 // ------------------------------------------------------------------------------------------------
 
 // Care Management (M3): cases and care plans. "care-management-db", "care-management-migrator", "care-management".
-// It publishes no integration events yet (#65), so it declares no topic; its Wolverine host still runs with the outbox.
+// Its integration events (#65): one topic per event version, one subscription per consuming context (messaging.md §5).
+// Audit subscribes to every event, which also gives each topic the subscription the emulator requires; the planned
+// consumers (event-contract-policy.md §7) add theirs as they are built. Care Management consumes coordination's task and
+// appointment completions, whose topics exist before coordination publishes to them (contracts-first, #77 and #78).
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseOpened>("audit");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseStatusChanged>("audit");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CarePlanActivated>("audit");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneCompleted>("audit");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneSkipped>("audit");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneMissed>("audit");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCompleted>("care-management", "audit");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentCompleted>("care-management", "audit");
+
 var careManagement = builder.AddCareBridgeContext(
         "care-management",
         apiProjectPath: "../../Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj",
