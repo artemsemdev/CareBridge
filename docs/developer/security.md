@@ -130,6 +130,12 @@ public sealed class CloseCaseHandler(ICurrentActor currentActor, ...)
 Request bodies and headers never carry an actor. The template's `CurrentActorAuditAccessor` feeds the subject to the
 Data building block's audit columns (`CreatedBy`, `UpdatedBy`).
 
+An integration event names a user as a `<role>UserId` GUID, never as the subject string, which is free text to the PHI
+guard. `SubjectUserIds.FromSubject(actor.Subject)` gives that id: the subject itself when it is a GUID (Keycloak, Entra),
+otherwise an RFC 9562 version 8 name-based UUID of it (the test personas' `synthetic-persona-cora`). Every context uses
+this one function, so a user has the same id in every event; coordination's `task-completed` and `task-assigned` (#77)
+were the first.
+
 ## 5. The authorization-matrix tests
 
 Each context has `tests/<Context>.Api.Tests/Security/AuthorizationMatrixTests.cs`. Its `Matrix` lists every endpoint and

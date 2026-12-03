@@ -279,12 +279,17 @@ milestone ever be completable late (see the [monitoring README](../../src/Contex
 
 ### coordination (M5) — `Coordination.Contracts`
 
-`task-completed` and `appointment-completed` are committed (#65, contracts-first): care-management consumes them
-before the coordination context exists, so their schemas are fixed, and #77 and #78 publish these exact types.
+`task-completed` and `appointment-completed` were committed first (#65, contracts-first): care-management consumed them
+before the coordination context existed, so their schemas are fixed, and #77 and #78 publish these exact types. The task
+events are committed (#77): `task-created`, `task-assigned`, `task-status-changed` and `task-completed`. A user is named
+by `SubjectUserIds.FromSubject(sub)` (section 5's `<role>UserId`), which keeps a GUID subject and maps any other subject
+to a name-based UUID, so `completedByUserId` and `assigneeUserId` never carry the subject string.
 
 | Event (`carebridge.coordination.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
 |---|---|---|---|---|
-| `task-created` | `TaskCreated` | all | `taskId`, `caseId`, `taskTypeCode`, `priority` (`TaskPriority`), `alertId?`, `milestoneId?`, `dueAt?`, `createdAt` | `Title` (free text) becomes `taskTypeCode`. Adds `milestoneId`, copied from the alert (ADR-014). |
+| `task-created` | `TaskCreated` | all | `taskId`, `caseId`, `taskTypeCode` (`alert-follow-up`, `missed-milestone-follow-up`, `manual`), `priority` (`TaskPriority`), `dueAt`, `createdAt`, `alertId?`, `milestoneId?` | `Title` (free text) becomes `taskTypeCode`. Adds `milestoneId`, copied from the alert (ADR-014). `dueAt` is required: every task has an SLA due date. |
+| `task-assigned` | — | notifications, all | `taskId`, `caseId`, `assigneeUserId`, `priority`, `dueAt`, `assignedAt`, `previousAssigneeUserId?` | New: an assignment, a reassignment, or a coordinator taking an unassigned task by starting it. The priority and due date let notifications tell the assignee without a lookup. |
+| `task-status-changed` | `TaskUpdated` | all | `taskId`, `caseId`, `status` (`CareTaskStatus`), `previousStatus`, `changedAt` | Renamed like `case-status-changed`: one event per lifecycle move (start, complete, defer, reopen, cancel); a completion also publishes `task-completed`. No free text. |
 | `task-completed` | `TaskCompleted` | care-management, all | `taskId`, `caseId`, `alertId?`, `milestoneId?`, `completedByUserId`, `completedAt` | `CompletedBy` (a name) becomes a user id. `milestoneId` lets care-management complete the milestone locally. |
 | `appointment-booked` | `AppointmentBooked` | notifications, all | `appointmentId`, `caseId`, `appointmentType` (`AppointmentType`), `milestoneId?`, `scheduledAt` | `Type` (a string) becomes an enum. |
 | `appointment-completed` | `AppointmentCompleted` | care-management, all | `appointmentId`, `caseId`, `appointmentType`, `milestoneId?`, `completedAt` | Adds `appointmentType` and `milestoneId` so care-management can complete the linked milestone. |
@@ -307,9 +312,10 @@ Each enum lives in the producing context's Contracts project and is versioned wi
 value is a breaking change, section 3). Committed: `CaseStatus` (Open, Active, OnHold, Closed, Readmitted),
 `MilestoneKind` (PhoneCall, Appointment, MedicationReview, Education, SelfMonitoring, Other) and
 `MilestoneCompletionSource` (Manual, Task, Appointment) in care-management, and `AppointmentType` (FollowUp, LabWork,
-Specialist) in coordination. The starting values of the others are the v0.6 ones: `ObservationType` (BloodPressure,
+Specialist), `TaskPriority` (Low, Medium, High, Urgent) and `CareTaskStatus` (Open, InProgress, Completed, Deferred,
+Canceled) in coordination. The starting values of the others are the v0.6 ones: `ObservationType` (BloodPressure,
 HeartRate, SpO2, Glucose, Temperature, Weight), `AlertType` (AbnormalReading, MissedMilestone), `Severity`
-(Informational, Medium, High, Critical), `TaskPriority` (Low, Medium, High, Urgent) and `NotificationChannel` (Email,
+(Informational, Medium, High, Critical) and `NotificationChannel` (Email,
 InApp, SMS).
 
 ## 8. Retired contracts

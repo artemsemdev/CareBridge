@@ -9,7 +9,7 @@ The full guide is [docs/developer/security.md](../../../docs/developer/security.
 | Host wiring | `AddCareBridgeSecurity()`, `UseCareBridgeSecurity()`, `CareBridgeSecurityOptions` (`CareBridge:Security`: `Authority`, `Issuer`, `Audience`, `AuthorizedParty`, `MachineClients`, `AllowHttpMetadata`, `ClockSkew`) | root, `Authentication/` |
 | Permissions and roles | `Permissions` (one constant per ADR-018 §4 row, `All`, `IsKnown`), `Roles`, `RolePermissions` (`ByRole`, `Grants`, `RolesWith`, `For(roles)`, `For(principal)`), `ApplicationRoles` and `ApplicationRolePermissions` (machine clients, #73), `CareBridgeClaimTypes` | root |
 | Authorization | `RequirePermission(permission)` on an endpoint or group, `RequiredPermissionMetadata`, `PermissionPolicies` (`Fallback`, `For`, `RolesGranting`, `Configure`) | `Authorization/` |
-| Actor | `ICurrentActor` (`Actor`, `GetRequiredActor()`), `Actor` (`Subject`, `DisplayName`, `Roles`, `Permissions`, `HasPermission`, `FromPrincipal`) | `Actors/` |
+| Actor | `ICurrentActor` (`Actor`, `GetRequiredActor()`), `Actor` (`Subject`, `DisplayName`, `Roles`, `Permissions`, `HasPermission`, `FromPrincipal`), `SubjectUserIds.FromSubject` (the `<role>UserId` of an integration event: a GUID subject as it is, any other subject as an RFC 9562 v8 name-based UUID) | `Actors/` |
 
 What `AddCareBridgeSecurity` does:
 
