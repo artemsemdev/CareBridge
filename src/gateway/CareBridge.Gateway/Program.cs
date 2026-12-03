@@ -13,24 +13,12 @@ builder.AddCareBridgeDefaults();
 // Security: Service URLs loaded from configuration. In production, services communicate
 // within the AKS cluster via ClusterIP — not exposed externally.
 var services = builder.Configuration.GetSection("Services");
-var caseServiceUrl = services["CaseService"] ?? "http://localhost:5010";
-var carePlanServiceUrl = services["CarePlanService"] ?? "http://localhost:5020";
 var observationServiceUrl = services["ObservationService"] ?? "http://localhost:5030";
 var careGapEngineUrl = services["CareGapEngine"] ?? "http://localhost:5040";
 var taskServiceUrl = services["TaskService"] ?? "http://localhost:5050";
 var appointmentServiceUrl = services["AppointmentService"] ?? "http://localhost:5060";
 var reportingServiceUrl = services["ReportingService"] ?? "http://localhost:5090";
 var auditServiceUrl = services["AuditService"] ?? "http://localhost:5080";
-
-builder.Services.AddHttpClient("CaseService", client =>
-{
-    client.BaseAddress = new Uri(caseServiceUrl);
-}).AddHttpMessageHandler<CorrelationIdForwardingHandler>().AddCareBridgeResilience();
-
-builder.Services.AddHttpClient("CarePlanService", client =>
-{
-    client.BaseAddress = new Uri(carePlanServiceUrl);
-}).AddHttpMessageHandler<CorrelationIdForwardingHandler>().AddCareBridgeResilience();
 
 builder.Services.AddHttpClient("ObservationService", client =>
 {
@@ -105,24 +93,9 @@ if (useMockAuth)
 // Security: CorrelationIdForwardingHandler propagates tracing context but NOT auth tokens.
 // Backend services trust the BFF's user context — they do not independently validate JWTs.
 
-// POST /api/cases → Case Service POST /api/v1/cases
-app.MapPost("/api/cases", async (HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "CaseService", HttpMethod.Post, "/api/v1/cases"));
-
-// GET /api/cases → Case Service GET /api/v1/cases
-app.MapGet("/api/cases", async (HttpContext ctx, IHttpClientFactory factory) =>
-{
-    var qs = ctx.Request.QueryString.Value ?? string.Empty;
-    return await ProxyAsync(ctx, factory, "CaseService", HttpMethod.Get, $"/api/v1/cases{qs}");
-});
-
-// GET /api/cases/{caseId} → Case Service GET /api/v1/cases/{caseId}
-app.MapGet("/api/cases/{caseId:guid}", async (Guid caseId, HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "CaseService", HttpMethod.Get, $"/api/v1/cases/{caseId}"));
-
-// GET /api/cases/{caseId}/care-plan → Care Plan Service GET /api/v1/care-plans?caseId={caseId}
-app.MapGet("/api/cases/{caseId:guid}/care-plan", async (Guid caseId, HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "CarePlanService", HttpMethod.Get, $"/api/v1/care-plans?caseId={caseId}"));
+// Cases and care plans (/api/cases, /api/cases/{caseId}, /api/cases/{caseId}/care-plan) are served by the v2
+// care-management context through the BFF (/api/care-management, #68); the legacy Case and Care Plan services are
+// deleted. The per-case sub-resources below belong to the legacy services that are not cut over yet.
 
 // GET /api/cases/{caseId}/observations → Observation Service GET /api/v1/observations?caseId={caseId}
 app.MapGet("/api/cases/{caseId:guid}/observations", async (Guid caseId, HttpContext ctx, IHttpClientFactory factory) =>

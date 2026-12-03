@@ -39,11 +39,38 @@ public sealed class SolutionLayoutTests
 
     public static TheoryData<string> HostProjects => [.. RepositoryLayout.HostProjects().Select(project => project.Path)];
 
+    /// <summary>
+    /// Legacy v0.6 projects that a cutover deleted (rewrite plan §4, ADR-013: every context milestone ends with deletion),
+    /// with the issue that deleted them. Each later cutover adds its projects here, so none of them can come back.
+    /// </summary>
+    private static readonly Dictionary<string, string> CutOverLegacyProjects = new(StringComparer.Ordinal)
+    {
+        ["CareBridge.CaseService"] = "#68 (care-management cutover)",
+        ["CareBridge.CarePlanService"] = "#68 (care-management cutover)",
+        ["CareBridge.CaseService.UnitTests"] = "#68 (care-management cutover)",
+    };
+
+    public static TheoryData<string> CutOverLegacyProjectNames => [.. CutOverLegacyProjects.Keys];
+
     [Fact]
     public void LegacyProjects_AreFound()
     {
         // Guards the legacy rule: if the scan finds nothing, NoLegacyDependencies would silently check nothing.
         RepositoryLayout.LegacyProjectNames().ShouldContain("CareBridge.Shared.Contracts");
+    }
+
+    [Theory]
+    [MemberData(nameof(CutOverLegacyProjectNames))]
+    public void ACutOverLegacyProject_IsNeitherInTheRepositoryNorInTheSolution(string projectName)
+    {
+        var deletedBy = CutOverLegacyProjects[projectName];
+
+        RepositoryLayout.AllProjectNames().ShouldNotContain(projectName, $"{projectName} was deleted by {deletedBy}.");
+
+        var solutionProjects = XDocument.Load(Path.Combine(RepositoryLayout.Root, RepositoryLayout.SolutionFileName))
+            .Descendants("Project")
+            .Select(project => Path.GetFileNameWithoutExtension((project.Attribute("Path")?.Value ?? string.Empty).Replace('\\', '/')));
+        solutionProjects.ShouldNotContain(projectName, $"{projectName} was deleted by {deletedBy}.");
     }
 
     [Theory(SkipTestWithoutData = true)]

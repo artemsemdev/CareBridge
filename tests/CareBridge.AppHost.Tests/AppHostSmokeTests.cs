@@ -61,13 +61,20 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
             output.WriteLine($"{name,-28} state={snapshot.State?.Text,-10} health={snapshot.HealthStatus?.ToString() ?? "-",-9} exit={snapshot.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "-"}{(snapshot.IsHidden ? " (hidden)" : string.Empty)}");
         }
 
-        // Legacy UI flows go through the legacy gateway; the list endpoints prove gateway -> service -> SQL works.
+        // Legacy UI flows go through the legacy gateway; the list endpoints prove gateway -> service -> SQL works. Cases
+        // and care plans are no longer there: the care-management context serves them (#68).
         using var gateway = app.CreateHttpClient("legacy-gateway", "http");
-        foreach (var path in new[] { "/api/cases", "/api/tasks", "/api/alerts" })
+        foreach (var path in new[] { "/api/tasks", "/api/alerts", "/api/audit" })
         {
             using var response = await gateway.GetAsync(new Uri(path, UriKind.Relative), startup.Token);
             output.WriteLine($"GET {path} -> {(int)response.StatusCode}");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        using (var retired = await gateway.GetAsync(new Uri("/api/cases", UriKind.Relative), startup.Token))
+        {
+            output.WriteLine($"GET /api/cases -> {(int)retired.StatusCode}");
+            Assert.Equal(HttpStatusCode.NotFound, retired.StatusCode);
         }
 
         // Keycloak imported the CareBridge realm (infra/keycloak/carebridge-realm.json, #48): its discovery document

@@ -12,8 +12,8 @@ namespace CareBridge.AppHost;
 internal static class LegacyStackExtensions
 {
     /// <summary>
-    /// Adds the legacy stack: SQL Server with one database per service, RabbitMQ, the EF Core migrator, the nine
-    /// services, the gateway and, with <see cref="AppHostOptions.IncludeLegacyUi"/>, the legacy SPA. In run mode the
+    /// Adds the legacy stack: SQL Server with one database per service, RabbitMQ, the EF Core migrator, the seven
+    /// services that are not cut over yet, the gateway and, with <see cref="AppHostOptions.IncludeLegacyUi"/>, the legacy SPA. In run mode the
     /// BFF routes the legacy API paths to the gateway and serves the legacy SPA under <c>/legacy/</c>.
     /// </summary>
     /// <param name="builder">The AppHost builder.</param>
@@ -37,9 +37,8 @@ internal static class LegacyStackExtensions
             .WithManagementPlugin();
 
         // One database per service, with the v0.6 physical names (tools/db-migrator/appsettings.json). Aspire creates
-        // them when SQL Server is ready; the connection-string names (CaseDb, ...) are set in WithDatabase below.
-        var caseDb = legacySql.AddDatabase("legacy-case-db", "carebridge-case-db");
-        var carePlanDb = legacySql.AddDatabase("legacy-careplan-db", "carebridge-careplan-db");
+        // them when SQL Server is ready; the connection-string names (TaskDb, ...) are set in WithDatabase below. The case
+        // and care plan databases went with their services at the care-management cutover (#68).
         var observationDb = legacySql.AddDatabase("legacy-observation-db", "carebridge-observation-db");
         var careGapDb = legacySql.AddDatabase("legacy-caregap-db", "carebridge-caregap-db");
         var taskDb = legacySql.AddDatabase("legacy-task-db", "carebridge-task-db");
@@ -54,19 +53,11 @@ internal static class LegacyStackExtensions
                 $"{sqlEndpoint.Property(EndpointProperty.Host)},{sqlEndpoint.Property(EndpointProperty.Port)}"))
             .WithEnvironment("SqlServer__UserId", legacySql.Resource.UserNameReference)
             .WithEnvironment("SQL_SA_PASSWORD", legacySql.Resource.PasswordParameter)
-            .WaitFor(caseDb)
-            .WaitFor(carePlanDb)
             .WaitFor(observationDb)
             .WaitFor(careGapDb)
             .WaitFor(taskDb)
             .WaitFor(appointmentDb)
             .WaitFor(notificationDb);
-
-        var caseService = builder.AddLegacyService("legacy-case", "case-service/CareBridge.CaseService", LegacyPorts.Case, legacyRabbit)
-            .WithDatabase(caseDb, "CaseDb", migrator);
-
-        var carePlanService = builder.AddLegacyService("legacy-careplan", "careplan-service/CareBridge.CarePlanService", LegacyPorts.CarePlan, legacyRabbit)
-            .WithDatabase(carePlanDb, "CarePlanDb", migrator);
 
         var observationService = builder.AddLegacyService("legacy-observation", "observation-service/CareBridge.ObservationService", LegacyPorts.Observation, legacyRabbit)
             .WithDatabase(observationDb, "ObservationDb", migrator);
@@ -87,18 +78,11 @@ internal static class LegacyStackExtensions
 
         var reportingService = builder.AddLegacyService("legacy-reporting", "reporting-service/CareBridge.ReportingService", LegacyPorts.Reporting, legacyRabbit);
 
-        // Care plan and care-gap engine call each other synchronously (Services:* keys). Endpoint references
-        // resolve without waiting, so the cycle does not block startup.
-        carePlanService.WithEnvironment("Services__CareGapEngine", careGapEngine.GetEndpoint("http"));
-        careGapEngine.WithEnvironment("Services__CarePlanService", carePlanService.GetEndpoint("http"));
-
         // Legacy gateway/BFF: downstream URLs come from the AppHost instead of appsettings.Development.json.
         var gateway = builder.AddDotnetProject("legacy-gateway", "../../gateway/CareBridge.Gateway/CareBridge.Gateway.csproj")
             .WithHttpEndpoint(port: options.LegacyGatewayPort, name: "http")
             .WithHttpHealthCheck("/ready")
             .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
-            .WithDownstream("CaseService", caseService)
-            .WithDownstream("CarePlanService", carePlanService)
             .WithDownstream("ObservationService", observationService)
             .WithDownstream("CareGapEngine", careGapEngine)
             .WithDownstream("TaskService", taskService)
@@ -113,8 +97,9 @@ internal static class LegacyStackExtensions
         gateway.WithEnvironment("Auth__UseMockAuth", "false");
 
         // The legacy pages keep working through the BFF until the cutovers: the BFF routes the legacy API paths
-        // (/api/cases, /api/alerts, ...) to the gateway for signed-in users, without a token or user identity. The
-        // legacy stack is local only, so the published BFF has no legacy routes.
+        // (/api/alerts, /api/tasks, /api/cases/{caseId}/observations, ...; BffLegacyOptions.DefaultApiPaths) to the
+        // gateway for signed-in users, without a token or user identity. The legacy stack is local only, so the
+        // published BFF has no legacy routes.
         if (builder.ExecutionContext.IsRunMode)
         {
             bff.WithLegacyGateway(gateway);
