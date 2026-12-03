@@ -37,7 +37,7 @@ public sealed class MonitoringAuthorizationFactory : WebApplicationFactory<Progr
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseEnvironment(Environments.Production);
-        builder.UseCareBridgeTestTokens(Tokens, MonitoringApiFactory.Audience);
+        builder.UseCareBridgeTestTokens(Tokens, MonitoringApiFactory.Audience, [MachineClients.DeviceSimulator]);
 
         // Placeholders without credentials: nothing connects to them.
         builder.UseSetting($"ConnectionStrings:{MonitoringDbContext.ConnectionName}", "Host=localhost;Database=unused");

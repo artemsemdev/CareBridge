@@ -14,7 +14,8 @@ namespace CareBridge.BuildingBlocks.Testing.Auth;
 /// endpoint allows anonymous access outside <see cref="AnonymousAllowList"/>, declares no permission (or more than one, or
 /// authorization other than a permission), has no entry in the context's <see cref="EndpointAuthorizationMatrix"/>, or
 /// requires a different permission than its entry. It also checks that the fallback policy denies anonymous callers and
-/// that every permission policy grants exactly the roles of <see cref="RolePermissions"/>.
+/// that every permission policy grants exactly the roles of <see cref="RolePermissions"/> and
+/// <see cref="ApplicationRolePermissions"/> (<see cref="PermissionPolicies.RolesGranting"/>).
 /// </summary>
 public static class EndpointAuthorizationAudit
 {
@@ -191,7 +192,7 @@ public static class EndpointAuthorizationAudit
         foreach (var permission in endpoints.SelectMany(endpoint => endpoint.Permissions).Distinct(StringComparer.Ordinal))
         {
             var policy = await policies.GetPolicyAsync(permission);
-            var expected = RolePermissions.RolesWith(permission);
+            var expected = PermissionPolicies.RolesGranting(permission);
             var roles = policy?.Requirements.OfType<RolesAuthorizationRequirement>().SelectMany(requirement => requirement.AllowedRoles).ToList();
 
             if (policy is null)
@@ -202,7 +203,7 @@ public static class EndpointAuthorizationAudit
                 || roles is null
                 || !roles.Order(StringComparer.Ordinal).SequenceEqual(expected.Order(StringComparer.Ordinal)))
             {
-                problems.Add($"The policy {permission} grants roles [{string.Join(", ", roles ?? [])}]; RolePermissions grants [{string.Join(", ", expected)}].");
+                problems.Add($"The policy {permission} grants roles [{string.Join(", ", roles ?? [])}]; RolePermissions and ApplicationRolePermissions grant [{string.Join(", ", expected)}].");
             }
         }
 

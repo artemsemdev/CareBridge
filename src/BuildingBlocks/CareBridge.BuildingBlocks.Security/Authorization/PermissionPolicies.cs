@@ -3,9 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 namespace CareBridge.BuildingBlocks.Security.Authorization;
 
 /// <summary>
-/// Builds the authorization policies from <see cref="RolePermissions"/>: one policy per permission, named after it, that
-/// requires an authenticated caller with one of the roles granting the permission; a fallback policy that requires an
-/// authenticated caller on every endpoint without other authorization data (deny by default, ADR-018 §3).
+/// Builds the authorization policies from <see cref="RolePermissions"/> and <see cref="ApplicationRolePermissions"/>: one
+/// policy per permission, named after it, that requires an authenticated caller with one of the roles granting the
+/// permission (<see cref="RolesGranting"/>); a fallback policy that requires an authenticated caller on every endpoint
+/// without other authorization data (deny by default, ADR-018 §3).
 /// </summary>
 /// <remarks>
 /// Roles are matched in the policies, not turned into permission claims by an <c>IClaimsTransformation</c>. The principal
@@ -19,12 +20,23 @@ public static class PermissionPolicies
     /// <summary>Gets the fallback policy: an authenticated caller, nothing else.</summary>
     public static AuthorizationPolicy Fallback { get; } = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
 
+    /// <summary>
+    /// Gets the roles that grant <paramref name="permission"/>: the persona roles of <see cref="RolePermissions"/>, then
+    /// the application roles of <see cref="ApplicationRolePermissions"/>. The authorization-matrix tests expect exactly
+    /// these in each policy.
+    /// </summary>
+    /// <param name="permission">A permission from <see cref="Permissions"/>.</param>
+    /// <returns>The roles.</returns>
+    /// <exception cref="ArgumentException">The permission is not one of <see cref="Permissions.All"/>.</exception>
+    public static IReadOnlyList<string> RolesGranting(string permission) =>
+        [.. RolePermissions.RolesWith(permission), .. ApplicationRolePermissions.RolesWith(permission)];
+
     /// <summary>Builds the policy of one permission.</summary>
     /// <param name="permission">A permission from <see cref="Permissions"/>.</param>
     /// <returns>An authenticated caller whose <c>roles</c> include one that grants the permission.</returns>
     public static AuthorizationPolicy For(string permission)
     {
-        var roles = RolePermissions.RolesWith(permission);
+        var roles = RolesGranting(permission);
         var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser();
 
         // A permission that no role grants (none today) is denied to everyone rather than left open.

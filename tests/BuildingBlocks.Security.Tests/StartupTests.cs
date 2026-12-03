@@ -1,4 +1,5 @@
 using CareBridge.BuildingBlocks.Security;
+using CareBridge.BuildingBlocks.Security.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -160,6 +161,30 @@ public sealed class StartupTests
         var exception = await Should.ThrowAsync<OptionsValidationException>(() => app.StartAsync(TestContext.Current.CancellationToken));
 
         exception.Message.ShouldContain(message);
+    }
+
+    [Theory]
+    [InlineData("carebridge-bff", "CareBridge:Security:MachineClients must not contain the authorized party 'carebridge-bff'")]
+    [InlineData(" ", "CareBridge:Security:MachineClients has an empty entry")]
+    public async Task Start_WithAnInvalidMachineClient_Fails(string client, string message)
+    {
+        var settings = new Dictionary<string, string?>(Complete) { ["CareBridge:Security:MachineClients:0"] = client };
+        await using var app = Build(settings, Environments.Production);
+
+        var exception = await Should.ThrowAsync<OptionsValidationException>(() => app.StartAsync(TestContext.Current.CancellationToken));
+
+        exception.Message.ShouldContain(message);
+    }
+
+    [Fact]
+    public async Task Start_WithAMachineClient_TrustsItBesidesTheBff()
+    {
+        var settings = new Dictionary<string, string?>(Complete) { ["CareBridge:Security:MachineClients:0"] = "carebridge-device-simulator" };
+        await using var app = Build(settings, Environments.Production);
+
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        app.Services.GetRequiredService<IOptions<CareBridgeSecurityOptions>>().Value.MachineClients.ShouldBe(["carebridge-device-simulator"]);
     }
 
     private static JwtBearerOptions Bearer(WebApplication app) =>

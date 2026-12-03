@@ -15,7 +15,8 @@ public static class TestSecurityWebHostBuilderExtensions
     /// <list type="bullet">
     ///   <item>
     ///     the <c>CareBridge:Security</c> settings: <see cref="TestTokenIssuer.DefaultIssuer"/> as the authority,
-    ///     <paramref name="audience"/> and the BFF as the authorized party, exactly as the AppHost passes them;
+    ///     <paramref name="audience"/> and the BFF as the authorized party, and the trusted
+    ///     <paramref name="machineClients"/>, exactly as the AppHost passes them;
     ///   </item>
     ///   <item>
     ///     the issuer and signing key the real <c>JwtBearer</c> handler would read from the authority's discovery document,
@@ -31,8 +32,16 @@ public static class TestSecurityWebHostBuilderExtensions
     /// <param name="builder">The web host builder.</param>
     /// <param name="issuer">The test token issuer.</param>
     /// <param name="audience">The context audience the service accepts, for example <c>carebridge-care-management</c>.</param>
+    /// <param name="machineClients">
+    /// The machine clients the service trusts (<c>CareBridge:Security:MachineClients</c>, #73); none by default, as for
+    /// every context except monitoring.
+    /// </param>
     /// <returns>The same builder.</returns>
-    public static IWebHostBuilder UseCareBridgeTestTokens(this IWebHostBuilder builder, TestTokenIssuer issuer, string audience)
+    public static IWebHostBuilder UseCareBridgeTestTokens(
+        this IWebHostBuilder builder,
+        TestTokenIssuer issuer,
+        string audience,
+        IEnumerable<MachineClient>? machineClients = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(issuer);
@@ -42,6 +51,11 @@ public static class TestSecurityWebHostBuilderExtensions
         builder.UseSetting($"{section}:{nameof(CareBridgeSecurityOptions.Authority)}", TestTokenIssuer.DefaultIssuer);
         builder.UseSetting($"{section}:{nameof(CareBridgeSecurityOptions.Audience)}", audience);
         builder.UseSetting($"{section}:{nameof(CareBridgeSecurityOptions.AuthorizedParty)}", TestTokenIssuer.DefaultAuthorizedParty);
+        var index = 0;
+        foreach (var client in machineClients ?? [])
+        {
+            builder.UseSetting($"{section}:{nameof(CareBridgeSecurityOptions.MachineClients)}:{index++}", client.ClientId);
+        }
 
         builder.ConfigureServices(services =>
         {

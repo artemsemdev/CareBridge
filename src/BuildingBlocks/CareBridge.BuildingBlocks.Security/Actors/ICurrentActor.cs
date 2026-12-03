@@ -23,19 +23,23 @@ public interface ICurrentActor
             "No authenticated user is acting. Only endpoints that require a permission have an actor.");
 }
 
-/// <summary>An authenticated user, as the validated token describes them.</summary>
+/// <summary>An authenticated user or machine client, as the validated token describes them.</summary>
 /// <param name="Subject">The stable identifier (<c>sub</c>), recorded in audit records and domain events.</param>
 /// <param name="DisplayName">The display name (<c>name</c>), if the token carries one. Never use it as an identifier.</param>
 /// <param name="Roles">The application roles (<c>roles</c>).</param>
 public sealed record Actor(string Subject, string? DisplayName, IReadOnlyList<string> Roles)
 {
-    /// <summary>Gets the permissions the actor's roles grant (<see cref="RolePermissions"/>).</summary>
-    public IReadOnlyList<string> Permissions => RolePermissions.For(Roles);
+    /// <summary>
+    /// Gets the permissions the actor's roles grant: persona roles (<see cref="RolePermissions"/>) and, for a machine
+    /// client, application roles (<see cref="ApplicationRolePermissions"/>).
+    /// </summary>
+    public IReadOnlyList<string> Permissions => [.. Security.Permissions.All.Where(HasPermission)];
 
     /// <summary>Returns whether the actor's roles grant <paramref name="permission"/>.</summary>
     /// <param name="permission">A permission from <see cref="Security.Permissions"/>.</param>
     /// <returns><see langword="true"/> if one of the roles grants it.</returns>
-    public bool HasPermission(string permission) => Roles.Any(role => RolePermissions.Grants(role, permission));
+    public bool HasPermission(string permission) =>
+        Roles.Any(role => RolePermissions.Grants(role, permission) || ApplicationRolePermissions.Grants(role, permission));
 
     /// <summary>
     /// Reads the actor from a principal that authentication has validated. Returns <see langword="null"/> for an

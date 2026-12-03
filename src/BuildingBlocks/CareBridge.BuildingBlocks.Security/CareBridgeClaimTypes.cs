@@ -21,6 +21,9 @@ public static class CareBridgeClaimTypes
     /// <summary>The audience: one per context, for example <c>carebridge-care-management</c>.</summary>
     public const string Audience = "aud";
 
-    /// <summary>The authorized party: the client the token was issued to, which must be the BFF.</summary>
+    /// <summary>
+    /// The authorized party: the client the token was issued to, which must be the BFF or a machine client the service
+    /// trusts (<c>CareBridgeSecurityOptions.MachineClients</c>).
+    /// </summary>
     public const string AuthorizedParty = "azp";
 }

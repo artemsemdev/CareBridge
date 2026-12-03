@@ -10,6 +10,8 @@ namespace Monitoring.Api.Tests.Security;
 ///   <item>completeness: every endpoint is in <see cref="Matrix"/> with the permission it declares, and only the health
 ///   probes are anonymous;</item>
 ///   <item>every endpoint × persona: a persona whose role grants the permission is let through, every other gets 403;</item>
+///   <item>every endpoint × machine client (#73): the device simulator, which the API trusts besides the BFF, is let
+///   through where its application role grants the permission (recording readings) and gets 403 elsewhere;</item>
 ///   <item>an anonymous caller gets 401 on every endpoint;</item>
 ///   <item>a token that is wrong in any of the ways the services must refuse gets 401.</item>
 /// </list>
@@ -34,6 +36,8 @@ public sealed class AuthorizationMatrixTests(MonitoringAuthorizationFactory fact
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();
 
+    public static TheoryData<string, string, string> MachineClientCases => Matrix.MachineClientCases(MachineClients.DeviceSimulator);
+
     public static TheoryData<string, string> EndpointCases => Matrix.EndpointCases();
 
     public static TheoryData<InvalidTokenKind> InvalidTokenCases => InvalidTokens.AllKinds;
@@ -55,6 +59,15 @@ public sealed class AuthorizationMatrixTests(MonitoringAuthorizationFactory fact
         using var client = factory.CreateMatrixClient();
 
         await client.AssertPersonaAsync(Matrix.Get(method, route), Personas.ByKey(persona), CancellationToken);
+    }
+
+    [Theory]
+    [MemberData(nameof(MachineClientCases))]
+    public async Task Endpoint_MachineClient_IsLetThroughOnlyWithThePermission(string method, string route, string machineClient)
+    {
+        using var client = factory.CreateMatrixClient();
+
+        await client.AssertMachineClientAsync(Matrix.Get(method, route), MachineClients.ByKey(machineClient), CancellationToken);
     }
 
     [Theory]

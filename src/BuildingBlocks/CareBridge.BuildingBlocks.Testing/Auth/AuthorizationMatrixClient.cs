@@ -51,6 +51,39 @@ public sealed class AuthorizationMatrixClient(HttpClient client, TestTokenIssuer
         }
     }
 
+    /// <summary>
+    /// Checks one cell of the machine-client rows (#73): a client whose application role grants the endpoint's permission
+    /// is let through with its own client credentials token; on any other endpoint it gets <c>403</c>.
+    /// </summary>
+    /// <param name="endpoint">The endpoint.</param>
+    /// <param name="machineClient">The machine client, which the service under test must trust.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>A task that completes when the check has passed.</returns>
+    /// <exception cref="AuthorizationMatrixException">The service answered differently.</exception>
+    public async Task AssertMachineClientAsync(MatrixEndpoint endpoint, MachineClient machineClient, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(machineClient);
+
+        using var response = await SendAsync(endpoint, issuer.CreateToken(machineClient, audience), cancellationToken);
+
+        if (endpoint.Allows(machineClient))
+        {
+            if (!IsAuthorizedByProbe(response))
+            {
+                throw new AuthorizationMatrixException(
+                    $"{endpoint}: the machine client {machineClient.ClientId} ({machineClient.Role}) holds {endpoint.Permission} "
+                    + $"and must be let through, but got {Describe(response)}.");
+            }
+        }
+        else if (response.StatusCode != HttpStatusCode.Forbidden)
+        {
+            throw new AuthorizationMatrixException(
+                $"{endpoint}: the machine client {machineClient.ClientId} ({machineClient.Role}) does not hold {endpoint.Permission} "
+                + $"and must get 403, but got {Describe(response)}.");
+        }
+    }
+
     /// <summary>Checks that an anonymous caller gets <c>401</c> with a <c>Bearer</c> challenge.</summary>
     /// <param name="endpoint">The endpoint.</param>
     /// <param name="cancellationToken">A cancellation token.</param>

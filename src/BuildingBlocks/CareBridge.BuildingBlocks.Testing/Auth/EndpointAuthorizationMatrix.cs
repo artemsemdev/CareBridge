@@ -77,6 +77,28 @@ public sealed class EndpointAuthorizationMatrix : IEnumerable<MatrixEndpoint>
         return rows;
     }
 
+    /// <summary>
+    /// Gets one theory row per endpoint and machine client the context trusts (#73): method, route and client key. The
+    /// expected result follows from <see cref="ApplicationRolePermissions"/>.
+    /// </summary>
+    /// <param name="clients">The machine clients the context trusts, for example <see cref="MachineClients.DeviceSimulator"/>.</param>
+    /// <returns>The rows.</returns>
+    public TheoryData<string, string, string> MachineClientCases(params IReadOnlyList<MachineClient> clients)
+    {
+        ArgumentNullException.ThrowIfNull(clients);
+
+        var rows = new TheoryData<string, string, string>();
+        foreach (var endpoint in _endpoints)
+        {
+            foreach (var client in clients)
+            {
+                rows.Add(endpoint.Method, endpoint.Route, client.Key);
+            }
+        }
+
+        return rows;
+    }
+
     /// <summary>Gets one theory row per endpoint: method and route.</summary>
     /// <returns>The rows.</returns>
     public TheoryData<string, string> EndpointCases()
@@ -110,6 +132,15 @@ public sealed record MatrixEndpoint(string Method, string Route, string Permissi
     {
         ArgumentNullException.ThrowIfNull(persona);
         return persona.IsGranted(Permission);
+    }
+
+    /// <summary>Returns whether the machine client's application role grants the endpoint's permission.</summary>
+    /// <param name="client">The machine client.</param>
+    /// <returns><see langword="true"/> if the client must be let through.</returns>
+    public bool Allows(MachineClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        return client.IsGranted(Permission);
     }
 
     /// <summary>Returns whether this is the endpoint for a method and route template.</summary>

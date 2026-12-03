@@ -42,6 +42,15 @@ public sealed class CareBridgeSecurityOptions
     public string? AuthorizedParty { get; set; }
 
     /// <summary>
+    /// Gets the machine clients that may call the service with a client credentials token of their own (ADR-018 §3,
+    /// #73): their client IDs, which such a token carries in <c>azp</c>. Empty by default, so only the BFF's user tokens
+    /// are accepted. Only monitoring trusts one, the device simulator (<c>carebridge-device-simulator</c>), in run mode. A
+    /// machine client's token may carry application roles only (<see cref="ApplicationRoles"/>), and a token from
+    /// <see cref="AuthorizedParty"/> none of them, so a role of the one kind never reaches the other.
+    /// </summary>
+    public IList<string> MachineClients { get; } = [];
+
+    /// <summary>
     /// Gets or sets a value indicating whether the authority may be a plain HTTP URL. It is always allowed in the
     /// Development environment. Set it only for a local identity provider, as the AppHost does for Keycloak.
     /// </summary>
