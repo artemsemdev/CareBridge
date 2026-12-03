@@ -1,0 +1,12 @@
+{
+  "$schema": "./rule-definition.schema.json",
+  "id": "trend.weight-gain",
+  "version": 1,
+  "title": "Weight gain of more than 2 kg in 48 hours or 2.5 kg in 7 days",
+  "observationCode": "29463-7",
+  "basis": "Heart-failure self-care guidance on fluid retention (#70): a gain of more than 2 kg within 48 hours, or of more than 2.5 kg within 7 days, is reported; the faster gain is the more urgent. Replaces the v0.6 weight rule, which was deferred (acceptance case TE-17).",
+  "criteria": [
+    { "severity": "High", "windowHours": 48, "riseAbove": 2, "title": "Weight gain of more than 2 kg in 48 hours" },
+    { "severity": "Medium", "windowHours": 168, "riseAbove": 2.5, "title": "Weight gain of more than 2.5 kg in 7 days" }
+  ]
+}

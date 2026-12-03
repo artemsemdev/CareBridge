@@ -1,0 +1,13 @@
+{
+  "$schema": "./rule-definition.schema.json",
+  "id": "threshold.systolic-blood-pressure",
+  "version": 1,
+  "title": "Systolic blood pressure above 140 mm[Hg]",
+  "observationCode": "8480-6",
+  "basis": "The v0.6 CareGapEngine ThresholdEvaluator (blood pressure, acceptance cases TE-01 to TE-05 and TE-18): above 140 elevated, above 160 high, above 180 critical.",
+  "bands": [
+    { "severity": "Medium", "above": 140, "title": "Elevated systolic blood pressure" },
+    { "severity": "High", "above": 160, "title": "High systolic blood pressure" },
+    { "severity": "Critical", "above": 180, "title": "Critical systolic blood pressure" }
+  ]
+}

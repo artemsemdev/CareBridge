@@ -1,0 +1,13 @@
+{
+  "$schema": "./rule-definition.schema.json",
+  "id": "threshold.diastolic-blood-pressure",
+  "version": 1,
+  "title": "Diastolic blood pressure above 90 mm[Hg]",
+  "observationCode": "8462-4",
+  "basis": "New in v2: the v0.6 evaluator graded systolic pressure only. The diastolic limits that pair with its systolic ones: above 90 elevated (stage 2 hypertension), above 100 high, above 120 critical (hypertensive crisis). Pending clinical review.",
+  "bands": [
+    { "severity": "Medium", "above": 90, "title": "Elevated diastolic blood pressure" },
+    { "severity": "High", "above": 100, "title": "High diastolic blood pressure" },
+    { "severity": "Critical", "above": 120, "title": "Critical diastolic blood pressure" }
+  ]
+}

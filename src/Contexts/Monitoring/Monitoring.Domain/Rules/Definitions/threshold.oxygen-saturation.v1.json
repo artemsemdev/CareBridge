@@ -1,0 +1,12 @@
+{
+  "$schema": "./rule-definition.schema.json",
+  "id": "threshold.oxygen-saturation",
+  "version": 1,
+  "title": "Oxygen saturation below 94 %",
+  "observationCode": "59408-5",
+  "basis": "The v0.6 CareGapEngine ThresholdEvaluator (SpO2, acceptance cases TE-09 to TE-11 and TE-19): below 94 high, below 90 critical.",
+  "bands": [
+    { "severity": "High", "below": 94, "title": "Low oxygen saturation" },
+    { "severity": "Critical", "below": 90, "title": "Critical oxygen saturation" }
+  ]
+}

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Reflection;
 using Monitoring.Domain.Common;
 using Monitoring.Domain.Observations;
+using Monitoring.Domain.Rules;
 using Monitoring.Domain.Tests.Support;
 
 namespace Monitoring.Domain.Tests;
@@ -14,13 +15,24 @@ public sealed class ModelShapeTests
 {
     private static readonly Assembly DomainAssembly = typeof(Observation).Assembly;
 
-    /// <summary>The aggregate and the value objects: everything whose state the domain guards.</summary>
+    /// <summary>
+    /// The aggregate, the value objects, and the rules and their hits: everything whose state the domain guards. Rules
+    /// are built only by the catalog's loader, hits only by the rules.
+    /// </summary>
     public static TheoryData<Type> GuardedTypes =>
     [
         typeof(Observation),
         typeof(ObservationType),
         typeof(Measurement),
         typeof(EffectiveTime),
+        typeof(RuleCatalog),
+        typeof(RuleReference),
+        typeof(ThresholdRule),
+        typeof(ThresholdBand),
+        typeof(TrendRule),
+        typeof(TrendCriterion),
+        typeof(RuleHit),
+        typeof(RuleEvidence),
     ];
 
     public static TheoryData<Type> DomainEventTypes =>
