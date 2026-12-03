@@ -72,6 +72,9 @@ public sealed class OpenApiSnapshotTests(CareManagementApiFactory factory)
                 "GET /api/v1/cases ListCases",
                 "GET /api/v1/cases/{id} GetCase",
                 "POST /api/v1/cases/{id}:transition TransitionCase",
+                "GET /api/v1/cases/{id}/care-plan GetCarePlan",
+                "POST /api/v1/cases/{id}/care-plan/milestones/{milestoneId}:complete CompleteMilestone",
+                "POST /api/v1/cases/{id}/care-plan/milestones/{milestoneId}:skip SkipMilestone",
             ],
             ignoreOrder: true);
     }
@@ -92,6 +95,32 @@ public sealed class OpenApiSnapshotTests(CareManagementApiFactory factory)
         open["parameters"]!.AsArray().ShouldContain(parameter => (string?)parameter!["name"] == "Idempotency-Key");
         open["requestBody"]!["content"]!["application/json"]!["example"].ShouldNotBeNull();
         open["responses"]!["201"]!["content"]!["application/json"]!["example"]!["status"]!.GetValue<string>().ShouldBe("active");
+    }
+
+    [Theory]
+    [InlineData("/api/v1/cases/{id}/care-plan/milestones/{milestoneId}:complete")]
+    [InlineData("/api/v1/cases/{id}/care-plan/milestones/{milestoneId}:skip")]
+    public void BuildTimeDocument_DocumentsTheMilestoneCommands(string path)
+    {
+        var paths = JsonNode.Parse(File.ReadAllText(BuildTimePath))!["paths"]!;
+        var command = paths[path]!["post"]!;
+
+        command["tags"]!.AsArray().Select(tag => (string?)tag).ShouldBe(["CarePlans"]);
+        command["parameters"]!.AsArray().ShouldContain(parameter =>
+            (string?)parameter!["name"] == "If-Match" && (string?)parameter["in"] == "header" && (bool?)parameter["required"] == true);
+        command["responses"]!.AsObject().Select(response => response.Key)
+            .ShouldBe(["200", "400", "404", "409", "412", "428", "500"], ignoreOrder: true);
+        command["responses"]!["200"]!["headers"]!["ETag"].ShouldNotBeNull();
+        command["requestBody"]!["content"]!["application/json"]!["example"].ShouldNotBeNull();
+        foreach (var status in new[] { "200", "400", "404", "409", "412", "428" })
+        {
+            var content = command["responses"]![status]!["content"]!.AsObject().Single().Value!;
+            content["example"].ShouldNotBeNull($"{path} has an example for {status}");
+        }
+
+        var get = paths["/api/v1/cases/{id}/care-plan"]!["get"]!;
+        get["responses"]!["200"]!["headers"]!["ETag"].ShouldNotBeNull();
+        get["responses"]!["200"]!["content"]!["application/json"]!["example"]!["progress"]!["total"]!.GetValue<int>().ShouldBe(3);
     }
 
     [IntegrationFact]

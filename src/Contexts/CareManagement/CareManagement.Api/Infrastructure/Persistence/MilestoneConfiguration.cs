@@ -42,6 +42,12 @@ internal sealed class MilestoneConfiguration : IEntityTypeConfiguration<Mileston
             .HasMaxLength(Domain.Common.Reason.MaxLength);
 
         builder.HasIndex(CarePlanIdProperty, PositionProperty).IsUnique();
+
+        // The milestone scheduler's query (DueMilestonesQuery): open milestones by due date. Partial, so the index holds
+        // only the milestones that can still move and stays small while resolved milestones pile up.
+        builder.HasIndex(nameof(Milestone.DueDate))
+            .HasDatabaseName("ix_milestones_open_due_date")
+            .HasFilter("status IN ('Pending', 'Due')");
     }
 
     /// <summary>

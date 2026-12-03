@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using static CareManagement.Api.Features.Shared.OpenApiExamples;
 
 namespace CareManagement.Api.Features.Shared;
 
@@ -11,8 +12,7 @@ namespace CareManagement.Api.Features.Shared;
 /// </summary>
 internal static class CaseApiExamples
 {
-    private const string Json = "application/json";
-    private const string ProblemJson = "application/problem+json";
+    private const string CaseInstance = "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90";
 
     private const string ActiveCase = """
         {
@@ -79,7 +79,7 @@ internal static class CaseApiExamples
     public static Task GetCase(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
         SetResponseExample(operation, "200", Json, ActiveCase);
-        SetResponseExample(operation, "404", ProblemJson, Problem(404, "Not Found", "Case 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90 does not exist."));
+        SetResponseExample(operation, "404", ProblemJson, Problem(404, "Not Found", "Case 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90 does not exist.", CaseInstance));
         return Task.CompletedTask;
     }
 
@@ -160,40 +160,5 @@ internal static class CaseApiExamples
             "This request changes the resource, so it needs an If-Match header with the resource's current ETag. Read the resource first.",
             instance));
         return Task.CompletedTask;
-    }
-
-    private static string Problem(int status, string title, string detail, string instance = "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90") =>
-        new JsonObject
-        {
-            ["type"] = status switch
-            {
-                404 => "https://tools.ietf.org/html/rfc9110#section-15.5.5",
-                409 => "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-                412 => "https://tools.ietf.org/html/rfc9110#section-15.5.13",
-                _ => "https://tools.ietf.org/html/rfc6585#section-3",
-            },
-            ["title"] = title,
-            ["status"] = status,
-            ["detail"] = detail,
-            ["instance"] = instance,
-            ["traceId"] = "4bf92f3577b34da6a3ce929d0e0e4736",
-        }.ToJsonString();
-
-    private static void SetRequestExample(OpenApiOperation operation, string example)
-    {
-        if (operation.RequestBody?.Content?.TryGetValue(Json, out var mediaType) is true && mediaType is OpenApiMediaType body)
-        {
-            body.Example = JsonNode.Parse(example);
-        }
-    }
-
-    private static void SetResponseExample(OpenApiOperation operation, string status, string contentType, string example)
-    {
-        if (operation.Responses?.TryGetValue(status, out var response) is true
-            && response.Content?.TryGetValue(contentType, out var mediaType) is true
-            && mediaType is OpenApiMediaType content)
-        {
-            content.Example = JsonNode.Parse(example);
-        }
     }
 }

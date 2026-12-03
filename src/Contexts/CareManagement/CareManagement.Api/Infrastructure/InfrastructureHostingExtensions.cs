@@ -42,6 +42,8 @@ internal static class InfrastructureHostingExtensions
                 ["CareBridge:Security:Authority"] = "https://identity.invalid/realms/openapi",
                 ["CareBridge:Security:Audience"] = "openapi",
                 ["CareBridge:Security:AuthorizedParty"] = "openapi",
+                // No milestone scheduler run against the placeholder database while the generator holds the host.
+                ["CareManagement:MilestoneScheduler:Enabled"] = "false",
                 ["Logging:LogLevel:Default"] = "None",
                 ["Logging:LogLevel:Microsoft.AspNetCore"] = "None",
             });

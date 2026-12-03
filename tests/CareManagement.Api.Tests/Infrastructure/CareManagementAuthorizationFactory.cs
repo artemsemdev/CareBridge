@@ -43,6 +43,7 @@ public sealed class CareManagementAuthorizationFactory : WebApplicationFactory<P
         builder.UseSetting($"ConnectionStrings:{CareManagementDbContext.ConnectionName}", "Host=localhost;Database=unused");
         builder.UseSetting("ConnectionStrings:messaging", "Endpoint=sb://localhost;SharedAccessKeyName=unused;SharedAccessKey=unused;UseDevelopmentEmulator=true");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
+        builder.UseSetting("CareManagement:MilestoneScheduler:Enabled", "false");
         builder.ConfigureServices(services =>
         {
             services.DisableAllWolverineMessagePersistence();

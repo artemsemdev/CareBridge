@@ -229,6 +229,9 @@ cutover.
 | Instrument | Meter | Unit | Tags | Recorded by |
 |---|---|---|---|---|
 | `carebridge.cases.opened` | `CareBridge.CareManagement` | `{case}` | none | v0.6 Case Service, after the case is saved |
+| `carebridge.cases.transitioned` | `CareBridge.CareManagement` | `{case}` | `carebridge.case.status` | CareManagement, after a case status change after intake is committed |
+| `carebridge.milestones.transitioned` | `CareBridge.CareManagement` | `{milestone}` | `carebridge.milestone.status` | CareManagement, after a milestone change is committed: `Due` and `Missed` from the milestone scheduler, `Completed` and `Skipped` from coordinators |
+| `carebridge.care_plans.completed` | `CareBridge.CareManagement` | `{care_plan}` | none | CareManagement, when a plan completes because its last milestone was resolved |
 | `carebridge.observations.ingested` | `CareBridge.Monitoring` | `{observation}` | `carebridge.observation.type` | v0.6 Observation Service, after the observation is saved (idempotent duplicates are not counted) |
 | `carebridge.alerts.raised` | `CareBridge.Monitoring` | `{alert}` | `carebridge.alert.severity`, `carebridge.alert.type` | v0.6 Care-Gap Engine, threshold rules and the milestone scan |
 | `carebridge.messaging.dead_lettered` | `CareBridge.Messaging` | `{message}` | none | v0.6 event consumers, when a message is moved to its dead-letter queue after the last attempt (section 3) |

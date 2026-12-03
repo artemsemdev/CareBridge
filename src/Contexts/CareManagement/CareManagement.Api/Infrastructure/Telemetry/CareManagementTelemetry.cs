@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using CareBridge.BuildingBlocks.Observability.Metrics;
+using CareManagement.Domain.CarePlans;
 using CareManagement.Domain.Cases;
+using CareManagement.Domain.Common;
 
 namespace CareManagement.Api.Infrastructure.Telemetry;
 
@@ -17,6 +19,15 @@ internal static class CareManagementTelemetry
 
     /// <summary>The span attribute that carries the case's id. Ids are allowed in spans, never in metric tags.</summary>
     public const string CaseIdAttribute = "carebridge.case.id";
+
+    /// <summary>The span attribute that carries the id of the milestone a command changes.</summary>
+    public const string MilestoneIdAttribute = "carebridge.milestone.id";
+
+    /// <summary>The span attribute that carries the number of care plans a scheduler run changed.</summary>
+    public const string CarePlansChangedAttribute = "carebridge.care_plans.changed";
+
+    /// <summary>The span attribute that carries the number of care plans a scheduler run skipped because they changed concurrently.</summary>
+    public const string CarePlansSkippedAttribute = "carebridge.care_plans.skipped";
 
     /// <summary>The span attribute that carries the template of the case's care plan, for example <c>general@1</c>.</summary>
     public const string CarePlanTemplateAttribute = "carebridge.care_plan.template";
@@ -38,16 +49,33 @@ internal sealed class CareManagementMetrics
     /// <summary>The counter of case status changes after intake, tagged with the status the case moved to.</summary>
     public const string CasesTransitioned = "carebridge.cases.transitioned";
 
+    /// <summary>
+    /// The counter of milestone status changes, tagged with the status the milestone moved to: Due and Missed come from
+    /// the milestone scheduler, Completed and Skipped from coordinators.
+    /// </summary>
+    public const string MilestonesTransitioned = "carebridge.milestones.transitioned";
+
+    /// <summary>The counter of care plans that completed because their last milestone was resolved.</summary>
+    public const string CarePlansCompleted = "carebridge.care_plans.completed";
+
     private static readonly MetricTagKey CaseStatusTag = MetricTagKey.Create("carebridge.case.status");
+    private static readonly MetricTagKey MilestoneStatusTag = MetricTagKey.Create("carebridge.milestone.status");
 
     private readonly Counter<long> _casesOpened;
     private readonly Counter<long> _casesTransitioned;
+    private readonly Counter<long> _milestonesTransitioned;
+    private readonly Counter<long> _carePlansCompleted;
 
     public CareManagementMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.CreateCareBridgeMeter(CareManagementTelemetry.Name);
         _casesOpened = meter.CreateCareBridgeCounter(CasesOpened, "{case}", "Cases opened at intake, each with an active care plan.");
         _casesTransitioned = meter.CreateCareBridgeCounter(CasesTransitioned, "{case}", "Case status changes after intake, by target status.");
+        _milestonesTransitioned = meter.CreateCareBridgeCounter(
+            MilestonesTransitioned,
+            "{milestone}",
+            "Milestone status changes, by target status: due and missed from the scheduler, completed and skipped from coordinators.");
+        _carePlansCompleted = meter.CreateCareBridgeCounter(CarePlansCompleted, "{care_plan}", "Care plans completed because every milestone was resolved.");
     }
 
     /// <summary>Records an opened case, after its transaction committed.</summary>
@@ -56,4 +84,34 @@ internal sealed class CareManagementMetrics
     /// <summary>Records a case status change, after its transaction committed.</summary>
     /// <param name="to">The status the case moved to.</param>
     public void CaseTransitioned(CaseStatus to) => _casesTransitioned.Add(1, CaseStatusTag.With(to));
+
+    /// <summary>
+    /// Records the changes to a care plan, after its transaction committed, from the domain events the plan raised: one
+    /// milestone transition per milestone event, and the plan's completion.
+    /// </summary>
+    /// <param name="events">The plan's dequeued domain events.</param>
+    public void CarePlanChanged(IEnumerable<IDomainEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+
+        foreach (var domainEvent in events)
+        {
+            MilestoneStatus? to = domainEvent switch
+            {
+                MilestoneBecameDue => MilestoneStatus.Due,
+                MilestoneMissed => MilestoneStatus.Missed,
+                MilestoneCompleted => MilestoneStatus.Completed,
+                MilestoneSkipped => MilestoneStatus.Skipped,
+                _ => null,
+            };
+            if (to is { } status)
+            {
+                _milestonesTransitioned.Add(1, MilestoneStatusTag.With(status));
+            }
+            else if (domainEvent is CarePlanCompleted)
+            {
+                _carePlansCompleted.Add(1);
+            }
+        }
+    }
 }

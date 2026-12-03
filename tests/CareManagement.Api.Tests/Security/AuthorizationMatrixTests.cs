@@ -27,6 +27,9 @@ public sealed class AuthorizationMatrixTests(CareManagementAuthorizationFactory 
         { "GET", "/api/v1/cases", Permissions.Cases.Read },
         { "GET", "/api/v1/cases/{id:guid}", Permissions.Cases.Read },
         { "POST", "/api/v1/cases/{id:guid}:transition", Permissions.Cases.Write },
+        { "GET", "/api/v1/cases/{id:guid}/care-plan", Permissions.CarePlans.Read },
+        { "POST", "/api/v1/cases/{id:guid}/care-plan/milestones/{milestoneId:guid}:complete", Permissions.CarePlans.Write },
+        { "POST", "/api/v1/cases/{id:guid}/care-plan/milestones/{milestoneId:guid}:skip", Permissions.CarePlans.Write },
     };
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();

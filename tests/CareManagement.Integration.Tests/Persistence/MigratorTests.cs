@@ -58,6 +58,14 @@ public sealed class MigratorTests(CareManagementIntegrationFixture fixture)
             plan.Status.ShouldBe(@case.Status is CaseStatus.Active or CaseStatus.OnHold ? CarePlanStatus.Active : CarePlanStatus.Canceled);
             plan.Milestones.ShouldNotBeEmpty();
         }
+
+        // Coordinators have worked the follow-up cases: some milestones are completed and one is skipped, none is due or
+        // missed yet (the API's scheduler moves those on its first run), and no plan is complete.
+        var statuses = plans.SelectMany(plan => plan.Milestones).Select(milestone => milestone.Status).ToList();
+        statuses.Count(status => status == MilestoneStatus.Completed).ShouldBe(7);
+        statuses.Count(status => status == MilestoneStatus.Skipped).ShouldBe(1);
+        statuses.ShouldNotContain(MilestoneStatus.Due);
+        statuses.ShouldNotContain(MilestoneStatus.Missed);
     }
 
     [IntegrationFact]
