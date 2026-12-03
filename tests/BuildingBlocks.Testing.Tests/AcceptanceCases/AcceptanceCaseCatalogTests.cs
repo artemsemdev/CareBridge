@@ -28,6 +28,8 @@ public sealed class AcceptanceCaseCatalogTests
             "audit/audit-event-mapper",
             "audit/in-memory-audit-store",
             "caregap/threshold-evaluator",
+            "task/alert-to-task-mapping",
+            "task/task-state-transitions",
         ]);
     }
 

@@ -5,17 +5,22 @@ namespace AcceptanceCases.Tests;
 
 /// <summary>
 /// Checks every catalog under tests/AcceptanceCases: it loads, it has the expected number of cases, superseded cases
-/// say why, and each case traces back to a legacy test that still exists, one case per legacy test.
+/// say why, and each case traces back to a legacy test that still exists, one case per legacy test run: a fact is one
+/// case, a theory one case per <c>[InlineData]</c> row.
 /// </summary>
 public sealed partial class CatalogIntegrityTests
 {
-    /// <summary>The catalogs and their case counts from test strategy §9: 19 threshold cases and 44 audit cases.</summary>
+    /// <summary>
+    /// The catalogs and their case counts from test strategy §9: 19 threshold cases, 44 audit cases and 18 task cases.
+    /// </summary>
     public static TheoryData<string, int> Catalogs => new()
     {
         { "caregap/threshold-evaluator", 19 },
         { "audit/audit-event-mapper", 19 },
         { "audit/in-memory-audit-store", 18 },
         { "audit/audit-event-handler", 7 },
+        { "task/alert-to-task-mapping", 6 },
+        { "task/task-state-transitions", 12 },
     };
 
     public static TheoryData<string> CatalogNames => [.. Catalogs.Select(row => (string)row.Data.Item1)];
@@ -60,7 +65,8 @@ public sealed partial class CatalogIntegrityTests
         var source = Path.Combine(AcceptanceCaseCatalog.Root, "..", "..", loaded.LegacySource);
         Assert.SkipUnless(File.Exists(source), $"{loaded.LegacySource} was deleted at its cutover; the catalog now stands alone.");
 
-        var legacyTests = LegacyTestMethod().Matches(File.ReadAllText(source)).Select(m => m.Groups["name"].Value);
+        var legacyTests = LegacyTestMethod().Matches(File.ReadAllText(source))
+            .SelectMany(m => Enumerable.Repeat(m.Groups["name"].Value, Math.Max(1, InlineDataRow().Count(m.Groups["attributes"].Value))));
 
         loaded.Cases.Select(c => c.LegacyTest).ShouldBe(legacyTests, ignoreOrder: true);
     }
@@ -68,6 +74,10 @@ public sealed partial class CatalogIntegrityTests
     [GeneratedRegex("^[A-Z]{2}-[0-9]{2}$")]
     private static partial Regex IdPattern();
 
-    [GeneratedRegex(@"\[(?:Fact|Theory)[^\]]*\]\s*public\s+(?:async\s+)?(?:void|Task)\s+(?<name>\w+)\s*\(")]
+    /// <summary>A test method: <c>[Fact]</c> or <c>[Theory]</c>, the attributes after it (a theory's rows), and its name.</summary>
+    [GeneratedRegex(@"\[(?:Fact|Theory)[^\]]*\](?<attributes>(?:\s*\[[^\]]*\])*)\s*public\s+(?:async\s+)?(?:void|Task)\s+(?<name>\w+)\s*\(")]
     private static partial Regex LegacyTestMethod();
+
+    [GeneratedRegex(@"\[InlineData\b")]
+    private static partial Regex InlineDataRow();
 }

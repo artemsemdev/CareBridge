@@ -1,0 +1,102 @@
+{
+  "$schema": "../acceptance-catalog.schema.json",
+  "catalog": "task/alert-to-task-mapping",
+  "title": "Alert to task mapping",
+  "description": "How a monitoring alert becomes a coordination task, ported from the legacy TaskService AlertToTaskMappingTests (v0.6 AlertRaisedHandler). 'given' is the alert as alert-raised carries it: 'alertType' (Threshold, Trend or MissedMilestone; the legacy AbnormalReading is Threshold), 'severity' (Low, Medium, High or Critical; the legacy Informational is Low), 'ruleCode' for a threshold or trend alert, and 'milestoneId' for a missed milestone. 'then' is what the created task must have: 'priority' (Low, Medium, High or Urgent), 'titleContains' (text the title must contain), 'keepsCaseId' (the task's caseId is the alert's case) and 'keepsMilestoneId' (the task's milestoneId is the alert's milestone). Fields not listed are not checked.",
+  "legacySource": "tests/unit/CareBridge.TaskService.UnitTests/AlertToTaskMappingTests.cs",
+  "consumedBy": [
+    "#77 Coordination tasks: tests/Coordination.Domain.Tests (TaskAcceptanceCasesTests) runs every case through CareTask.CreateFromAlert",
+    "tests/AcceptanceCases.Tests checks the catalog against the legacy test file (one case per legacy test run) until the #83 cutover deletes it"
+  ],
+  "cases": [
+    {
+      "id": "AT-01",
+      "legacyTest": "SeverityMapsToCorrectPriority",
+      "description": "A Critical alert creates a Urgent task.",
+      "given": {
+        "alertType": "Threshold",
+        "severity": "Critical",
+        "ruleCode": "threshold.heart-rate"
+      },
+      "then": {
+        "priority": "Urgent"
+      }
+    },
+    {
+      "id": "AT-02",
+      "legacyTest": "SeverityMapsToCorrectPriority",
+      "description": "A High alert creates a High task.",
+      "given": {
+        "alertType": "Threshold",
+        "severity": "High",
+        "ruleCode": "threshold.heart-rate"
+      },
+      "then": {
+        "priority": "High"
+      }
+    },
+    {
+      "id": "AT-03",
+      "legacyTest": "SeverityMapsToCorrectPriority",
+      "description": "A Medium alert creates a Medium task.",
+      "given": {
+        "alertType": "Threshold",
+        "severity": "Medium",
+        "ruleCode": "threshold.heart-rate"
+      },
+      "then": {
+        "priority": "Medium"
+      }
+    },
+    {
+      "id": "AT-04",
+      "legacyTest": "SeverityMapsToCorrectPriority",
+      "description": "A Low alert creates a Low task. The legacy Informational severity is v2's Low.",
+      "given": {
+        "alertType": "Threshold",
+        "severity": "Low",
+        "ruleCode": "threshold.heart-rate"
+      },
+      "then": {
+        "priority": "Low"
+      }
+    },
+    {
+      "id": "AT-05",
+      "legacyTest": "AbnormalReading_GeneratesDescriptiveTitle",
+      "description": "The task of an abnormal reading (a threshold alert) has a descriptive title that names the review and the severity, and belongs to the alert's case.",
+      "notes": "v0.6 put the alert's title and the case id into the task title. alert-raised carries neither the alert's title (free text) nor anything else that names the reading, so the v2 title names the severity and the rule; the case is the task's caseId, which this case checks instead of the title.",
+      "given": {
+        "alertType": "Threshold",
+        "severity": "Critical",
+        "ruleCode": "threshold.systolic-blood-pressure"
+      },
+      "then": {
+        "titleContains": [
+          "Review",
+          "Critical",
+          "threshold.systolic-blood-pressure"
+        ],
+        "keepsCaseId": true
+      }
+    },
+    {
+      "id": "AT-06",
+      "legacyTest": "MissedMilestone_GeneratesDescriptiveTitle",
+      "description": "The task of a missed milestone has a descriptive title that says to follow up on the missed milestone, belongs to the alert's case and carries the milestone.",
+      "notes": "v0.6 put the milestone's name and the case id into the task title. alert-raised carries the milestone id, not its name (ADR-014), so the v2 task carries milestoneId, which also lets its completion complete the milestone; the case is the task's caseId.",
+      "given": {
+        "alertType": "MissedMilestone",
+        "severity": "Medium",
+        "milestoneId": "00000000-0000-4000-8000-000000000301"
+      },
+      "then": {
+        "titleContains": [
+          "Follow up on missed milestone"
+        ],
+        "keepsCaseId": true,
+        "keepsMilestoneId": true
+      }
+    }
+  ]
+}
