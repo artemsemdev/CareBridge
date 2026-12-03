@@ -137,16 +137,23 @@ public sealed class BffLegacyOptions
 {
     /// <summary>
     /// The legacy API path prefixes that the legacy SPA calls, each removed from here at the cutover of the context
-    /// that replaces it (rewrite plan §4).
+    /// that replaces it (rewrite plan §4). The care-management cutover (#68) removed <c>/api/cases</c>: cases and care
+    /// plans are served by the care-management context under <c>/api/care-management</c>, and only the per-case
+    /// sub-resources of the legacy services that are not cut over yet still go to the legacy gateway.
     /// </summary>
     public static readonly IReadOnlyList<string> DefaultApiPaths =
     [
-        "/api/cases",           // care-management (cases, care plans), monitoring, coordination, insights, audit by case
-        "/api/alerts",          // monitoring
-        "/api/tasks",           // coordination
-        "/api/appointments",    // coordination
-        "/api/dashboard",       // insights
-        "/api/audit",           // audit
+        "/api/cases/{caseId}/observations",  // monitoring (observation service)
+        "/api/cases/{caseId}/alerts",        // monitoring (care-gap engine)
+        "/api/cases/{caseId}/tasks",         // coordination (task service)
+        "/api/cases/{caseId}/appointments",  // coordination (appointment service)
+        "/api/cases/{caseId}/timeline",      // insights (reporting service)
+        "/api/cases/{caseId}/audit",         // audit (audit service)
+        "/api/alerts",                       // monitoring
+        "/api/tasks",                        // coordination
+        "/api/appointments",                 // coordination
+        "/api/dashboard",                    // insights
+        "/api/audit",                        // audit
     ];
 
     /// <summary>
@@ -155,7 +162,8 @@ public sealed class BffLegacyOptions
     public string? GatewayAddress { get; set; }
 
     /// <summary>
-    /// Gets or sets the legacy API path prefixes; <see langword="null"/> means <see cref="DefaultApiPaths"/>.
+    /// Gets or sets the legacy API path prefixes; <see langword="null"/> means <see cref="DefaultApiPaths"/>. A prefix
+    /// is literal segments, optionally with a route parameter between two of them (<c>/api/cases/{caseId}/tasks</c>).
     /// </summary>
     public IReadOnlyList<string>? ApiPaths { get; set; }
 
