@@ -4,7 +4,7 @@ namespace CareManagement.Domain.CarePlans;
 
 /// <summary>
 /// The care plan template a plan was created from: its code, for example <c>heart-failure</c>, and its version.
-/// Template storage and selection belong to #62; the domain only records which template version was used.
+/// <see cref="Templates.CarePlanTemplateCatalog"/> holds the templates; a plan records the version it was created from.
 /// </summary>
 public sealed record TemplateRef
 {

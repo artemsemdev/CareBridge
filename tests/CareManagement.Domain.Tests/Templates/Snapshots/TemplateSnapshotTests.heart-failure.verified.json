@@ -1,0 +1,62 @@
+{
+  "dischargedOn": "2026-01-14",
+  "template": "heart-failure@1",
+  "title": "Heart failure post-discharge follow-up",
+  "diagnosisPrefixes": [
+    "I50",
+    "I11.0",
+    "I13.0",
+    "I13.2"
+  ],
+  "status": "Draft",
+  "milestones": [
+    {
+      "code": "follow-up-call-48h",
+      "title": "Follow-up phone call within 48 hours of discharge",
+      "kind": "PhoneCall",
+      "dueOn": "2026-01-16",
+      "daysAfterDischarge": 2,
+      "status": "Pending"
+    },
+    {
+      "code": "medication-reconciliation",
+      "title": "Reconcile discharge medications, including diuretics",
+      "kind": "MedicationReview",
+      "dueOn": "2026-01-17",
+      "daysAfterDischarge": 3,
+      "status": "Pending"
+    },
+    {
+      "code": "daily-weight-monitoring",
+      "title": "Daily weight self-monitoring set up and first readings received",
+      "kind": "SelfMonitoring",
+      "dueOn": "2026-01-17",
+      "daysAfterDischarge": 3,
+      "status": "Pending"
+    },
+    {
+      "code": "symptom-and-diet-education",
+      "title": "Education on warning signs, low-sodium diet and fluid guidance",
+      "kind": "Education",
+      "dueOn": "2026-01-19",
+      "daysAfterDischarge": 5,
+      "status": "Pending"
+    },
+    {
+      "code": "cardiology-follow-up",
+      "title": "Cardiology or primary care follow-up appointment",
+      "kind": "Appointment",
+      "dueOn": "2026-01-21",
+      "daysAfterDischarge": 7,
+      "status": "Pending"
+    },
+    {
+      "code": "thirty-day-review",
+      "title": "30-day post-discharge review",
+      "kind": "Other",
+      "dueOn": "2026-02-13",
+      "daysAfterDischarge": 30,
+      "status": "Pending"
+    }
+  ]
+}

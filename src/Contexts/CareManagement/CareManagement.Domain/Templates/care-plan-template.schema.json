@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CareBridge care plan template",
+  "description": "One version of a care plan template (CareManagement context, #62), in a file named <code>.v<version>.json next to this schema. CarePlanTemplateCatalog checks the same rules, and the ones across files, when it loads the templates; this schema is for editors and reviewers. See src/Contexts/CareManagement/README.md, 'Care plan templates'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "version", "title", "diagnosisPrefixes", "milestones"],
+  "properties": {
+    "$schema": {
+      "description": "Editor hint that points at this schema. The loader ignores it.",
+      "type": "string"
+    },
+    "code": {
+      "description": "Template code, lower-case kebab-case, the same in every version. 'general' is the fallback template.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "version": {
+      "description": "Template version. A new plan uses the highest version of a code; an existing plan keeps the version it recorded.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "description": "Display title of the template.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "diagnosisPrefixes": {
+      "description": "ICD-10-CM code prefixes, upper-case dotted form, that select this template; the longest matching prefix wins. Empty for the fallback template. At their latest versions, no two templates may claim the same prefix.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z]([0-9]([0-9AB](\\.[0-9A-Z]{1,4})?)?)?$"
+      }
+    },
+    "milestones": {
+      "description": "The milestones of a new plan, in this order.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/milestone" }
+    }
+  },
+  "$defs": {
+    "milestone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "title", "kind", "dueAfterDays"],
+      "properties": {
+        "code": {
+          "description": "Milestone code, lower-case kebab-case, unique within the template. Events carry it.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "title": {
+          "description": "Display title. Never put in events.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "kind": {
+          "description": "A MilestoneKind name.",
+          "enum": ["PhoneCall", "Appointment", "MedicationReview", "Education", "SelfMonitoring", "Other"]
+        },
+        "dueAfterDays": {
+          "description": "Days after the discharge date the milestone falls due; 0 is the discharge date.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365
+        }
+      }
+    }
+  }
+}

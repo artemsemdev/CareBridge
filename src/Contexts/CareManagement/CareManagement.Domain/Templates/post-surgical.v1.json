@@ -1,0 +1,45 @@
+{
+  "$schema": "./care-plan-template.schema.json",
+  "code": "post-surgical",
+  "version": 1,
+  "title": "Post-surgical follow-up",
+  "diagnosisPrefixes": ["Z47.1", "Z48", "T81.4"],
+  "milestones": [
+    {
+      "code": "wound-care-education",
+      "title": "Education on wound care and signs of infection",
+      "kind": "Education",
+      "dueAfterDays": 1
+    },
+    {
+      "code": "follow-up-call-48h",
+      "title": "Follow-up phone call within 48 hours of discharge",
+      "kind": "PhoneCall",
+      "dueAfterDays": 2
+    },
+    {
+      "code": "pain-medication-review",
+      "title": "Review pain medication and its side effects",
+      "kind": "MedicationReview",
+      "dueAfterDays": 3
+    },
+    {
+      "code": "wound-check",
+      "title": "Wound check",
+      "kind": "Appointment",
+      "dueAfterDays": 7
+    },
+    {
+      "code": "surgical-follow-up",
+      "title": "Surgical follow-up appointment",
+      "kind": "Appointment",
+      "dueAfterDays": 14
+    },
+    {
+      "code": "thirty-day-review",
+      "title": "30-day post-discharge review",
+      "kind": "Other",
+      "dueAfterDays": 30
+    }
+  ]
+}

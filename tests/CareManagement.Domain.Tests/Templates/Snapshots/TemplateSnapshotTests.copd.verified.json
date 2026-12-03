@@ -1,0 +1,60 @@
+{
+  "dischargedOn": "2026-01-14",
+  "template": "copd@1",
+  "title": "COPD post-discharge follow-up",
+  "diagnosisPrefixes": [
+    "J43",
+    "J44"
+  ],
+  "status": "Draft",
+  "milestones": [
+    {
+      "code": "follow-up-call-48h",
+      "title": "Follow-up phone call within 48 hours of discharge",
+      "kind": "PhoneCall",
+      "dueOn": "2026-01-16",
+      "daysAfterDischarge": 2,
+      "status": "Pending"
+    },
+    {
+      "code": "inhaler-technique-education",
+      "title": "Inhaler technique education with teach-back",
+      "kind": "Education",
+      "dueOn": "2026-01-17",
+      "daysAfterDischarge": 3,
+      "status": "Pending"
+    },
+    {
+      "code": "medication-reconciliation",
+      "title": "Reconcile discharge medications, including inhalers and any steroid course",
+      "kind": "MedicationReview",
+      "dueOn": "2026-01-17",
+      "daysAfterDischarge": 3,
+      "status": "Pending"
+    },
+    {
+      "code": "pulmonology-follow-up",
+      "title": "Pulmonology or primary care follow-up appointment",
+      "kind": "Appointment",
+      "dueOn": "2026-01-21",
+      "daysAfterDischarge": 7,
+      "status": "Pending"
+    },
+    {
+      "code": "pulmonary-rehab-referral",
+      "title": "Pulmonary rehabilitation referral confirmed",
+      "kind": "Other",
+      "dueOn": "2026-01-28",
+      "daysAfterDischarge": 14,
+      "status": "Pending"
+    },
+    {
+      "code": "thirty-day-review",
+      "title": "30-day post-discharge review",
+      "kind": "Other",
+      "dueOn": "2026-02-13",
+      "daysAfterDischarge": 30,
+      "status": "Pending"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "dischargedOn": "2026-01-14",
+  "template": "post-surgical@1",
+  "title": "Post-surgical follow-up",
+  "diagnosisPrefixes": [
+    "Z47.1",
+    "Z48",
+    "T81.4"
+  ],
+  "status": "Draft",
+  "milestones": [
+    {
+      "code": "wound-care-education",
+      "title": "Education on wound care and signs of infection",
+      "kind": "Education",
+      "dueOn": "2026-01-15",
+      "daysAfterDischarge": 1,
+      "status": "Pending"
+    },
+    {
+      "code": "follow-up-call-48h",
+      "title": "Follow-up phone call within 48 hours of discharge",
+      "kind": "PhoneCall",
+      "dueOn": "2026-01-16",
+      "daysAfterDischarge": 2,
+      "status": "Pending"
+    },
+    {
+      "code": "pain-medication-review",
+      "title": "Review pain medication and its side effects",
+      "kind": "MedicationReview",
+      "dueOn": "2026-01-17",
+      "daysAfterDischarge": 3,
+      "status": "Pending"
+    },
+    {
+      "code": "wound-check",
+      "title": "Wound check",
+      "kind": "Appointment",
+      "dueOn": "2026-01-21",
+      "daysAfterDischarge": 7,
+      "status": "Pending"
+    },
+    {
+      "code": "surgical-follow-up",
+      "title": "Surgical follow-up appointment",
+      "kind": "Appointment",
+      "dueOn": "2026-01-28",
+      "daysAfterDischarge": 14,
+      "status": "Pending"
+    },
+    {
+      "code": "thirty-day-review",
+      "title": "30-day post-discharge review",
+      "kind": "Other",
+      "dueOn": "2026-02-13",
+      "daysAfterDischarge": 30,
+      "status": "Pending"
+    }
+  ]
+}

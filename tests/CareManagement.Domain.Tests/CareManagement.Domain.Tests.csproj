@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Unit and property-based tests for CareManagement.Domain (ADR-019, layers 1 and 2). -->
+  <!--
+    Unit, property-based and snapshot tests for CareManagement.Domain (ADR-019, layers 1 and 2). The Verify
+    snapshots of instantiated care plan templates are in Templates/Snapshots.
+  -->
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
@@ -11,6 +14,7 @@
     <PackageReference Include="CsCheck" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
+    <PackageReference Include="Verify.XunitV3" />
     <PackageReference Include="xunit.v3.mtp-off" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>

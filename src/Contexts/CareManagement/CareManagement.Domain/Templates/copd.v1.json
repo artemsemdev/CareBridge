@@ -1,0 +1,45 @@
+{
+  "$schema": "./care-plan-template.schema.json",
+  "code": "copd",
+  "version": 1,
+  "title": "COPD post-discharge follow-up",
+  "diagnosisPrefixes": ["J43", "J44"],
+  "milestones": [
+    {
+      "code": "follow-up-call-48h",
+      "title": "Follow-up phone call within 48 hours of discharge",
+      "kind": "PhoneCall",
+      "dueAfterDays": 2
+    },
+    {
+      "code": "inhaler-technique-education",
+      "title": "Inhaler technique education with teach-back",
+      "kind": "Education",
+      "dueAfterDays": 3
+    },
+    {
+      "code": "medication-reconciliation",
+      "title": "Reconcile discharge medications, including inhalers and any steroid course",
+      "kind": "MedicationReview",
+      "dueAfterDays": 3
+    },
+    {
+      "code": "pulmonology-follow-up",
+      "title": "Pulmonology or primary care follow-up appointment",
+      "kind": "Appointment",
+      "dueAfterDays": 7
+    },
+    {
+      "code": "pulmonary-rehab-referral",
+      "title": "Pulmonary rehabilitation referral confirmed",
+      "kind": "Other",
+      "dueAfterDays": 14
+    },
+    {
+      "code": "thirty-day-review",
+      "title": "30-day post-discharge review",
+      "kind": "Other",
+      "dueAfterDays": 30
+    }
+  ]
+}

@@ -3,6 +3,7 @@ using System.Reflection;
 using CareManagement.Domain.CarePlans;
 using CareManagement.Domain.Cases;
 using CareManagement.Domain.Common;
+using CareManagement.Domain.Templates;
 using CareManagement.Domain.Tests.Support;
 
 namespace CareManagement.Domain.Tests;
@@ -15,7 +16,10 @@ public sealed class ModelShapeTests
 {
     private static readonly Assembly DomainAssembly = typeof(Case).Assembly;
 
-    /// <summary>The aggregates, the entity and the value objects: everything whose state the domain guards.</summary>
+    /// <summary>
+    /// The aggregates, the entity, the value objects and the validated template types: everything whose state the
+    /// domain guards.
+    /// </summary>
     public static TheoryData<Type> GuardedTypes =>
     [
         typeof(Case),
@@ -28,6 +32,10 @@ public sealed class ModelShapeTests
         typeof(TemplateRef),
         typeof(MilestoneDefinition),
         typeof(MilestoneSource),
+        typeof(CarePlanTemplateCatalog),
+        typeof(CarePlanTemplate),
+        typeof(TemplateMilestone),
+        typeof(CarePlanTemplateInstance),
     ];
 
     public static TheoryData<Type> DomainEventTypes =>

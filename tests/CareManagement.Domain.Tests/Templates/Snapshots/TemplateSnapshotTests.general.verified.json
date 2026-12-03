@@ -1,0 +1,49 @@
+{
+  "dischargedOn": "2026-01-14",
+  "template": "general@1",
+  "title": "General post-discharge follow-up",
+  "diagnosisPrefixes": [],
+  "status": "Draft",
+  "milestones": [
+    {
+      "code": "initial-outreach",
+      "title": "Contact the patient within 48 hours of discharge",
+      "kind": "PhoneCall",
+      "dueOn": "2026-01-16",
+      "daysAfterDischarge": 2,
+      "status": "Pending"
+    },
+    {
+      "code": "first-home-reading",
+      "title": "Receive the first vital-sign reading from the patient",
+      "kind": "SelfMonitoring",
+      "dueOn": "2026-01-17",
+      "daysAfterDischarge": 3,
+      "status": "Pending"
+    },
+    {
+      "code": "follow-up-appointment",
+      "title": "Schedule and confirm a follow-up appointment",
+      "kind": "Appointment",
+      "dueOn": "2026-01-21",
+      "daysAfterDischarge": 7,
+      "status": "Pending"
+    },
+    {
+      "code": "care-plan-review",
+      "title": "Mid-point review of care plan progress",
+      "kind": "Other",
+      "dueOn": "2026-01-28",
+      "daysAfterDischarge": 14,
+      "status": "Pending"
+    },
+    {
+      "code": "thirty-day-completion",
+      "title": "Complete the 30-day post-discharge monitoring period",
+      "kind": "Other",
+      "dueOn": "2026-02-13",
+      "daysAfterDischarge": 30,
+      "status": "Pending"
+    }
+  ]
+}

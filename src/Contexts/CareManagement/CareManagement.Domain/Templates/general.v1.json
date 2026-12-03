@@ -1,0 +1,39 @@
+{
+  "$schema": "./care-plan-template.schema.json",
+  "code": "general",
+  "version": 1,
+  "title": "General post-discharge follow-up",
+  "diagnosisPrefixes": [],
+  "milestones": [
+    {
+      "code": "initial-outreach",
+      "title": "Contact the patient within 48 hours of discharge",
+      "kind": "PhoneCall",
+      "dueAfterDays": 2
+    },
+    {
+      "code": "first-home-reading",
+      "title": "Receive the first vital-sign reading from the patient",
+      "kind": "SelfMonitoring",
+      "dueAfterDays": 3
+    },
+    {
+      "code": "follow-up-appointment",
+      "title": "Schedule and confirm a follow-up appointment",
+      "kind": "Appointment",
+      "dueAfterDays": 7
+    },
+    {
+      "code": "care-plan-review",
+      "title": "Mid-point review of care plan progress",
+      "kind": "Other",
+      "dueAfterDays": 14
+    },
+    {
+      "code": "thirty-day-completion",
+      "title": "Complete the 30-day post-discharge monitoring period",
+      "kind": "Other",
+      "dueAfterDays": 30
+    }
+  ]
+}

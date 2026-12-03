@@ -19,7 +19,7 @@ public sealed partial record DiagnosisCode
     /// <summary>Gets the normalized code, for example <c>I50.9</c>.</summary>
     public string Value { get; }
 
-    /// <summary>Gets the three-character category, for example <c>I50</c>; template selection matches on it (#62).</summary>
+    /// <summary>Gets the three-character category, for example <c>I50</c>.</summary>
     public string Category => Value[..3];
 
     /// <summary>Creates a diagnosis code from user input.</summary>
