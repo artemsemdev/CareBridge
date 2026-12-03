@@ -25,6 +25,8 @@ public sealed class ServiceTrustTests(KeycloakRealmFixture realm) : IClassFixtur
 {
     private const string Audience = "carebridge-care-management";
 
+    private const string MonitoringAudience = "carebridge-monitoring";
+
     public static TheoryData<string, string> PersonaLogins => KeycloakRealmTests.PersonaLogins;
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
@@ -35,7 +37,7 @@ public sealed class ServiceTrustTests(KeycloakRealmFixture realm) : IClassFixtur
     {
         var persona = Personas.ByKey(personaKey);
         var token = await ExchangedTokenAsync(userName, Audience);
-        await using var service = await CareManagementService.StartAsync(await AuthorityAsync());
+        await using var service = await ContextService.StartAsync(await AuthorityAsync());
         using var client = service.CreateClient(token);
 
         using var read = await client.GetAsync(new Uri($"/cases/{Guid.NewGuid()}", UriKind.Relative), CancellationToken);
@@ -50,10 +52,55 @@ public sealed class ServiceTrustTests(KeycloakRealmFixture realm) : IClassFixtur
     }
 
     [IntegrationFact]
+    public async Task ClientCredentialsToken_DeviceSimulator_MayRecordObservationsOnly_WhereTheServiceTrustsIt()
+    {
+        // #73: monitoring trusts the device simulator besides the BFF (TrustMachineClient in the AppHost). Its own token
+        // records readings and reads nothing.
+        var machineClient = MachineClients.DeviceSimulator;
+        var token = await realm.GetClientCredentialsTokenAsync(machineClient.ClientId, CancellationToken);
+        await using var service = await ContextService.StartAsync(await AuthorityAsync(), MonitoringAudience, machineClient.ClientId);
+        using var client = service.CreateClient(token);
+
+        using var record = await client.PostAsync(new Uri("/observations:batch", UriKind.Relative), content: null, CancellationToken);
+        using var read = await client.GetAsync(new Uri($"/cases/{Guid.NewGuid()}/observations", UriKind.Relative), CancellationToken);
+        using var cases = await client.GetAsync(new Uri($"/cases/{Guid.NewGuid()}", UriKind.Relative), CancellationToken);
+
+        record.StatusCode.ShouldBe(HttpStatusCode.OK);
+        read.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        cases.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [IntegrationFact]
+    public async Task ClientCredentialsToken_ServiceThatDoesNotTrustTheClient_Returns401()
+    {
+        // Care management trusts the BFF only; its audience is not even in the simulator's token.
+        var token = await realm.GetClientCredentialsTokenAsync(MachineClients.DeviceSimulator.ClientId, CancellationToken);
+        await using var service = await ContextService.StartAsync(await AuthorityAsync());
+        using var client = service.CreateClient(token);
+
+        using var response = await client.PostAsync(new Uri("/observations:batch", UriKind.Relative), content: null, CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [IntegrationFact]
+    public async Task ClientCredentialsToken_MonitoringWithoutTheMachineClientTrust_Returns401()
+    {
+        // The right audience is not enough: a context that was not told to trust the client refuses its azp.
+        var token = await realm.GetClientCredentialsTokenAsync(MachineClients.DeviceSimulator.ClientId, CancellationToken);
+        await using var service = await ContextService.StartAsync(await AuthorityAsync(), MonitoringAudience);
+        using var client = service.CreateClient(token);
+
+        using var response = await client.PostAsync(new Uri("/observations:batch", UriKind.Relative), content: null, CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [IntegrationFact]
     public async Task ExchangedTokenForAnotherContext_Returns401()
     {
         var token = await ExchangedTokenAsync("cora", "carebridge-audit");
-        await using var service = await CareManagementService.StartAsync(await AuthorityAsync());
+        await using var service = await ContextService.StartAsync(await AuthorityAsync());
         using var client = service.CreateClient(token);
 
         using var response = await client.GetAsync(new Uri("/me", UriKind.Relative), CancellationToken);
@@ -68,7 +115,7 @@ public sealed class ServiceTrustTests(KeycloakRealmFixture realm) : IClassFixtur
         var password = await realm.GetPasswordAsync("cora", CancellationToken);
         using var login = await realm.CreateLoginClientAsync(CancellationToken);
         var tokens = await login.SignInAsync("cora", password, CancellationToken);
-        await using var service = await CareManagementService.StartAsync(await AuthorityAsync());
+        await using var service = await ContextService.StartAsync(await AuthorityAsync());
         using var client = service.CreateClient(tokens.AccessToken);
 
         using var response = await client.GetAsync(new Uri("/me", UriKind.Relative), CancellationToken);
@@ -87,14 +134,17 @@ public sealed class ServiceTrustTests(KeycloakRealmFixture realm) : IClassFixtur
         return await login.ExchangeAsync(tokens.AccessToken, audience, CancellationToken);
     }
 
-    /// <summary>An in-memory care-management service that trusts the realm, configured exactly as the AppHost would.</summary>
-    private sealed class CareManagementService : IAsyncDisposable
+    /// <summary>
+    /// An in-memory context service that trusts the realm, configured exactly as the AppHost would: care management by
+    /// default, or another audience and the machine clients it trusts (#73).
+    /// </summary>
+    private sealed class ContextService : IAsyncDisposable
     {
         private readonly WebApplication _app;
 
-        private CareManagementService(WebApplication app) => _app = app;
+        private ContextService(WebApplication app) => _app = app;
 
-        public static async Task<CareManagementService> StartAsync(string authority)
+        public static async Task<ContextService> StartAsync(string authority, string audience = Audience, params string[] machineClients)
         {
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseTestServer();
@@ -102,10 +152,15 @@ public sealed class ServiceTrustTests(KeycloakRealmFixture realm) : IClassFixtur
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["CareBridge:Security:Authority"] = authority,
-                ["CareBridge:Security:Audience"] = Audience,
+                ["CareBridge:Security:Audience"] = audience,
                 ["CareBridge:Security:AuthorizedParty"] = CareBridgeIdentityHostingExtensions.BffClientId,
                 ["CareBridge:Security:AllowHttpMetadata"] = "true",
             });
+            for (var i = 0; i < machineClients.Length; i++)
+            {
+                builder.Configuration[$"CareBridge:Security:MachineClients:{i}"] = machineClients[i];
+            }
+
             builder.AddCareBridgeSecurity();
 
             var app = builder.Build();
@@ -113,9 +168,11 @@ public sealed class ServiceTrustTests(KeycloakRealmFixture realm) : IClassFixtur
             app.MapGet("/cases/{id:guid}", (Guid id) => Results.Ok()).RequirePermission(Permissions.Cases.Read);
             app.MapPost("/cases", () => Results.Ok()).RequirePermission(Permissions.Cases.Write);
             app.MapGet("/me", (ICurrentActor actor) => actor.GetRequiredActor()).RequirePermission(Permissions.Notifications.Inbox);
+            app.MapPost("/observations:batch", () => Results.Ok()).RequirePermission(Permissions.Observations.Record);
+            app.MapGet("/cases/{id:guid}/observations", (Guid id) => Results.Ok()).RequirePermission(Permissions.Observations.Read);
 
             await app.StartAsync(TestContext.Current.CancellationToken);
-            return new CareManagementService(app);
+            return new ContextService(app);
         }
 
         public HttpClient CreateClient(string token)

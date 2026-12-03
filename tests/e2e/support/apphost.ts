@@ -33,6 +33,8 @@ export const resultsDirectory = path.join(import.meta.dirname, "..", "results");
 const infrastructureSecrets = [
   // Keycloak's admin user (Aspire's default parameter of AddKeycloak).
   "keycloak-password",
+  // The device simulator's client secret (#73); the simulator waits for its Start button, but Keycloak imports it.
+  "keycloak-device-simulator-secret",
   // PostgreSQL 18, the v2 contexts' and the BFF's server.
   "postgres-password",
   // The SQL Server (Azure SQL Edge on arm64) behind the Service Bus emulator.
