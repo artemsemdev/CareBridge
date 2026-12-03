@@ -122,6 +122,12 @@ bff.WithContextRoute(careManagement.Api);
 // subscribes for now.
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
 
+// The alert lifecycle (#72). Audit subscribes for now; notifications (M6) and insights (M7) add theirs when they are built.
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertAcknowledged>("audit");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertResolved>("audit");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("audit");
+
 var monitoring = builder.AddCareBridgeContext(
         "monitoring",
         apiProjectPath: "../../Contexts/Monitoring/Monitoring.Api/Monitoring.Api.csproj",
