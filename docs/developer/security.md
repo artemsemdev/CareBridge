@@ -1,7 +1,7 @@
 # Security: Service Authentication and Authorization
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 This guide covers how a v2 bounded context authenticates every request and authorizes it by permission. It implements
 [#50](https://github.com/artemsemdev/CareBridge/issues/50) and follows
@@ -18,7 +18,7 @@ This guide covers how a v2 bounded context authenticates every request and autho
 |---|---|---|
 | `CareBridge.BuildingBlocks.Security` | `src/BuildingBlocks/CareBridge.BuildingBlocks.Security/` | `AddCareBridgeSecurity()`, `UseCareBridgeSecurity()`, `Permissions`, `Roles`, `RolePermissions`, `RequirePermission()`, `ICurrentActor` ([README](../../src/BuildingBlocks/CareBridge.BuildingBlocks.Security/README.md)) |
 | Test tokens and the matrix kit | `src/BuildingBlocks/CareBridge.BuildingBlocks.Testing/Auth/` | `TestTokenIssuer`, `Personas`, `UseCareBridgeTestTokens()`, `EndpointAuthorizationMatrix`, `EndpointAuthorizationAudit`, `AuthorizationMatrixClient`, `AuthorizationProbe`, `InvalidTokenKind` |
-| AppHost wiring | `src/AppHost/CareBridge.Hosting/CareBridgeIdentityHostingExtensions.cs` | `AddCareBridgeKeycloak()` (#48), `WithCareBridgeIdentity()`, `AudienceFor(context)` |
+| AppHost wiring | `src/AppHost/CareBridge.Hosting/CareBridgeIdentityHostingExtensions.cs`, `CareBridgeEntraExternalIdHostingExtensions.cs` | `AddCareBridgeKeycloak()` (#48), `AddCareBridgeEntraExternalId()` (#203), `ICareBridgeIdentityProvider`, `WithCareBridgeIdentity()`, `AudienceFor(context)` |
 | Template | `templates/carebridge-context/` | Every generated context is secured, with its matrix and completeness tests |
 | Tests | `tests/BuildingBlocks.Security.Tests/`, `tests/Identity.Integration.Tests/` | The matrix against the ADR table, startup validation, a secured service over HTTP, the kit itself, and real Keycloak tokens (`ServiceTrustTests`) |
 
@@ -40,21 +40,23 @@ app.UseCareBridgeIdempotency();
 
 | Setting | Meaning | Set by |
 |---|---|---|
-| `Authority` | The OIDC issuer, for example `http://localhost:8080/realms/carebridge`. Its discovery document gives the issuer and the signing keys. | `WithCareBridgeIdentity` |
-| `Audience` | The context's own audience, `carebridge-<context>`. A token for another context is refused. | `WithCareBridgeIdentity` |
-| `AuthorizedParty` | The client the token must have been issued to (`azp`): the BFF, `carebridge-bff`. | `WithCareBridgeIdentity` |
-| `AllowHttpMetadata` | Allows discovery over plain HTTP outside Development. Only for the local Keycloak container. | `WithCareBridgeIdentity` (`true`) |
+| `Authority` | The OIDC authority, for example `http://localhost:8080/realms/carebridge`. Its discovery document gives the signing keys and, unless `Issuer` is set, the issuer. | `WithCareBridgeIdentity` |
+| `Issuer` | Optional: the only accepted `iss`, when it differs from the authority. Entra External ID's discovery document lives under the tenant's subdomain, but its tokens name `https://<tenant ID>.ciamlogin.com/<tenant ID>/v2.0`. | `WithCareBridgeIdentity` in publish mode only |
+| `Audience` | The context's own audience: `carebridge-<context>` locally, the API app registration's client ID in Entra. A token for another context is refused. | `WithCareBridgeIdentity` |
+| `AuthorizedParty` | The client the token must have been issued to (`azp`): the BFF, `carebridge-bff` locally, the BFF app registration's client ID in Entra. | `WithCareBridgeIdentity` |
+| `AllowHttpMetadata` | Allows discovery over plain HTTP outside Development. Only for the local Keycloak container. | `WithCareBridgeIdentity` (`true` locally, `false` in Azure) |
 | `ClockSkew` | Lifetime tolerance, 30 seconds by default, at most 5 minutes. | Optional |
 
-The service **fails to start** when `Authority`, `Audience` or `AuthorizedParty` is missing, when the authority is not
-an absolute HTTP(S) URL, or when it uses HTTP outside Development without `AllowHttpMetadata`. There is no fallback and
+The service **fails to start** when `Authority`, `Audience` or `AuthorizedParty` is missing, when the authority or a
+configured issuer is not an absolute HTTP(S) URL, or when either uses HTTP outside Development without
+`AllowHttpMetadata`. There is no fallback and
 no development bypass. The values are not secrets; nothing in `CareBridge:Security` is a credential.
 
 Token validation (ADR-018 §3):
 
 - RS256 only. HS256, `none` and other RSA variants are refused.
 - The signature is checked against the keys from the authority's JWKS, and `iss` must equal the discovery document's
-  issuer.
+  issuer, or exactly `Issuer` when that is set (then no other issuer is accepted).
 - `aud` must contain the configured audience.
 - `exp` and `nbf` are checked with the clock skew.
 - There must be exactly one `azp` claim, equal to `AuthorizedParty`.
@@ -63,17 +65,24 @@ Token validation (ADR-018 §3):
 
 ### AppHost
 
-The AppHost passes the settings to a context with one call:
+The AppHost passes the settings to a context with one call. `identity` is the identity provider of the mode: Keycloak
+in run mode, Microsoft Entra External ID when published (#203); both implement `ICareBridgeIdentityProvider`.
 
 ```csharp
-var identity = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
+ICareBridgeIdentityProvider identity = builder.ExecutionContext.IsRunMode
+    ? builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl)
+    : builder.AddCareBridgeEntraExternalId();   // AppHost.cs also points the BFF at the same provider
 
-builder.AddCareBridgeContext("care-management", apiProjectPath, migratorProjectPath)
-    .WithCareBridgeIdentity(identity);   // audience carebridge-care-management
+builder.AddCareBridgeContext("care-management", apiProjectPath, migratorProjectPath, postgres)
+    .WithCareBridgeIdentity(identity);   // carebridge-care-management; in Azure, parameter care-management-api-client-id
 ```
 
-`WithCareBridgeIdentity` sets `CareBridge__Security__Authority`, `__Audience`, `__AuthorizedParty` and
-`__AllowHttpMetadata`, and makes the context wait for Keycloak. The audience defaults to `AudienceFor(name)`, which is
+In run mode `WithCareBridgeIdentity` sets `CareBridge__Security__Authority`, `__Audience`, `__AuthorizedParty` and
+`__AllowHttpMetadata`, and makes the context wait for Keycloak. When published it sets the tenant's authority, the
+`__Issuer`, the API's client ID from a new parameter `<context>-api-client-id`, the BFF's client ID and
+`__AllowHttpMetadata=false`, all non-secret deployment parameters that `infra/entra/setup-entra.ps1` prints
+([Identity and Access](../architecture/identity.md#what-the-context-apis-validate)). A new context therefore also needs
+its `CAREBRIDGE_<CONTEXT>_API_CLIENT_ID` in `scripts/azure/deploy.sh` and `.github/workflows/deploy.yml`. The audience defaults to `AudienceFor(name)`, which is
 `carebridge-<name>`. It must be one of the audiences the realm defines (`CareBridgeIdentityHostingExtensions.Audiences`),
 otherwise the AppHost throws. A new context therefore also adds its audience client to
 `infra/keycloak/carebridge-realm.json` and to `Audiences` (#48).

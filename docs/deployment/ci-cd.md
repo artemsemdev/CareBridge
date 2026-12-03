@@ -337,7 +337,8 @@ For a fork or copy that deploys to its own subscription; this repository does no
    `AZURE_CLIENT_ID` (the deployment identity's client ID), `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`. Setting
    these three turns the workflow on. Optional: `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` (default `cb-<env>-rg`).
 5. **Environment variables** of `dev` and of `demo` (each environment has its own Entra apps and Key Vault):
-   `CAREBRIDGE_BFF_OIDC_AUTHORITY`, `CAREBRIDGE_BFF_OIDC_CLIENT_ID` and `CAREBRIDGE_ENTRA_TENANT_ID` (printed by
+   `CAREBRIDGE_BFF_OIDC_AUTHORITY`, `CAREBRIDGE_BFF_OIDC_CLIENT_ID`, `CAREBRIDGE_ENTRA_TENANT_ID` and one
+   `CAREBRIDGE_<CONTEXT>_API_CLIENT_ID` per context API, today `CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID` (printed by
    `setup-entra.ps1`), `CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID`, `CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME`,
    `CAREBRIDGE_BUDGET_ALERT_EMAIL`, and optionally `CAREBRIDGE_BUDGET_MONTHLY_USD`. An environment variable with the
    name of a repository variable overrides it in the deploy job, for example another `AZURE_SUBSCRIPTION_ID` for
