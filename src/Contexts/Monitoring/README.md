@@ -2,8 +2,9 @@
 
 The monitoring bounded context ([ADR-014](../../../docs/decisions/014-right-sized-service-decomposition.md)): the
 readings a patient's devices and care team record after discharge, the rules that grade them
-([#70](https://github.com/artemsemdev/CareBridge/issues/70)) and the alerts the rules raise
-([#72](https://github.com/artemsemdev/CareBridge/issues/72)). It will replace
+([#70](https://github.com/artemsemdev/CareBridge/issues/70)), the alerts the rules raise
+([#72](https://github.com/artemsemdev/CareBridge/issues/72)) and the alerts for care-plan milestones that care-management
+reports missed ([#71](https://github.com/artemsemdev/CareBridge/issues/71)). It will replace
 the v0.6 Observation Service and Care-Gap Engine. The context was scaffolded from the `carebridge-context` template
 ([templates/carebridge-context](../../../templates/carebridge-context/README.md)) and started with observation
 ingestion ([#69](https://github.com/artemsemdev/CareBridge/issues/69)).
@@ -11,7 +12,7 @@ ingestion ([#69](https://github.com/artemsemdev/CareBridge/issues/69)).
 | Project | What it holds | Status |
 |---------|---------------|--------|
 | `Monitoring.Domain` | The `Observation` aggregate and the coded observation catalog (`ObservationType`), with the unit, value and time rules; the rules engine (`Rules/`: the rule catalog, threshold and trend rules, rule hits) and its versioned JSON definitions; the `Alert` aggregate, its lifecycle and de-duplication (`Alerts/`). No infrastructure. | Ingestion (#69), rules (#70) and alerts (#72) done |
-| `Monitoring.Api` | The host: the ingestion and query slices, rule evaluation on a durable local queue, alert raising, escalation and the triage API, the observation-types endpoint, `MonitoringDbContext` and its migrations, messaging and telemetry. | Ingestion (#69), rule evaluation (#70) and alerts (#72) done |
+| `Monitoring.Api` | The host: the ingestion and query slices, rule evaluation on a durable local queue, alert raising, escalation and the triage API, the consumer of care-management's `milestone-missed`, the observation-types endpoint, `MonitoringDbContext` and its migrations, messaging and telemetry. | Ingestion (#69), rule evaluation (#70), alerts (#72) and missed-milestone alerts (#71) done |
 | `Monitoring.Contracts` | `ObservationRecorded` and the alert events `AlertRaised`, `AlertAcknowledged`, `AlertResolved`, `AlertEscalated` (see [Integration events](#integration-events)). The only project other contexts may reference. | Done (#69, #72) |
 | `Monitoring.Migrator` | Applies the migrations, creates Wolverine's message store and seeds a synthetic week of readings. Runs before the API. | Done (#69) |
 
@@ -72,9 +73,11 @@ The effective time is stored in UTC, truncated to the microsecond (PostgreSQL's 
 and every later read carry the same instant. The recorded time comes from the host's clock, which
 `DatabasePrecisionTimeProvider` truncates the same way. An observation never changes after it is recorded.
 
-**No case lookup.** Monitoring has no copy of the caseload until the projection of active cases (#71), so a reading for
-a case id the context has never heard of is stored like any other. #71 decides what to do with readings of unknown or
-closed cases.
+**No case lookup.** Monitoring keeps no copy of the caseload, so a reading for a case id the context has never heard of,
+or for a closed case, is stored and evaluated like any other. #71 decided against a projection of active cases (see
+[Missed milestones](#missed-milestones)): refusing such readings would need one, and it would lag care-management, so a
+reading for a case opened a moment ago would be refused until `case-opened` arrived. The callers that record readings
+(the BFF for the care team, the device simulator) only know the case ids they were given.
 
 ## Rules
 
@@ -284,10 +287,66 @@ policy), and the retry finds the winner's alert. A missed-milestone alert has no
   is left alone), and a message that fires early (clock skew between replicas) is scheduled again for the due time.
   Tests call `AlertEscalator.EscalateAsync(id, now)` with explicit instants instead of waiting 15 minutes; the
   integration tests run the real scheduled message with a 3-second SLA.
-- `MissedMilestoneAlerting.RaiseAsync(db, MissedMilestone, now, ct)` is the entry point for #71's handler of
-  care-management's `milestone-missed`: it raises a `missedMilestone` alert unless one names the milestone already (in
-  any status), on the handler's context, and returns the `OutgoingMessages` to cascade. A redelivered event raises
-  nothing; a concurrent delivery loses on the unique index and its retry finds the alert.
+- `MissedMilestoneAlerting.RaiseAsync(db, MissedMilestone, now, ct)` is the entry point of `MilestoneMissedHandler`, the
+  handler of care-management's `milestone-missed` (see [Missed milestones](#missed-milestones)): it raises a
+  `missedMilestone` alert unless one names the milestone already (in any status), on the handler's context, and returns
+  the `OutgoingMessages` to cascade. A redelivered event raises nothing; a concurrent delivery loses on the unique index
+  and its retry finds the alert.
+
+### Missed milestones
+
+Care-management owns the care plan and decides when a milestone is missed: its milestone scheduler (#64) marks a due
+milestone **Missed** once it is past its grace period and publishes `carebridge.care-management.milestone-missed` v1
+through its outbox (#65). Monitoring consumes that event (#71) and runs **no due-date scheduler of its own**: a second
+scheduler would duplicate care-management's rules (the grace period, the UTC calendar, what counts as done) and could
+disagree with them.
+
+```text
+care-management: MilestoneScheduler --> Due -> Missed --> milestone-missed (outbox) --> topic ...milestone-missed.v1
+monitoring:      subscription "monitoring" --> durable inbox --> MilestoneMissedHandler
+                 --> MissedMilestoneAlerting: one alert per milestone, alert-raised (same transaction as the inbox row)
+```
+
+- **The consumer.** `Features/RaiseMissedMilestoneAlerts/MilestoneMissedHandler` is a Wolverine handler on the context's
+  subscription (`Subscribe<MilestoneMissed>()`; the AppHost declares the subscription). It takes the `MonitoringDbContext`,
+  so the alert, its `alert-raised` and the inbox row commit together. The alert's raised time is the host's clock when
+  the event is handled; the event's `missedAt` is in the description.
+- **Severity: always High** (`MissedMilestoneAlertPolicy`). It is the v0.6 care-gap engine's severity for every missed
+  milestone (its milestone scan, deleted with the legacy care plan service in #217) and it fits what the alert means:
+  follow-up that did not happen, already days late, which a coordinator should act on today, ahead of the medium
+  readings. Not Critical: a Critical alert escalates when nobody acknowledges it within 15 minutes, which is for a
+  reading that says the patient may be deteriorating now. Not by kind of milestone either: the event carries no kind,
+  and grading by kind would need a projection of `care-plan-activated` (below). A pathway-specific severity is a later,
+  additive change of the policy.
+- **Title and description**, from the event and without PHI: `Missed care-plan milestone: follow-up-call-48h` and
+  `Milestone follow-up-call-48h was due on 2026-12-01 and was neither completed nor skipped within its grace period. Care
+  management marked it missed on 2026-12-04 at 06:00 UTC.` The milestone code names a step of a care plan template; the
+  template's free-text title stays in care-management.
+- **At most one alert per milestone.** The durable inbox discards a redelivery of the same message id; a copy with a new
+  id finds the milestone's alert and raises nothing; copies handled at once race on `ux_alerts_milestone_id`, and the
+  loser's transaction rolls back and is retried at once (`MilestoneMissedHandler.Configure`, the same
+  `LostRaceRetryDelays` as rule evaluation). A resolved missed-milestone alert is never raised again for the milestone.
+- **Refused events.** An event without a case or milestone id breaks the producer's contract and can never succeed: it is
+  dead-lettered at once (`NonTransientMessageException`) and counted by the dead-letter monitor.
+- **No projection.** The event carries the case, the milestone, its code, its due date and when it was missed: all the
+  alert needs. Monitoring keeps no `milestone_watch` or case projection and makes no call to care-management.
+
+**No automatic resolution on `milestone-completed` or `milestone-skipped`.** In care-management, Missed is terminal:
+completing or skipping a missed milestone is refused (`409`, and a task or appointment for it is dropped), so a milestone
+publishes exactly one of `milestone-completed`, `milestone-skipped` and `milestone-missed`. A completion or skip can
+therefore never follow the missed event of the same milestone, and a handler that resolved alerts on them would be code
+that never runs. The coordinator resolves the alert with a note saying what was done instead. If care-management ever
+allows late completion (Missed to Completed), monitoring subscribes to `milestone-completed` then and resolves the
+milestone's open alert as a system action.
+
+**No automatic resolution on `case-status-changed` (Closed, Readmitted).** Closing a case says that follow-up ended, not
+that its open alerts were looked at: an unacknowledged critical reading on a case closed the same afternoon still needs a
+person, and a readmission is exactly the outcome the alerts exist to prevent, so they are evidence for the review.
+Resolving them in bulk would also need a system actor and a note that the triage API does not have, and would publish
+`alert-resolved` for alerts nobody handled, which would make "resolved within SLA" reports wrong. They stay in the queue,
+filterable by `caseId`. Closing a case cancels its care plan in the same transaction, so the scheduler marks no milestone
+of a closed case missed afterwards. Whether the queue should hide or auto-close the alerts of closed cases is a product
+decision for the triage queue (#75) and would need the case projection this context does not keep.
 
 ### Triage API
 
@@ -434,6 +493,12 @@ and rule), `ux_alerts_milestone_id` (unique where set: one alert per missed mile
 | `carebridge.monitoring.alert-resolved` v1 | → Resolved | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `resolvedAt`, `ruleCode?`, `milestoneId?`, `acknowledgedAt?` (absent for a direct resolve), `escalatedAt?` |
 | `carebridge.monitoring.alert-escalated` v1 | An Open Critical alert passed its acknowledgement SLA | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `escalatedAt`, `ruleCode?`, `milestoneId?` |
 
+The context consumes one event, from its own subscription `monitoring` (the AppHost declares it):
+
+| Event | Producer | What monitoring does |
+|---|---|---|
+| `carebridge.care-management.milestone-missed` v1 | care-management (`CareManagement.Contracts`, the only other project the API references) | Raises the milestone's `missedMilestone` alert, at most once (see [Missed milestones](#missed-milestones)) |
+
 **PHI-minimized.** The event says that a reading of a kind was taken for a case, not what it was: the value and unit
 stay in the context. Rule evaluation runs inside monitoring (ADR-014), so no other context needs the reading; audit and
 insights record and count the fact, and a screen that shows the value reads it from this API through the BFF. The type
@@ -518,25 +583,45 @@ dotnet test tests/Monitoring.Integration.Tests    # Docker: PostgreSQL and the S
   the window, a more severe hit, a hit after resolution, a redelivered evaluation that raises and publishes nothing,
   and concurrent evaluations of one case and rule that raise exactly one alert), the scheduled escalation and its
   run at explicit instants (not due, due, once only, not after an acknowledgement), and missed-milestone alerts, also
-  delivered concurrently.
+  delivered concurrently. For `milestone-missed` (`MilestoneMissedConsumerTests`): with a fake clock, the handler raises
+  exactly one High alert at the clock's time however often it runs; through Wolverine it cascades `alert-raised` with
+  the milestone id and schedules no escalation; a copy raises and publishes nothing; copies handled at once all succeed
+  and store one alert; an event without a case is refused as non-transient.
 - **Integration tests** (`Monitoring.Integration.Tests`): the migrator on an empty database (migrations, message store,
   demo readings) and again on a migrated one, and the API connected to the Service Bus emulator: a reading delivers
   `observation-recorded` with the CloudEvents properties and without the value or unit, and the outbox drains; an
   abnormal reading raises an alert within 30 s and delivers `alert-raised`; a Critical alert nobody acknowledges is
   escalated by its scheduled message (a 3-second SLA) and delivers `alert-escalated`; acknowledge and resolve deliver
-  their events without the note.
+  their events without the note. `MilestoneMissedConsumerTests` puts care-management's `milestone-missed` on its topic
+  as care-management's host does and consumes it through the `monitoring` subscription: one High alert and one
+  `alert-raised`; the same message redelivered, republished copies and concurrent copies still store one alert and
+  publish one event, with no dead letter; a body written by hand from the committed JSON Schema is consumed (the
+  consumer's side of the contract); an event without a case is dead-lettered at once.
+- **Missed milestones across both contexts** (the acceptance test of #71, "a missed milestone in a test with a fake
+  clock raises exactly one alert"): care-management's `IntegrationEventsTests.TheScheduler_DeliversMilestoneMissed_ExactlyOnce`
+  runs the scheduler at instants of a fake clock and reads exactly one `milestone-missed` off the emulator, and
+  monitoring's tests above turn that message into exactly one alert. `AppHostSmokeTests` joins the halves on the real
+  AppHost: the demo caseload's overdue milestones are marked missed by care-management's scheduler and monitoring logs
+  the alert it raised (the real clock there: the AppHost's processes take no fake clock). Hosting both APIs in one
+  test process instead would need extern aliases for their two top-level `Program` types and a test project that
+  references two contexts' APIs; the two halves meet on the same contract type and the same wire format, so they prove
+  the same chain.
 - **Alert unit and property tests** (`Monitoring.Domain.Tests/Alerts`, `Properties/AlertProperties`): the state machine
   for every status and action, every refused transition, escalation, repeats and every branch of de-duplication; any
   sequence of actions follows the state machine and records exactly its facts; any stream of hits with retries keeps
   one current alert and every observation in exactly one alert.
 - **Contract tests** (`tests/Contracts.Tests`): the schema, snapshot and PHI guard of `ObservationRecorded` and the
-  four alert events.
+  four alert events. The schema of the consumed `milestone-missed` is care-management's, checked there; its consumer
+  side is the hand-written body above.
 
 ## Wire it into the AppHost
 
 `src/AppHost/CareBridge.AppHost/AppHost.cs`:
 
 ```csharp
+// Missed-milestone alerts (#71): monitoring's subscription on care-management's milestone-missed.
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneMissed>("monitoring", "audit");
+
 // observation-recorded carries no reading, so only audit subscribes for now.
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
 
@@ -560,5 +645,6 @@ bff.WithContextRoute(monitoring.Api);    // /api/monitoring/... through the BFF
 The resources are `monitoring-db`, `monitoring-migrator` (run to completion before the API starts) and `monitoring`.
 In Azure the API accepts tokens with its own app registration's client ID in `aud` (parameter
 `monitoring-api-client-id`, `CAREBRIDGE_MONITORING_API_CLIENT_ID` for `scripts/azure/deploy.sh`) and the BFF's in
-`azp`. `infra/azure` has the context's Container App, migration job, managed identities and role assignments, and the
-topics in `messaging/messaging.bicep` (`scripts/ci/verify-azure-infra.sh --update` regenerates it).
+`azp`. `infra/azure` has the context's Container App, migration job, managed identities and role assignments (Data
+Sender and Data Receiver on the namespace), and the topics and the `monitoring` subscription in
+`messaging/messaging.bicep` (`scripts/ci/verify-azure-infra.sh --update` regenerates it).

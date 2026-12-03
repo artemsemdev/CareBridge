@@ -19,7 +19,7 @@ Events are added and exported as each context is built; the catalog with the eve
 | `carebridge.care-management.care-plan-activated` | 1 | care-management | audit |
 | `carebridge.care-management.milestone-completed` | 1 | care-management | audit |
 | `carebridge.care-management.milestone-skipped` | 1 | care-management | audit |
-| `carebridge.care-management.milestone-missed` | 1 | care-management | audit |
+| `carebridge.care-management.milestone-missed` | 1 | care-management | monitoring (#71), audit |
 | `carebridge.coordination.task-completed` | 1 | coordination (`Coordination.Contracts`, contracts-first, #65; published from #77) | care-management, audit |
 | `carebridge.coordination.appointment-completed` | 1 | coordination (published from #78) | care-management, audit |
 | `carebridge.monitoring.observation-recorded` | 1 | monitoring (`Monitoring.Contracts`, #69) | audit (placeholder subscription) |

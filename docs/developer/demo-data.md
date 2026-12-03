@@ -50,5 +50,7 @@ aspire run -- --AppHost:PersistData=false   # throwaway volumes for this run
 # or delete the PostgreSQL data volume (docker volume ls | grep postgres) and run again
 ```
 
-The ids link the contexts only by value. Until the projection of active cases (#71) gives monitoring its own copy of
-the caseload, monitoring accepts a reading for any case id.
+The ids link the contexts only by value. Monitoring keeps no copy of the caseload (#71 decided against a projection of
+active cases), so it accepts a reading for any case id. The demo's on-hold case has milestones past their grace period:
+care-management's scheduler marks them missed on its first run, and monitoring raises their missed-milestone alerts
+from `milestone-missed` (#71).
