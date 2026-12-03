@@ -119,12 +119,19 @@ export type MilestoneStateLabel =
 
 /**
  * The case page at `/cases/{id}` (src/Frontend/src/features/care-management/case-detail/CaseDetailPage.tsx, #67): the
- * case header above the tabs, the Overview (key dates, care plan progress) and the Care plan tab (the milestones,
- * complete and skip). Every method that waits for a tab runs the axe check on it.
+ * case header above the tabs, the Overview (status actions, key dates, care plan progress) and the Care plan tab (the
+ * milestones, complete and skip). Every method that waits for a tab or a dialog runs the axe check on it.
  */
 export class CaseDetailPage {
   readonly page: Page;
   readonly heading: Locator;
+  /** The case header: the patient reference, the status badge and the facts. */
+  readonly header: Locator;
+  /** The Overview's status changes (#210), for `cases.write`. */
+  readonly statusActions: Locator;
+  readonly closeDialog: Locator;
+  /** The Overview's key dates, with the hold reason or the outcome. */
+  readonly keyDates: Locator;
   readonly tabs: Locator;
   /** The Overview's summary of the care plan. */
   readonly planProgress: Locator;
@@ -142,6 +149,15 @@ export class CaseDetailPage {
     this.axe = axe;
     this.main = page.getByRole("main");
     this.heading = this.main.getByRole("heading", { level: 1 });
+    // `has` is queried inside each header, so it starts from the page, not from `main`.
+    this.header = this.main
+      .locator("header")
+      .filter({ has: page.getByRole("heading", { level: 1 }) });
+    this.statusActions = this.main.getByRole("region", {
+      name: "Case status actions",
+    });
+    this.closeDialog = page.getByRole("dialog", { name: "Close case" });
+    this.keyDates = this.main.getByRole("region", { name: "Key dates" });
     this.tabs = this.main.getByRole("tablist", { name: "Case sections" });
     this.planProgress = this.main.getByRole("region", {
       name: "Care plan progress",
@@ -192,6 +208,28 @@ export class CaseDetailPage {
       /^\d+ of [1-9]\d* milestones resolved$/,
     );
     await this.axe.check(this.page);
+  }
+
+  /** The header's status badge shows this status label ("Active", "On hold", "Closed"). */
+  async expectStatus(label: string): Promise<void> {
+    await expect(this.header.getByText(label, { exact: true })).toBeVisible();
+  }
+
+  /** Closes the case from the Overview: "Close case", then the outcome (its label) in the dialog, checked by axe. */
+  async closeCase(outcome: string): Promise<void> {
+    await this.statusActions
+      .getByRole("button", { name: "Close case", exact: true })
+      .click();
+    await expect(this.closeDialog).toBeVisible();
+    await settleAnimations(this.page);
+    await this.axe.check(this.page);
+    await this.closeDialog
+      .getByLabel("Outcome")
+      .selectOption({ label: outcome });
+    await this.closeDialog
+      .getByRole("button", { name: "Close case", exact: true })
+      .click();
+    await expect(this.closeDialog).toBeHidden();
   }
 
   /** Opens a tab by clicking it; the address keeps it (`?tab=`). */
