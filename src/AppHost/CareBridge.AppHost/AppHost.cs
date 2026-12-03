@@ -52,12 +52,14 @@ var bff = builder.AddCareBridgeBff(
 // with it, and every v2 context trusts it through .WithCareBridgeIdentity(identity) on AddCareBridgeContext (#50, #203):
 // the authority, the context's audience and the BFF as the only authorized party. Without them a context does not start.
 ICareBridgeIdentityProvider identity;
+CareBridgeIdentityResources? keycloak = null;
 if (builder.ExecutionContext.IsRunMode)
 {
     // Keycloak (#48) imports infra/keycloak/carebridge-realm.json on every start: the realm roles, the BFF client, one
-    // audience per context (carebridge-<context>) and the four demo personas. The persona passwords, the BFF client
-    // secret and the admin password are generated secret parameters. AppHost:BffUrl sets the BFF client's redirect URIs.
-    var keycloak = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
+    // audience per context (carebridge-<context>), the four demo personas and the device simulator's client (#73). The
+    // persona passwords, the BFF and device simulator client secrets and the admin password are generated secret
+    // parameters. AppHost:BffUrl sets the BFF client's redirect URIs.
+    keycloak = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
     bff.WithKeycloak(keycloak);
     if (web is not null)
     {
@@ -129,6 +131,15 @@ var monitoring = builder.AddCareBridgeContext(
     .WithCareBridgeIdentity(identity);   // audience carebridge-monitoring; in Azure, parameter monitoring-api-client-id
 
 bff.WithContextRoute(monitoring.Api);
+
+// Device simulator (#73, tools/DeviceSimulator), run mode only: live readings for the demo caseload
+// (docs/developer/demo-data.md), posted to monitoring's batch API directly with the realm's carebridge-device-simulator
+// client (client credentials, role Observations.Ingest), which monitoring trusts besides the BFF. Opt-in: it waits in
+// the dashboard for its Start button unless AppHost:StartDeviceSimulator is true.
+if (keycloak is not null)
+{
+    builder.AddDeviceSimulator(monitoring, keycloak, options.StartDeviceSimulator);
+}
 
 // ------------------------------------------------------------------------------------------------
 // Legacy v0.6 stack (ADR-013 strangler fig). Kept running until the legacy cutover, then deleted.
