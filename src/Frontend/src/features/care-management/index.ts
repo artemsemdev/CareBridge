@@ -21,5 +21,7 @@ export {
 } from "@/features/care-management/cases/case-list-search";
 export type {
   CaseFilters,
+  CaseListParams,
   CaseListSearch,
+  CaseSort,
 } from "@/features/care-management/cases/case-list-search";

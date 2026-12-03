@@ -234,8 +234,13 @@ A list keeps its filters in the address, so a link, a bookmark, the back button 
 - The page reads them with `useSearch` (`getRouteApi("/cases/").useSearch()`) and changes them by navigating
   (`navigate({ search: (previous) => ({ ...previous, status: "active" }) })` or a `Link`). It never copies them into
   `useState`: the address is the only state. (A text box keeps what is being typed until the debounce writes it.)
+- The case list's order is in the address too (`?sort=status`, #207): the sortable column headers are buttons that set
+  it, the sorted column carries `aria-sort`, and the API sorts (`GET /v1/cases?sort=`). The default order
+  (`-dischargeDate`, newest discharge first) is left out of the address, like a filter that is not set, and "Clear
+  filters" keeps the order.
 - The case list's pages are not in the address: the API pages with an opaque, forward-only cursor and no total, so the
-  list shows "Load more" (`useInfiniteQuery`), and a reload starts again from the first page with the same filters.
+  list shows "Load more" (`useInfiniteQuery`), and a reload starts again from the first page with the same filters and
+  order.
 - A page's open tab is a search param too (`/cases/{id}?tab=care-plan`, `caseDetailSearchSchema`), with the default
   tab left out. Switching tabs navigates with `replace: true`, so the tabs add no history entries and the back button
   leaves the page.

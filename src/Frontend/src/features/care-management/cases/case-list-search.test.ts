@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   caseListSearchSchema,
+  caseSortOf,
+  caseSorts,
   formatStatuses,
   hasFilters,
+  nextCaseSort,
+  parseCaseSort,
   parseStatuses,
   toCaseFilters,
+  toCaseListParams,
 } from "@/features/care-management/cases/case-list-search";
 
 const parse = (search: Record<string, unknown>) =>
@@ -18,22 +23,43 @@ describe("caseListSearchSchema", () => {
         dischargedFrom: "2026-11-01",
         dischargedTo: "2026-11-30",
         patientRef: "PT-0001",
+        sort: "-openedAt",
       }),
     ).toEqual({
       status: "active,onHold",
       dischargedFrom: "2026-11-01",
       dischargedTo: "2026-11-30",
       patientRef: "PT-0001",
+      sort: "-openedAt",
     });
   });
 
-  it("has no filters by default", () => {
+  it("has no filters and the default sort by default", () => {
     expect(parse({})).toEqual({
       status: undefined,
       dischargedFrom: undefined,
       dischargedTo: undefined,
       patientRef: undefined,
+      sort: undefined,
     });
+  });
+
+  it.each(caseSorts.filter((sort) => sort !== "-dischargeDate"))(
+    "keeps the sort %s",
+    (sort) => {
+      expect(parse({ sort }).sort).toBe(sort);
+    },
+  );
+
+  it.each([
+    ["the default, which the address leaves out", "-dischargeDate"],
+    ["an unknown field", "name"],
+    ["another case", "Status"],
+    ["a plus sign", "+status"],
+    ["a list", "status,-openedAt"],
+    ["a number", 7],
+  ])("drops a sort that is %s", (_case, sort) => {
+    expect(parse({ sort }).sort).toBeUndefined();
   });
 
   it("keeps the known statuses, once each, in the filter's order", () => {
@@ -110,9 +136,47 @@ describe("toCaseFilters", () => {
     ).toEqual({ dischargedFrom: "2026-11-01", dischargedTo: "2026-11-02" });
   });
 
-  it("knows when a filter is set", () => {
+  it("knows when a filter is set; the sort is not a filter", () => {
     expect(hasFilters(parse({}))).toBe(false);
+    expect(hasFilters(parse({ sort: "status" }))).toBe(false);
     expect(hasFilters(parse({ status: "nonsense" }))).toBe(false);
     expect(hasFilters(parse({ dischargedTo: "2026-11-02" }))).toBe(true);
+  });
+});
+
+describe("toCaseListParams", () => {
+  it("adds the sort to the filters, unless it is the default", () => {
+    expect(
+      toCaseListParams(parse({ status: "closed", sort: "-status" })),
+    ).toEqual({ status: ["closed"], sort: "-status" });
+    expect(toCaseListParams(parse({ sort: "-dischargeDate" }))).toEqual({});
+    expect(caseSortOf(parse({}))).toBe("-dischargeDate");
+    expect(caseSortOf(parse({ sort: "openedAt" }))).toBe("openedAt");
+  });
+});
+
+describe("sort order", () => {
+  it("reads the column and the direction of a sort", () => {
+    expect(parseCaseSort("-dischargeDate")).toEqual({
+      field: "dischargeDate",
+      direction: "descending",
+    });
+    expect(parseCaseSort("status")).toEqual({
+      field: "status",
+      direction: "ascending",
+    });
+  });
+
+  it.each([
+    ["-dischargeDate", "dischargeDate", "dischargeDate"],
+    ["dischargeDate", "dischargeDate", "-dischargeDate"],
+    ["-dischargeDate", "openedAt", "-openedAt"],
+    ["-openedAt", "openedAt", "openedAt"],
+    ["-dischargeDate", "status", "status"],
+    ["status", "status", "-status"],
+    ["-status", "status", "status"],
+    ["status", "dischargeDate", "-dischargeDate"],
+  ] as const)("from %s, the %s header sorts by %s", (current, field, next) => {
+    expect(nextCaseSort(current, field)).toBe(next);
   });
 });

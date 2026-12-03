@@ -4,13 +4,13 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import type { CaseFilters } from "@/features/care-management/cases/case-list-search";
+import type { CaseListParams } from "@/features/care-management/cases/case-list-search";
 import { createQueryKeys, unwrap } from "@/shared/api";
 import { careManagementApi } from "@/shared/api/generated/care-management";
 import type { OpenCaseRequest } from "@/shared/api/generated/care-management";
 
 /** The query keys of the cases resource: `["care-management", "cases", ...]` (src/features/README.md). */
-export const caseKeys = createQueryKeys<CaseFilters>(
+export const caseKeys = createQueryKeys<CaseListParams>(
   "care-management",
   "cases",
 );
@@ -20,18 +20,19 @@ export const casePageSize = 25;
 
 /**
  * The case list, one page per API call (`GET /v1/cases`, cursor pagination): the first page without a cursor, each
- * next one with the `nextCursor` of the page before, until `hasMore` is false. The filters are the query key, so each
- * combination of filters is its own cached list.
+ * next one with the `nextCursor` of the page before, until `hasMore` is false. The filters and the sort are the query
+ * key, so each combination is its own cached list, and every page of a list is requested with the same sort (the API
+ * refuses a cursor of another sort).
  */
-export function caseListQueryOptions(filters: CaseFilters) {
+export function caseListQueryOptions(params: CaseListParams) {
   return infiniteQueryOptions({
-    queryKey: caseKeys.list(filters),
+    queryKey: caseKeys.list(params),
     queryFn: ({ pageParam, signal }) =>
       unwrap(
         careManagementApi.GET("/v1/cases", {
           params: {
             query: {
-              ...filters,
+              ...params,
               pageSize: casePageSize,
               ...(pageParam === undefined ? {} : { cursor: pageParam }),
             },

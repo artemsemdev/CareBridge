@@ -7,7 +7,10 @@ import {
   caseQueryOptions,
   openCaseMutationOptions,
 } from "@/features/care-management/api/cases";
-import { caseStatuses } from "@/features/care-management/cases/case-list-search";
+import {
+  caseSorts,
+  caseStatuses,
+} from "@/features/care-management/cases/case-list-search";
 import {
   buildCaseList,
   buildCaseResponse,
@@ -19,13 +22,23 @@ import {
 } from "@/features/care-management/testing/handlers";
 import type { OpenCaseCall } from "@/features/care-management/testing/handlers";
 import { ApiError } from "@/shared/api";
-import type { CaseStatus } from "@/shared/api/generated/care-management";
+import type {
+  CaseStatus,
+  operations,
+} from "@/shared/api/generated/care-management";
 import { problemResponse } from "@/shared/api/testing/bff";
 import { createQueryWrapper, createTestQueryClient, server } from "@/test";
 
 describe("the generated API types the feature relies on", () => {
   it("lists every case status in the filter", () => {
     expectTypeOf<(typeof caseStatuses)[number]>().toEqualTypeOf<CaseStatus>();
+  });
+
+  it("lists every order the API sorts by", () => {
+    type ApiSort = NonNullable<
+      NonNullable<operations["ListCases"]["parameters"]["query"]>["sort"]
+    >;
+    expectTypeOf<(typeof caseSorts)[number]>().toEqualTypeOf<ApiSort>();
   });
 });
 
@@ -55,6 +68,30 @@ describe("caseListQueryOptions", () => {
     expect(
       queryClient.getQueryData(caseKeys.list({ status: ["active"] })),
     ).toBe(list);
+  });
+});
+
+describe("caseListQueryOptions sort", () => {
+  it("sends the sort with every page, and keys the list by it", async () => {
+    const urls: URL[] = [];
+    server.use(
+      caseListHandler(buildCaseList(30), (url) => {
+        urls.push(url);
+      }),
+    );
+    const queryClient = createTestQueryClient();
+
+    const list = await queryClient.infiniteQuery({
+      ...caseListQueryOptions({ sort: "-status" }),
+      pages: 2,
+    });
+
+    expect(list.pages.map((page) => page.items.length)).toEqual([25, 5]);
+    expect(urls.map((url) => url.searchParams.get("sort"))).toEqual([
+      "-status",
+      "-status",
+    ]);
+    expect(caseKeys.list({ sort: "-status" })).not.toEqual(caseKeys.list({}));
   });
 });
 

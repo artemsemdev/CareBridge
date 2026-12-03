@@ -17,6 +17,7 @@ export const careManagementExamples = {
         primaryDiagnosis: "I50.9",
         dischargeDate: "2026-11-28",
         status: "active",
+        openedAt: "2026-11-29T09:15:00+00:00",
         statusChangedAt: "2026-11-29T09:15:00+00:00",
       },
       {
@@ -25,6 +26,7 @@ export const careManagementExamples = {
         primaryDiagnosis: "J44.1",
         dischargeDate: "2026-11-20",
         status: "onHold",
+        openedAt: "2026-11-21T10:30:00+00:00",
         statusChangedAt: "2026-11-25T14:02:00+00:00",
       },
     ],
