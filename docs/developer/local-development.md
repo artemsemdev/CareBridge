@@ -202,6 +202,7 @@ aspire stop                         # stop the running AppHost
 | `web` | The v2 React SPA (`src/Frontend`) on the Vite dev server | Installs its packages first with `pnpm install --frozen-lockfile` (`web-installer`). Open it through the BFF, https://localhost:7100, not on its own port; see [The v2 SPA](#the-v2-spa). |
 | `bff` | The BFF (`src/Bff/CareBridge.Bff`, #49) on https://localhost:7100 | ADR-018 §1: the OIDC client of the realm, the server-side session (cookie `__Host-carebridge-session`), the YARP routes to the context APIs and the legacy gateway, and the SPA host. Fixed port: the realm's redirect URIs are built from `AppHost:BffUrl`. See [its README](../../src/Bff/CareBridge.Bff/README.md). |
 | `bff-db`, `bff-migrator` | The BFF's database on `postgres`, and its migrator | The sessions and the Data Protection key ring. `bff-migrator` applies the migrations and exits with code 0; the BFF waits for it. |
+| `care-management`, `care-management-db`, `care-management-migrator` | The Care Management context (#63): its API, its database on `postgres` and its migrator | Cases and care plans. The migrator applies the migrations, creates the outbox tables and seeds eight synthetic cases (`PT-900001` to `PT-900008`), then exits with code 0; the API waits for it. Call it through the BFF: `/api/care-management/v1/cases` ([its README](../../src/Contexts/CareManagement/README.md#api)). |
 
 These ports are assigned by Aspire; read them from the dashboard or `aspire describe`.
 

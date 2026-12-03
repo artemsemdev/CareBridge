@@ -22,7 +22,8 @@
 #   CAREBRIDGE_IMAGE_RID          runtime identifier of the image (default: linux-x64, the platform of Azure Container
 #                                 Apps; linux-arm64 builds a native image on Apple silicon)
 #   CAREBRIDGE_IMAGE_SIZE_LIMIT_MB  size limit of the compressed image in MB (default: 120)
-#   CAREBRIDGE_SMOKE_POSTGRES_IMAGE  PostgreSQL image of the migrator smoke test (default: postgres:18, as the AppHost)
+#   CAREBRIDGE_SMOKE_POSTGRES_IMAGE  PostgreSQL image of the migrator and context API smoke tests (default: postgres:18,
+#                                 as the AppHost)
 #
 # Requirements: the .NET SDK, Docker, python3; syft for 'sbom' (.github/actions/install-syft in CI).
 # Exit codes: 0 success, 1 a failed check, 2 usage or missing tools.
@@ -257,14 +258,10 @@ select 'constraint ' || connamespace::regnamespace || '.' || conname || ' ' || p
   from pg_constraint where connamespace::regnamespace::text not in ('pg_catalog', 'information_schema')
 order by 1"
 
-# A migrator, run the way the Container Apps job runs it before a deployment (#59): with only its connection string,
-# against an empty PostgreSQL database. It must exit with 0 and leave the schema and the EF Core migration history
-# behind. A second run against the migrated database, which is what every later deployment does, must also exit with 0
-# and change nothing.
-smoke_migrator() {
-  local group database connection password postgres status=0
-  group="${name%-migrator}"
-  database="$(printf '%s' "$group" | tr '-' '_')"
+# Starts a throwaway PostgreSQL container with an empty database on the smoke network and waits until it accepts TCP
+# connections. Sets $postgres (the container) and $connection (its connection string from the smoke network).
+start_postgres() {
+  local database="$1" password
   # A throwaway password for a throwaway container, generated per run; it is never stored.
   password="$(python3 -I -c 'import secrets; print(secrets.token_hex(16))')"
   smoke_network="carebridge-smoke-$name-$$"
@@ -285,8 +282,19 @@ smoke_migrator() {
     sleep 1
   done
   [ "$ready" = true ] || smoke_fail "PostgreSQL did not become ready after $attempt attempts"
-
   connection="Host=$postgres;Port=5432;Database=$database;Username=postgres;Password=$password"
+}
+
+# A migrator, run the way the Container Apps job runs it before a deployment (#59): with only its connection string,
+# against an empty PostgreSQL database. It must exit with 0 and leave the schema and the EF Core migration history
+# behind. A second run against the migrated database, which is what every later deployment does, must also exit with 0
+# and change nothing.
+smoke_migrator() {
+  local group database connection postgres status=0
+  group="${name%-migrator}"
+  database="$(printf '%s' "$group" | tr '-' '_')"
+  start_postgres "$database"
+
   local run migrator
   for run in 1 2; do
     if [ "$run" = 1 ]; then
@@ -326,25 +334,66 @@ smoke_migrator() {
   summary "Smoke test (read-only root filesystem, tmpfs /tmp, no capabilities): migrated an empty PostgreSQL database ($tables tables, $(grep -c . <<<"$history") migrations), exit code 0; a second run exited with 0 and changed neither the schema nor the migration history."
 }
 
-# An HTTP app: starts without its database (the probes and the SPA do not need it) and answers /health/live; the BFF
-# also serves the SPA with the strict Content-Security-Policy.
+# A context API needs its database migrated before it starts: Wolverine checks its message store at start-up and the
+# migrator, not the API, creates it (AutoCreate.None). The smoke test therefore builds the context's migrator image when
+# it is not in the local engine yet (the images workflow builds one image per job), migrates a throwaway database with
+# it, and starts the API on that database. Sets $migrated_connection and $smoke_network.
+migrate_for_context_api() {
+  local migrator_image database postgres connection status=0
+  migrator_image="carebridge-$name-migrator:$tag"
+  if ! docker image inspect "$migrator_image" >/dev/null 2>&1; then
+    echo "Building $migrator_image, which migrates the database the API starts on..."
+    # Not this job's image: its outputs and summary stay the API's.
+    env -u GITHUB_OUTPUT -u GITHUB_STEP_SUMMARY "$0" build "$name-migrator"
+  fi
+  database="$(printf '%s' "$name" | tr '-' '_')"
+  start_postgres "$database"
+  smoke_containers+=("carebridge-smoke-$name-migrator-$$")
+  docker run --name "carebridge-smoke-$name-migrator-$$" --network "$smoke_network" "${hardened[@]}" \
+    --env "ConnectionStrings__$name-db=$connection" "$migrator_image" >/dev/null || status=$?
+  [ "$status" -eq 0 ] || smoke_fail "the migrator exited with $status"
+  echo "Migrated a throwaway database with $migrator_image."
+  migrated_connection="$connection"
+}
+
+# An HTTP app: answers /health/live. The BFF starts without its database (the probes and the SPA do not need it) and
+# also serves the SPA with the strict Content-Security-Policy. A context API starts on a database its migrator has
+# migrated, with placeholder broker and identity settings that are never used: /health/live needs neither.
 smoke_http() {
-  local container port body headers code
+  local container port body headers code migrated_connection=""
   container="carebridge-smoke-$name-$$"
-  smoke_containers+=("$container")
-  local env=(
-    # No database: an unreachable address, a 1-second timeout and no EF Core retries, so start-up does not wait.
-    --env "ConnectionStrings__$name-db=Host=127.0.0.1;Port=1;Database=smoke;Username=smoke;Timeout=1"
-    --env "Aspire__Npgsql__EntityFrameworkCore__PostgreSQL__DisableRetry=true"
-  )
+  local env network=()
+  if [ -n "$(project_of "$name-migrator")" ] && [ "$name" != bff ]; then
+    migrate_for_context_api
+    network=(--network "$smoke_network")
+    env=(
+      --env "ConnectionStrings__$name-db=$migrated_connection"
+      # The emulator form of a Service Bus connection string, pointing nowhere. The context publishes through the
+      # outbox, so nothing connects to it until a message is sent.
+      --env "ConnectionStrings__messaging=Endpoint=sb://127.0.0.1:1;SharedAccessKeyName=smoke;SharedAccessKey=smoke-test-placeholder;UseDevelopmentEmulator=true"
+      # A context API refuses to start without its trust settings (ADR-018 §3). Placeholders, never used: nothing in
+      # this test sends a token.
+      --env "CareBridge__Security__Authority=https://login.invalid/realms/carebridge"
+      --env "CareBridge__Security__Audience=carebridge-$name"
+      --env "CareBridge__Security__AuthorizedParty=carebridge-bff"
+      --env "Messaging__Durability=Solo"
+    )
+  else
+    env=(
+      # No database: an unreachable address, a 1-second timeout and no EF Core retries, so start-up does not wait.
+      --env "ConnectionStrings__$name-db=Host=127.0.0.1;Port=1;Database=smoke;Username=smoke;Timeout=1"
+      --env "Aspire__Npgsql__EntityFrameworkCore__PostgreSQL__DisableRetry=true"
+    )
+  fi
   if [ "$name" = bff ]; then
     # The BFF refuses to start without an authority and client credentials (ADR-018 §3). Placeholders, never used:
     # nothing in this test signs in.
     env+=(--env "Bff__Authority=https://login.invalid/realms/carebridge" --env "Bff__ClientSecret=smoke-test-placeholder")
   fi
 
+  smoke_containers+=("$container")
   echo "Starting $image on a read-only root filesystem..."
-  docker run --detach --name "$container" "${hardened[@]}" --publish 127.0.0.1::8080 "${env[@]}" "$image" >/dev/null
+  docker run --detach --name "$container" "${network[@]+"${network[@]}"}" "${hardened[@]}" --publish 127.0.0.1::8080 "${env[@]}" "$image" >/dev/null
   port="$(docker port "$container" 8080/tcp | head -n 1 | sed 's/.*://')"
 
   local attempt

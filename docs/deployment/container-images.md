@@ -243,9 +243,12 @@ finds the projects, and `images.yml` builds, checks, scans, describes and publis
 `carebridge-care-management-migrator` with no workflow change. The `images` check keeps its name.
 
 The smoke test of a migrator works for any context: it gets `ConnectionStrings__<context>-db` and an empty database.
-The smoke test of an API starts it with an unreachable database and probes `/health/live`; a context API also needs
-its identity settings (`WithCareBridgeIdentity`) and its Service Bus connection to start, so the first context adds
-those settings, with placeholder values, to `smoke_http` in the script.
+The smoke test of the BFF starts it with an unreachable database and probes `/health/live`. A context API cannot start
+that way: Wolverine checks its message store at start-up, and only the migrator creates it. So `smoke_http` recognizes
+a context API by its `<name>-migrator` sibling, builds that image when the job has not (one image per job), migrates a
+throwaway PostgreSQL database with it, and starts the API on that database with placeholder Service Bus and identity
+settings (`CareBridge__Security__*`), which `/health/live` never uses. Care Management (#63) is the first context
+this runs for.
 
 ## Azure Container Registry (#59)
 

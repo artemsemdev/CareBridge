@@ -53,6 +53,11 @@ resource bff_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01'
   parent: postgres
 }
 
+resource care_management_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
+  name: 'care_management'
+  parent: postgres
+}
+
 resource operatorsAdmin 'Microsoft.DBforPostgreSQL/flexibleServers/administrators@2024-08-01' = {
   name: operatorsGroupObjectId
   properties: {

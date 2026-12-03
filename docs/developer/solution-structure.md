@@ -357,7 +357,7 @@ project (for example the Contracts rule) has nothing to check and passes.
 
 | Context | Missing projects | Completed by |
 |---|---|---|
-| CareManagement | Api, Contracts (and the optional Migrator) | #63 (Api, Migrator), #65 (Contracts) |
+| CareManagement | Contracts (the Api and Migrator came with #63) | #65 (Contracts) |
 
 ### Proving the rules fail on a violation
 

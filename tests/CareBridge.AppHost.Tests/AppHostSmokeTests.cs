@@ -18,6 +18,7 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
     {
         "legacy-db-migrator",
         "bff-migrator",
+        "care-management-migrator",
     };
 
     [Fact]

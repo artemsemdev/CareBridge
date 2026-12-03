@@ -1,0 +1,70 @@
+using CareBridge.BuildingBlocks.Messaging;
+using CareManagement.Api.Features.Shared;
+using CareManagement.Api.Infrastructure.Persistence;
+using CareManagement.Api.Infrastructure.Telemetry;
+using CareManagement.Domain.Cases;
+using CareManagement.Domain.Common;
+using CareManagement.Domain.Templates;
+
+namespace CareManagement.Api.Features.OpenCase;
+
+/// <summary>
+/// Intake: runs <see cref="CaseIntake"/> and saves the case, its plan and the plan's milestones in one transaction through
+/// <see cref="IUnitOfWork"/>, so a case is never stored without its active plan. The plan is activated in the same
+/// command, with no event hop (#63). Integration events (<c>case-opened</c> and others) join the same transaction
+/// through the outbox in #65.
+/// </summary>
+internal sealed class OpenCaseHandler(
+    CareManagementDbContext db,
+    IUnitOfWork unitOfWork,
+    CarePlanTemplateCatalog templates,
+    CareManagementMetrics metrics,
+    TimeProvider timeProvider)
+{
+    public async Task<Result<CaseRepresentation>> HandleAsync(OpenCaseRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var activity = CareManagementTelemetry.ActivitySource.StartActivity("OpenCase");
+        var now = timeProvider.GetUtcNow();
+
+        // The validator already checked every field with the same factories; these only turn them into value objects.
+        var patient = PatientRef.Create(request.PatientRef);
+        if (patient.Value is not PatientRef patientRef)
+        {
+            return patient.Error!;
+        }
+
+        var primaryDiagnosis = DiagnosisCode.Create(request.PrimaryDiagnosis);
+        if (primaryDiagnosis.Value is not DiagnosisCode diagnosis)
+        {
+            return primaryDiagnosis.Error!;
+        }
+
+        var discharge = DischargeDate.Create(request.DischargeDate.GetValueOrDefault(), now);
+        if (discharge.Value is not DischargeDate dischargeDate)
+        {
+            return discharge.Error!;
+        }
+
+        var intake = CaseIntake.Open(patientRef, diagnosis, dischargeDate, templates, now);
+        if (intake.Value is not OpenedCase opened)
+        {
+            return intake.Error!;
+        }
+
+        activity?.SetTag(CareManagementTelemetry.CaseIdAttribute, opened.Case.Id);
+        activity?.SetTag(CareManagementTelemetry.CarePlanTemplateAttribute, opened.CarePlan.Template.ToString());
+
+        db.Cases.Add(opened.Case);
+        db.CarePlans.Add(opened.CarePlan);
+        await unitOfWork.CommitAsync(cancellationToken);
+
+        // The domain events stay in-process until #65 maps them to integration events.
+        _ = opened.Case.DequeueDomainEvents();
+        _ = opened.CarePlan.DequeueDomainEvents();
+
+        metrics.CaseOpened();
+        return CaseRepresentation.From(opened.Case, opened.CarePlan, db.VersionOf(opened.Case));
+    }
+}

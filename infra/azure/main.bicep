@@ -155,6 +155,54 @@ module bff_roles_postgres 'bff-roles-postgres/bff-roles-postgres.bicep' = {
   }
 }
 
+module care_management_migrator_identity 'care-management-migrator-identity/care-management-migrator-identity.bicep' = {
+  name: 'care-management-migrator-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module care_management_migrator_roles_postgres 'care-management-migrator-roles-postgres/care-management-migrator-roles-postgres.bicep' = {
+  name: 'care-management-migrator-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: care_management_migrator_identity.outputs.principalId
+    principalName: care_management_migrator_identity.outputs.principalName
+  }
+}
+
+module care_management_identity 'care-management-identity/care-management-identity.bicep' = {
+  name: 'care-management-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module care_management_roles_messaging 'care-management-roles-messaging/care-management-roles-messaging.bicep' = {
+  name: 'care-management-roles-messaging'
+  scope: rg
+  params: {
+    location: location
+    messaging_outputs_name: messaging.outputs.name
+    principalId: care_management_identity.outputs.principalId
+  }
+}
+
+module care_management_roles_postgres 'care-management-roles-postgres/care-management-roles-postgres.bicep' = {
+  name: 'care-management-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: care_management_identity.outputs.principalId
+    principalName: care_management_identity.outputs.principalName
+  }
+}
+
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
 
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_ID
@@ -180,3 +228,15 @@ output keyvault_vaultUri string = keyvault.outputs.vaultUri
 output bff_dataprotection_key_keyUri string = bff_dataprotection_key.outputs.keyUri
 
 output bff_identity_clientId string = bff_identity.outputs.clientId
+
+output care_management_migrator_identity_id string = care_management_migrator_identity.outputs.id
+
+output care_management_migrator_identity_clientId string = care_management_migrator_identity.outputs.clientId
+
+output care_management_identity_id string = care_management_identity.outputs.id
+
+output messaging_serviceBusEndpoint string = messaging.outputs.serviceBusEndpoint
+
+output messaging_serviceBusHostName string = messaging.outputs.serviceBusHostName
+
+output care_management_identity_clientId string = care_management_identity.outputs.clientId

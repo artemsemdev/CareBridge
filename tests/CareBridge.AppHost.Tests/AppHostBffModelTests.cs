@@ -99,7 +99,11 @@ public sealed class AppHostBffModelTests
         // The v2 stack is unchanged.
         Assert.Contains("web", environment["Bff__Spa__DevServerAddress"], StringComparison.Ordinal);
         Assert.Contains("keycloak", environment["Bff__Authority"], StringComparison.Ordinal);
-        string[] v2 = ["postgres", "bff-db", "bff-migrator", "messaging", "keycloak", "mailpit", "web"];
+        string[] v2 =
+        [
+            "postgres", "bff-db", "bff-migrator", "messaging", "keycloak", "mailpit", "web",
+            "care-management-db", "care-management-migrator", "care-management",
+        ];
         Assert.All(v2, name => Assert.Contains(appHost.Resources, resource => resource.Name == name));
     }
 

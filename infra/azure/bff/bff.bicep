@@ -137,6 +137,18 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
               value: bff_dataprotection_key_outputs_keyuri
             }
             {
+              name: 'CARE_MANAGEMENT_HTTP'
+              value: 'https://care-management.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'services__care-management__http__0'
+              value: 'https://care-management.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'Bff__Contexts__care-management__Audience'
+              value: 'carebridge-care-management'
+            }
+            {
               name: 'AZURE_CLIENT_ID'
               value: bff_identity_outputs_clientid
             }

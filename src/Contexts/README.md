@@ -14,7 +14,7 @@ src/Contexts/<Context>/
 
 | Context | Status |
 |---|---|
-| [CareManagement](CareManagement/README.md) | M3, built domain-first: `CareManagement.Domain` ([#61](https://github.com/artemsemdev/CareBridge/issues/61)); the Api, Contracts and Migrator follow in #63 to #65. |
+| [CareManagement](CareManagement/README.md) | M3, built domain-first: `CareManagement.Domain` ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)), then the case intake and query API and the migrator ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), in the AppHost behind the BFF. Milestones (#64) and `CareManagement.Contracts` (#65) follow. |
 
 Scaffold a context from the repository root with the `carebridge-context` template
 ([templates/carebridge-context](../../templates/carebridge-context/README.md)):

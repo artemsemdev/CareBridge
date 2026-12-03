@@ -371,6 +371,17 @@
           "JasperFx": "2.102.0"
         }
       },
+      "JasperFx.RuntimeCompiler": {
+        "type": "Transitive",
+        "resolved": "5.1.0",
+        "contentHash": "L1pDbSJIEeATXeRYXJ9zULKRMFo7s+zGMgrNb8Gax6X2IyeQjOa6aQbDOzPobkbAGYTwyWDfqEjwjlWU6/e2Mw==",
+        "dependencies": {
+          "JasperFx": "2.100.0",
+          "Microsoft.CodeAnalysis": "5.0.0",
+          "Microsoft.CodeAnalysis.CSharp": "5.0.0",
+          "Microsoft.CodeAnalysis.Scripting": "5.0.0"
+        }
+      },
       "JasperFx.SourceGenerator": {
         "type": "Transitive",
         "resolved": "2.102.0",
@@ -1619,8 +1630,30 @@
       "carebridge.shared.contracts": {
         "type": "Project"
       },
+      "caremanagement.api": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Messaging": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "CareManagement.Domain": "[1.0.0, )",
+          "Microsoft.CodeAnalysis": "[5.9.0, )",
+          "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",
+          "WolverineFx.RuntimeCompilation": "[6.67.0, )"
+        }
+      },
       "caremanagement.domain": {
         "type": "Project"
+      },
+      "caremanagement.migrator": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "CareManagement.Api": "[1.0.0, )"
+        }
       },
       "Aspire.Hosting.AppHost": {
         "type": "CentralTransitive",
@@ -2060,6 +2093,16 @@
         "dependencies": {
           "Weasel.Postgresql": "9.50.0",
           "WolverineFx.RDBMS": "6.67.0"
+        }
+      },
+      "WolverineFx.RuntimeCompilation": {
+        "type": "CentralTransitive",
+        "requested": "[6.67.0, )",
+        "resolved": "6.67.0",
+        "contentHash": "/gQMO0jkPXG5Tmpr3MlMn7nyoYfME10osM6OMW88cRKVi3tY9T6egLwsJrW8X9i4V0F30YjXnc99ys4Ao0EWHA==",
+        "dependencies": {
+          "JasperFx.RuntimeCompiler": "5.1.0",
+          "WolverineFx": "6.67.0"
         }
       },
       "xunit.v3.extensibility.core": {
