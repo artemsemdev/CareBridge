@@ -76,6 +76,25 @@ describe("AppShell", () => {
     expect(within(nav).getByRole("link", { name: "Tasks" })).toBeVisible();
   });
 
+  it("shows an urgent part of a counter first, and says what the counter means", () => {
+    renderShell({
+      counts: {
+        alerts: { count: 7, urgent: 2, description: "7 open, 2 critical" },
+        inbox: { count: 0 },
+      },
+    });
+    const nav = mainNavigation();
+
+    const alerts = within(nav).getByRole("link", {
+      name: /^Alerts ?\(7 open, 2 critical\)$/,
+    });
+    const badge = alerts.parentElement?.querySelector("[data-urgent]");
+    expect(badge).toHaveTextContent("2");
+    expect(badge?.parentElement).toHaveTextContent(/^27$/);
+    expect(badge?.parentElement).toHaveAttribute("aria-hidden", "true");
+    expect(within(nav).getByRole("link", { name: "Inbox" })).toBeVisible();
+  });
+
   it("renders the page in the main landmark, which the skip link focuses", async () => {
     const { user } = renderShell();
     const main = screen.getByRole("main");

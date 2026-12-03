@@ -1,6 +1,12 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  alertId,
+  sampleAlerts,
+} from "@/features/monitoring/testing/alert-fixtures";
+import { AlertApiFake } from "@/features/monitoring/testing/alert-handlers";
+import { fixtureNow } from "@/features/monitoring/testing/observation-fixtures";
 import { exampleItemQueryOptions } from "@/shared/api/examples/sample-context/example-items";
 import { problemResponse } from "@/shared/api/testing/bff";
 import { demoPersonas } from "@/shared/auth/demo-personas";
@@ -190,5 +196,91 @@ describe("a session that ends while the app is open", () => {
     expect(assign).toHaveBeenCalledExactlyOnceWith(
       "/bff/login?returnUrl=%2Fcases%3Fstatus%3DonHold%26patientRef%3DPT-9000",
     );
+  });
+});
+
+describe("the Alerts counter (#75)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function alertsLink() {
+    return within(mainNavigation()).getByRole("link", { name: /^Alerts/ });
+  }
+
+  it("shows the open alerts, the critical ones first, and what they are", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(fixtureNow));
+    server.use(...new AlertApiFake(sampleAlerts).handlers());
+    await renderSignedIn("/", demoPersonas.cora);
+
+    // jsdom drops the space before the visually hidden text; browsers keep it.
+    await waitFor(() => {
+      expect(alertsLink()).toHaveAccessibleName(
+        /^Alerts ?\(5 open, 2 critical, 1 escalated\)$/,
+      );
+    });
+    const urgent = alertsLink().parentElement?.querySelector("[data-urgent]");
+    expect(urgent).toHaveTextContent("2");
+  });
+
+  it("shows no counter when nothing is open", async () => {
+    const fake = new AlertApiFake();
+    server.use(...fake.handlers());
+    await renderSignedIn("/", demoPersonas.cora);
+
+    await waitFor(() => {
+      expect(fake.summaryRequests).toBe(1);
+    });
+    expect(alertsLink()).toHaveAccessibleName("Alerts");
+  });
+
+  it("is not read for a role without alerts.read", async () => {
+    const fake = new AlertApiFake(sampleAlerts);
+    server.use(...fake.handlers());
+    await renderSignedIn("/", demoPersonas.ava);
+
+    expect(await screen.findByRole("link", { name: "Inbox" })).toBeVisible();
+    expect(fake.summaryRequests).toBe(0);
+  });
+
+  it("follows triage at once, every 30 seconds, and when the window regains focus", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date(fixtureNow));
+    const fake = new AlertApiFake(sampleAlerts);
+    server.use(...fake.handlers());
+    const { user } = await renderSignedIn("/alerts", demoPersonas.cora);
+    await waitFor(() => {
+      expect(alertsLink()).toHaveAccessibleName(/\(5 open/);
+    });
+
+    // Triage on this screen reads it again.
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Acknowledge: High systolic blood pressure",
+      }),
+    );
+    await waitFor(() => {
+      expect(alertsLink()).toHaveAccessibleName(/\(4 open/);
+    });
+
+    // A colleague's change shows within 30 seconds.
+    fake.changeElsewhere(alertId(5), { status: "acknowledged" });
+    const requests = fake.summaryRequests;
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await waitFor(() => {
+      expect(alertsLink()).toHaveAccessibleName(/\(3 open/);
+    });
+    expect(fake.summaryRequests).toBeGreaterThan(requests);
+
+    // And when the user comes back to the window, once the counter is 10 seconds old.
+    fake.changeElsewhere(alertId(6), { status: "acknowledged" });
+    vi.setSystemTime(Date.now() + 11_000);
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => {
+      expect(alertsLink()).toHaveAccessibleName(/\(2 open/);
+    });
   });
 });

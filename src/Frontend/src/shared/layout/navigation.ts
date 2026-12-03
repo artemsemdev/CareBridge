@@ -42,8 +42,28 @@ export type NavItemId =
 
 export type NavGroup = "workspace" | "care" | "oversight" | "administration";
 
+/**
+ * A counter with more to say than a number: the open alerts, of which some are critical. The badge shows `urgent`
+ * first, in the critical colour with an icon, then `count`; a screen reader hears `description` after the item's name.
+ */
+export interface NavCount {
+  count: number;
+  /** How many of `count` are urgent (critical alerts): shown prominently. */
+  urgent?: number;
+  /** What the counter means, after the item's name: "7 open, 2 critical". Default: the count. */
+  description?: string;
+}
+
 /** The counters shown next to the items (open alerts, unread notifications, ...), by item. */
-export type NavCounts = Partial<Record<NavItemId, number>>;
+export type NavCounts = Partial<Record<NavItemId, number | NavCount>>;
+
+/** A counter in its full form: a plain number is a count without urgent items. */
+export function toNavCount(value: number | NavCount | undefined): NavCount {
+  if (value === undefined) {
+    return { count: 0 };
+  }
+  return typeof value === "number" ? { count: value } : value;
+}
 
 export const navGroupLabels: Record<NavGroup, string> = {
   workspace: "Workspace",

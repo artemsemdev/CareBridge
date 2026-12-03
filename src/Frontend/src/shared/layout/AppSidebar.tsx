@@ -1,7 +1,7 @@
-import { HeartHandshakeIcon } from "lucide-react";
+import { HeartHandshakeIcon, OctagonAlertIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 import { linkClickHandler } from "@/shared/layout/link-navigation";
-import { groupNavigation } from "@/shared/layout/navigation";
+import { groupNavigation, toNavCount } from "@/shared/layout/navigation";
 import type { NavCounts, NavItem } from "@/shared/layout/navigation";
 import {
   Sidebar,
@@ -83,7 +83,12 @@ export function AppSidebar({
               <SidebarGroupContent>
                 <SidebarMenu>
                   {groupItems.map((item) => {
-                    const count = counts[item.id];
+                    const {
+                      count,
+                      urgent = 0,
+                      description,
+                    } = toNavCount(counts[item.id]);
+                    const hasCount = count > 0 || urgent > 0;
                     const isActive = item.id === activeId;
                     return (
                       <SidebarMenuItem key={item.id}>
@@ -100,17 +105,30 @@ export function AppSidebar({
                             <item.icon aria-hidden="true" />
                             <span>
                               {item.label}
-                              {count !== undefined && count > 0 && (
-                                <span className="sr-only"> ({count})</span>
+                              {hasCount && (
+                                <span className="sr-only">
+                                  {" "}
+                                  ({description ?? count})
+                                </span>
                               )}
                             </span>
                           </a>
                         </SidebarMenuButton>
-                        {count !== undefined && count > 0 && (
+                        {hasCount && (
                           <SidebarMenuBadge
                             aria-hidden="true"
-                            className="bg-sidebar-accent"
+                            className="gap-1 bg-sidebar-accent"
                           >
+                            {/* The urgent part first, solid critical with an icon, so it is not only a colour. */}
+                            {urgent > 0 && (
+                              <span
+                                data-urgent=""
+                                className="inline-flex items-center gap-0.5 rounded-sm bg-status-critical px-1 text-status-critical-foreground"
+                              >
+                                <OctagonAlertIcon className="size-3" />
+                                {formatCount(urgent)}
+                              </span>
+                            )}
                             {formatCount(count)}
                           </SidebarMenuBadge>
                         )}
