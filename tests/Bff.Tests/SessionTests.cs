@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using Bff.Tests.Infrastructure;
 using CareBridge.Bff;
 using CareBridge.Bff.Endpoints;
@@ -106,9 +107,9 @@ public sealed class SessionTests(BffHost host) : IClassFixture<BffHost>
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Headers.CacheControl?.NoStore.ShouldBeTrue();
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        body.ShouldNotContain("eyJ");
-        response.Headers.SelectMany(header => header.Value).ShouldNotContain(value => value.Contains("eyJ", StringComparison.Ordinal));
-        response.Content.Headers.SelectMany(header => header.Value).ShouldNotContain(value => value.Contains("eyJ", StringComparison.Ordinal));
+        body.ShouldNotMatch(JwtShape.Pattern);
+        response.Headers.SelectMany(header => header.Value).ShouldNotContain(value => Regex.IsMatch(value, JwtShape.Pattern));
+        response.Content.Headers.SelectMany(header => header.Value).ShouldNotContain(value => Regex.IsMatch(value, JwtShape.Pattern));
 
         var user = (await response.Content.ReadFromJsonAsync<BffUserResponse>(TestContext.Current.CancellationToken)).ShouldNotBeNull();
         user.Sub.ShouldBe(persona.Subject);
@@ -178,7 +179,7 @@ public sealed class SessionTests(BffHost host) : IClassFixture<BffHost>
         using var session = await Factory.SignInAsync(Personas.Ava);
         using var logout = await session.Browser.SendApiAsync(HttpMethod.Post, BffPaths.Logout);
         var logoutUrl = (await logout.Content.ReadFromJsonAsync<LogoutResponse>(TestContext.Current.CancellationToken)).ShouldNotBeNull().LogoutUrl;
-        (await logout.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldNotContain("eyJ");
+        (await logout.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldNotMatch(JwtShape.Pattern);
 
         using var endSession = await session.Browser.GetAsync(new Uri(logoutUrl, UriKind.Relative), TestContext.Current.CancellationToken);
         endSession.StatusCode.ShouldBe(HttpStatusCode.Redirect);

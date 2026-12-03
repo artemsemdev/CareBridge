@@ -43,7 +43,7 @@ public sealed class BffKeycloakTests(BffWithKeycloakFixture fixture) : IClassFix
 
         using var response = await session.Browser.GetApiAsync(BffPaths.User);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldNotContain("eyJ");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldNotMatch(JwtShape.Pattern);
         var user = (await response.Content.ReadFromJsonAsync<BffUserResponse>(TestContext.Current.CancellationToken)).ShouldNotBeNull();
         var permissions = RolePermissions.For([persona.Role]);
         permissions.ShouldNotBeEmpty();
