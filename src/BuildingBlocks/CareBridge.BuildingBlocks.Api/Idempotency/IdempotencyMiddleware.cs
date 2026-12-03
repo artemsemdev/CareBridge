@@ -178,11 +178,13 @@ internal sealed class IdempotencyMiddleware(
         await response.Body.WriteAsync(body, httpContext.RequestAborted);
 
         var location = response.Headers.Location;
+        var etag = response.Headers.ETag;
         return new IdempotentResponse(
             response.StatusCode,
             response.ContentType,
             location.Count > 0 ? location.ToString() : null,
-            body);
+            body,
+            etag.Count > 0 ? etag.ToString() : null);
     }
 
     private sealed class ReplayResult(IdempotentResponse stored) : IResult
@@ -201,6 +203,11 @@ internal sealed class IdempotencyMiddleware(
             if (stored.Location is not null)
             {
                 response.Headers.Location = stored.Location;
+            }
+
+            if (stored.ETag is not null)
+            {
+                response.Headers.ETag = stored.ETag;
             }
 
             response.ContentLength = stored.Body.Length;

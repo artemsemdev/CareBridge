@@ -56,4 +56,5 @@ public sealed record IdempotencyRecord(string Fingerprint, IdempotentResponse? R
 /// <param name="ContentType">The <c>Content-Type</c> header, if any.</param>
 /// <param name="Location">The <c>Location</c> header, if any.</param>
 /// <param name="Body">The response body.</param>
-public sealed record IdempotentResponse(int StatusCode, string? ContentType, string? Location, ReadOnlyMemory<byte> Body);
+/// <param name="ETag">The <c>ETag</c> header, if any: the version of the resource the first request created or changed.</param>
+public sealed record IdempotentResponse(int StatusCode, string? ContentType, string? Location, ReadOnlyMemory<byte> Body, string? ETag = null);

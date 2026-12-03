@@ -86,6 +86,7 @@ public static class ApiHostingExtensions
             openApi.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
             openApi.AddDocumentTransformer(CareBridgeOpenApiTransformers.ApplyDocumentInfo);
             openApi.AddOperationTransformer(CareBridgeOpenApiTransformers.ApplyIdempotencyHeader);
+            openApi.AddOperationTransformer(CareBridgeOpenApiTransformers.ApplyEntityTagHeaders);
         });
     }
 

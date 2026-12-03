@@ -78,6 +78,28 @@ else
 }
 
 // ------------------------------------------------------------------------------------------------
+// v2 bounded contexts (rewrite plan §3.1). Each one: its database on the shared server, its migrator run to completion,
+// its API, its messaging and identity, and its BFF route /api/<name>/... (ADR-018).
+// ------------------------------------------------------------------------------------------------
+
+// Care Management (M3): cases and care plans. "care-management-db", "care-management-migrator", "care-management".
+// It publishes no integration events yet (#65), so it declares no topic; its Wolverine host still runs with the outbox.
+var careManagement = builder.AddCareBridgeContext(
+        "care-management",
+        apiProjectPath: "../../Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj",
+        migratorProjectPath: "../../Contexts/CareManagement/CareManagement.Migrator/CareManagement.Migrator.csproj",
+        postgres)
+    .WithCareBridgeMessaging(messaging);
+if (builder.ExecutionContext.IsRunMode)
+{
+    // Keycloak runs locally only. In Azure the context APIs validate Entra External ID tokens, which the security
+    // building block takes on in M3 (docs/architecture/identity.md, "Open items").
+    careManagement.WithCareBridgeIdentity(identity);   // audience carebridge-care-management
+}
+
+bff.WithContextRoute(careManagement.Api);
+
+// ------------------------------------------------------------------------------------------------
 // Legacy v0.6 stack (ADR-013 strangler fig). Kept running until the legacy cutover, then deleted.
 // Ports, connection-string names and configuration keys match the v0.6 services unchanged.
 // ------------------------------------------------------------------------------------------------

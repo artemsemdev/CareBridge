@@ -76,6 +76,17 @@ The BFF's identity provider in Azure is Microsoft Entra External ID (ADR-018 §2
 never goes through the deployment ([Identity and Access](../architecture/identity.md)). The legacy routes and the Vite dev-server proxy exist in run mode only, so the published BFF routes to the v2
 contexts and serves the SPA build, nothing else.
 
+### The contexts in Azure (M3)
+
+Each context from `AddCareBridgeContext` gets the same shape as the BFF, with **internal** ingress: a container app in
+multiple-revision mode, its database on the server, a migration job, and one managed identity each for the app and the
+job with their PostgreSQL roles. `WithCareBridgeMessaging` adds *Azure Service Bus Data Sender* and *Data Receiver* on
+the namespace (`<context>-roles-messaging/`). Care Management (#63) is the first: `care-management`,
+`care-management-db` (database `care_management`) and `care-management-migrator`, and the BFF routes
+`/api/care-management/...` to it. The context APIs validate Keycloak tokens locally; their Entra External ID settings
+in Azure follow with the security building block in M3 ([Identity and Access](../architecture/identity.md)), so the
+templates do not yet configure a token issuer for them.
+
 ## Topology
 
 ```mermaid
@@ -198,6 +209,9 @@ infra/azure/
   bff-dataprotection-key/ the Key Vault key that wraps the BFF's Data Protection keys (#60)
   bff/ bff-identity/ bff-roles-postgres/ bff-roles-keyvault/          the BFF (#49, #60)
   bff-migrator/ bff-migrator-identity/ bff-migrator-roles-postgres/   its migrator, a Container Apps job (#59)
+  care-management/ care-management-identity/ care-management-roles-postgres/ care-management-roles-messaging/
+  care-management-migrator/ care-management-migrator-identity/ care-management-migrator-roles-postgres/
+                          the Care Management context (#63): its API and its migrator, a Container Apps job
   README.md               hand-written: do not edit the rest
 ```
 

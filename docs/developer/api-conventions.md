@@ -1,12 +1,13 @@
 # API Conventions
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 This guide describes the HTTP API conventions every v2 context follows and the building block that implements
 them, `CareBridge.BuildingBlocks.Api` ([#41](https://github.com/artemsemdev/CareBridge/issues/41)). It covers
-endpoint groups, URL versioning, validation, RFC 9457 ProblemDetails, OpenAPI with Scalar, cursor pagination and
-the `Idempotency-Key` header. The `carebridge-context` template already uses all of it
+endpoint groups, URL versioning, validation, RFC 9457 ProblemDetails, OpenAPI with Scalar, cursor pagination, the
+`Idempotency-Key` header, and entity tags with `If-Match`. The `carebridge-context` template uses all of it except
+entity tags, which a context adds for its first mutable resource
 (see [solution-structure.md](solution-structure.md), section 4).
 
 ---
@@ -122,7 +123,9 @@ to JSON names with the app's naming policy (`Title` becomes `title`, `Items[0].N
 | `400` unreadable request | Malformed JSON, missing body | `BadHttpRequestException`, mapped by `ApiExceptionHandler` (Development) or status-code pages |
 | `404` | `ApiProblems.NotFound(detail)`, or no route matched | `ProblemHttpResult` / status-code pages |
 | `409` | `ApiProblems.Conflict(detail)`, for invalid state transitions; idempotent request still running | `ProblemHttpResult` |
+| `412` | `If-Match` names a version that is no longer current; `ApiProblems.PreconditionFailed(detail)` (section 9) | `ProblemHttpResult` |
 | `422` | `Idempotency-Key` reused with a different request; `ApiProblems.UnprocessableContent(detail)` | `ProblemHttpResult` |
+| `428` | `If-Match` missing on an endpoint with `RequireIfMatch()`; `ApiProblems.PreconditionRequired(detail)` (section 9) | `ProblemHttpResult` |
 | `500` | Any unhandled exception | `ApiExceptionHandler` (`IExceptionHandler`) |
 
 Every problem carries:
@@ -140,8 +143,9 @@ trace. A client that only accepts `text/html` still gets `application/problem+js
 - **Version:** OpenAPI **3.1** (the .NET 11 default is 3.2). Scalar, Kiota, Spectral and most CI diff tools read 3.1.
   The runtime option and the build-time option are pinned to the same version.
 - **Content:** title = `CareBridgeApiOptions.ServiceName` (default: the application name), version = the document
-  name (`v1`), one tag per endpoint group, typed responses, the default `500` problem, and the `Idempotency-Key`
-  header on endpoints that use `WithIdempotency()`.
+  name (`v1`), one tag per endpoint group, typed responses, the default `500` problem, the `Idempotency-Key`
+  header on endpoints that use `WithIdempotency()`, the required `If-Match` header and the `412` and `428` problems
+  on endpoints that use `RequireIfMatch()`, and the `ETag` response header on endpoints that use `WithEntityTag()`.
 - **Development only:** the JSON document at `/openapi/{documentName}.json` and the Scalar UI at `/scalar`. Neither is
   mapped in other environments; the published document is the build-time file.
 
@@ -197,13 +201,26 @@ context's API is therefore one pull request: the endpoint, the new snapshot, the
 (`src/Frontend/src/shared/api/generated`) and whatever the type check then asks the SPA to change. `pnpm api:check`
 fails the `web` job when the generated client does not match the snapshots.
 
-The first context (M3) wires the copy into its build and adds a check that the committed snapshot equals the
-build-time document, as the event schemas have (`CAREBRIDGE_EXPORT_EVENT_SCHEMAS`). Until then, the SPA proves the
-pipeline on the template's own document: `src/Frontend/src/shared/api/__fixtures__/sample-context.v1.json`, which
-`scripts/ci/verify-context-template.sh` compares with the document of the context it generates.
+The context's API tests keep the snapshot honest, as the contract tests do for the event schemas
+(`CAREBRIDGE_EXPORT_EVENT_SCHEMAS`): `OpenApiSnapshotTests` in `tests/<Context>.Api.Tests` fails when the committed
+snapshot differs from the build-time document (a final newline aside), and checks that the build-time document equals
+the one the running API serves. To refresh it after an intended change, locally:
 
-The document has no `example` values yet, so the generated MSW handlers derive deterministic values from the schemas.
-Examples added to the document later (for instance through a schema transformer) are used as they are.
+```bash
+CAREBRIDGE_EXPORT_OPENAPI=true dotnet test tests/<Context>.Api.Tests --filter "FullyQualifiedName~OpenApiSnapshotTests"
+```
+
+On a build server (`CI=true`) the switch is ignored and `ExportMode_IsNotUsedOnBuildServers` fails, so CI only ever
+compares. The copy is a test step rather than a build step so that a build never rewrites a tracked file, and CI
+compares what the developer committed. CareManagement (#63) is the first context with a snapshot,
+`contracts/openapi/care-management.v1.json`; the SPA adds it to `openapi.config.ts` when it first calls the context
+(#66). Until then the SPA proves the pipeline on the template's own document:
+`src/Frontend/src/shared/api/__fixtures__/sample-context.v1.json`, which `scripts/ci/verify-context-template.sh`
+compares with the document of the context it generates.
+
+A context may add `example` values to its operations with `AddOpenApiOperationTransformer` (CareManagement's
+`Features/Shared/CaseApiExamples.cs`): synthetic, and valid instances of their schemas, because the generated MSW
+handlers answer with them. Where an operation has none, the handlers derive deterministic values from the schemas.
 
 ## 7. Cursor pagination
 
@@ -242,7 +259,7 @@ private static Ok<PagedResponse<CaseSummary>> Handle(string? cursor, int? pageSi
 
 | Request | Response |
 |---|---|
-| First request with a key | Runs normally; status, `Content-Type`, `Location` and body are stored for 24 hours |
+| First request with a key | Runs normally; status, `Content-Type`, `Location`, `ETag` and body are stored for 24 hours |
 | Same key, same request | The stored response, with `Idempotent-Replayed: true`. Binding, validation and the handler do not run again. |
 | Same key, different request | `422` problem |
 | Same key while the first request is still running | `409` problem |
@@ -263,7 +280,39 @@ private static Ok<PagedResponse<CaseSummary>> Handle(string? cursor, int? pageSi
   table from the data building block (#38) whose `TryReserveAsync` is an `INSERT ... ON CONFLICT DO NOTHING`.
   The store is resolved per request, so a scoped, `DbContext`-based store works.
 
-## 9. Configuration reference
+## 9. Entity tags and `If-Match`
+
+Optimistic concurrency for endpoints that change a resource, with the helpers in `Concurrency/`:
+
+```csharp
+group.MapGet("/{id:guid}", Get).WithEntityTag();            // documents the ETag response header
+group.MapPost("/{id:guid}:transition", Change).RequireIfMatch();   // If-Match required: 428 without it
+
+// In the handler: the version of the row (for example PostgreSQL's xmin, the data building block's concurrency token).
+var etag = EntityTags.FromVersion(version);                  // "4711", a strong entity tag
+if (httpContext.Request.CheckIfMatch(etag) is IfMatchResult.Failed)
+{
+    httpContext.Response.SetEntityTag(etag);                 // the current version, so the client can read it again
+    return ApiProblems.PreconditionFailed("The resource changed since it was read.");   // 412
+}
+
+httpContext.Response.SetEntityTag(EntityTags.FromVersion(newVersion));
+```
+
+| Request | Response |
+|---|---|
+| No `If-Match` on a `RequireIfMatch()` endpoint | `428` problem, before binding the body or running the handler |
+| `If-Match` with the current entity tag, a list that contains it, or `*` | The change is made; the response carries the new `ETag` |
+| `If-Match` with another tag, a weak tag (`W/"..."`) or an unparseable value | `412` problem with the current `ETag` |
+
+- **Strong comparison** (RFC 9110, section 13.1.1): a weak tag never matches `If-Match`.
+- **Check twice:** the handler compares `If-Match` with the version it loaded, and the save is conditional on the
+  same version (EF Core's concurrency token), so a writer that slips in between is also a `412`, not a lost update.
+- **Idempotency:** a replayed response (section 8) carries the `ETag` of the first response.
+- **Why in the building block:** every context with a mutable resource needs the same header parsing, problems and
+  OpenAPI description; the version itself stays the context's choice.
+
+## 10. Configuration reference
 
 ```json
 {
@@ -280,14 +329,14 @@ private static Ok<PagedResponse<CaseSummary>> Handle(string? cursor, int? pageSi
 `CursorSigningKey` is deliberately absent from the example: it is a secret (section 7). Invalid values fail at
 startup (`ValidateOnStart`).
 
-## 10. Tests
+## 11. Tests
 
 `tests/BuildingBlocks.Api.Tests` runs against `tests/BuildingBlocks.Api.SampleApi`, a small host with widgets
 endpoints in `v1` and `v2`:
 
 | Suite | Covers |
 |---|---|
-| Component (`WebApplicationFactory`) | Validation (sync, async, route values, malformed JSON) as ProblemDetails; `404`, `409` and `500` shapes with `traceId` and `instance`; no exception details outside Development; versioned routes; idempotency replay, mismatch, missing and malformed keys, scoping; pagination walks, default page size, tampered, foreign and wrongly signed cursors, page size limits |
+| Component (`WebApplicationFactory`) | Validation (sync, async, route values, malformed JSON) as ProblemDetails; `404`, `409` and `500` shapes with `traceId` and `instance`; no exception details outside Development; versioned routes; idempotency replay, mismatch, missing and malformed keys, scoping; entity tags, `428` and `412` (missing, stale, weak, unparseable `If-Match`, `*`) and the replayed `ETag`; pagination walks, default page size, tampered, foreign and wrongly signed cursors, page size limits |
 | Property-based (CsCheck) | Cursor round-trip for `long`, `Guid`, string and composite keys with both protectors; any modified byte, truncation, other scope, other key and arbitrary text are rejected |
 | Contract (Verify) | Snapshots of the build-time OpenAPI documents (`OpenApi/Snapshots/*.verified.json`); the build-time document equals the runtime document |
 | Unit | `InMemoryIdempotencyStore` (exclusive reservation under contention, expiry, release) and error-key naming |

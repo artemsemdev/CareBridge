@@ -21,7 +21,7 @@ public sealed class SolutionLayoutTests
     /// </summary>
     private static readonly Dictionary<string, string> ContextsUnderConstruction = new(StringComparer.Ordinal)
     {
-        ["CareManagement"] = "#63 adds CareManagement.Api, #65 adds CareManagement.Contracts",
+        ["CareManagement"] = "#65 adds CareManagement.Contracts, the only project it still lacks",
     };
 
     public static TheoryData<string> ContextProjects => [.. RepositoryLayout.ContextProjects().Select(project => project.Path)];

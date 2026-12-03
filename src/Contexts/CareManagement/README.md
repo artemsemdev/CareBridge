@@ -8,16 +8,17 @@ Plan Service. The context was scaffolded from the `carebridge-context` template
 | Project | What it holds | Status |
 |---------|---------------|--------|
 | `CareManagement.Domain` | The domain model: the `Case` and `CarePlan` aggregates, their state machines, value objects, domain events and the cross-aggregate policy; the care plan templates as data, with diagnosis-driven selection. No infrastructure. | Done ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)) |
-| `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | [#63](https://github.com/artemsemdev/CareBridge/issues/63), [#64](https://github.com/artemsemdev/CareBridge/issues/64) |
+| `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | Intake and query API done ([#63](https://github.com/artemsemdev/CareBridge/issues/63)); milestones follow in [#64](https://github.com/artemsemdev/CareBridge/issues/64) |
 | `CareManagement.Contracts` | The integration events other contexts consume. The only project they may reference. | [#65](https://github.com/artemsemdev/CareBridge/issues/65) |
-| `CareManagement.Migrator` | Applies the migrations, creates Wolverine's message store and seeds. Runs before the API. | [#63](https://github.com/artemsemdev/CareBridge/issues/63) |
+| `CareManagement.Migrator` | Applies the migrations, creates Wolverine's message store and seeds the demo caseload. Runs before the API. | Done ([#63](https://github.com/artemsemdev/CareBridge/issues/63)) |
 
 Tests: `tests/CareManagement.Domain.Tests` (unit, CsCheck property-based and Verify snapshot tests, ADR-019 layers 1
-and 2). Until
-the Api and Contracts projects exist, `SolutionLayoutTests.ContextsUnderConstruction` in `tests/Architecture.Tests`
-lists the context, so the layout test accepts the Domain project alone
-([solution structure, section 5](../../../docs/developer/solution-structure.md#5-architecture-tests)). Every other
-architecture rule already runs against `CareManagement.Domain`.
+and 2), `tests/CareManagement.Api.Tests` (the API through `WebApplicationFactory` on PostgreSQL, the authorization
+matrix and the OpenAPI contract, layers 3 and 6) and `tests/CareManagement.Integration.Tests` (the migrator and the
+messaging wiring against PostgreSQL and the Service Bus emulator, layers 4 and 5); see [Tests](#tests). Until the
+Contracts project exists, `SolutionLayoutTests.ContextsUnderConstruction` in `tests/Architecture.Tests` lists the
+context ([solution structure, section 5](../../../docs/developer/solution-structure.md#5-architecture-tests)). Every
+other architecture rule already runs against its Domain, Api and Migrator projects.
 
 ## Domain model
 
@@ -311,17 +312,89 @@ reflection.
 
 When the last milestone resolves, the milestone event comes first and `CarePlanCompleted` second.
 
-## Persistence readiness
+## Persistence
 
-The model is ready for EF Core mapping in #63: aggregates and the milestone have private parameterless constructors
-for materialization, state changes only through private setters, and `CarePlan.Milestones` is a read-only view of
-the private `_milestones` field. No aggregate, entity or value object has a public setter or a public constructor
-(`ModelShapeTests`).
+The domain model has no persistence concerns: aggregates and the milestone have private parameterless constructors for
+materialization, state changes only through private setters, and `CarePlan.Milestones` is a read-only view of the
+private `_milestones` field (`ModelShapeTests`). `CareManagementDbContext` (database `care_management`, connection
+string `care-management-db`) maps them in `CareManagement.Api/Infrastructure/Persistence`, with the CareBridge
+conventions of the data building block: snake_case names, enums as text, UTC timestamps, the audit columns and
+PostgreSQL's `xmin` as the concurrency token of every row
+([data access](../../../docs/developer/data-access.md)).
+
+| Table | Rows | Notes |
+|---|---|---|
+| `cases` | `Case` | `PatientRef`, `DiagnosisCode` and `DischargeDate` are complex properties (one column each), so the list can filter and sort on them; `HoldReason` is a converted `Reason`. |
+| `care_plans` | `CarePlan` | `TemplateRef` as `template_code` and `template_version`; a foreign key to `cases` (restrict). |
+| `milestones` | `Milestone` | Owned by the plan through `_milestones` (cascade); a shadow `position` keeps the template's order, unique per plan; `MilestoneSource` as `completed_by_kind` and `completed_by_reference_id`. |
+
+Indexes serve the case list ([API](#api)): `ix_cases_discharge_date_id` (discharge date and id, both descending: the
+list order and its keyset), `ix_cases_status_discharge_date_id` (the status filter in the same order) and
+`ix_cases_patient_ref` (`text_pattern_ops`, for the prefix search). A model change needs a migration
+(`HostWiringTests.Migrations_MatchTheModel` fails without one):
+
+```bash
+dotnet ef migrations add <Name> --project src/Contexts/CareManagement/CareManagement.Api \
+  --output-dir Infrastructure/Persistence/Migrations
+```
+
+**Concurrency.** A case's ETag is its row's `xmin`, which PostgreSQL changes with every update and EF Core reads back
+after every save: no extra column, and a change the API did not make (a migration, a manual fix) also changes it. A
+transition checks `If-Match` against it and EF Core's `WHERE xmin = ...` catches a writer that slipped in between;
+both answer `412`. Plans and milestones have their own `xmin` tokens, so a change to a plan in the same transaction is
+checked as well.
+
+## API
+
+`CareManagement.Api` serves `/api/v1/cases`; through the BFF the SPA calls it as `/api/care-management/v1/cases`
+(ADR-018). Every endpoint needs a token for the audience `carebridge-care-management` and a permission
+(`AuthorizationMatrixTests`):
+
+| Endpoint | Permission | What it does |
+|---|---|---|
+| `POST /api/v1/cases` | `cases.write` | Intake. Opens the case, selects its care-plan template from the catalog, creates the plan and activates it with `CaseLifecyclePolicy.ActivateCarePlan`, in one transaction: the new case is **Active**. `201` with `Location`, `ETag` and the case with its plan. An `Idempotency-Key` makes retries safe: a repeat replays the first response, `ETag` included. |
+| `GET /api/v1/cases` | `cases.read` | The caseload in pages (cursor pagination). Order: discharge date descending, then id descending, a total order, so pages never overlap or skip. Filters combine with AND: `status` (repeat it for several), `dischargedFrom` and `dischargedTo` (inclusive), `patientRef` (a prefix such as `PT-0001`, case-insensitive). |
+| `GET /api/v1/cases/{id}` | `cases.read` | One case with its current care plan and milestones, and its `ETag`. |
+| `POST /api/v1/cases/{id}:transition` | `cases.write` | `{ "action": "putOnHold" \| "resume" \| "close" \| "markReadmitted", "reason"?, "outcome"? }`. `If-Match` is required. `reason` goes with `putOnHold` only, `outcome` with `close` only. Closing and readmission cancel the care plan in the same transaction (`CaseLifecyclePolicy`). |
+
+The transition is a custom method (`{id}:transition`, AIP-136): one endpoint for the case's state machine instead of
+one per action, matched by ASP.NET Core routing as a complex segment. Errors are RFC 9457 problems
+(`Features/Shared/DomainProblems.cs`):
+
+| Status | When |
+|---|---|
+| `400` | A field or parameter is missing or invalid; `errors` names it in camelCase. |
+| `404` | The case does not exist. |
+| `409` | The case's status does not allow the transition (`DomainError.InvalidTransition`) or a rule refuses it (`RuleViolated`, with the rule in `rule`). |
+| `412` | `If-Match` is not the case's current `ETag` (it changed since it was read); the response carries the current `ETag`. |
+| `428` | `If-Match` is missing. |
+
+Enums are camelCase strings in JSON (`onHold`, `goalsMet`). The OpenAPI document has an example for every request and
+response; its snapshot `contracts/openapi/care-management.v1.json` is the contract the SPA generates its client from
+([API conventions, section 6](../../../docs/developer/api-conventions.md#6-openapi-and-scalar)). After an API change:
+
+```bash
+CAREBRIDGE_EXPORT_OPENAPI=true dotnet test tests/CareManagement.Api.Tests --filter "FullyQualifiedName~OpenApiSnapshotTests"
+```
+
+The context publishes no integration events yet: messaging is wired (Wolverine, the PostgreSQL outbox and the Service
+Bus connection), and every command commits through `IUnitOfWork`, so the events of #65 join the same transaction
+without changing the handlers.
+
+## Demo data
+
+The migrator seeds a synthetic caseload into an empty database (`DemoCaseSeeder`, ADR-010): eight cases `PT-900001` to
+`PT-900008` with plausible ICD-10-CM diagnoses, opened through the same intake steps as the API (`CaseIntake`) and then
+moved through the domain's commands, so every status after intake and every shipped template appears: four Active, one
+On hold, one Readmitted and two Closed. Dates count back from today, so the milestones fall due around now. It does
+nothing when the table already has a case.
 
 ## Tests
 
 ```bash
 dotnet test tests/CareManagement.Domain.Tests
+dotnet test tests/CareManagement.Api.Tests            # Docker for the [IntegrationFact] tests
+dotnet test tests/CareManagement.Integration.Tests    # Docker: PostgreSQL and the Service Bus emulator
 ```
 
 - **Unit tests** run every allowed and every forbidden transition of the three state machines from a full
@@ -336,8 +409,34 @@ dotnet test tests/CareManagement.Domain.Tests
   loader, and one **Verify snapshot** per shipped template of the plan it creates for a fixed discharge date
   (`Templates/Snapshots/*.verified.json`).
 
+- **API tests** (`CareManagement.Api.Tests`): intake (the case, plan and milestones written by one transaction,
+  checked through PostgreSQL's `xmin`), idempotent replay, the template each diagnosis selects, every validation
+  error, pagination and each list filter, every transition with `409`, `412` and `428`, the authorization matrix of
+  every endpoint and persona, and the OpenAPI snapshot.
+- **Integration tests** (`CareManagement.Integration.Tests`): the migrator on an empty database (migrations, message
+  store, demo caseload) and again on a migrated one, and the API connected to the Service Bus emulator.
+
 ## Wire it into the AppHost
 
-The context has no host yet. #63 adds `CareManagement.Api` and `CareManagement.Migrator` and wires them into the
-AppHost with `AddCareBridgeContext("care-management", ...)`, as the
-[template README](../../../templates/carebridge-context/README.md#wire-it-into-the-apphost) shows.
+`src/AppHost/CareBridge.AppHost/AppHost.cs`:
+
+```csharp
+var careManagement = builder.AddCareBridgeContext(
+        "care-management",
+        apiProjectPath: "../../Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj",
+        migratorProjectPath: "../../Contexts/CareManagement/CareManagement.Migrator/CareManagement.Migrator.csproj",
+        postgres)
+    .WithCareBridgeMessaging(messaging);
+if (builder.ExecutionContext.IsRunMode)
+{
+    careManagement.WithCareBridgeIdentity(identity);   // audience carebridge-care-management
+}
+
+bff.WithContextRoute(careManagement.Api);             // /api/care-management/... through the BFF
+```
+
+The resources are `care-management-db`, `care-management-migrator` (run to completion before the API starts) and
+`care-management`. Keycloak runs locally only, so the identity wiring is for run mode; the API's Entra External ID
+configuration in Azure follows with the security building block in M3
+([identity](../../../docs/architecture/identity.md)). `infra/azure` has the context's Container App, migration job,
+managed identities and role assignments (`scripts/ci/verify-azure-infra.sh --update` regenerates it).
