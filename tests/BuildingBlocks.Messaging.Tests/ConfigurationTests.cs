@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Configuration;
+using Wolverine.Util;
 
 namespace BuildingBlocks.Messaging.Tests;
 
@@ -86,6 +87,17 @@ public sealed class ConfigurationTests
         alias.ShouldBe("carebridge.sample-producer.intake-registered.v1");
         naming.TryDetermineName(typeof(EventWithoutIdentity), out _).ShouldBeFalse();
         naming.TryDetermineName(typeof(string), out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void MessageNaming_RegistersOnceWhenHostsConfigureConcurrently()
+    {
+        // Parallel test classes configure hosts at the same time; WolverineMessageNaming's static strategy list is not
+        // safe for concurrent writes, so the registration must happen once (a corrupted list fails lookups with an NRE).
+        Parallel.For(0, 64, _ => IntegrationEventMessageNaming.EnsureRegistered());
+
+        typeof(IntakeRegistered).ToMessageTypeName().ShouldBe("carebridge.sample-producer.intake-registered.v1");
+        typeof(EventWithoutIdentity).ToMessageTypeName().ShouldNotBeNullOrWhiteSpace();
     }
 
     private static CareBridgeMessagingOptions Read(Dictionary<string, string?> settings) =>

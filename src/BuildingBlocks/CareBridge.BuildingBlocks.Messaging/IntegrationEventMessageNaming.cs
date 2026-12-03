@@ -17,6 +17,20 @@ namespace CareBridge.BuildingBlocks.Messaging;
 /// </remarks>
 internal sealed class IntegrationEventMessageNaming : IMessageTypeNaming
 {
+    // WolverineMessageNaming.InsertFirst writes to a static List<T> without a lock: two hosts configured at the same time
+    // (parallel test classes, or several hosts in one process) can corrupt it and leave a null strategy behind, which
+    // later fails every name lookup with a NullReferenceException. Lazy<T> runs the insert once per process.
+    private static readonly Lazy<bool> Registration = new(
+        () =>
+        {
+            WolverineMessageNaming.InsertFirst<IntegrationEventMessageNaming>();
+            return true;
+        },
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>Puts this strategy first in Wolverine's process-wide naming chain, once, safely across threads.</summary>
+    internal static void EnsureRegistered() => _ = Registration.Value;
+
     /// <inheritdoc />
     public bool TryDetermineName(Type messageType, out string messageTypeName)
     {
