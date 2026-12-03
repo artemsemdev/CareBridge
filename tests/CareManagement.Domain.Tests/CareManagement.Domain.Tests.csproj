@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit and property-based tests for CareManagement.Domain (ADR-019, layers 1 and 2). -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="CsCheck" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+    <!-- Shouldly has a Case enum (case sensitivity); the alias makes Case mean the aggregate in every test file. -->
+    <Using Include="CareManagement.Domain.Cases.Case" Alias="Case" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Contexts\CareManagement\CareManagement.Domain\CareManagement.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

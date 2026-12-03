@@ -33,6 +33,10 @@
   <Folder Name="/src/Contexts/">
     <File Path="src/Contexts/README.md" />
   </Folder>
+  <Folder Name="/src/Contexts/CareManagement/">
+    <File Path="src/Contexts/CareManagement/README.md" />
+    <Project Path="src/Contexts/CareManagement/CareManagement.Domain/CareManagement.Domain.csproj" />
+  </Folder>
   <Folder Name="/src/Bff/">
     <Project Path="src/Bff/CareBridge.Bff/CareBridge.Bff.csproj" />
     <Project Path="src/Bff/CareBridge.Bff.Migrator/CareBridge.Bff.Migrator.csproj" />
@@ -74,6 +78,7 @@
     <Project Path="tests/BuildingBlocks.Observability.Tests/BuildingBlocks.Observability.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Security.Tests/BuildingBlocks.Security.Tests.csproj" />
     <Project Path="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj" />
+    <Project Path="tests/CareManagement.Domain.Tests/CareManagement.Domain.Tests.csproj" />
     <Project Path="tests/Identity.Integration.Tests/Identity.Integration.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/acceptance-cases/">
