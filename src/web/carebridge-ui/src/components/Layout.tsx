@@ -1,22 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { v2CasesUrl } from '../v2Links';
-
-function AlertBadge() {
-  const { data } = useQuery({
-    queryKey: ['open-alert-count'],
-    queryFn: () => api.getAlerts({ status: 'Open' }),
-    refetchInterval: 30_000,
-  });
-  const count = data?.items.length ?? 0;
-  if (count === 0) return null;
-  return (
-    <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold rounded-full bg-red-500 text-white">
-      {count > 99 ? '99+' : count}
-    </span>
-  );
-}
+import { v2AlertsUrl, v2CasesUrl } from '../v2Links';
 
 function TaskBadge() {
   const { data } = useQuery({
@@ -60,17 +45,13 @@ export function Layout() {
           >
             Cases
           </a>
-          <NavLink
-            to="/alerts"
-            className={({ isActive }) =>
-              `flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-              }`
-            }
+          {/* Alerts moved to the v2 SPA (#76); its sidebar counts the open alerts. */}
+          <a
+            href={v2AlertsUrl}
+            className="block px-3 py-2 rounded-md text-sm font-medium transition-colors text-gray-600 hover:bg-gray-100 hover:text-gray-900"
           >
             Alerts
-            <AlertBadge />
-          </NavLink>
+          </a>
           <NavLink
             to="/tasks"
             className={({ isActive }) =>
