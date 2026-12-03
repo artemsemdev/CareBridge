@@ -19,11 +19,11 @@ describe("route guards", () => {
   it("sends an anonymous visitor to the sign-in, back to the same path and query", async () => {
     const assign = stubLocationAssign();
 
-    renderRoute("/cases?status=active&page=2");
+    renderRoute("/cases?status=active&patientRef=PT-9000");
 
     await waitFor(() => {
       expect(assign).toHaveBeenCalledExactlyOnceWith(
-        "/bff/login?returnUrl=%2Fcases%3Fstatus%3Dactive%26page%3D2",
+        "/bff/login?returnUrl=%2Fcases%3Fstatus%3Dactive%26patientRef%3DPT-9000",
       );
     });
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -46,7 +46,7 @@ describe("route guards", () => {
   });
 
   it("shows the 403 page, inside the shell, to a user without the permission", async () => {
-    const { router, container } = renderRoute("/cases?page=3", {
+    const { router, container } = renderRoute("/cases?status=closed", {
       user: demoPersonas.ava,
     });
 
@@ -58,7 +58,7 @@ describe("route guards", () => {
     ).toBeVisible();
     expect(screen.getByText(/Your role does not include Cases/)).toBeVisible();
     // The address stays, and the navigation is still there, without the forbidden screen.
-    expect(router.state.location.href).toBe("/cases?page=3");
+    expect(router.state.location.href).toBe("/cases?status=closed");
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(
       within(nav).queryByRole("link", { name: "Cases" }),

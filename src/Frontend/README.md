@@ -146,8 +146,9 @@ mutations, errors) in [src/features/README.md](src/features/README.md).
 4. When the context's API changes, update its snapshot, run `pnpm api:generate` again and fix what `pnpm typecheck`
    reports.
 
-Until the first context exists (M3), the pipeline runs on the `carebridge-context` template's sample API
-(`src/shared/api/__fixtures__/sample-context.v1.json`, marked as an example everywhere it appears).
+The first context, care-management, is registered (#66). The `carebridge-context` template's sample API
+(`src/shared/api/__fixtures__/sample-context.v1.json`, marked as an example everywhere it appears) stays as the
+pipeline's own test fixture.
 
 ## Routing and session
 
@@ -156,18 +157,19 @@ The SPA routes with [TanStack Router](https://tanstack.com/router) 1 and file-ba
 The user comes from the BFF's session ([ADR-018](../../docs/decisions/018-identity-oidc-bff.md)); the SPA never sees a
 token.
 
-| Address                | Route file                | Guard: permission (navigation.ts) | Page                                             |
-| ---------------------- | ------------------------- | --------------------------------- | ------------------------------------------------ |
-| `/`                    | `routes/index.tsx`        | none                              | Home; signed out: a Sign in prompt               |
-| `/inbox`               | `routes/inbox.tsx`        | `notifications.inbox`             | Placeholder (M5)                                 |
-| `/cases?status=&page=` | `routes/cases.tsx`        | `cases.read`                      | Case list skeleton with typed search params (M3) |
-| `/alerts`              | `routes/alerts.tsx`       | `alerts.read`                     | Placeholder (M4)                                 |
-| `/tasks`               | `routes/tasks.tsx`        | `coordination.read`               | Placeholder (M5)                                 |
-| `/appointments`        | `routes/appointments.tsx` | `coordination.read`               | Placeholder (M5)                                 |
-| `/insights`            | `routes/insights.tsx`     | `insights.read`                   | Placeholder (M6)                                 |
-| `/audit`               | `routes/audit.tsx`        | `audit.read`                      | Placeholder (M6)                                 |
-| `/admin`               | `routes/admin.tsx`        | `admin.config`                    | Placeholder (M4, M5, M8)                         |
-| anything else          | (none)                    | none                              | The 404 page, in the shell                       |
+| Address                                                    | Route file                 | Guard: permission (navigation.ts) | Page                                                     |
+| ---------------------------------------------------------- | -------------------------- | --------------------------------- | -------------------------------------------------------- |
+| `/`                                                        | `routes/index.tsx`         | none                              | Home; signed out: a Sign in prompt                       |
+| `/inbox`                                                   | `routes/inbox.tsx`         | `notifications.inbox`             | Placeholder (M5)                                         |
+| `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=` | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write` |
+| `/cases/$caseId`                                           | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case summary and care plan (minimal, #67 completes it)   |
+| `/alerts`                                                  | `routes/alerts.tsx`        | `alerts.read`                     | Placeholder (M4)                                         |
+| `/tasks`                                                   | `routes/tasks.tsx`         | `coordination.read`               | Placeholder (M5)                                         |
+| `/appointments`                                            | `routes/appointments.tsx`  | `coordination.read`               | Placeholder (M5)                                         |
+| `/insights`                                                | `routes/insights.tsx`      | `insights.read`                   | Placeholder (M6)                                         |
+| `/audit`                                                   | `routes/audit.tsx`         | `audit.read`                      | Placeholder (M6)                                         |
+| `/admin`                                                   | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                 |
+| anything else                                              | (none)                     | none                              | The 404 page, in the shell                               |
 
 ### How it fits together
 
@@ -224,15 +226,16 @@ token.
 
 ### Search params
 
-A list keeps its filters and its page in the address, so a link, a bookmark, the back button or a reload restores it:
+A list keeps its filters in the address, so a link, a bookmark, the back button or a reload restores it:
 
 - The feature declares a schema (`caseListSearchSchema` in `src/features/care-management`), with Zod's `catch`
-  fallbacks: an invalid value (`?page=-3`, `?status=archived`) becomes the default instead of an error, and the router
-  writes the corrected address back. `stripSearchParams(defaults)` leaves the defaults out (`/cases`, not
-  `/cases?page=1`).
-- The page reads them with `useSearch` (`getRouteApi("/cases").useSearch()`) and changes them by navigating
-  (`navigate({ search: (previous) => ({ ...previous, page: 2 }) })` or a `Link`). It never copies them into
-  `useState`: the address is the only state.
+  fallbacks: an invalid value (`?status=archived`, `?dischargedFrom=yesterday`) is dropped instead of an error, and
+  the router writes the corrected address back. A filter that is not set is not in the address (`/cases`).
+- The page reads them with `useSearch` (`getRouteApi("/cases/").useSearch()`) and changes them by navigating
+  (`navigate({ search: (previous) => ({ ...previous, status: "active" }) })` or a `Link`). It never copies them into
+  `useState`: the address is the only state. (A text box keeps what is being typed until the debounce writes it.)
+- The case list's pages are not in the address: the API pages with an opaque, forward-only cursor and no total, so the
+  list shows "Load more" (`useInfiniteQuery`), and a reload starts again from the first page with the same filters.
 - Deep links survive a reload because the BFF serves `index.html` for every path without a file extension, as the
   Vite dev server does. A path segment with a dot (`/files/report.pdf`) would be a missing file (`404`) instead, so
   routes avoid dots in paths.
@@ -481,8 +484,8 @@ pnpm 12 reads its settings from `pnpm-workspace.yaml` (each one is explained the
   postinstall explicitly so that the install does not fail: the script only checks the platform binary, which pnpm
   installs as an optional dependency anyway.
 - `permissions`: what a dependency may do besides being installed (`pnpm permissions list`). TanStack Router's two
-  packages request `skills` (instructions for AI coding assistants, which pnpm would copy into the project); both are
-  denied, so an install changes nothing outside `node_modules`.
+  packages and TanStack Table request `skills` (instructions for AI coding assistants, which pnpm would copy into the
+  project); all three are denied, so an install changes nothing outside `node_modules`.
 - `pmOnFail: ignore`: keeps `pnpm-lock.yaml` a single YAML document, which GitHub's dependency graph (and so the
   `dependency-review` check) can read. pnpm's default would add a second document that records pnpm's own version.
   pnpm is pinned instead by `packageManager` in `package.json`, with the SHA-512 of its tarball, which corepack

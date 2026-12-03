@@ -85,6 +85,7 @@ public static class BffHostingExtensions
 
         services.AddSingleton<IProxyConfigProvider, BffProxyConfigProvider>();
         services.AddReverseProxy()
+            .AddTransformFactory<ContextLocationTransform>()
             .AddServiceDiscoveryDestinationResolver();
 
         return builder;

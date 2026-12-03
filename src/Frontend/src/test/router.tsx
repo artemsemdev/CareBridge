@@ -32,7 +32,7 @@ export type RenderRouteResult = RenderResult & {
 
 /**
  * Renders the whole app (`App`: providers, router, shell and routes) at `path`, which may carry a query string
- * (`"/cases?status=active&page=2"`), on a memory history, signed in as `user` (anonymous without). The router loads
+ * (`"/cases?status=active&patientRef=PT-9000"`), on a memory history, signed in as `user` (anonymous without). The router loads
  * asynchronously: wait for the page with `findBy...` queries. Stub `window.location.assign` (`stubLocationAssign`)
  * in tests that expect a sign-in or sign-out redirect. See how-to-write-tests §8, "Router tests".
  */

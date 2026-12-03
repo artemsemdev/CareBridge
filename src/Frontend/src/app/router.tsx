@@ -21,7 +21,7 @@ export interface RouterContext {
 }
 
 export interface CreateAppRouterOptions {
-  /** Default: the browser's history. Tests pass `createMemoryHistory({ initialEntries: ["/cases?page=2"] })`. */
+  /** Default: the browser's history. Tests pass `createMemoryHistory({ initialEntries: ["/cases?status=active"] })`. */
   history?: RouterHistory;
   /** Default: `createQueryClient`. Tests pass `createTestQueryClient` (no retries). */
   createQueryClient?: (options: QueryClientOptions) => QueryClient;

@@ -476,19 +476,20 @@ import { renderRoute } from "@/test/router";
 
 describe("/cases", () => {
   it("restores the filters from the address", async () => {
-    renderRoute("/cases?status=monitoring&page=3", { user: demoPersonas.cora });
+    renderRoute("/cases?status=onHold&patientRef=PT-9000", { user: demoPersonas.cora });
 
     expect(await screen.findByRole("heading", { level: 1, name: "Cases" })).toBeVisible();
-    expect(screen.getByText("Page 3")).toBeVisible();
+    expect(screen.getByRole("button", { name: "On hold" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Patient reference")).toHaveValue("PT-9000");
   });
 
   it("sends an anonymous visitor to the sign-in, back to the same address", async () => {
     const assign = stubLocationAssign();
 
-    renderRoute("/cases?page=2");
+    renderRoute("/cases?status=active");
 
     await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith("/bff/login?returnUrl=%2Fcases%3Fpage%3D2");
+      expect(assign).toHaveBeenCalledWith("/bff/login?returnUrl=%2Fcases%3Fstatus%3Dactive");
     });
   });
 

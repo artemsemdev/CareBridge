@@ -4,13 +4,13 @@ import { personas, screen } from "../../support/personas.ts";
 
 // A bookmarked address with filters, opened without a session: the BFF serves index.html for the client-side route,
 // the route's guard sends the browser to /bff/login with the address as returnUrl, and after the sign-in the
-// BFF returns to that address, filters and page included (src/Frontend/README.md, "Routing and session").
+// BFF returns to that address, its filters included (src/Frontend/README.md, "Routing and session").
 test(
   "an anonymous deep link signs in and returns to the same address with its filters",
   { tag: "@smoke" },
   async ({ page, shell, login }) => {
     const persona = personas.cora;
-    const deepLink = "/cases?status=active&page=2";
+    const deepLink = "/cases?status=active&patientRef=PT-9000";
 
     const signInStarted = page.waitForRequest(
       (request) => new URL(request.url()).pathname === "/bff/login",
@@ -28,6 +28,8 @@ test(
         .getByRole("group", { name: "Filter by status" })
         .getByRole("button", { name: "Active" }),
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(shell.main).toContainText("Showing active cases, page 2.");
+    await expect(
+      shell.main.getByRole("searchbox", { name: "Patient reference" }),
+    ).toHaveValue("PT-9000");
   },
 );

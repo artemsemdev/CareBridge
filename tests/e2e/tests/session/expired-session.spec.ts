@@ -9,8 +9,8 @@ const sessionCookie = "__Host-carebridge-session";
 
 // A session that ends while the app is open: the next page load finds no session (/bff/user answers 401), and the
 // route's guard starts a new sign-in that returns to the same address (src/Frontend/README.md, "Session, sign-in and
-// sign-out"). Each test signs in on its own, because it ends its session. The screens do not call an API yet, so the
-// session is checked on a page load; once they do (M3), a 401 from an API call starts the same sign-in (#90).
+// sign-out"). Each test signs in on its own, because it ends its session. The session is checked on a page load here;
+// a 401 from an API call while the page stays open starts the same sign-in (#90).
 test.describe("a session that ends while the app is open", () => {
   test("signed out in another browser: the next page load asks for the password again and returns to the page", async ({
     browser,
@@ -20,7 +20,7 @@ test.describe("a session that ends while the app is open", () => {
     axe,
   }) => {
     const persona = personas.drLee;
-    const address = "/cases?status=monitoring";
+    const address = "/cases?status=onHold";
     await signInFromHome(shell, login, persona);
     await page.goto(address);
     await shell.expectScreen(screen("Cases"), persona);

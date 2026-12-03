@@ -1,125 +1,152 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { getRouteApi } from "@tanstack/react-router";
+import { FolderHeartIcon, SearchXIcon } from "lucide-react";
+import { caseListQueryOptions } from "@/features/care-management/api/cases";
+import { CaseFilters } from "@/features/care-management/cases/CaseFilters";
+import type { SearchChangeOptions } from "@/features/care-management/cases/CaseFilters";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  FolderHeartIcon,
-} from "lucide-react";
-import {
-  caseStatuses,
-  caseStatusLabels,
-  maxCasePage,
+  hasFilters,
+  noCaseFilters,
+  toCaseFilters,
 } from "@/features/care-management/cases/case-list-search";
-import type { CaseStatusFilter } from "@/features/care-management/cases/case-list-search";
+import type { CaseListSearch } from "@/features/care-management/cases/case-list-search";
+import { CaseTable } from "@/features/care-management/cases/CaseTable";
+import { NewCaseSheet } from "@/features/care-management/intake/NewCaseSheet";
+import { hasPermission } from "@/shared/auth/permissions";
 import { EmptyState } from "@/shared/states/EmptyState";
+import { LoadingSkeleton } from "@/shared/states/LoadingSkeleton";
+import { toProblemDetails } from "@/shared/states/problem";
+import { ProblemDetailsAlert } from "@/shared/states/ProblemDetailsAlert";
 import { Button } from "@/shared/ui/button";
 
-const route = getRouteApi("/cases");
-
-const statusOptions: readonly (CaseStatusFilter | undefined)[] = [
-  undefined,
-  ...caseStatuses,
-];
-
-function statusLabel(status: CaseStatusFilter | undefined): string {
-  return status === undefined ? "All" : caseStatusLabels[status];
-}
+const route = getRouteApi("/cases/");
 
 /**
- * SKELETON (M2, #54): the caseload list without cases. It shows how a list keeps its state in the address: the status
- * filter and the page are search params, read with `useSearch` and changed by navigating, never copied into
- * component state. Care Management (M3) replaces the empty state with the list from its API, keyed by the same
- * search params.
+ * The caseload (`/cases`, #66): the Care Management API's case list in a table, with its filters in the address.
+ *
+ * - **Filters** (status, discharge date range, patient reference) are search params (`caseListSearchSchema`): the
+ *   page reads them with `useSearch` and changes them by navigating, so a link, the back button or a reload restores
+ *   them. Each combination of filters is its own cached query.
+ * - **Pagination** follows the API's cursor: the first page, then "Load more" appends the next one to the same table,
+ *   until the API says there is no more. The cursor is opaque and only goes forward, and the API has no total, so
+ *   there are no page numbers to show or link to.
+ * - **States**: a skeleton while the first page loads, the problem details of a failed request with "Try again", and an
+ *   empty state that says whether the caseload is empty or the filters match nothing.
+ * - **New case** (`cases.write`, care coordinators) opens the intake form in a sheet.
  */
 export function CaseListPage() {
-  const { status, page } = route.useSearch();
+  const search = route.useSearch();
   const navigate = route.useNavigate();
+  const canOpenCases = route.useRouteContext({
+    select: ({ user }) => hasPermission(user, "cases.write"),
+  });
+  const query = useInfiniteQuery({
+    ...caseListQueryOptions(toCaseFilters(search)),
+    // While new filters load, the table keeps the previous rows (marked busy) instead of flashing a skeleton.
+    placeholderData: keepPreviousData,
+  });
+  const cases = query.data?.pages.flatMap((page) => page.items) ?? [];
+
+  function changeSearch(
+    change: Partial<CaseListSearch>,
+    options?: SearchChangeOptions,
+  ) {
+    void navigate({
+      search: (previous) => ({ ...previous, ...change }),
+      replace: options?.replace ?? false,
+    });
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Cases</h1>
-        <p className="text-muted-foreground">
-          The filters and the page number are part of the address, so a link or
-          a reload shows the same list.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-3xl font-semibold tracking-tight">Cases</h1>
+          <p className="text-muted-foreground">
+            Post-discharge cases, newest discharge first. The filters are part
+            of the address, so a link or a reload shows the same list.
+          </p>
+        </div>
+        {canOpenCases && <NewCaseSheet />}
       </header>
 
-      <div
-        role="group"
-        aria-label="Filter by status"
-        className="flex flex-wrap gap-2"
-      >
-        {statusOptions.map((option) => (
-          <Button
-            key={option ?? "all"}
-            size="sm"
-            variant={option === status ? "default" : "outline"}
-            aria-pressed={option === status}
-            onClick={() => {
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  status: option,
-                  page: 1,
-                }),
-              });
-            }}
-          >
-            {statusLabel(option)}
-          </Button>
-        ))}
-      </div>
+      <CaseFilters search={search} onSearchChange={changeSearch} />
 
-      <EmptyState
-        icon={FolderHeartIcon}
-        title="No cases yet"
-        description={`Showing ${statusLabel(status).toLowerCase()} cases, page ${String(page)}. The caseload arrives with Care Management (M3).`}
-      />
-
-      <nav
-        aria-label="Pagination"
-        className="flex items-center justify-between gap-4"
-      >
-        {page > 1 ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link
-              from="/cases"
-              to="."
-              search={(previous) => ({ ...previous, page: page - 1 })}
-              activeOptions={{ exact: true }}
-              rel="prev"
+      {query.isPending ? (
+        <LoadingSkeleton variant="table" rows={5} label="Loading cases…" />
+      ) : query.isError && !query.isFetchNextPageError ? (
+        <ProblemDetailsAlert
+          problem={toProblemDetails(query.error)}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void query.refetch();
+              }}
             >
-              <ChevronLeftIcon aria-hidden="true" />
-              Previous
-            </Link>
-          </Button>
+              Try again
+            </Button>
+          }
+        />
+      ) : cases.length === 0 ? (
+        hasFilters(search) ? (
+          <EmptyState
+            icon={SearchXIcon}
+            title="No cases match these filters"
+            description="Change or clear the filters to see more cases."
+            action={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  changeSearch(noCaseFilters);
+                }}
+              >
+                Clear filters
+              </Button>
+            }
+          />
         ) : (
-          <Button variant="outline" size="sm" disabled>
-            <ChevronLeftIcon aria-hidden="true" />
-            Previous
-          </Button>
-        )}
-        <p className="text-sm text-muted-foreground">Page {page}</p>
-        {page < maxCasePage ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link
-              from="/cases"
-              to="."
-              search={(previous) => ({ ...previous, page: page + 1 })}
-              activeOptions={{ exact: true }}
-              rel="next"
+          <EmptyState
+            icon={FolderHeartIcon}
+            title="No cases yet"
+            description={
+              canOpenCases
+                ? "Open the first case with New case."
+                : "Cases appear here once a care coordinator opens them."
+            }
+          />
+        )
+      ) : (
+        <div className="flex flex-col gap-4">
+          <CaseTable cases={cases} busy={query.isPlaceholderData} />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-sm text-muted-foreground"
             >
-              Next
-              <ChevronRightIcon aria-hidden="true" />
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="outline" size="sm" disabled>
-            Next
-            <ChevronRightIcon aria-hidden="true" />
-          </Button>
-        )}
-      </nav>
+              {query.hasNextPage
+                ? `Showing the first ${String(cases.length)} cases.`
+                : `Showing all ${String(cases.length)} ${cases.length === 1 ? "case" : "cases"}.`}
+            </p>
+            {query.hasNextPage && (
+              <Button
+                variant="outline"
+                disabled={query.isFetchingNextPage}
+                onClick={() => {
+                  void query.fetchNextPage();
+                }}
+              >
+                {query.isFetchingNextPage ? "Loading more…" : "Load more"}
+              </Button>
+            )}
+          </div>
+          {query.isFetchNextPageError && (
+            <ProblemDetailsAlert problem={toProblemDetails(query.error)} />
+          )}
+        </div>
+      )}
     </div>
   );
 }

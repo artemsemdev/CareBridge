@@ -26,20 +26,22 @@ Rules:
   chunk, so a page exported from `index.ts` would land in the main bundle. `index.ts` exports what the route options
   need before the page loads: search schemas and their defaults, `queryOptions` for loaders.
 
-`care-management` holds the skeleton of the case list (#54): its route, `/cases`, and its search params. M3 builds
-the feature on the Care Management API.
+`care-management` holds the case list and the intake form (`cases/`, `intake/`, #66) and a minimal case summary
+(`case-detail/`, which #67 completes), on the Care Management API. `cases/CaseListPage.tsx`,
+`intake/NewCaseSheet.tsx` and `api/cases.ts` are the worked examples of a list, a form and the API calls.
 
 ## Search params
 
-A screen's filters, sort order and page live in the address (`/cases?status=active&page=2`), so a link, a bookmark,
-the back button or a reload restores them ([routing, "Search params"](../../README.md#search-params)). The feature
+A screen's filters and sort order live in the address (`/cases?status=active,onHold&patientRef=PT-9000`), so a link,
+a bookmark, the back button or a reload restores them ([routing, "Search params"](../../README.md#search-params)). The feature
 owns their schema, next to the page (`cases/case-list-search.ts`):
 
 - A Zod schema (`zod/mini`) with a `catch` fallback for every param: an invalid or tampered value becomes the
-  default, never an error page.
-- A `...Defaults` object for the route's `stripSearchParams` middleware, so the defaults stay out of the address.
+  default, never an error page. A param without a value stays out of the address.
 - The type (`CaseListSearch`) comes from the schema. The page reads the params with
-  `getRouteApi("/cases").useSearch()` and changes them by navigating, never through `useState`.
+  `getRouteApi("/cases/").useSearch()` and changes them by navigating, never through `useState`.
+- A list paged by an opaque cursor keeps its pages out of the address: "Load more" (`useInfiniteQuery`), and a reload
+  starts from the first page with the same filters.
 
 ## Calling the API
 
@@ -111,7 +113,12 @@ export function closeCaseMutationOptions(queryClient: QueryClient) {
 // In the component: useMutation(closeCaseMutationOptions(useQueryClient()))
 ```
 
-Generate the `Idempotency-Key` once per submit (`crypto.randomUUID()`) and reuse it when the user retries that submit.
+Generate the `Idempotency-Key` once per submit (`crypto.randomUUID()`) and reuse it when the user retries that submit
+(`intake/submission-key.ts`).
+
+A create that navigates to what it created (`openCaseMutationOptions`) seeds the detail query with the response
+(`setQueryData`) and marks the lists stale without refetching them (`refetchType: "none"`), so the new page shows at
+once and the list refetches when it is shown again.
 
 **Errors are typed.** A failed call throws `ApiError` (with `status`, `title`, `detail`, `traceId` and the
 validation `errors`), `UnauthorizedError` for a `401`, or `NetworkError`. In a form, `toFormErrors(error, { fields })`

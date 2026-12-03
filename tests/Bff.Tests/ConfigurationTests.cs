@@ -108,6 +108,8 @@ public sealed class ConfigurationTests
         careManagement.Metadata.ShouldNotBeNull()[ProxyRoutes.AudienceMetadata].ShouldBe("carebridge-care-management");
         careManagement.Transforms.ShouldNotBeNull().ShouldContain(transform => transform.ContainsKey("PathPattern") && transform["PathPattern"] == "/api/{**rest}");
         careManagement.Transforms.ShouldContain(transform => transform.ContainsKey("RequestHeaderRemove") && transform["RequestHeaderRemove"] == "Cookie");
+        careManagement.Transforms.ShouldContain(transform =>
+            transform.ContainsKey(ContextLocationTransform.Key) && transform[ContextLocationTransform.Key] == "/api/care-management");
         clusters.Single(cluster => cluster.ClusterId == "context-care-management").Destinations!.Single().Value.Address
             .ShouldBe("https+http://care-management");
 
@@ -124,7 +126,7 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
-    public void LegacyRoutes_AreAuthenticated_AndCarryNoAudience()
+    public void LegacyRoutes_AreAuthenticated_AndCarryNoAudience_NorALocationRewrite()
     {
         var options = ValidOptions();
         options.Legacy.GatewayAddress = "http://localhost:5000";
@@ -133,6 +135,7 @@ public sealed class ConfigurationTests
 
         routes.Count.ShouldBe(BffLegacyOptions.DefaultApiPaths.Count);
         routes.ShouldAllBe(route => route.AuthorizationPolicy == "default" && route.Metadata == null);
+        routes.ShouldAllBe(route => route.Transforms!.All(transform => !transform.ContainsKey(ContextLocationTransform.Key)));
         routes.Select(route => route.Match.Path).ShouldContain("/api/cases/{**rest}");
     }
 

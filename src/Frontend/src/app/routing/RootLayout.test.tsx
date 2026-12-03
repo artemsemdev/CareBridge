@@ -173,7 +173,7 @@ describe("a session that ends while the app is open", () => {
       ),
     );
     const { queryClient } = await renderSignedIn(
-      "/cases?status=monitoring&page=2",
+      "/cases?status=onHold&patientRef=PT-9000",
       demoPersonas.cora,
     );
 
@@ -188,7 +188,7 @@ describe("a session that ends while the app is open", () => {
       "rejected",
     ]);
     expect(assign).toHaveBeenCalledExactlyOnceWith(
-      "/bff/login?returnUrl=%2Fcases%3Fstatus%3Dmonitoring%26page%3D2",
+      "/bff/login?returnUrl=%2Fcases%3Fstatus%3DonHold%26patientRef%3DPT-9000",
     );
   });
 });

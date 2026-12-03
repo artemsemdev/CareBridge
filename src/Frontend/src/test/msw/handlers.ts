@@ -1,4 +1,5 @@
 import type { AnyHandler } from "msw";
+import { careManagementHandlers } from "@/features/care-management/testing/handlers";
 import { generatedHandlers } from "@/shared/api/generated/testing";
 import { bffSessionHandlers } from "@/shared/auth/testing/bff-session";
 
@@ -21,5 +22,6 @@ import { bffSessionHandlers } from "@/shared/auth/testing/bff-session";
  */
 export const handlers: AnyHandler[] = [
   ...bffSessionHandlers,
+  ...careManagementHandlers,
   ...generatedHandlers,
 ];

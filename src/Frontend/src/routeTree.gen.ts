@@ -18,6 +18,8 @@ import { Route as CasesRouteImport } from "./routes/cases";
 import { Route as InboxRouteImport } from "./routes/inbox";
 import { Route as InsightsRouteImport } from "./routes/insights";
 import { Route as TasksRouteImport } from "./routes/tasks";
+import { Route as CasesIndexRouteImport } from "./routes/cases.index";
+import { Route as CasesCaseIdRouteImport } from "./routes/cases.$caseId";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -64,6 +66,16 @@ const TasksRoute = TasksRouteImport.update({
   path: "/tasks",
   getParentRoute: () => rootRouteImport,
 } as any);
+const CasesIndexRoute = CasesIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => CasesRoute,
+} as any);
+const CasesCaseIdRoute = CasesCaseIdRouteImport.update({
+  id: "/$caseId",
+  path: "/$caseId",
+  getParentRoute: () => CasesRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -71,10 +83,12 @@ export interface FileRoutesByFullPath {
   "/alerts": typeof AlertsRoute;
   "/appointments": typeof AppointmentsRoute;
   "/audit": typeof AuditRoute;
-  "/cases": typeof CasesRoute;
+  "/cases": typeof CasesRouteWithChildren;
   "/inbox": typeof InboxRoute;
   "/insights": typeof InsightsRoute;
   "/tasks": typeof TasksRoute;
+  "/cases/$caseId": typeof CasesCaseIdRoute;
+  "/cases/": typeof CasesIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -82,10 +96,11 @@ export interface FileRoutesByTo {
   "/alerts": typeof AlertsRoute;
   "/appointments": typeof AppointmentsRoute;
   "/audit": typeof AuditRoute;
-  "/cases": typeof CasesRoute;
   "/inbox": typeof InboxRoute;
   "/insights": typeof InsightsRoute;
   "/tasks": typeof TasksRoute;
+  "/cases/$caseId": typeof CasesCaseIdRoute;
+  "/cases": typeof CasesIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -94,10 +109,12 @@ export interface FileRoutesById {
   "/alerts": typeof AlertsRoute;
   "/appointments": typeof AppointmentsRoute;
   "/audit": typeof AuditRoute;
-  "/cases": typeof CasesRoute;
+  "/cases": typeof CasesRouteWithChildren;
   "/inbox": typeof InboxRoute;
   "/insights": typeof InsightsRoute;
   "/tasks": typeof TasksRoute;
+  "/cases/$caseId": typeof CasesCaseIdRoute;
+  "/cases/": typeof CasesIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -110,7 +127,9 @@ export interface FileRouteTypes {
     | "/cases"
     | "/inbox"
     | "/insights"
-    | "/tasks";
+    | "/tasks"
+    | "/cases/$caseId"
+    | "/cases/";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -118,10 +137,11 @@ export interface FileRouteTypes {
     | "/alerts"
     | "/appointments"
     | "/audit"
-    | "/cases"
     | "/inbox"
     | "/insights"
-    | "/tasks";
+    | "/tasks"
+    | "/cases/$caseId"
+    | "/cases";
   id:
     | "__root__"
     | "/"
@@ -132,7 +152,9 @@ export interface FileRouteTypes {
     | "/cases"
     | "/inbox"
     | "/insights"
-    | "/tasks";
+    | "/tasks"
+    | "/cases/$caseId"
+    | "/cases/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -141,7 +163,7 @@ export interface RootRouteChildren {
   AlertsRoute: typeof AlertsRoute;
   AppointmentsRoute: typeof AppointmentsRoute;
   AuditRoute: typeof AuditRoute;
-  CasesRoute: typeof CasesRoute;
+  CasesRoute: typeof CasesRouteWithChildren;
   InboxRoute: typeof InboxRoute;
   InsightsRoute: typeof InsightsRoute;
   TasksRoute: typeof TasksRoute;
@@ -212,8 +234,34 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof TasksRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/cases/": {
+      id: "/cases/";
+      path: "/";
+      fullPath: "/cases/";
+      preLoaderRoute: typeof CasesIndexRouteImport;
+      parentRoute: typeof CasesRoute;
+    };
+    "/cases/$caseId": {
+      id: "/cases/$caseId";
+      path: "/$caseId";
+      fullPath: "/cases/$caseId";
+      preLoaderRoute: typeof CasesCaseIdRouteImport;
+      parentRoute: typeof CasesRoute;
+    };
   }
 }
+
+interface CasesRouteChildren {
+  CasesCaseIdRoute: typeof CasesCaseIdRoute;
+  CasesIndexRoute: typeof CasesIndexRoute;
+}
+
+const CasesRouteChildren: CasesRouteChildren = {
+  CasesCaseIdRoute: CasesCaseIdRoute,
+  CasesIndexRoute: CasesIndexRoute,
+};
+
+const CasesRouteWithChildren = CasesRoute._addFileChildren(CasesRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -221,7 +269,7 @@ const rootRouteChildren: RootRouteChildren = {
   AlertsRoute: AlertsRoute,
   AppointmentsRoute: AppointmentsRoute,
   AuditRoute: AuditRoute,
-  CasesRoute: CasesRoute,
+  CasesRoute: CasesRouteWithChildren,
   InboxRoute: InboxRoute,
   InsightsRoute: InsightsRoute,
   TasksRoute: TasksRoute,
