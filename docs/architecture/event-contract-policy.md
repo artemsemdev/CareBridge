@@ -261,11 +261,11 @@ to browsers (ADR-014, rule 3); they are listed as "all" below.
 | `milestone-skipped` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `skippedAt` | New. The coordinator's reason stays in the context. |
 | `milestone-missed` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `dueOn`, `missedAt` | New: care-management's milestone scheduler marks a due milestone missed after its grace period. |
 
-### monitoring (M4) — `Monitoring.Contracts`
+### monitoring (M4) — `Monitoring.Contracts` (observation-recorded committed, #69)
 
 | Event (`carebridge.monitoring.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
 |---|---|---|---|---|
-| `observation-recorded` | `ObservationReceived` | all | `observationId`, `caseId`, `observationType` (`ObservationType`), `recordedAt` | Drops `Value` and `Unit`: rule evaluation now runs inside monitoring (ADR-014), so no other context needs the reading. |
+| `observation-recorded` | `ObservationReceived` | all | `observationId`, `caseId`, `observationCode` (LOINC), `effectiveAt`, `recordedAt` | Drops `Value` and `Unit`: rule evaluation now runs inside monitoring (ADR-014), so no other context needs the reading. The type is the LOINC code of monitoring's observation catalog rather than an enum, so a new observation type is an additive change of the code set, not a breaking change of the contract. `effectiveAt` (when the reading was taken) is added next to `recordedAt` (when monitoring stored it): a device batch can arrive hours after the readings. |
 | `alert-raised` | `AlertRaised` | coordination, notifications, all | `alertId`, `caseId`, `alertType` (`AlertType`), `severity` (`Severity`), `ruleCode`, `observationId?`, `milestoneId?`, `raisedAt` | `Title` and `Description` (free text) become `ruleCode`. The untyped `SourceEventId` becomes `observationId` or `milestoneId`; the milestone id replaces v0.6's HTTP lookup (ADR-014). |
 | `alert-acknowledged` | `AlertAcknowledged` | all | `alertId`, `caseId`, `acknowledgedByUserId`, `acknowledgedAt` | `AcknowledgedBy` (a name) becomes a user id. |
 | `alert-resolved` | `AlertResolved` | all | `alertId`, `caseId`, `resolvedByUserId`, `resolvedAt` | `ResolvedBy` (a name) becomes a user id. |

@@ -22,10 +22,12 @@ Events are added and exported as each context is built; the catalog with the eve
 | `carebridge.care-management.milestone-missed` | 1 | care-management | audit |
 | `carebridge.coordination.task-completed` | 1 | coordination (`Coordination.Contracts`, contracts-first, #65; published from #77) | care-management, audit |
 | `carebridge.coordination.appointment-completed` | 1 | coordination (published from #78) | care-management, audit |
+| `carebridge.monitoring.observation-recorded` | 1 | monitoring (`Monitoring.Contracts`, #69) | audit (placeholder subscription) |
 
 The consumers are the subscriptions the AppHost declares (`AddCareBridgeIntegrationEvent`); what each event carries and
 why is in the producer's README ([care-management](../../src/Contexts/CareManagement/README.md#integration-events),
-[coordination](../../src/Contexts/Coordination/README.md#events)).
+[coordination](../../src/Contexts/Coordination/README.md#events),
+[monitoring](../../src/Contexts/Monitoring/README.md#integration-events)).
 
 ## How the files are checked
 
