@@ -2,7 +2,8 @@
 # and pushed to GitHub Container Registry with signed build provenance and SBOM attestations on master.
 # See docs/deployment/container-images.md.
 #
-#   image-list         the images: every project with <CareBridgeImageName> (scripts/ci/container-images.sh list)
+#   image-list         the images: every project under src/ or tools/ with <CareBridgeImageName>, the contexts, the BFF
+#                      and the device simulator (scripts/ci/container-images.sh list)
 #   image (<name>)     one job per image: build (chiseled, non-root, linux/amd64), size and user checks, a smoke test on
 #                      a read-only root filesystem, Trivy (fails on CRITICAL, reports HIGH), SPDX SBOM with Syft
 #   images             the required check: passes only when every image job passed, whatever the number of images
