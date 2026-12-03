@@ -1,0 +1,14 @@
+A {{ severity | string.downcase }} {{ alert_type }} alert was not acknowledged within its SLA and is escalated to you.
+
+Case: {{ case_id }}
+Alert: {{ alert_id }}
+Severity: {{ severity }}
+Type: {{ alert_type }}
+{{- if rule_code }}
+Rule: {{ rule_code }}
+{{- end }}
+Escalated at: {{ occurred_at }}
+
+Open the alerts of the case in CareBridge: {{ link }}
+
+This message carries no clinical details. Sign in to CareBridge to see them.

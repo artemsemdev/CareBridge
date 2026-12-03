@@ -119,6 +119,19 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.Scripting" Version="5.9.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Notifications (v2, #80)">
+    <!--
+      Verified on nuget.org on 2026-12-03. Scriban (BSD-2-Clause) renders the notification templates: a sandboxed
+      text template language whose parsed templates can be checked against an allow-list of fields at start-up (the PHI
+      guard, src/Contexts/Notifications/README.md). MailKit (MIT) sends e-mail over SMTP, to Mailpit locally.
+      Azure.Communication.Email (MIT) sends it through Azure Communication Services in Azure, signed in with the
+      container app's managed identity (no connection string, no access key).
+    -->
+    <PackageVersion Include="Azure.Communication.Email" Version="1.1.0" />
+    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="Scriban" Version="7.6.1" />
+  </ItemGroup>
+
   <ItemGroup Label="Messaging and health checks">
     <PackageVersion Include="AspNetCore.HealthChecks.Rabbitmq" Version="9.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />
@@ -180,6 +193,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
+    <PackageVersion Include="Testcontainers.Mailpit" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />

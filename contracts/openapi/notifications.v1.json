@@ -1,0 +1,604 @@
+{
+  "openapi": "3.1.2",
+  "info": {
+    "title": "Notifications",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "List my notifications",
+        "description": "Returns the caller's in-app notifications one page at a time, the newest first. Pass nextCursor as cursor for the next page; unread=true lists only the unread ones, and a client that changes it starts again from the first page. Only the caller's own notifications are listed.",
+        "operationId": "ListNotifications",
+        "parameters": [
+          {
+            "name": "unread",
+            "in": "query",
+            "description": "true for unread notifications only, false for read ones only. Omit it for both.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page. Omit it for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Items per page, 1 to 100. Default 25.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfNotificationResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24",
+                      "kind": "alertRaised",
+                      "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+                      "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                      "severity": "critical",
+                      "alertType": "threshold",
+                      "subject": "[CareBridge] Critical alert on case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                      "body": "Critical threshold alert raised for case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d at 2026-12-01 08:01 UTC. Rule threshold.oxygen-saturation. Open the alerts of the case to triage it.",
+                      "link": "/alerts?caseId=019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                      "createdAt": "2026-12-01T08:01:05.120318+00:00",
+                      "readAt": null,
+                      "isRead": false
+                    }
+                  ],
+                  "nextCursor": "CfDJ8Example-cursor",
+                  "hasMore": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "pageSize": [
+                      "The page size must be between 1 and 100."
+                    ]
+                  },
+                  "instance": "/api/v1/notifications",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Get one of my notifications",
+        "description": "Returns one in-app notification of the caller. A notification of another user is not found (404).",
+        "operationId": "GetNotification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The notification id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponse"
+                },
+                "example": {
+                  "id": "019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24",
+                  "kind": "alertRaised",
+                  "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+                  "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                  "severity": "critical",
+                  "alertType": "threshold",
+                  "subject": "[CareBridge] Critical alert on case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                  "body": "Critical threshold alert raised for case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d at 2026-12-01 08:01 UTC. Rule threshold.oxygen-saturation. Open the alerts of the case to triage it.",
+                  "link": "/alerts?caseId=019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                  "createdAt": "2026-12-01T08:01:05.120318+00:00",
+                  "readAt": null,
+                  "isRead": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Notification 019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24 does not exist in your inbox.",
+                  "instance": "/api/v1/notifications/019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}:markRead": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark one of my notifications read",
+        "description": "Marks one in-app notification of the caller read and returns it. Marking a read notification again changes nothing and also succeeds. A notification of another user is not found (404).",
+        "operationId": "MarkNotificationRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The notification id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponse"
+                },
+                "example": {
+                  "id": "019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24",
+                  "kind": "alertRaised",
+                  "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+                  "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                  "severity": "critical",
+                  "alertType": "threshold",
+                  "subject": "[CareBridge] Critical alert on case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                  "body": "Critical threshold alert raised for case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d at 2026-12-01 08:01 UTC. Rule threshold.oxygen-saturation. Open the alerts of the case to triage it.",
+                  "link": "/alerts?caseId=019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                  "createdAt": "2026-12-01T08:01:05.120318+00:00",
+                  "readAt": "2026-12-01T08:03:41.902114+00:00",
+                  "isRead": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Notification 019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24 does not exist in your inbox.",
+                  "instance": "/api/v1/notifications/019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24:markRead",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications:countUnread": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Count my unread notifications",
+        "description": "Returns how many in-app notifications the caller has not read.",
+        "operationId": "CountUnreadNotifications",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountResponse"
+                },
+                "example": {
+                  "unreadCount": 3
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications:markAllRead": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark all my notifications read",
+        "description": "Marks every unread in-app notification of the caller read, and returns how many were marked. Calling it again marks 0.",
+        "operationId": "MarkAllNotificationsRead",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkAllReadResponse"
+                },
+                "example": {
+                  "markedCount": 3
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AlertType": {
+        "enum": [
+          "threshold",
+          "trend",
+          "missedMilestone"
+        ]
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "MarkAllReadResponse": {
+        "required": [
+          "markedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "markedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many unread notifications were marked read; 0 when there were none.",
+            "format": "int32"
+          }
+        }
+      },
+      "NotificationKind": {
+        "enum": [
+          "alertRaised",
+          "alertEscalated"
+        ]
+      },
+      "NotificationResponse": {
+        "required": [
+          "id",
+          "kind",
+          "alertId",
+          "caseId",
+          "severity",
+          "alertType",
+          "subject",
+          "body",
+          "link",
+          "createdAt",
+          "readAt",
+          "isRead"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "What the notification is about: alertRaised or alertEscalated.",
+            "$ref": "#/components/schemas/NotificationKind"
+          },
+          "alertId": {
+            "type": "string",
+            "description": "The alert the notification is about.",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "description": "The case of the alert.",
+            "format": "uuid"
+          },
+          "severity": {
+            "description": "The alert's severity: low, medium, high or critical.",
+            "$ref": "#/components/schemas/Severity"
+          },
+          "alertType": {
+            "description": "What raised the alert: threshold, trend or missedMilestone.",
+            "$ref": "#/components/schemas/AlertType"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The title, one line."
+          },
+          "body": {
+            "type": "string",
+            "description": "The text, rendered from the notification's template: ids, severity and type only, never a reading, name or note."
+          },
+          "link": {
+            "type": "string",
+            "description": "Where the SPA shows the alert: a site-relative path, for example /alerts?caseId=...."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the notification was created, in UTC. The inbox lists the newest first.",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the caller marked it read; absent while it is unread.",
+            "format": "date-time"
+          },
+          "isRead": {
+            "type": "boolean",
+            "description": "Whether the caller has read it."
+          }
+        }
+      },
+      "PagedResponseOfNotificationResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponse"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "Severity": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "critical"
+        ]
+      },
+      "UnreadCountResponse": {
+        "required": [
+          "unreadCount"
+        ],
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many in-app notifications the caller has not read.",
+            "format": "int32"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Notifications"
+    }
+  ]
+}

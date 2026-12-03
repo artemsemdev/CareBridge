@@ -1,0 +1,14 @@
+A {{ severity | string.downcase }} {{ alert_type }} alert was raised for a case you coordinate.
+
+Case: {{ case_id }}
+Alert: {{ alert_id }}
+Severity: {{ severity }}
+Type: {{ alert_type }}
+{{- if rule_code }}
+Rule: {{ rule_code }}
+{{- end }}
+Raised at: {{ occurred_at }}
+
+Open the alerts of the case in CareBridge: {{ link }}
+
+This message carries no clinical details. Sign in to CareBridge to see them.
