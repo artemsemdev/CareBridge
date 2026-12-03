@@ -36,6 +36,7 @@
     <!-- The downstream API stand-in and the SPA's request helpers, shared with the component tests. -->
     <Compile Include="..\Bff.Tests\Infrastructure\EchoApi.cs" Link="Infrastructure\EchoApi.cs" />
     <Compile Include="..\Bff.Tests\Infrastructure\BrowserRequests.cs" Link="Infrastructure\BrowserRequests.cs" />
+    <Compile Include="..\Bff.Tests\Infrastructure\JwtShape.cs" Link="Infrastructure\JwtShape.cs" />
   </ItemGroup>
 
   <ItemGroup>
