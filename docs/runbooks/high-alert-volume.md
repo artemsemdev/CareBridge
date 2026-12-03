@@ -7,7 +7,16 @@
 
 ## Overview
 
-The Care-Gap Engine generates alerts when it detects abnormal readings or missed milestones. Under normal conditions, alert volume correlates with case count and observation rate. A sudden spike in alert volume indicates either a legitimate clinical pattern (bulk discharge), a configuration error, or a system bug.
+The monitoring context ([src/Contexts/Monitoring](../../src/Contexts/Monitoring/README.md)) raises alerts when its rules
+detect abnormal readings or a trend, and when a milestone is missed. Under normal conditions, alert volume correlates
+with case count and observation rate. A sudden spike in alert volume indicates either a legitimate clinical pattern
+(bulk discharge), a configuration error, or a system bug.
+
+> **Monitoring cutover (#76):** the v0.6 Care-Gap Engine, which this runbook described, was deleted. The monitoring
+> context evaluates the rules after each recorded batch on its durable local queue `rule-evaluation` and collapses
+> repeated hits of one rule for one case into one alert (de-duplication). It publishes its alert events to the v2
+> broker; the legacy Task and Notification services no longer receive them, so an alert spike creates no legacy tasks
+> or notifications until coordination and notifications are rewritten (M5).
 
 ---
 
@@ -16,88 +25,78 @@ The Care-Gap Engine generates alerts when it detects abnormal readings or missed
 | Cause | Indicators |
 |---|---|
 | **Bulk discharge import** | High case creation rate precedes alert spike. Expected behavior. |
-| **Threshold misconfiguration** | Alert spike follows a recent rule/threshold change. Many alerts of the same rule ID. |
-| **Rule evaluation bug** | Single rule producing alerts for all cases, or duplicate alerts per observation. |
-| **Observation data quality issue** | Many observations failing validation but a subset triggering rules with extreme values. |
-| **Duplicate event processing** | Same observation processed multiple times, triggering multiple alerts. |
+| **Threshold misconfiguration** | Alert spike follows a new rule version (`Monitoring.Domain/Rules/Definitions`). Many alerts of the same rule ID and version. |
+| **Rule evaluation bug** | Single rule producing alerts for all cases, or several current alerts of one rule for one case. |
+| **Observation data quality issue** | Many observations refused at ingestion but a subset triggering rules with extreme values. |
+| **De-duplication bypassed** | `carebridge.rule_hits.recorded` grows but `carebridge.rule_hits.deduplicated` stays flat: repeats raise new alerts instead of joining the current one. Check `Monitoring:Alerts:DeduplicationWindow`. |
 
 ---
 
 ## Impact
 
 When alert volume spikes:
-1. **Task Service overwhelmed** — creates thousands of tasks, saturates coordinator work queues.
-2. **Notification Service queue backup** — sends excessive notifications, may hit provider rate limits.
-3. **Coordinator dashboard flooded** — open alert count becomes unmanageable.
-4. **Service Bus queue depth grows** — downstream consumers can't keep pace.
+1. **Coordinator alert queue flooded** — the open alert count in the v2 SPA becomes unmanageable, and Critical alerts
+   escalate when nobody acknowledges them in time.
+2. **Service Bus topic grows** — `alert-raised` and `alert-escalated` subscribers can't keep pace.
+3. Since M5 (coordination and notifications): tasks and notifications created from the alert events multiply too.
 
 ---
 
 ## Investigation Steps
 
-1. **Check alert creation rate** on Business Metrics dashboard. Is it 10x+ normal?
-2. **Check which rule(s) are firing:**
-   ```kql
-   AppTraces
-   | where Properties.serviceId == "caregap-engine"
-   | where Properties.action == "AlertRaised"
-   | summarize count() by tostring(Properties.ruleId)
-   | top 10 by count_
-   ```
-3. **Check for recent rule configuration changes.** Were thresholds lowered?
-4. **Check observation ingestion rate.** Did a bulk import flood the pipeline?
-5. **Check for duplicate events.** Are the same observations triggering multiple alerts?
-   ```kql
-   AppTraces
-   | where Properties.serviceId == "caregap-engine"
-   | where Properties.observationId != ""
-   | summarize count() by tostring(Properties.observationId)
-   | where count_ > 1
-   ```
+1. **Check alert creation rate** (`carebridge.alerts.raised` on the `CareBridge.Monitoring` meter). Is it 10x+ normal?
+2. **Check which rule(s) are firing:** `carebridge.rule_hits.recorded` by `carebridge.rule.kind` and severity, and the
+   alert queue's counters (`GET /api/monitoring/v1/alerts:summarize`). Each alert names its rule id and version.
+3. **Check for recent rule changes.** Was a new version of a rule file added, with lower limits?
+4. **Check observation ingestion rate** (`carebridge.observations.recorded` by source). Did a device feed or the
+   device simulator flood the pipeline?
+5. **Check de-duplication.** Compare `carebridge.rule_hits.deduplicated` (by outcome) with the hits recorded: repeats
+   should join the current alert of a rule, not raise new ones.
 
 ---
 
 ## Mitigation
 
-### Immediate: Pause Care-Gap Engine Processing
-```bash
-# Scale down the Care-Gap Engine to stop generating new alerts
-kubectl scale deployment/caregap-engine --replicas=0 -n carebridge-app
-```
-
-This stops new alerts while preserving unprocessed messages in Service Bus. Messages will wait and be processed when the engine is restored.
+### Immediate: Stop the source
+Ingestion and rule evaluation run in the same monitoring service, so stopping evaluation alone is not possible. Stop
+the feed that floods it instead (the device simulator, or the offending device client), or scale the monitoring
+service to zero: recorded batches whose evaluation was staged stay in the durable `rule-evaluation` inbox and run when
+it is back.
 
 ### If Threshold Misconfiguration
-1. Identify the misconfigured rule.
-2. Update the threshold via admin API or direct SQL update.
-3. Scale the Care-Gap Engine back up.
+1. Identify the misconfigured rule id and version.
+2. Add a corrected version of its file (rules are versioned configuration; there is no admin API and no
+   per-environment override), with its tests.
+3. Deploy the monitoring service.
 
-### If Duplicate Events
-1. Check Observation Service for dedup failures.
-2. Fix the dedup logic.
+### If De-duplication Fails
+1. Check `Monitoring:Alerts:DeduplicationWindow` and the unique index `ux_alerts_case_id_deduplication_key`.
+2. Fix the cause, with a test in `AlertDeduplicationTests`.
 3. Deploy the fix.
-4. Scale the Care-Gap Engine back up.
 
 ### Manage Downstream Impact
-- If Task Service is overwhelmed: scale up Task Service pods temporarily.
-- If Notification Service is flooding: scale down Notification Service to 0 temporarily, then address the notification backlog after alert volume stabilizes.
-- Noise alerts can be bulk-dismissed via a maintenance script.
+- Coordinators can acknowledge a page of alerts at once (`POST /api/monitoring/v1/alerts:batchAcknowledge`, the alert
+  queue's bulk acknowledge) and resolve the noise with a note.
+- Since M5: if the coordination or notification context is flooding, address its backlog after alert volume
+  stabilizes.
 
 ---
 
 ## Recovery
 
-1. Restore the Care-Gap Engine: `kubectl scale deployment/caregap-engine --replicas=1 -n carebridge-app`
+1. Restore the feed or the monitoring service.
 2. Monitor alert generation rate — should return to normal levels.
-3. Verify Service Bus queue depth returns to near zero.
-4. Check DLQ for any messages that failed during the spike.
-5. Review coordinator dashboard — bulk-dismiss noise alerts if needed.
+3. Verify the `rule-evaluation` inbox drains and the Service Bus subscriptions return to near zero.
+4. Check `wolverine_dead_letters` in `monitoring-db` for evaluations that failed during the spike.
+5. Review the alert queue — bulk-acknowledge and resolve noise alerts if needed.
 
 ---
 
 ## Prevention
 
-- **Rate limiting on the Care-Gap Engine:** Max alerts per case per hour. If exceeded, log a warning instead of creating more alerts.
+- **De-duplication:** one current alert per case and rule; repeats within the window join it instead of raising new
+  alerts.
 - **Alert on alert rate:** Grafana alert when `carebridge_alerts_raised_total` exceeds 5x the trailing 24h average.
-- **Rule change audit:** All threshold and rule changes are logged in the audit trail with the previous and new values.
+- **Rule change review:** a rule change is a new versioned file in a pull request, validated at startup and by
+  `RuleLoadValidationTests` and the threshold acceptance cases; every alert names the rule version that raised it.
 - **Staged rule deployment:** New rules deployed to dev/staging first, monitored before production activation.

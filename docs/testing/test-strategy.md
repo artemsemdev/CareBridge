@@ -262,7 +262,7 @@ v0.6 has 140 unit tests in seven `tests/unit/*` projects on xUnit 2, some using 
 
 | Legacy source | Cases | Catalog target | Applied in |
 |---|---|---|---|
-| `CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs` | **19** threshold cases (blood pressure, heart rate, SpO₂, glucose, temperature, weight, alert payload) | Monitoring rules catalog, in `tests/Monitoring.Domain.Tests` | #70: all 19 must pass. The legacy "weight always returns null, change rule deferred" case is replaced by the new trend rule and is kept in the catalog as superseded, with the reason. |
+| `CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs` (deleted at #76) | **19** threshold cases (blood pressure, heart rate, SpO₂, glucose, temperature, weight, alert payload) | Monitoring rules catalog, in `tests/Monitoring.Domain.Tests` | #70: all 19 must pass. The legacy "weight always returns null, change rule deferred" case is replaced by the new trend rule and is kept in the catalog as superseded, with the reason. Since #76 the catalog's only runner is `ThresholdAcceptanceCasesTests`; its legacy run was deleted with the engine. |
 | `CareBridge.AuditService.UnitTests` (19 `AuditEventMapper`, 18 `InMemoryAuditStore` and 7 `AuditEventHandler` cases) | **44** audit cases | Audit mapping and audit-log behavior catalog, in `tests/Audit.Domain.Tests` | #84. Mapping cases are re-keyed to the v2 event types from #40. In-memory store cases become behaviors of the append-only store: ordering, filtering, immutability. |
 
 - Other legacy tests (state transitions, alert-to-task mapping, dashboard and timeline handlers) are re-specified as v2 domain tests when the owning context is rewritten (#61, #77, #78, #86). They are not ported one-to-one.
@@ -271,7 +271,7 @@ v0.6 has 140 unit tests in seven `tests/unit/*` projects on xUnit 2, some using 
 | Cutover | Legacy test projects deleted |
 |---|---|
 | #68 (care-management) | `CareBridge.CaseService.UnitTests` (deleted; covered by the CareManagement tests, see [`tests/AcceptanceCases`](../../tests/AcceptanceCases/README.md#cut-over-legacy-tests)) |
-| #76 (monitoring) | `CareBridge.CareGapEngine.UnitTests` |
+| #76 (monitoring) | `CareBridge.CareGapEngine.UnitTests` (deleted; its 19 cases run from the threshold catalog in `Monitoring.Domain.Tests`, see [`tests/AcceptanceCases`](../../tests/AcceptanceCases/README.md#cut-over-legacy-tests)). The Observation Service had no tests. |
 | #83 (coordination and notifications) | `CareBridge.TaskService.UnitTests`, `CareBridge.AppointmentService.UnitTests` |
 | #89 (audit and insights, shared libraries) | `CareBridge.AuditService.UnitTests`, `CareBridge.ReportingService.UnitTests`, `CareBridge.Contracts.UnitTests` |
 

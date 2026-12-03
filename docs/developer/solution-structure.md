@@ -52,7 +52,7 @@ CareBridge/
 │   ├── Frontend/                     v2  React SPA: pnpm, Vite, React, TypeScript, Tailwind (#51)
 │   │
 │   ├── gateway/                      legacy  CareBridge.Gateway, now behind the BFF (no mock user)
-│   ├── services/                     legacy  9 CareBridge.*Service / CareGapEngine projects
+│   ├── services/                     legacy  5 CareBridge.*Service projects (task, appointment, notification, audit, reporting)
 │   ├── shared/                       legacy  CareBridge.Shared.Contracts, CareBridge.Shared.Infrastructure
 │   └── web/                          legacy  carebridge-ui (React 18)
 │
@@ -64,7 +64,7 @@ CareBridge/
 │   ├── <Context>.Api.Tests/          v2  Component and API tests (WebApplicationFactory)
 │   ├── <Context>.Integration.Tests/  v2  PostgreSQL, messaging and migration tests (Docker, Category=Integration)
 │   ├── AcceptanceCases/              v2  Acceptance-case catalogs ported from the legacy tests (JSON, #43)
-│   ├── AcceptanceCases.Tests/        v2  Runs the catalogs against the legacy code until the cutovers
+│   ├── AcceptanceCases.Tests/        v2  Checks the catalogs; runs the audit ones against the legacy code until #89
 │   ├── BuildingBlocks.Testing.Tests/ v2  Self-tests of the test harness (with BuildingBlocks.Testing.SampleAppHost)
 │   ├── Architecture.Tests/           v2  ArchUnitNET rules (this guide, section 5)
 │   ├── Architecture.Fixtures/        v2  Deliberately good and bad assemblies for the rule self-tests
@@ -79,7 +79,7 @@ CareBridge/
 │   ├── Bff.Integration.Tests/        v2  BFF against real Keycloak and PostgreSQL (Docker, #49)
 │   ├── CareBridge.AppHost.Tests/     v2  AppHost model tests and the smoke test (#37, #49)
 │   ├── DeviceSimulator.Tests/        v2  Device simulator: scenarios, run, clients; batches to the real Monitoring API (#73)
-│   └── unit/                         legacy  7 xUnit v2 projects, 140 tests
+│   └── unit/                         legacy  5 xUnit v2 projects (7 with 140 tests in v0.6; #68 and #76 deleted two)
 │
 ├── scripts/
 │   ├── build-migration-bundles.sh    v2  EF Core migration bundles per context (#38)

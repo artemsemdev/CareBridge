@@ -53,7 +53,10 @@ Passed!  - Failed: 0, Passed: 83, Skipped: 0, Total: 83 - BuildingBlocks.Testing
 
 The 7 skipped architecture tests are the per-context rules, which have no data until the first context exists (M3).
 `CareBridge.CaseService.UnitTests` was deleted with the Case Service at the care-management cutover (#68); its cases
-are covered by `CareManagement.Api.Tests` and `CareManagement.Domain.Tests`.
+are covered by `CareManagement.Api.Tests` and `CareManagement.Domain.Tests`. `CareBridge.CareGapEngine.UnitTests` was
+deleted with the Care-Gap Engine at the monitoring cutover (#76), and `AcceptanceCases.Tests` lost its 19 legacy
+threshold runs with it; the threshold catalog runs in `Monitoring.Domain.Tests`
+(`ThresholdAcceptanceCasesTests`).
 With `--filter "Category!=Integration"`, `BuildingBlocks.Testing.Tests` runs 76 tests instead of 83.
 
 ### xUnit v3 in VSTest mode
@@ -306,7 +309,7 @@ Behaviors from the v0.6 tests that v2 must keep are stored as data in [`tests/Ac
 
 | Catalog | Cases | Executed against legacy |
 |---|---|---|
-| `caregap/threshold-evaluator` | 19 | Yes (`ThresholdEvaluatorCatalogTests`) |
+| `caregap/threshold-evaluator` | 19 | Until #76 (`ThresholdEvaluatorCatalogTests`, deleted with the Care-Gap Engine); since then only `Monitoring.Domain.Tests` (`ThresholdAcceptanceCasesTests`) runs it |
 | `audit/audit-event-mapper` | 19 | Yes (`AuditEventMapperCatalogTests`) |
 | `audit/in-memory-audit-store` | 18 | No, data only (consumed by #84) |
 | `audit/audit-event-handler` | 7 | No, data only (consumed by #84) |

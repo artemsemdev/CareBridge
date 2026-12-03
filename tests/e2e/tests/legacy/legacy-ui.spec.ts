@@ -44,4 +44,35 @@ test.describe("the legacy SPA", () => {
 
     await expect(page).toHaveURL((url) => url.pathname === "/cases");
   });
+
+  test("sends Alerts to the v2 SPA: the legacy alerts page is gone (#76)", async ({
+    page,
+  }) => {
+    await page.goto("/legacy/tasks");
+
+    const alerts = page
+      .getByRole("navigation")
+      .getByRole("link", { name: "Alerts", exact: true });
+    await expect(alerts).toHaveAttribute("href", "/alerts");
+    await alerts.click();
+
+    await expect(page).toHaveURL((url) => url.pathname === "/alerts");
+  });
+
+  test("no longer reaches the legacy alert API through the BFF (#76)", async ({
+    page,
+  }) => {
+    await page.goto("/legacy/tasks");
+
+    // The monitoring context serves alerts under /api/monitoring; the BFF has no legacy route for /api/alerts. The call
+    // runs in the page, as the SPA's would: the browser trusts the development certificate, Node.js does not.
+    const status = await page.evaluate(async () => {
+      const response = await fetch("/api/alerts", {
+        headers: { "X-CSRF": "1" },
+      });
+      return response.status;
+    });
+
+    expect(status).toBe(404);
+  });
 });

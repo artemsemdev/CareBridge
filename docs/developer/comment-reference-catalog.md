@@ -121,7 +121,7 @@ await eventBus.PublishAsync(new CaseStatusChangedEvent(
 // Audit: No audit event for GET /api/v1/observations (read-only, high-frequency polling).
 // Read-access auditing is handled at the infrastructure level via request logging.
 // See observability.md §Access Logging for the tracing configuration.
-app.MapGet("/api/v1/observations", async (ObservationDbContext db) => { ... });
+app.MapGet("/api/v1/observations", async (MonitoringDbContext db) => { ... });
 ```
 
 **Immutability enforcement:**

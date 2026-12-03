@@ -6,7 +6,7 @@ The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https:
 
 ## Now
 
-- **[M4 · Monitoring & Care Gaps](https://github.com/artemsemdev/CareBridge/milestone/5)**: rewrites observation ingestion and the Care Gap Engine as one `monitoring` context (validated ingestion, configurable rules including the trend rule, event-driven milestone detection, the alert lifecycle). It ends with deletion of the legacy Observation Service and Care Gap Engine.
+- **[M4 · Monitoring & Care Gaps](https://github.com/artemsemdev/CareBridge/milestone/5)**: rewrites observation ingestion and the Care Gap Engine as one `monitoring` context (validated ingestion, configurable rules including the trend rule, event-driven milestone detection, the alert lifecycle). The cutover ([#76](https://github.com/artemsemdev/CareBridge/issues/76)) routes observations and alerts to the monitoring context and deletes the legacy Observation Service and Care Gap Engine, their tests, databases and the legacy alerts page.
 
 ## Next
 

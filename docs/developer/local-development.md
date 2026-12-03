@@ -182,8 +182,8 @@ Without a trusted ASP.NET Core development certificate, use the HTTP launch prof
 ```bash
 aspire describe                     # every resource with state, health and URLs
 aspire wait bff                     # block until a resource is healthy
-aspire logs legacy-case             # console logs of one resource
-aspire resource legacy-case restart # restart one resource
+aspire logs legacy-task             # console logs of one resource
+aspire resource legacy-task restart # restart one resource
 aspire stop                         # stop the running AppHost
 ```
 
@@ -203,7 +203,7 @@ aspire stop                         # stop the running AppHost
 | `bff` | The BFF (`src/Bff/CareBridge.Bff`, #49) on https://localhost:7100 | ADR-018 §1: the OIDC client of the realm, the server-side session (cookie `__Host-carebridge-session`), the YARP routes to the context APIs and the legacy gateway, and the SPA host. Fixed port: the realm's redirect URIs are built from `AppHost:BffUrl`. See [its README](../../src/Bff/CareBridge.Bff/README.md). |
 | `bff-db`, `bff-migrator` | The BFF's database on `postgres`, and its migrator | The sessions and the Data Protection key ring. `bff-migrator` applies the migrations and exits with code 0; the BFF waits for it. |
 | `care-management`, `care-management-db`, `care-management-migrator` | The Care Management context (#63): its API, its database on `postgres` and its migrator | Cases and care plans. The migrator applies the migrations, creates the outbox tables and seeds eight synthetic cases (`PT-900001` to `PT-900008`), then exits with code 0; the API waits for it. Call it through the BFF: `/api/care-management/v1/cases` ([its README](../../src/Contexts/CareManagement/README.md#api)). |
-| `monitoring`, `monitoring-db`, `monitoring-migrator` | The Monitoring context (#69): its API, its database on `postgres` and its migrator | Observation ingestion. The migrator applies the migrations, creates the outbox tables and seeds a synthetic week of home readings for three demo patients, then exits with code 0; the API waits for it. Call it through the BFF: `/api/monitoring/v1/observations` ([its README](../../src/Contexts/Monitoring/README.md#api)). |
+| `monitoring`, `monitoring-db`, `monitoring-migrator` | The Monitoring context (#69 to #72): its API, its database on `postgres` and its migrator | Observations, care-gap rules and alerts; since the monitoring cutover ([#76](https://github.com/artemsemdev/CareBridge/issues/76)) the only service that has them. The migrator applies the migrations, creates the outbox tables and seeds a synthetic week of home readings for three demo patients, then exits with code 0; the API waits for it. Call it through the BFF: `/api/monitoring/v1/observations`, `/api/monitoring/v1/alerts` ([its README](../../src/Contexts/Monitoring/README.md#api)). |
 | `device-simulator` | The remote-monitoring device simulator (`tools/DeviceSimulator`, #73) | **Opt-in:** shown as *Not started*; press its Start button in the dashboard, or set `AppHost:StartDeviceSimulator=true`. Plays scripted scenarios for the demo patients (stable, deteriorating heart failure, missed readings) and posts their readings to `monitoring` directly, with its own client credentials token. See [its README](../../tools/DeviceSimulator/README.md) and [Demo data](demo-data.md). |
 
 These ports are assigned by Aspire; read them from the dashboard or `aspire describe`.
@@ -218,16 +218,14 @@ monitoring, budget), but only for `aspire publish` and `aspire deploy`; `aspire 
 
 | Resource | Port | Notes |
 |---|---|---|
-| `legacy-gateway` | 5000 | API gateway, now behind the BFF: the BFF routes the legacy API paths (`/api/alerts`, `/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit` and the per-case `/api/cases/{caseId}/observations`, `alerts`, `tasks`, `appointments`, `timeline` and `audit`) to it for signed-in users. Cases and care plans (`/api/cases`, `/api/cases/{caseId}`, `/api/cases/{caseId}/care-plan`) are gone from it: the care-management context serves them under `/api/care-management` ([#68](https://github.com/artemsemdev/CareBridge/issues/68)). Its mock user is switched off (`Auth__UseMockAuth=false`). Its downstream URLs (`Services:*`) are injected by the AppHost. |
-| `legacy-observation` | 5030 | |
-| `legacy-caregap` | 5040 | |
+| `legacy-gateway` | 5000 | API gateway, now behind the BFF: the BFF routes the legacy API paths (`/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit` and the per-case `/api/cases/{caseId}/tasks`, `appointments`, `timeline` and `audit`) to it for signed-in users. Cases and care plans (`/api/cases`, `/api/cases/{caseId}`, `/api/cases/{caseId}/care-plan`) are gone from it: the care-management context serves them under `/api/care-management` ([#68](https://github.com/artemsemdev/CareBridge/issues/68)). So are observations and alerts (`/api/alerts`, `/api/cases/{caseId}/observations`, `/api/cases/{caseId}/alerts`): the monitoring context serves them under `/api/monitoring` ([#76](https://github.com/artemsemdev/CareBridge/issues/76)). Its mock user is switched off (`Auth__UseMockAuth=false`). Its downstream URLs (`Services:*`) are injected by the AppHost. |
 | `legacy-task` | 5050 | |
 | `legacy-appointment` | 5060 | |
 | `legacy-notification` | 5070 | |
 | `legacy-audit` | 5080 | In-memory store, RabbitMQ only |
 | `legacy-reporting` | 5090 | In-memory read models, RabbitMQ only |
 | `legacy-ui` | 3000 | React SPA on the Vite dev server, served by the BFF under https://localhost:7100/legacy/ (Vite `base` `/legacy/`). Its API calls are same-origin and go through the BFF with the session cookie and `X-CSRF: 1`; a `401` sends the browser to `/bff/login`. Installs packages first (`legacy-ui-installer`). |
-| `legacy-sql` | assigned | SQL Server with five databases (`legacy-observation-db`, …). Data volume. The case and care plan databases went with their services at the care-management cutover (#68). |
+| `legacy-sql` | assigned | SQL Server with three databases (`legacy-task-db`, `legacy-appointment-db`, `legacy-notification-db`). Data volume. The case and care plan databases went with their services at the care-management cutover (#68), the observation and care-gap databases at the monitoring cutover (#76). |
 | `legacy-rabbitmq` | assigned | RabbitMQ with the management UI (link in the dashboard). |
 | `legacy-db-migrator` | – | Runs `tools/db-migrator` once per start to apply the EF Core migrations, then exits with code 0. The services wait for it. |
 
@@ -237,7 +235,7 @@ Open https://localhost:7100/legacy/ for the legacy UI and sign in as a persona. 
 
 ```bash
 curl http://localhost:5000/api/tasks
-curl http://localhost:5000/api/alerts
+curl http://localhost:5000/api/dashboard/summary
 ```
 
 Use synthetic data only (ADR-010).

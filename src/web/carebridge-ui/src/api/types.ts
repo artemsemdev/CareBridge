@@ -2,31 +2,13 @@
 // The case, care plan, observation, appointment and timeline types went with the legacy case pages (#68).
 // Authorization: All data is fetched through the BFF which enforces role-based access.
 
-export type AlertStatus = 'Open' | 'Acknowledged' | 'Resolved';
+// The alert types went with the legacy alerts page (#76); the severity stays for the dashboard summary's shape.
 export type AlertSeverity = 'Informational' | 'Medium' | 'High' | 'Critical';
-export type AlertType = 'AbnormalReading' | 'MissedMilestone';
 
 export interface PaginatedResponse<T> {
   items: T[];
   nextCursor: string | null;
   hasMore: boolean;
-}
-
-export interface AlertResponse {
-  id: string;
-  caseId: string;
-  type: AlertType;
-  severity: AlertSeverity;
-  title: string;
-  description: string;
-  sourceEventId: string | null;
-  status: AlertStatus;
-  createdAt: string;
-  acknowledgedAt: string | null;
-  acknowledgedBy: string | null;
-  resolvedAt: string | null;
-  resolvedBy: string | null;
-  age: string;
 }
 
 // Task types

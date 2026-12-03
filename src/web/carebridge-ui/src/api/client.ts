@@ -1,5 +1,5 @@
 import type {
-  PaginatedResponse, AlertResponse, TaskResponse, CreateTaskRequest,
+  PaginatedResponse, TaskResponse, CreateTaskRequest,
   DashboardSummaryResponse, AuditListResponse, AuditRecordDetail, AuditQueryParams,
 } from './types';
 
@@ -47,26 +47,12 @@ function patch<T>(path: string, body?: unknown): Promise<T> {
   });
 }
 
-// Cases and care plans moved to the v2 care-management context (#68), and the per-case calls (observations, alerts,
-// tasks, appointments, timeline, audit) went with the legacy case page that made them. The BFF still routes those
-// per-case paths to the legacy gateway until their contexts are cut over.
+// Cases and care plans moved to the v2 care-management context (#68), and the per-case calls (tasks, appointments,
+// timeline, audit) went with the legacy case page that made them. The BFF still routes those per-case paths to the
+// legacy gateway until their contexts are cut over. Observations and alerts moved to the v2 monitoring context (#76):
+// the alert calls went with the legacy alerts page, and the BFF no longer routes /api/alerts or a case's observations
+// and alerts to the legacy gateway.
 export const api = {
-  getAlerts: (params?: { status?: string; severity?: string; type?: string; cursor?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.status) qs.set('status', params.status);
-    if (params?.severity) qs.set('severity', params.severity);
-    if (params?.type) qs.set('type', params.type);
-    if (params?.cursor) qs.set('cursor', params.cursor);
-    const query = qs.toString() ? `?${qs}` : '';
-    return get<PaginatedResponse<AlertResponse>>(`/api/alerts${query}`);
-  },
-
-  acknowledgeAlert: (alertId: string, actor?: string) =>
-    patch<AlertResponse>(`/api/alerts/${alertId}/acknowledge`, { actor: actor ?? 'care-coordinator' }),
-
-  resolveAlert: (alertId: string, actor?: string) =>
-    patch<AlertResponse>(`/api/alerts/${alertId}/resolve`, { actor: actor ?? 'care-coordinator' }),
-
   // Tasks
   getTasks: (params?: { status?: string; priority?: string; caseId?: string; limit?: number; cursor?: string }) => {
     const qs = new URLSearchParams();

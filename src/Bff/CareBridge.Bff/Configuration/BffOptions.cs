@@ -139,17 +139,16 @@ public sealed class BffLegacyOptions
     /// The legacy API path prefixes that the legacy SPA calls, each removed from here at the cutover of the context
     /// that replaces it (rewrite plan §4). The care-management cutover (#68) removed <c>/api/cases</c>: cases and care
     /// plans are served by the care-management context under <c>/api/care-management</c>, and only the per-case
-    /// sub-resources of the legacy services that are not cut over yet still go to the legacy gateway.
+    /// sub-resources of the legacy services that are not cut over yet still go to the legacy gateway. The monitoring
+    /// cutover (#76) removed <c>/api/cases/{caseId}/observations</c>, <c>/api/cases/{caseId}/alerts</c> and
+    /// <c>/api/alerts</c>: observations and alerts are served by the monitoring context under <c>/api/monitoring</c>.
     /// </summary>
     public static readonly IReadOnlyList<string> DefaultApiPaths =
     [
-        "/api/cases/{caseId}/observations",  // monitoring (observation service)
-        "/api/cases/{caseId}/alerts",        // monitoring (care-gap engine)
         "/api/cases/{caseId}/tasks",         // coordination (task service)
         "/api/cases/{caseId}/appointments",  // coordination (appointment service)
         "/api/cases/{caseId}/timeline",      // insights (reporting service)
         "/api/cases/{caseId}/audit",         // audit (audit service)
-        "/api/alerts",                       // monitoring
         "/api/tasks",                        // coordination
         "/api/appointments",                 // coordination
         "/api/dashboard",                    // insights

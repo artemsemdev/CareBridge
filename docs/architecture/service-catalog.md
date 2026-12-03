@@ -21,8 +21,8 @@ For higher-level context on how these services compose into a running system, se
 | 1 | API Gateway / BFF | ASP.NET Core | None (stateless) | No | No | No |
 | 2 | Case Service (deleted, #68) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 3 | Care Plan Service (deleted, #68) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
-| 4 | Observation Ingestion Service | ASP.NET Core | Azure SQL | Yes | Yes | No |
-| 5 | Care-Gap Engine | ASP.NET Core | Azure SQL (config only) | Rules config | Yes | Yes |
+| 4 | Observation Ingestion Service (deleted, #76) | ASP.NET Core | Azure SQL | Yes | Yes | No |
+| 5 | Care-Gap Engine (deleted, #76) | ASP.NET Core | Azure SQL (config only) | Rules config | Yes | Yes |
 | 6 | Task Service | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 7 | Appointment Service | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 8 | Notification Service | ASP.NET Core | Azure SQL (logs) | Delivery logs | No | Yes |
@@ -38,6 +38,16 @@ All services run as containers on AKS. All inter-service communication uses Azur
 > and 3 are kept as the v0.6 design record. The legacy services below that consumed case and care plan events no
 > longer receive any; their rows that name the Case Service or the Care Plan Service as a source describe the v0.6
 > design.
+
+> **Monitoring cutover (#76):** the v0.6 Observation Ingestion Service and Care-Gap Engine were deleted and replaced by
+> the v2 monitoring context ([src/Contexts/Monitoring](../../src/Contexts/Monitoring/README.md)), which has its own
+> PostgreSQL database, records observations, evaluates the rules (thresholds and the weight trend, as versioned
+> configuration), runs the alert lifecycle and detects missed milestones. It publishes `ObservationRecorded`,
+> `AlertRaised`, `AlertAcknowledged`, `AlertResolved` and `AlertEscalated` to the v2 broker, not to the legacy RabbitMQ.
+> Sections 4 and 5 are kept as the v0.6 design record. The Task, Notification, Audit and Reporting services no longer
+> receive `ObservationReceived` or alert events: no task or notification is created for an alert, and the dashboard's
+> alert counts and the timelines' observation and alert entries stay empty. Their rows that name the Observation
+> Ingestion Service or the Care-Gap Engine as a source describe the v0.6 design.
 
 ---
 
@@ -71,7 +81,6 @@ None. This service is stateless and owns no business data. Session affinity is n
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/dashboard/summary` | Aggregated dashboard view (calls Reporting Service) |
-| GET | `/api/cases/{caseId}/observations` | Proxied to Observation Ingestion Service |
 | GET | `/api/cases/{caseId}/tasks` | Proxied to Task Service |
 | POST | `/api/tasks` | Proxied to Task Service |
 | GET | `/api/cases/{caseId}/appointments` | Proxied to Appointment Service |
@@ -83,7 +92,10 @@ All endpoints require a valid Bearer token. The gateway validates the token befo
 
 Since the care-management cutover (#68) the legacy gateway has no case or care plan routes (`/api/cases`,
 `/api/cases/{caseId}` and `/api/cases/{caseId}/care-plan` answer 404). The browser reaches cases and care plans
-through the v2 BFF at `/api/care-management/v1/cases...`, which forwards to the care-management context.
+through the v2 BFF at `/api/care-management/v1/cases...`, which forwards to the care-management context. Since the
+monitoring cutover (#76) it has no observation or alert routes either (`/api/cases/{caseId}/observations`,
+`/api/cases/{caseId}/alerts` and `/api/alerts...` answer 404); the browser reaches them through the v2 BFF at
+`/api/monitoring/v1/...`, which forwards to the monitoring context.
 
 ### Events Published
 
@@ -98,7 +110,6 @@ None.
 | Dependency | Type | Purpose |
 |------------|------|---------|
 | Microsoft Entra ID | External | JWT validation, JWKS endpoint |
-| Observation Ingestion Service | Internal HTTP | Observation queries |
 | Task Service | Internal HTTP | Task CRUD |
 | Appointment Service | Internal HTTP | Appointment CRUD |
 | Reporting / Read Model Service | Internal HTTP | Dashboard aggregation |
@@ -317,6 +328,10 @@ Care plan logic (templates, milestone scheduling, overdue evaluation) is a disti
 
 ## 4. Observation Ingestion Service
 
+> **Deleted at the monitoring cutover (#76).** The v0.6 Observation Service (port 5030, database
+> `carebridge-observation-db`) is gone; the monitoring context records observations now. This section is the v0.6
+> design record.
+
 ### Purpose
 
 Receives, validates, deduplicates, and stores simulated remote patient monitoring (RPM) readings. This service is the single entry point for all device-originated clinical observations.
@@ -397,6 +412,10 @@ Observation ingestion has fundamentally different traffic patterns (high through
 
 ## 5. Care-Gap Engine
 
+> **Deleted at the monitoring cutover (#76).** The v0.6 Care-Gap Engine (port 5040, database `carebridge-caregap-db`)
+> is gone; the monitoring context evaluates the rules, raises alerts, runs their lifecycle and detects missed
+> milestones now. This section is the v0.6 design record.
+
 ### Purpose
 
 Stateless rules engine that evaluates clinical and operational rules against incoming data to detect care gaps and raise alerts. This is the analytical brain of the platform -- it turns raw signals into actionable notifications.
@@ -444,7 +463,8 @@ This service has no UI-facing API. Rule management is performed through an admin
 
 The v0.6 engine polled the Care Plan Service (`MilestoneScanBackgroundService`) instead of consuming
 `MilestoneOverdue`. The scan was deleted with the Care Plan Service at the care-management cutover (#68), so the engine
-raises no missed-milestone alerts until monitoring (M4).
+raised no missed-milestone alerts until it was itself deleted at the monitoring cutover (#76). The monitoring context
+detects missed milestones from care-management's events.
 
 ### Dependencies
 
@@ -894,7 +914,9 @@ None. This is a terminal consumer.
 
 Since the care-management cutover (#68) no service publishes `CaseCreated`, `CaseUpdated`, `CarePlanActivated` or
 `MilestoneCompleted` on RabbitMQ: the active case count and recent cases no longer change, and case timelines get no
-case, care plan or milestone entries until insights (M6, #86).
+case, care plan or milestone entries until insights (M6, #86). Since the monitoring cutover (#76) the same holds for
+`ObservationReceived`, `AlertRaised`, `AlertAcknowledged` and `AlertResolved`: the alert counts and top alerts no longer
+change, and case timelines get no observation or alert entries.
 
 ### Dependencies
 
@@ -957,8 +979,9 @@ Service Bus Topics:
 ```
 
 This is the v0.6 design. The Case Service and the Care Plan Service (the `discharge-received` consumer and the
-`case-*` and `milestone-*` producers) were deleted at the care-management cutover (#68); see the note under the
-service inventory.
+`case-*` and `milestone-*` producers) were deleted at the care-management cutover (#68), and the Observation Ingestion
+Service and the Care-Gap Engine (the `observation-received` producer and consumer, and the `alert-raised` producer) at
+the monitoring cutover (#76); see the notes under the service inventory.
 
 Each subscribing service has its own subscription on the relevant topic, ensuring independent consumption and backpressure.
 
@@ -1014,7 +1037,8 @@ This matrix shows runtime dependencies between services. An "E" indicates event-
 | **Reporting Service** | E | E | E | E | E | E | -- | -- | -- |
 
 The Case and Care Plan rows and columns are the v0.6 design; both services were deleted at the care-management
-cutover (#68).
+cutover (#68). So are the Observation and Care-Gap rows and columns; both services were deleted at the monitoring
+cutover (#76).
 
 ---
 

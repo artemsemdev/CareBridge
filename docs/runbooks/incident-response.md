@@ -9,7 +9,7 @@
 
 | Severity | Definition | Example | Response Time |
 |---|---|---|---|
-| **P1 — Critical** | Core workflow broken. No alerts firing, no cases created, or data loss. | Care-Gap Engine completely down; Service Bus namespace unreachable; all pods in CrashLoopBackOff | 15 minutes |
+| **P1 — Critical** | Core workflow broken. No alerts firing, no cases created, or data loss. | Monitoring service completely down (the Care-Gap Engine until #76); Service Bus namespace unreachable; all pods in CrashLoopBackOff | 15 minutes |
 | **P2 — High** | Major feature degraded. Users affected but workarounds exist. | Notification delivery failing; dashboard loading > 10s; observation ingestion errors > 10% | 1 hour |
 | **P3 — Medium** | Minor degradation. Operational impact is limited. | Single service latency elevated; DLQ messages accumulating slowly; one pod restarting | 4 hours |
 | **P4 — Low** | Cosmetic or non-urgent. | Grafana dashboard panel not rendering; log noise from deprecated endpoint; non-critical alert firing | Next business day |
@@ -81,6 +81,6 @@ After every P1 and P2 incident:
 | DLQ growing across all topics | Service Bus connectivity issue or shared consumer bug | Check Service Bus namespace health, check OTEL logs for connection errors |
 | Single service CrashLoopBackOff | OOM kill, startup failure, bad config | `kubectl describe pod <pod>`, check events and container exit code |
 | Dashboard shows stale data | Reporting Service consumer lagging | Check Reporting Service pod health and queue depth |
-| No alerts firing | Care-Gap Engine down or disconnected from Service Bus | Check CGE pod status and subscription queue depth |
+| No alerts firing | Monitoring service down, or its rule evaluation failing (the Care-Gap Engine until #76) | Check the monitoring service's health, its `rule-evaluation` inbox and `wolverine_dead_letters` ([high alert volume](high-alert-volume.md)) |
 | Notification delivery 100% failure | External provider outage or template error | Check Notification Service logs, delivery log entries |
 | High latency across all APIs | SQL elastic pool DTU exhaustion | Check SQL DTU dashboard, identify expensive queries |

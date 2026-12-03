@@ -1,7 +1,5 @@
 using CareBridge.AppointmentService.Data;
-using CareBridge.CareGapEngine.Data;
 using CareBridge.NotificationService.Data;
-using CareBridge.ObservationService.Data;
 using CareBridge.TaskService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -25,20 +23,6 @@ var databases = configuration.GetSection("Databases").GetChildren()
 
 var migrationTargets = new (string Name, string DatabaseKey, Func<DbContext> CreateContext)[]
 {
-    ("Observation Service", "ObservationDb", () =>
-    {
-        var opts = new DbContextOptionsBuilder<ObservationDbContext>()
-            .UseSqlServer(BuildConnectionString(databases["ObservationDb"]))
-            .Options;
-        return new ObservationDbContext(opts);
-    }),
-    ("Care-Gap Engine", "CareGapDb", () =>
-    {
-        var opts = new DbContextOptionsBuilder<CareGapDbContext>()
-            .UseSqlServer(BuildConnectionString(databases["CareGapDb"]))
-            .Options;
-        return new CareGapDbContext(opts);
-    }),
     ("Task Service", "TaskDb", () =>
     {
         var opts = new DbContextOptionsBuilder<TaskDbContext>()

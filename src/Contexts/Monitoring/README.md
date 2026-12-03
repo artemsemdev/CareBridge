@@ -4,8 +4,8 @@ The monitoring bounded context ([ADR-014](../../../docs/decisions/014-right-size
 readings a patient's devices and care team record after discharge, the rules that grade them
 ([#70](https://github.com/artemsemdev/CareBridge/issues/70)), the alerts the rules raise
 ([#72](https://github.com/artemsemdev/CareBridge/issues/72)) and the alerts for care-plan milestones that care-management
-reports missed ([#71](https://github.com/artemsemdev/CareBridge/issues/71)). It will replace
-the v0.6 Observation Service and Care-Gap Engine. The context was scaffolded from the `carebridge-context` template
+reports missed ([#71](https://github.com/artemsemdev/CareBridge/issues/71)). It replaced
+the v0.6 Observation Service and Care-Gap Engine ([#76](https://github.com/artemsemdev/CareBridge/issues/76)). The context was scaffolded from the `carebridge-context` template
 ([templates/carebridge-context](../../../templates/carebridge-context/README.md)) and started with observation
 ingestion ([#69](https://github.com/artemsemdev/CareBridge/issues/69)).
 

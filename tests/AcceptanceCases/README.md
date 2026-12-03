@@ -7,7 +7,7 @@ rule that the legacy code enforced cannot be lost in the rewrite.
 
 | Catalog | Cases | Legacy source | Executed against legacy | Consumed by |
 |---|---|---|---|---|
-| [`caregap/threshold-evaluator`](caregap/threshold-evaluator.json) | 19 (`TE-01`…`TE-19`), 1 superseded | `CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs` | Yes, all 19 | #70: `Monitoring.Domain.Tests` `ThresholdAcceptanceCasesTests` runs all 19 (TE-17 included) |
+| [`caregap/threshold-evaluator`](caregap/threshold-evaluator.json) | 19 (`TE-01`…`TE-19`), 1 superseded | `CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs` (deleted at #76) | Until #76, all 19; the legacy engine is deleted | #70: `Monitoring.Domain.Tests` `ThresholdAcceptanceCasesTests` runs all 19 (TE-17 included), the only runner since #76 |
 | [`audit/audit-event-mapper`](audit/audit-event-mapper.json) | 19 (`AM-01`…`AM-19`) | `CareBridge.AuditService.UnitTests/AuditEventMapperTests.cs` | Yes, all 19 | #84 (`tests/Audit.Domain.Tests`) |
 | [`audit/in-memory-audit-store`](audit/in-memory-audit-store.json) | 18 (`AS-01`…`AS-18`) | `CareBridge.AuditService.UnitTests/InMemoryAuditStoreTests.cs` | No, data only | #84 (append-only store) |
 | [`audit/audit-event-handler`](audit/audit-event-handler.json) | 7 (`AH-01`…`AH-07`) | `CareBridge.AuditService.UnitTests/AuditEventHandlerTests.cs` | No, data only | #84 (audit consumer) |
@@ -82,22 +82,36 @@ The loader finds this folder by walking up from the test binaries to `CareBridge
 [`tests/AcceptanceCases.Tests`](../AcceptanceCases.Tests) checks the catalogs on every `dotnet test`:
 
 - `CatalogIntegrityTests`: every catalog loads, has the expected case count, unique IDs, a superseded reason where
-  needed, and a `legacyTest` that still exists in `legacySource`.
-- `ThresholdEvaluatorCatalogTests`: runs all 19 threshold cases (superseded included) against the legacy
-  `ThresholdEvaluator`.
+  needed, and a `legacyTest` that still exists in `legacySource`. Once a cutover deletes the `legacySource`, that last
+  check is skipped and says so: the catalog stands alone.
 - `AuditEventMapperCatalogTests`: runs all 19 mapper cases against the legacy `AuditEventMapper`.
 
 The legacy-bound tests are deleted with the legacy code at the cutovers (#76 for CareGapEngine, #89 for
 AuditService). The catalogs stay: from then on the v2 domain tests (#70, #84) are what run them.
-The threshold catalog already runs in v2: `ThresholdAcceptanceCasesTests` (#70) evaluates every case through the
-embedded rule catalog (`Monitoring.Domain.Rules`), with the legacy types mapped to their LOINC codes (blood pressure to
-systolic 8480-6, SpO2 to 59408-5, and so on). It includes the superseded TE-17, because a single weight still raises
-nothing in v2; the weight trend that replaces legacy's deferral has its own tests (`TrendRuleTests`,
-`TrendRuleProperties`).
+
+### The threshold catalog after the monitoring cutover (#76)
+
+The JSON file is the single source of the 19 threshold cases, and one test runs it:
+
+- **Runs the cases:** `Monitoring.Domain.Tests` `ThresholdAcceptanceCasesTests` (#70) evaluates every case through the
+  embedded rule catalog (`Monitoring.Domain.Rules`), with the legacy types mapped to their LOINC codes (blood pressure
+  to systolic 8480-6, SpO2 to 59408-5, and so on). It includes the superseded TE-17, because a single weight still
+  raises nothing in v2; the weight trend that replaces legacy's deferral has its own tests (`TrendRuleTests`,
+  `TrendRuleProperties`).
+- **Checks the file:** `CatalogIntegrityTests` keeps checking the case count (19), the IDs and the superseded reason.
+  Its legacy trace (`Load_Catalog_PortsEveryLegacyTestExactlyOnce`) is skipped for this catalog, because
+  `legacySource` (`ThresholdEvaluatorTests.cs`) was deleted with the engine. The field stays as the record of where
+  each case came from; `legacyTest` names the legacy test of each case.
+- **Deleted:** `ThresholdEvaluatorCatalogTests`, which ran the cases against the legacy `ThresholdEvaluator`, and the
+  project's reference to `CareBridge.CareGapEngine`. `tests/AcceptanceCases.Tests` now references only the
+  `AuditService`, until #89.
+
+A change to a threshold rule that breaks a case fails `ThresholdAcceptanceCasesTests`. To change what a case expects,
+edit the JSON (and say why in `notes`, or mark the case `superseded`); never renumber or reuse an ID.
 
 ## Cut-over legacy tests
 
-Legacy tests that had no catalog, and the v2 tests that cover their rules since the cutover that deleted them:
+Legacy tests deleted at a cutover, and the v2 tests that cover their rules since then (with or without a catalog):
 
 | Cutover | Legacy test | Covered by |
 |---|---|---|
@@ -106,7 +120,12 @@ Legacy tests that had no catalog, and the v2 tests that cover their rules since 
 | #68 care-management | `CaseDbContextTests.CanUpdateCaseStatus` | `CareManagement.Api.Tests`: `TransitionCaseTests`; `CareManagement.Domain.Tests`: `CaseTests`, `CaseLifecyclePolicyTests` (an invalid transition is now a 409, legacy finding F11) |
 | #68 care-management | none: the Care Plan Service had no tests (plan activation, milestone completion from task and appointment events) | `CareManagement.Domain.Tests`: `CarePlanTests`, `MilestoneTests`, `TemplateInstantiationTests`; `CareManagement.Api.Tests`: `GetCarePlanTests`, `CompleteMilestoneTests`, `SkipMilestoneTests`, `MilestoneSchedulerTests`, `CoordinationCompletionTests` |
 
-No catalog targeted the case or care plan services, so none was removed or retargeted at #68.
+| #76 monitoring | `ThresholdEvaluatorTests` (19 tests in `CareBridge.CareGapEngine.UnitTests`) | The [`caregap/threshold-evaluator`](caregap/threshold-evaluator.json) catalog, run by `Monitoring.Domain.Tests`: `ThresholdAcceptanceCasesTests`; the rules themselves: `ThresholdRuleTests`, `TrendRuleTests`, `ThresholdRuleProperties`, `TrendRuleProperties`; through the API: `RuleEvaluationTests`, `AlertRaisingTests` |
+| #76 monitoring | none: the Observation Service had no tests (recording with an `Idempotency-Key`, listing a case's readings) | `Monitoring.Domain.Tests`: `ObservationTests`, `MeasurementTests`, `ObservationTypeTests`; `Monitoring.Api.Tests`: `RecordObservationTests`, `RecordObservationBatchTests`, `ListCaseObservationsTests`, `GetObservationTests` |
+| #76 monitoring | none: the care-gap engine's alert API had no tests (list, acknowledge, resolve, 409 for an invalid transition) | `Monitoring.Domain.Tests`: `AlertLifecycleTests`, `AlertDeduplicationTests`, `ResolutionNoteTests`; `Monitoring.Api.Tests`: `AlertQueryTests`, `AlertTriageTests` |
+
+No catalog targeted the case or care plan services, so none was removed or retargeted at #68. At #76 the threshold
+catalog lost its legacy runner and kept its v2 one (see above); no catalog was removed or retargeted.
 
 ## Adding a catalog
 

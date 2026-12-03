@@ -21,8 +21,8 @@ Service Bus messages can fail during processing and end up in dead-letter queues
    az servicebus topic subscription show \
      --resource-group rg-carebridge-prod \
      --namespace-name sb-carebridge-prod \
-     --topic-name observation-events \
-     --name caregap-engine-sub \
+     --topic-name task-events \
+     --name notification-service-sub \
      --query "countDetails.deadLetterMessageCount"
    ```
 

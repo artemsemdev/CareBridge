@@ -307,6 +307,11 @@ cutover (#68). The care-management context publishes v2 integration events inste
 versioned by the [integration event contract policy](event-contract-policy.md), with their JSON Schemas in
 `contracts/events/`.
 
+The Observation Service and Care-Gap Engine rows are v0.6 events too. Both services were deleted at the monitoring
+cutover (#76). The monitoring context publishes `ObservationRecorded` (no reading in the payload), `AlertRaised`,
+`AlertAcknowledged`, `AlertResolved` and `AlertEscalated` instead, under the same policy. The remaining legacy
+consumers of the v0.6 events (Task, Notification, Reporting and Audit services) no longer receive any.
+
 ---
 
 ## Message Envelope Convention
@@ -460,6 +465,10 @@ v0.6 sample. The Case Service that published it was deleted at the care-manageme
 ```
 
 ### ObservationReceived
+
+v0.6 sample. The Observation Service that published it was deleted at the monitoring cutover (#76); its v2 successor,
+`ObservationRecorded`, carries no patient identifier and no reading (see the [contract policy](event-contract-policy.md)).
+
 ```json
 {
   "messageId": "msg-e5f6g7h8",
@@ -483,6 +492,10 @@ v0.6 sample. The Case Service that published it was deleted at the care-manageme
 ```
 
 ### AlertRaised
+
+v0.6 sample. The Care-Gap Engine that published it was deleted at the monitoring cutover (#76); the monitoring context
+publishes the v2 `AlertRaised` (schema in `contracts/events/carebridge.monitoring.alert-raised.v1.schema.json`).
+
 ```json
 {
   "messageId": "msg-i9j0k1l2",

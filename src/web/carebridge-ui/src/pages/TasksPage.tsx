@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { v2CaseUrl } from '../v2Links';
+import { v2CaseObservationsUrl, v2CaseUrl } from '../v2Links';
 import type { TaskResponse, TaskStatus, TaskPriority } from '../api/types';
 
 const priorityStyles: Record<TaskPriority, string> = {
@@ -164,6 +164,12 @@ export function TasksPage() {
                   <a href={v2CaseUrl(task.caseId)} className="text-xs text-blue-600 hover:underline">
                     Case {task.caseId.substring(0, 8)}
                   </a>
+                  {/* A task opened for an alert links to the readings behind it, in the v2 SPA since #76. */}
+                  {task.alertId && (
+                    <a href={v2CaseObservationsUrl(task.caseId)} className="ml-2 text-xs text-blue-600 hover:underline">
+                      Readings
+                    </a>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full ${priorityStyles[task.priority]}`}>

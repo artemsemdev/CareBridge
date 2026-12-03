@@ -618,21 +618,7 @@
           "OpenTelemetry.Api": "[1.21.0, )"
         }
       },
-      "carebridge.caregapengine": {
-        "type": "Project",
-        "dependencies": {
-          "CareBridge.Shared.Infrastructure": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore.SqlServer": "[11.0.0, )"
-        }
-      },
       "carebridge.notificationservice": {
-        "type": "Project",
-        "dependencies": {
-          "CareBridge.Shared.Infrastructure": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore.SqlServer": "[11.0.0, )"
-        }
-      },
-      "carebridge.observationservice": {
         "type": "Project",
         "dependencies": {
           "CareBridge.Shared.Infrastructure": "[1.0.0, )",
