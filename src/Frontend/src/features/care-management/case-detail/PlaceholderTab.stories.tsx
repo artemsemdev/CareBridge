@@ -5,18 +5,18 @@ import { PlaceholderTab } from "@/features/care-management/case-detail/Placehold
 const meta = {
   title: "Care Management/Case tab placeholder",
   component: PlaceholderTab,
-  args: { tab: "observations" },
+  args: { tab: "alerts" },
 } satisfies Meta<typeof PlaceholderTab>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** A tab whose bounded context is still to come says which context brings it. */
-export const Observations: Story = {
+export const Alerts: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("heading", {
-        name: "Observations arrive with Monitoring",
+        name: "Alerts arrive with Monitoring",
       }),
     ).toBeVisible();
   },

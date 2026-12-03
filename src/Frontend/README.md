@@ -146,9 +146,9 @@ mutations, errors) in [src/features/README.md](src/features/README.md).
 4. When the context's API changes, update its snapshot, run `pnpm api:generate` again and fix what `pnpm typecheck`
    reports.
 
-The first context, care-management, is registered (#66). The `carebridge-context` template's sample API
-(`src/shared/api/__fixtures__/sample-context.v1.json`, marked as an example everywhere it appears) stays as the
-pipeline's own test fixture.
+The first context, care-management, is registered (#66), and monitoring with it (#74). The `carebridge-context`
+template's sample API (`src/shared/api/__fixtures__/sample-context.v1.json`, marked as an example everywhere it
+appears) stays as the pipeline's own test fixture.
 
 ## Routing and session
 
@@ -162,7 +162,7 @@ token.
 | `/`                                                        | `routes/index.tsx`         | none                              | Home; signed out: a Sign in prompt                                             |
 | `/inbox`                                                   | `routes/inbox.tsx`         | `notifications.inbox`             | Placeholder (M5)                                                               |
 | `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=` | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write`                       |
-| `/cases/$caseId?tab=`                                      | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail (#67); status changes: `cases.write`, milestones `careplans.write` |
+| `/cases/$caseId?tab=&range=`                               | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail (#67); status changes: `cases.write`, milestones `careplans.write` |
 | `/alerts`                                                  | `routes/alerts.tsx`        | `alerts.read`                     | Placeholder (M4)                                                               |
 | `/tasks`                                                   | `routes/tasks.tsx`         | `coordination.read`               | Placeholder (M5)                                                               |
 | `/appointments`                                            | `routes/appointments.tsx`  | `coordination.read`               | Placeholder (M5)                                                               |
@@ -170,6 +170,9 @@ token.
 | `/audit`                                                   | `routes/audit.tsx`         | `audit.read`                      | Placeholder (M6)                                                               |
 | `/admin`                                                   | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                                       |
 | anything else                                              | (none)                     | none                              | The 404 page, in the shell                                                     |
+
+The case page's Observations tab (#74, `?tab=observations&range=48h`) is listed only for `observations.read`, and its
+record form shown only for `observations.record` (coordinators and clinicians, ADR-018 §4).
 
 ### How it fits together
 
@@ -395,6 +398,31 @@ script. For the CSP of #49: Radix UI and Sonner insert `<style>` elements at run
 
 In the app, the root route's `RootLayout` renders the shell with the session's user and the router's path,
 breadcrumbs and navigation ([Routing and session](#routing-and-session)).
+
+### Charts
+
+The vitals charts of the Observations tab (#74, `src/features/monitoring/observations`) are a small custom SVG, not a
+chart library. The repository had none, and these charts are one kind: a line of readings over time on shaded threshold
+bands, with a mark per reading. Drawing that is about 200 lines (`VitalsChartSvg.tsx`, with the scales, ticks and band
+regions as pure, unit-tested functions in `chart-geometry.ts`), and it brings no dependency, so nothing new has to pass
+the supply-chain settings below.
+
+- **Why not Recharts**, the usual React choice: it would be the first dependency of its kind, with a dozen packages of
+  its own (Redux Toolkit, react-redux, Immer and the d3 modules among them), each under `minimumReleaseAge` and
+  `trustPolicy`, for features these charts do not use (tooltips, zoom, animation, many chart types). Its accessibility
+  layer makes points focusable, but the text alternatives below are needed anyway.
+- **Accessibility is in the page, not the drawing.** Each chart is a `<figure>` whose caption has a text summary (the
+  latest reading, the range of values, how many readings are abnormal, by severity); the SVG is one image
+  (`role="img"`) named by the title and described by the summary. "Show table" reveals every reading in a TanStack
+  Table, reachable with the keyboard, with its grade in words. Colour is never the only signal: each severity has its
+  own mark shape (downward triangle, triangle, diamond, square) and each band a text label, both named in the chart's
+  key.
+- **Tokens, not colours.** The SVG uses the design tokens as Tailwind classes (`fill-status-high-muted`,
+  `stroke-chart-1`), so it follows the theme and the token contrast checks like any other component.
+- **Times in UTC.** Like the case page's dates, the times on the tab are UTC and say so; the record form takes its time
+  in UTC too.
+- Adopt a library (Recharts, or visx for lower-level pieces) when a screen needs what these charts leave out: tooltips,
+  zoom and brushing, several series per chart or other chart types.
 
 ### Loading, empty and error states
 

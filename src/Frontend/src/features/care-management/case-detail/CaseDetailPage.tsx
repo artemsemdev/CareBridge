@@ -16,6 +16,9 @@ import { CaseHeader } from "@/features/care-management/case-detail/CaseHeader";
 import { PlaceholderTab } from "@/features/care-management/case-detail/PlaceholderTab";
 import { todayIsoDate } from "@/features/care-management/components/format";
 import { OverviewTab } from "@/features/care-management/overview/OverviewTab";
+import { defaultObservationRange, toRangeParam } from "@/features/monitoring";
+// Not through the feature's index.ts: the tab stays in this page's chunk (src/features/monitoring/index.ts).
+import { ObservationsTab } from "@/features/monitoring/observations/ObservationsTab";
 import { hasPermission } from "@/shared/auth/permissions";
 import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
@@ -30,12 +33,17 @@ const route = getRouteApi("/cases/$caseId");
  * - The case comes from the query cache, which the route's loader filled (or the intake seeded), with its ETag for the
  *   status changes on the Overview (`cases.write`, #210).
  * - Each tab is a module of the feature: `overview/`, `care-plan/`, and a shared placeholder for the tabs whose bounded
- *   context has not been rewritten yet. Only the open tab is mounted, so the care plan loads when its tab opens.
+ *   context has not been rewritten yet. Observations is monitoring's (`ObservationsTab`, #74), shown only with
+ *   `observations.read`: without it the tab is not listed, and a link to it opens the Overview. Only the open tab is
+ *   mounted, so the care plan and the readings load when their tab opens.
  * - The tabs follow the WAI-ARIA tabs pattern (Radix UI): arrow keys, Home and End move between them.
  */
 export function CaseDetailPage() {
   const { caseId } = route.useParams();
-  const { tab = defaultCaseTab } = route.useSearch();
+  const {
+    tab: requestedTab = defaultCaseTab,
+    range = defaultObservationRange,
+  } = route.useSearch();
   const navigate = route.useNavigate();
   const canChangeStatus = route.useRouteContext({
     select: ({ user }) => hasPermission(user, "cases.write"),
@@ -43,6 +51,18 @@ export function CaseDetailPage() {
   const canChangePlan = route.useRouteContext({
     select: ({ user }) => hasPermission(user, "careplans.write"),
   });
+  const canReadObservations = route.useRouteContext({
+    select: ({ user }) => hasPermission(user, "observations.read"),
+  });
+  const canRecordObservations = route.useRouteContext({
+    select: ({ user }) => hasPermission(user, "observations.record"),
+  });
+  const visibleTabs = caseTabs.filter(
+    (value) => value !== "observations" || canReadObservations,
+  );
+  const tab = visibleTabs.includes(requestedTab)
+    ? requestedTab
+    : defaultCaseTab;
   const {
     data: { data: caseItem, etag },
   } = useSuspenseQuery(caseQueryOptions(caseId));
@@ -73,7 +93,7 @@ export function CaseDetailPage() {
         }}
       >
         <TabsList variant="line" aria-label="Case sections">
-          {caseTabs.map((value) => (
+          {visibleTabs.map((value) => (
             <TabsTrigger key={value} value={value}>
               {caseTabLabels[value]}
             </TabsTrigger>
@@ -98,6 +118,24 @@ export function CaseDetailPage() {
             today={today}
           />
         </TabsContent>
+        {canReadObservations && (
+          <TabsContent value="observations">
+            <ObservationsTab
+              caseId={caseId}
+              range={range}
+              onRangeChange={(next) => {
+                void navigate({
+                  search: (previous) => ({
+                    ...previous,
+                    range: toRangeParam(next),
+                  }),
+                  replace: true,
+                });
+              }}
+              canRecord={canRecordObservations}
+            />
+          </TabsContent>
+        )}
         {placeholderCaseTabs.map((value) => (
           <TabsContent key={value} value={value}>
             <PlaceholderTab tab={value} />
