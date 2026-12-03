@@ -1,5 +1,6 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { alertKeys } from "@/features/monitoring/api/alerts";
 import { observationRangeHours } from "@/features/monitoring/observations/observation-range";
 import type { ObservationRange } from "@/features/monitoring/observations/observation-range";
 import { createQueryKeys, unwrap } from "@/shared/api";
@@ -95,6 +96,12 @@ function observationWindow(
   return { items, from: from.toISOString(), to: to.toISOString(), complete };
 }
 
+/** The key of the record mutation: the alerts panel reads the recordings of its case from the mutation cache. */
+export const recordObservationMutationKey = [
+  ...observationKeys.all,
+  "record",
+] as const;
+
 export interface RecordObservationVariables {
   request: RecordObservationRequest;
   /** One key per submission (`SubmissionKey`), reused when the user retries the same submission. */
@@ -108,10 +115,15 @@ export interface RecordObservationVariables {
  * A new reading changes every range of the case's charts, so all of them are invalidated by the case's prefix, and
  * the mutation stays pending until the open one has refetched: the new point is on the chart when the form says
  * "recorded".
+ *
+ * A reading may raise an alert, which the rules engine does on a durable queue after the request (ADR-014: 30 s at
+ * p95). So the alerts (the case's, the queue, the sidebar's counters) are invalidated too, without waiting for them,
+ * and the case's alerts panel polls for a while after a recording (`caseAlertsPollInterval`, which finds the recording
+ * through this mutation's key, `recordObservationMutationKey`).
  */
 export function recordObservationMutationOptions(queryClient: QueryClient) {
   return mutationOptions({
-    mutationKey: [...observationKeys.all, "record"],
+    mutationKey: recordObservationMutationKey,
     mutationFn: ({ request, idempotencyKey }: RecordObservationVariables) =>
       unwrap(
         monitoringApi.POST("/v1/observations", {
@@ -119,9 +131,11 @@ export function recordObservationMutationOptions(queryClient: QueryClient) {
           params: { header: { "Idempotency-Key": idempotencyKey } },
         }),
       ),
-    onSuccess: (recorded) =>
-      queryClient.invalidateQueries({
+    onSuccess: (recorded) => {
+      void queryClient.invalidateQueries({ queryKey: alertKeys.all });
+      return queryClient.invalidateQueries({
         queryKey: observationKeys.list({ caseId: recorded.caseId }),
-      }),
+      });
+    },
   });
 }
