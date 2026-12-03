@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text;
+using Bff.Tests.Infrastructure;
 using CareBridge.Bff;
 using CareBridge.Bff.Persistence;
 using CareBridge.Bff.Sessions;
@@ -45,7 +46,7 @@ public sealed class TicketStoreTests : IAsyncDisposable
         row.KeyHash.ShouldBe(DatabaseTicketStore.Hash(key));
         row.KeyHash.ShouldNotBe(key);
         row.Subject.ShouldBe("synthetic-persona-cora");
-        Encoding.UTF8.GetString(row.Ticket).ShouldNotContain("eyJ");
+        Encoding.UTF8.GetString(row.Ticket).ShouldNotMatch(JwtShape.Pattern);
         row.AbsoluteExpiresAt.ShouldBe(_clock.GetUtcNow().AddHours(8));
     }
 

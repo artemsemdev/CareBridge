@@ -91,7 +91,7 @@ public sealed class SessionTests(BffHost host) : IClassFixture<BffHost>
         // The cookie holds only a session key, not the ticket with the tokens.
         var value = cookie.Split(';')[0]["__Host-carebridge-session=".Length..];
         value.Length.ShouldBeLessThan(1024);
-        value.ShouldNotContain("eyJ");
+        value.ShouldNotMatch(JwtShape.Pattern);
     }
 
     [Theory]
@@ -185,7 +185,7 @@ public sealed class SessionTests(BffHost host) : IClassFixture<BffHost>
         var location = endSession.Headers.Location.ShouldNotBeNull();
         location.GetLeftPart(UriPartial.Path).ShouldBe(new Uri(host.Provider.Authority, "/logout").ToString());
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(location.Query);
-        query["id_token_hint"].ToString().ShouldStartWith("eyJ");
+        query["id_token_hint"].ToString().ShouldMatch(JwtShape.Pattern);
         query["post_logout_redirect_uri"].ToString().ShouldBe(new Uri(BffFactory.BaseAddress, BffPaths.SignOutCallback).ToString());
 
         // The handle works once.
