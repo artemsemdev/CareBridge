@@ -5,6 +5,7 @@ using CareBridge.BuildingBlocks.Security;
 using Monitoring.Api.Features.EvaluateRules;
 using Monitoring.Api.Features.GetObservation;
 using Monitoring.Api.Features.ListCaseObservations;
+using Monitoring.Api.Features.ListObservationTypes;
 using Monitoring.Api.Features.RecordObservation;
 using Monitoring.Api.Features.RecordObservationBatch;
 using Monitoring.Api.Features.Shared;
@@ -51,6 +52,7 @@ internal static class FeatureRegistration
         v1.MapEndpointGroup<ObservationsEndpointGroup>();
         v1.MapEndpointGroup<ObservationBatchEndpointGroup>();
         v1.MapEndpointGroup<CaseObservationsEndpointGroup>();
+        v1.MapEndpointGroup<ObservationTypesEndpointGroup>();
         return app;
     }
 }
@@ -83,6 +85,17 @@ internal sealed class ObservationBatchEndpointGroup : IEndpointGroup
 
     public static void MapEndpoints(RouteGroupBuilder group) =>
         group.MapEndpoint<RecordObservationBatchEndpoint>().RequirePermission(Permissions.Observations.Record);
+}
+
+/// <summary>The <c>/api/v1/observation-types</c> resource: the observation catalog and the rules that evaluate it.</summary>
+internal sealed class ObservationTypesEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/observation-types";
+
+    public static string Tag => "ObservationTypes";
+
+    public static void MapEndpoints(RouteGroupBuilder group) =>
+        group.MapEndpoint<ListObservationTypesEndpoint>().RequirePermission(Permissions.Observations.Read);
 }
 
 /// <summary>The <c>/api/v1/cases/{caseId}/observations</c> resource: a case's readings.</summary>

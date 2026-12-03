@@ -504,6 +504,277 @@
           }
         }
       }
+    },
+    "/api/v1/observation-types": {
+      "get": {
+        "tags": [
+          "ObservationTypes"
+        ],
+        "summary": "List the observation types and their rules",
+        "description": "Returns every observation type the context records: its LOINC code, display name, UCUM unit and plausible range, and the rules that evaluate it: the threshold rule's normal range and severity bands, and the trend rules' criteria. Every rule has a stable id and the version evaluated now.",
+        "operationId": "ListObservationTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationTypeListResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "code": "8867-4",
+                      "display": "Heart rate",
+                      "unit": "/min",
+                      "plausibleRange": {
+                        "minimum": 20,
+                        "maximum": 300
+                      },
+                      "thresholdRule": {
+                        "id": "threshold.heart-rate",
+                        "version": 1,
+                        "title": "Heart rate outside 50 to 120 /min",
+                        "normalRange": {
+                          "minimum": 50,
+                          "maximum": 120
+                        },
+                        "bands": [
+                          {
+                            "severity": "high",
+                            "direction": "above",
+                            "limit": 120,
+                            "title": "High heart rate"
+                          },
+                          {
+                            "severity": "high",
+                            "direction": "below",
+                            "limit": 50,
+                            "title": "Low heart rate"
+                          }
+                        ]
+                      },
+                      "trendRules": [ ]
+                    },
+                    {
+                      "code": "8480-6",
+                      "display": "Systolic blood pressure",
+                      "unit": "mm[Hg]",
+                      "plausibleRange": {
+                        "minimum": 40,
+                        "maximum": 300
+                      },
+                      "thresholdRule": {
+                        "id": "threshold.systolic-blood-pressure",
+                        "version": 1,
+                        "title": "Systolic blood pressure above 140 mm[Hg]",
+                        "normalRange": {
+                          "minimum": 40,
+                          "maximum": 140
+                        },
+                        "bands": [
+                          {
+                            "severity": "critical",
+                            "direction": "above",
+                            "limit": 180,
+                            "title": "Critical systolic blood pressure"
+                          },
+                          {
+                            "severity": "high",
+                            "direction": "above",
+                            "limit": 160,
+                            "title": "High systolic blood pressure"
+                          },
+                          {
+                            "severity": "medium",
+                            "direction": "above",
+                            "limit": 140,
+                            "title": "Elevated systolic blood pressure"
+                          }
+                        ]
+                      },
+                      "trendRules": [ ]
+                    },
+                    {
+                      "code": "8462-4",
+                      "display": "Diastolic blood pressure",
+                      "unit": "mm[Hg]",
+                      "plausibleRange": {
+                        "minimum": 20,
+                        "maximum": 200
+                      },
+                      "thresholdRule": {
+                        "id": "threshold.diastolic-blood-pressure",
+                        "version": 1,
+                        "title": "Diastolic blood pressure above 90 mm[Hg]",
+                        "normalRange": {
+                          "minimum": 20,
+                          "maximum": 90
+                        },
+                        "bands": [
+                          {
+                            "severity": "critical",
+                            "direction": "above",
+                            "limit": 120,
+                            "title": "Critical diastolic blood pressure"
+                          },
+                          {
+                            "severity": "high",
+                            "direction": "above",
+                            "limit": 100,
+                            "title": "High diastolic blood pressure"
+                          },
+                          {
+                            "severity": "medium",
+                            "direction": "above",
+                            "limit": 90,
+                            "title": "Elevated diastolic blood pressure"
+                          }
+                        ]
+                      },
+                      "trendRules": [ ]
+                    },
+                    {
+                      "code": "59408-5",
+                      "display": "Oxygen saturation in Arterial blood by Pulse oximetry",
+                      "unit": "%",
+                      "plausibleRange": {
+                        "minimum": 50,
+                        "maximum": 100
+                      },
+                      "thresholdRule": {
+                        "id": "threshold.oxygen-saturation",
+                        "version": 1,
+                        "title": "Oxygen saturation below 94 %",
+                        "normalRange": {
+                          "minimum": 94,
+                          "maximum": 100
+                        },
+                        "bands": [
+                          {
+                            "severity": "critical",
+                            "direction": "below",
+                            "limit": 90,
+                            "title": "Critical oxygen saturation"
+                          },
+                          {
+                            "severity": "high",
+                            "direction": "below",
+                            "limit": 94,
+                            "title": "Low oxygen saturation"
+                          }
+                        ]
+                      },
+                      "trendRules": [ ]
+                    },
+                    {
+                      "code": "29463-7",
+                      "display": "Body weight",
+                      "unit": "kg",
+                      "plausibleRange": {
+                        "minimum": 20,
+                        "maximum": 350
+                      },
+                      "thresholdRule": null,
+                      "trendRules": [
+                        {
+                          "id": "trend.weight-gain",
+                          "version": 1,
+                          "title": "Weight gain of more than 2 kg in 48 hours or 2.5 kg in 7 days",
+                          "criteria": [
+                            {
+                              "severity": "high",
+                              "windowHours": 48,
+                              "riseAbove": 2,
+                              "title": "Weight gain of more than 2 kg in 48 hours"
+                            },
+                            {
+                              "severity": "medium",
+                              "windowHours": 168,
+                              "riseAbove": 2.5,
+                              "title": "Weight gain of more than 2.5 kg in 7 days"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "code": "2339-0",
+                      "display": "Glucose [Mass/volume] in Blood",
+                      "unit": "mg/dL",
+                      "plausibleRange": {
+                        "minimum": 20,
+                        "maximum": 600
+                      },
+                      "thresholdRule": {
+                        "id": "threshold.blood-glucose",
+                        "version": 1,
+                        "title": "Blood glucose outside 70 to 300 mg/dL",
+                        "normalRange": {
+                          "minimum": 70,
+                          "maximum": 300
+                        },
+                        "bands": [
+                          {
+                            "severity": "high",
+                            "direction": "above",
+                            "limit": 300,
+                            "title": "High blood glucose"
+                          },
+                          {
+                            "severity": "high",
+                            "direction": "below",
+                            "limit": 70,
+                            "title": "Low blood glucose"
+                          }
+                        ]
+                      },
+                      "trendRules": [ ]
+                    },
+                    {
+                      "code": "8310-5",
+                      "display": "Body temperature",
+                      "unit": "Cel",
+                      "plausibleRange": {
+                        "minimum": 30,
+                        "maximum": 45
+                      },
+                      "thresholdRule": {
+                        "id": "threshold.body-temperature",
+                        "version": 1,
+                        "title": "Body temperature above 38.5 Cel",
+                        "normalRange": {
+                          "minimum": 30,
+                          "maximum": 38.5
+                        },
+                        "bands": [
+                          {
+                            "severity": "medium",
+                            "direction": "above",
+                            "limit": 38.5,
+                            "title": "Elevated body temperature"
+                          }
+                        ]
+                      },
+                      "trendRules": [ ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -620,6 +891,68 @@
           "device"
         ]
       },
+      "ObservationTypeListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObservationTypeResponse"
+            },
+            "description": "Every observation type the context records, in the catalog's order."
+          }
+        }
+      },
+      "ObservationTypeResponse": {
+        "required": [
+          "code",
+          "display",
+          "unit",
+          "plausibleRange",
+          "thresholdRule",
+          "trendRules"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The LOINC code, for example 8867-4. The code a reading is recorded with."
+          },
+          "display": {
+            "type": "string",
+            "description": "The LOINC display name."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The UCUM unit the context records the type in, for example /min. A reading in another unit is refused."
+          },
+          "plausibleRange": {
+            "description": "The values ingestion accepts, both bounds included. A value outside is refused as a device artefact or a typing error.",
+            "$ref": "#/components/schemas/RangeResponse"
+          },
+          "thresholdRule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The severity bands that grade each reading of the type, or null when no threshold rule evaluates it (body weight).",
+                "$ref": "#/components/schemas/ThresholdRuleResponse"
+              }
+            ]
+          },
+          "trendRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendRuleResponse"
+            },
+            "description": "The trend rules that follow a case's readings of the type over time, such as the weight gain. Empty for most types."
+          }
+        }
+      },
       "PagedResponseOfObservationResponse": {
         "required": [
           "items",
@@ -680,6 +1013,33 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RangeResponse": {
+        "required": [
+          "minimum",
+          "maximum"
+        ],
+        "type": "object",
+        "properties": {
+          "minimum": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The lowest value, included.",
+            "format": "double"
+          },
+          "maximum": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The highest value, included.",
+            "format": "double"
           }
         }
       },
@@ -779,10 +1139,171 @@
             ]
           }
         }
+      },
+      "Severity": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "critical"
+        ]
+      },
+      "ThresholdBandResponse": {
+        "required": [
+          "severity",
+          "direction",
+          "limit",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "severity": {
+            "description": "The severity of a value in the band: low, medium, high or critical.",
+            "$ref": "#/components/schemas/Severity"
+          },
+          "direction": {
+            "description": "above: values strictly greater than the limit; below: values strictly less than the limit.",
+            "$ref": "#/components/schemas/ThresholdDirection"
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The limit, in the type's unit. The limit itself is not in the band.",
+            "format": "double"
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of a hit in the band."
+          }
+        }
+      },
+      "ThresholdDirection": {
+        "enum": [
+          "above",
+          "below"
+        ]
+      },
+      "ThresholdRuleResponse": {
+        "required": [
+          "id",
+          "version",
+          "title",
+          "normalRange",
+          "bands"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The stable rule id, for example threshold.heart-rate. Alerts name the rule that raised them."
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The version of the rule's definition that is evaluated now.",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the rule checks."
+          },
+          "normalRange": {
+            "description": "The values that raise no hit, both bounds included: between the highest 'below' limit and the lowest 'above' limit.",
+            "$ref": "#/components/schemas/RangeResponse"
+          },
+          "bands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThresholdBandResponse"
+            },
+            "description": "The bands, most severe first. A value strictly beyond a band's limit is at least the band's severity; the most severe band that contains a value wins."
+          }
+        }
+      },
+      "TrendCriterionResponse": {
+        "required": [
+          "severity",
+          "windowHours",
+          "riseAbove",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "severity": {
+            "description": "The severity of a rise that meets the criterion.",
+            "$ref": "#/components/schemas/Severity"
+          },
+          "windowHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The length of the window in hours, both ends included.",
+            "format": "int32"
+          },
+          "riseAbove": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "A rise strictly greater than this, in the type's unit, meets the criterion.",
+            "format": "double"
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of a hit on the criterion."
+          }
+        }
+      },
+      "TrendRuleResponse": {
+        "required": [
+          "id",
+          "version",
+          "title",
+          "criteria"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The stable rule id, for example trend.weight-gain."
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The version of the rule's definition that is evaluated now.",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the rule checks."
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendCriterionResponse"
+            },
+            "description": "The criteria, most severe first. The rise is a reading minus the lowest reading of the case in the window that ends at it."
+          }
+        }
       }
     }
   },
   "tags": [
+    {
+      "name": "ObservationTypes"
+    },
     {
       "name": "Observations"
     }

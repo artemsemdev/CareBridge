@@ -71,6 +71,7 @@ public sealed class OpenApiSnapshotTests(MonitoringApiFactory factory)
                 "GET /api/v1/observations/{id} GetObservation",
                 "POST /api/v1/observations:batch RecordObservationBatch",
                 "GET /api/v1/cases/{caseId}/observations ListCaseObservations",
+                "GET /api/v1/observation-types ListObservationTypes",
             ],
             ignoreOrder: true);
     }
