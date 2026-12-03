@@ -77,6 +77,11 @@ resource care_management_milestone_missed_v1 'Microsoft.ServiceBus/namespaces/to
   parent: messaging
 }
 
+resource care_management_milestone_missed_v1_monitoring 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'monitoring'
+  parent: care_management_milestone_missed_v1
+}
+
 resource care_management_milestone_missed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
   parent: care_management_milestone_missed_v1

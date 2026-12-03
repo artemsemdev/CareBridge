@@ -98,12 +98,14 @@ else
 // Audit subscribes to every event, which also gives each topic the subscription the emulator requires; the planned
 // consumers (event-contract-policy.md §7) add theirs as they are built. Care Management consumes coordination's task and
 // appointment completions, whose topics exist before coordination publishes to them (contracts-first, #77 and #78).
+// Monitoring raises a missed-milestone alert from milestone-missed (#71): care-management's scheduler decides when a
+// milestone is missed, and monitoring runs no scheduler of its own.
 messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseOpened>("audit");
 messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseStatusChanged>("audit");
 messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CarePlanActivated>("audit");
 messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneCompleted>("audit");
 messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneSkipped>("audit");
-messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneMissed>("audit");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneMissed>("monitoring", "audit");
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCompleted>("care-management", "audit");
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentCompleted>("care-management", "audit");
 
@@ -117,9 +119,9 @@ var careManagement = builder.AddCareBridgeContext(
 
 bff.WithContextRoute(careManagement.Api);
 
-// Monitoring (M4): observation ingestion (#69); the rules engine, alerts and the projection of active cases follow (#70
-// to #72). "monitoring-db", "monitoring-migrator", "monitoring". observation-recorded carries no reading, so only audit
-// subscribes for now.
+// Monitoring (M4): observation ingestion (#69), the rules engine (#70), alerts (#72) and missed-milestone alerts from
+// care-management's milestone-missed (#71, subscribed above). "monitoring-db", "monitoring-migrator", "monitoring".
+// observation-recorded carries no reading, so only audit subscribes for now.
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
 
 // The alert lifecycle (#72). Audit subscribes for now; notifications (M6) and insights (M7) add theirs when they are built.

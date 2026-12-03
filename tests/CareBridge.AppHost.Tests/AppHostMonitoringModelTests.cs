@@ -6,8 +6,9 @@ namespace CareBridge.AppHost.Tests;
 
 /// <summary>
 /// The Monitoring context in the AppHost model (#69): its database, migrator and API (AddCareBridgeContext), its
-/// messaging and identity (Keycloak in run mode, Entra External ID when published, #203), and its route through the BFF.
-/// Builds the model without starting it, so no Docker.
+/// messaging (the topics it publishes to and its subscription on care-management's milestone-missed, #71) and identity
+/// (Keycloak in run mode, Entra External ID when published, #203), and its route through the BFF. Builds the model
+/// without starting it, so no Docker.
 /// </summary>
 public sealed class AppHostMonitoringModelTests
 {
@@ -61,6 +62,20 @@ public sealed class AppHostMonitoringModelTests
                 .Where(subscription => subscription.Parent == topic)
                 .Select(subscription => subscription.SubscriptionName)
                 .Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Messaging_MonitoringSubscribesToMilestoneMissed_AndToNoOtherCareManagementEvent()
+    {
+        // #71: monitoring raises missed-milestone alerts from care-management's milestone-missed, through its own
+        // subscription ("monitoring", the name Monitoring.Api listens on); it keeps no projection of the other events.
+        var appHost = await CreateRunModelAsync();
+
+        var monitoringTopics = appHost.Resources.OfType<AzureServiceBusSubscriptionResource>()
+            .Where(subscription => subscription.SubscriptionName == "monitoring")
+            .Select(subscription => subscription.Parent.TopicName);
+
+        Assert.Equal(["carebridge.care-management.milestone-missed.v1"], monitoringTopics);
     }
 
     [Fact]
