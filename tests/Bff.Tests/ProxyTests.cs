@@ -92,6 +92,43 @@ public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
     }
 
     [Theory]
+    [InlineData("/api/v1/cases/42", "/api/care-management/v1/cases/42")]
+    [InlineData("/api/v1/cases/42?view=full#plan", "/api/care-management/v1/cases/42?view=full#plan")]
+    [InlineData("/api/care-management/v1/cases/42", "/api/care-management/v1/cases/42")]
+    [InlineData("/health/live", "/health/live")]
+    [InlineData("https://care-management.internal/api/v1/cases/42", "https://care-management.internal/api/v1/cases/42")]
+    public async Task AContextRoute_RewritesARelativeLocation_ToTheBrowsersPath(string sent, string expected)
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/{BffFactory.ContextName}/v1/cases", UriKind.Relative))
+        {
+            Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("X-CSRF", "1");
+        request.Headers.Add(EchoApi.LocationHeader, sent);
+        using var response = await session.Browser.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe(expected);
+        (await response.ReadEchoAsync()).Path.ShouldBe("/api/v1/cases");
+    }
+
+    [Fact]
+    public async Task ALegacyRoute_KeepsItsLocation()
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/cases", UriKind.Relative));
+        request.Headers.Add("X-CSRF", "1");
+        request.Headers.Add(EchoApi.LocationHeader, "/api/cases/42");
+        using var response = await session.Browser.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/api/cases/42");
+    }
+
+    [Theory]
     [InlineData("/api/cases?status=Active")]
     [InlineData("/api/alerts/7/acknowledge")]
     [InlineData("/api/dashboard/summary")]

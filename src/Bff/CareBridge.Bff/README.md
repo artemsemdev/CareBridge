@@ -87,6 +87,11 @@ cache is the same.
   through unchanged. The browser's `Cookie`, `Authorization` and `X-CSRF` are removed; the BFF adds the context token
   and `X-Forwarded-For`, `-Proto`, `-Host` and `-Prefix`. From the response, `Set-Cookie` is removed on API routes, so
   a service can never set a cookie on the BFF's origin.
+- **`Location` on context routes** (#66): a context answers a create with its own path (`201`,
+  `Location: /api/v1/cases/42`), but the browser reaches it as `/api/<context>/...`. The `ContextLocationPrefix`
+  response transform (`Proxy/ContextLocationTransform.cs`, added to every v2 context route by `ProxyRoutes`) rewrites
+  a relative `Location` that starts with `/api/` to the route's prefix: `/api/care-management/v1/cases/42`. Absolute
+  URLs, other paths and a `Location` that already has the prefix pass unchanged; legacy routes are not touched.
 - **Security headers** on every response (`Security/SecurityHeadersMiddleware`):
 
   | Header | Value |

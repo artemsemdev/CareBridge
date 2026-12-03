@@ -9,7 +9,9 @@ namespace CareBridge.Bff.Proxy;
 /// <list type="bullet">
 /// <item><description>
 /// <b>v2 contexts:</b> <c>/api/{name}/{**rest}</c> to <c>{address}/api/{rest}</c>, authenticated, with an access token
-/// for the context's audience (<see cref="AccessTokenMiddleware"/>).
+/// for the context's audience (<see cref="AccessTokenMiddleware"/>). The response's relative <c>Location</c>
+/// (<c>/api/v1/cases/42</c> after a <c>201</c>) is rewritten back to the browser's path,
+/// <c>/api/{name}/v1/cases/42</c> (<see cref="ContextLocationTransform"/>).
 /// </description></item>
 /// <item><description>
 /// <b>Legacy API:</b> each prefix in <see cref="BffLegacyOptions.EffectiveApiPaths"/> to the legacy gateway, unchanged
@@ -69,7 +71,12 @@ internal static class ProxyRoutes
                 Match = new RouteMatch { Path = $"{ContextPrefix(contextName)}/{{**rest}}" },
                 AuthorizationPolicy = AuthenticatedPolicy,
                 Metadata = new Dictionary<string, string> { [AudienceMetadata] = Audience(contextName, context) },
-                Transforms = [.. ApiTransforms, Transform("PathPattern", "/api/{**rest}")],
+                Transforms =
+                [
+                    .. ApiTransforms,
+                    Transform("PathPattern", "/api/{**rest}"),
+                    Transform(ContextLocationTransform.Key, ContextPrefix(contextName)),
+                ],
             });
             clusters.Add(Cluster(clusterId, context.Address ?? $"https+http://{contextName}"));
         }
