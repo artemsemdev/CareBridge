@@ -4,10 +4,11 @@
 **Status:** Living document. Local identity (Keycloak) runs in every `aspire run` and CI; the Azure side (#60) is a
 reference that this project does not deploy: it is validated locally and in CI, and **never run against Azure or an
 external tenant** (see [Not verified against real Azure](#not-verified-against-real-azure-out-of-scope)).
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 **Related:** [ADR-018](../decisions/018-identity-oidc-bff.md) (identity), [ADR-017](../decisions/017-azure-container-apps-hosting.md)
 (hosting), [ADR-016](../decisions/016-messaging-wolverine-outbox.md) (messaging), [Azure landing zone](../deployment/azure.md),
-[`infra/entra`](../../infra/entra/README.md), [#60](https://github.com/artemsemdev/CareBridge/issues/60)
+[`infra/entra`](../../infra/entra/README.md), [#60](https://github.com/artemsemdev/CareBridge/issues/60),
+[#203](https://github.com/artemsemdev/CareBridge/issues/203)
 
 ---
 
@@ -49,6 +50,7 @@ flowchart LR
 | Personas | Four realm users, generated passwords in user secrets | Four local accounts, generated passwords in Key Vault, **Assignment required** on every app |
 | Token per audience | RFC 8693 token exchange of the session's access token | The session's refresh token redeemed for `api://<tenant ID>/<audience>/access_as_user` |
 | Selected by | `Bff:IdentityProvider = Keycloak` (default) | `Bff:IdentityProvider = EntraExternalId` and `Bff:ApiScopeTemplate`, set by the AppHost in publish mode |
+| Context APIs trust | The realm: `iss` from its discovery document, `aud` `carebridge-<context>`, `azp` `carebridge-bff` | The tenant: `iss` `https://<tenant ID>.ciamlogin.com/<tenant ID>/v2.0`, `aud` the API app's client ID, `azp` the BFF app's client ID ([below](#what-the-context-apis-validate)) |
 
 Why a client secret and not a federated credential in Azure: Entra accepts a managed identity as an application's
 credential (federated identity credential) only when the managed identity and the app registration are in the same
@@ -91,10 +93,38 @@ sequenceDiagram
 A refresh token redeemed for an API scope stays valid in Entra, so the session keeps its own refresh token. Tests:
 `tests/Bff.Tests/EntraExternalIdTests.cs` (a fake provider plays Entra's part).
 
-What the context APIs will validate in Azure (M3, the security building block of #50): issuer
-`https://<tenant ID>.ciamlogin.com/<tenant ID>/v2.0`, audience **the API app's client ID** (v2 tokens carry the client
-ID in `aud`, not the identifier URI), authorized party (`azp`) **the BFF's client ID**, and `roles`. `setup-entra.ps1`
-prints the client IDs. Locally these are the realm URL, `carebridge-<context>` and `carebridge-bff`.
+### What the context APIs validate
+
+Every context API runs the same security building block (`AddCareBridgeSecurity`, #50) against either identity
+provider; only its `CareBridge:Security` settings differ. The AppHost sets them with one call per context,
+`.WithCareBridgeIdentity(identity)`, where `identity` is Keycloak in run mode and Entra External ID when published
+(`ICareBridgeIdentityProvider`, #203):
+
+| Setting | Run mode: Keycloak | Publish mode: Entra External ID | Checked against the token |
+|---|---|---|---|
+| `Authority` | `{keycloak}/realms/carebridge` | Parameter `bff-oidc-authority`, `https://<subdomain>.ciamlogin.com/<tenant ID>/v2.0` | The discovery document and the signing keys (JWKS) |
+| `Issuer` | Not set: the issuer named by the discovery document, which is the authority | `https://<tenant ID>.ciamlogin.com/<tenant ID>/v2.0`, built from parameter `entra-tenant-id` | `iss`, exactly; with `Issuer` set, no other issuer is accepted, even one the discovery document names |
+| `Audience` | `carebridge-<context>` | Parameter `<context>-api-client-id`, the API app registration's client ID | `aud`: v2 tokens carry the client ID, not the identifier URI `api://<tenant ID>/carebridge-<context>` |
+| `AuthorizedParty` | `carebridge-bff` | Parameter `bff-oidc-client-id`, the BFF app registration's client ID | `azp`, exactly one |
+| `AllowHttpMetadata` | `true` (the container listens on plain HTTP) | `false` | |
+
+The issuer is configured separately because Entra External ID publishes its discovery document under the tenant's
+subdomain (the BFF's authority) but names the tenant ID in `iss`. Everything else is unchanged: RS256 only, lifetime
+with 30 seconds of clock skew, claims not remapped. Permissions come from the `roles` claim through the ADR-018 §4
+matrix in both cases: Keycloak's realm-role mapper and Entra's app roles both emit a `roles` array, and
+`setup-entra.ps1` creates the app roles with the realm's role names (`CareCoordinator`, `Clinician`, `OpsManager`,
+`Auditor`), assigned per persona on the BFF and on every API, so a token for the care-management API carries the
+user's role on that API. A user without a role there is authenticated but gets 403 on every endpoint.
+
+All four publish-mode values are non-secret deployment parameters that `setup-entra.ps1` prints: the tenant ID, the
+authority and the BFF's client ID (shared with the BFF), and one `CAREBRIDGE_<CONTEXT>_API_CLIENT_ID` per API, which
+`scripts/azure/deploy.sh` passes as the parameter `<context>-api-client-id`. A context only gets one if its audience is
+in the realm file, because the script registers an API for each realm audience and for nothing else.
+
+Tests: `tests/BuildingBlocks.Security.Tests/EntraExternalIdTokenTests.cs` (Entra-shaped v2 tokens signed with a test key:
+the right permissions from `roles`, 401 for a wrong `aud`, `azp` or `iss`, 403 without a known role),
+`AppHostCareManagementModelTests` (the publish-mode environment of the care-management API and its Bicep) and
+`IdentityHostingTests` (any realm context, one parameter each).
 
 ## Workloads: managed identities, no secrets
 
@@ -173,7 +203,8 @@ and steps: [deploy workflow](../deployment/ci-cd.md#deploy-workflow).
 1. Create the external tenant (portal, once) and note its ID.
 2. `scripts/azure/deploy.sh <env> --key-vault-only`: creates the resource group and the Key Vault.
 3. Give yourself *Key Vault Secrets Officer* on the vault and run `infra/entra/setup-entra.ps1`: app registrations,
-   personas, the client secret and the persona passwords in the vault. It prints the authority, client ID and tenant ID.
+   personas, the client secret and the persona passwords in the vault. It prints the authority, the BFF's client ID,
+   the tenant ID and one client ID per context API (`CAREBRIDGE_<CONTEXT>_API_CLIENT_ID`).
 4. `scripts/azure/deploy.sh <env>` with those values and the operators group, or the deploy workflow run by hand with
    `smoke-tests` off (#59): everything else. The BFF's module reads `bff-oidc-client-secret` from the vault and fails
    if step 3 has not run.
@@ -185,7 +216,9 @@ This project is not deployed to Azure (owner decision): the Azure side is a refe
 ([how](../deployment/azure.md#how-it-is-verified-locally)). What only a subscription and an external tenant could show:
 
 - Sign-in of the personas on the dev environment (#60 acceptance criterion) and the Entra token contents (`roles` in
-  the ID token, `aud`/`azp` in the API tokens).
+  the ID token, `aud`/`azp` in the API tokens). The context APIs' validation of Entra tokens (#203) is tested with
+  tokens of the documented v2 shape signed by a test key, not with tokens Entra issued; in particular the `iss` value
+  and the discovery document under the tenant's subdomain are taken from Microsoft's documentation.
 - `setup-entra.ps1` against the real Microsoft Graph and Key Vault (checked with PSScriptAnalyzer, `-PlanOnly` and
   in-memory fakes of both), including the user flow body and the permissions its sign-in needs.
 - The Key Vault reference and role assignment timing on the first deployment (the role assignment and the container app
@@ -201,5 +234,5 @@ This project is not deployed to Azure (owner decision): the Azure side is a refe
 |---|---|
 | GitHub OIDC federated credential, `deploy.yml`, migrators as Container Apps jobs, the CAREBRIDGE_* values as environment variables of `dev` and `demo` | #59 (code done, not run in Azure: [deploy workflow](../deployment/ci-cd.md#deploy-workflow)) |
 | Per-database PostgreSQL roles instead of Aspire's per-app Entra administrators | #60 follow-up |
-| Context APIs validating Entra tokens (`aud` = API client ID, `azp` = BFF client ID) | M3, security building block (#50) |
+| ~~Context APIs validating Entra tokens (`aud` = API client ID, `azp` = BFF client ID)~~ | Done in #203 ([what the context APIs validate](#what-the-context-apis-validate)); not run against a real tenant |
 | Entra's `sub` is pairwise per application; use `oid` if a stable user key across apps is needed | M3 |

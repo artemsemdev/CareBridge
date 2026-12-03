@@ -19,6 +19,14 @@ param messaging_outputs_servicebusendpoint string
 
 param messaging_outputs_servicebushostname string
 
+param bff_oidc_authority_value string
+
+param entra_tenant_id_value string
+
+param care_management_api_client_id_value string
+
+param bff_oidc_client_id_value string
+
 param care_management_identity_outputs_clientid string
 
 param aca_outputs_azure_container_registry_endpoint string
@@ -106,6 +114,26 @@ resource care_management 'Microsoft.App/containerApps@2025-10-02-preview' = {
             {
               name: 'MESSAGING_URI'
               value: messaging_outputs_servicebusendpoint
+            }
+            {
+              name: 'CareBridge__Security__Authority'
+              value: bff_oidc_authority_value
+            }
+            {
+              name: 'CareBridge__Security__Issuer'
+              value: 'https://${entra_tenant_id_value}.ciamlogin.com/${entra_tenant_id_value}/v2.0'
+            }
+            {
+              name: 'CareBridge__Security__Audience'
+              value: care_management_api_client_id_value
+            }
+            {
+              name: 'CareBridge__Security__AuthorizedParty'
+              value: bff_oidc_client_id_value
+            }
+            {
+              name: 'CareBridge__Security__AllowHttpMetadata'
+              value: 'false'
             }
             {
               name: 'AZURE_CLIENT_ID'

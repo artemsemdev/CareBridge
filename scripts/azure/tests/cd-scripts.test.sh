@@ -383,6 +383,7 @@ deploy_env=(
   CAREBRIDGE_BFF_OIDC_AUTHORITY=https://example.ciamlogin.com/00000000-0000-0000-0000-000000000000/v2.0
   CAREBRIDGE_BFF_OIDC_CLIENT_ID=00000000-0000-0000-0000-000000000001
   CAREBRIDGE_ENTRA_TENANT_ID=00000000-0000-0000-0000-000000000000
+  CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID=00000000-0000-0000-0000-000000000003
   CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID=00000000-0000-0000-0000-000000000002
   CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME=carebridge-operators
 )
@@ -398,6 +399,21 @@ begin "deploy.sh deploys the whole environment"
 run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev
 expect_status 0
 expect_call "aspire deploy --apphost src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj --environment dev --non-interactive"
+end
+
+begin "deploy.sh refuses a full deployment without a context API's client ID (#203)"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID= "$scripts/deploy.sh" dev
+expect_status 2
+expect_no_call "^aspire deploy"
+end
+
+begin "deploy.sh passes each context API's client ID as its Aspire parameter, without printing the value"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev --dry-run
+expect_status 0
+expect_output "Parameters__care-management-api-client-id=..."
+if grep -q -F -- "00000000-0000-0000-0000-000000000003" <<<"$output"; then
+  fail "the dry run printed the client ID's value. Output:"$'\n'"$output"
+fi
 end
 
 begin "deploy.sh refuses --key-vault-only together with --migration-jobs"

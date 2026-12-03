@@ -347,7 +347,7 @@ Names and e-mail addresses (`cora@example.com`, …) are synthetic. The subjects
   The scope makes the audience available and `audience` limits the new token to it: `aud` is exactly `carebridge-audit`, with the same `sub`, `name` and `roles`. Without the scope Keycloak answers `Requested audience not available`.
 - **Claims.** The realm defines its own client scopes (`basic`, `profile`, `email`, `carebridge-roles`), so a token carries `sub`, `name`, `preferred_username`, `email`, `email_verified` and `roles`, and nothing else from the user. The user profile makes the last name optional, so the single-name personas never see an "update your profile" page.
 
-`tests/Identity.Integration.Tests` starts Keycloak with the same helper and realm file and signs every persona in through the real login form; see [Running tests](#running-tests). The BFF (#49) references the authority (`{keycloak}/realms/carebridge`) and the client secret parameter that `AddCareBridgeKeycloak` returns (`bff.WithKeycloak(identity)`).
+`tests/Identity.Integration.Tests` starts Keycloak with the same helper and realm file and signs every persona in through the real login form; see [Running tests](#running-tests). The BFF (#49) references the authority (`{keycloak}/realms/carebridge`) and the client secret parameter that `AddCareBridgeKeycloak` returns (`bff.WithKeycloak(keycloak)` in run mode; in publish mode the BFF and the contexts use Entra External ID instead, #203).
 
 ### Signing in through the BFF
 

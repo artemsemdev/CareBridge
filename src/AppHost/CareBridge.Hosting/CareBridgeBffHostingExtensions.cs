@@ -152,7 +152,8 @@ public static class CareBridgeBffHostingExtensions
     /// <list type="bullet">
     /// <item><description>
     /// The authority, client ID and tenant ID are non-secret deployment parameters (<see cref="AuthorityParameterName"/>,
-    /// <see cref="ClientIdParameterName"/>, <see cref="TenantIdParameterName"/>), printed by <c>infra/entra</c>.
+    /// <see cref="ClientIdParameterName"/>, <see cref="TenantIdParameterName"/>), printed by <c>infra/entra</c> and
+    /// shared with the context APIs, which validate the BFF's tokens with them (<paramref name="entra"/>, #203).
     /// </description></item>
     /// <item><description>
     /// The client secret is a Key Vault reference to <see cref="ClientSecretName"/>, which <c>infra/entra</c> writes
@@ -175,29 +176,27 @@ public static class CareBridgeBffHostingExtensions
     /// </list>
     /// </summary>
     /// <param name="bff">The BFF.</param>
+    /// <param name="entra">The external tenant's parameters from <c>AddCareBridgeEntraExternalId</c>.</param>
     /// <param name="keyVault">The environment's Key Vault.</param>
     /// <param name="dataProtectionKeyUri">The versionless identifier of the Key Vault key that wraps the key ring.</param>
     /// <returns>The BFF.</returns>
     public static IResourceBuilder<DotnetProjectResource> WithEntraExternalId(
         this IResourceBuilder<DotnetProjectResource> bff,
+        CareBridgeEntraExternalIdResources entra,
         IResourceBuilder<AzureKeyVaultResource> keyVault,
         BicepOutputReference dataProtectionKeyUri)
     {
         ArgumentNullException.ThrowIfNull(bff);
+        ArgumentNullException.ThrowIfNull(entra);
         ArgumentNullException.ThrowIfNull(keyVault);
         ArgumentNullException.ThrowIfNull(dataProtectionKeyUri);
 
-        var builder = bff.ApplicationBuilder;
-        var authority = builder.AddParameter(AuthorityParameterName);
-        var clientId = builder.AddParameter(ClientIdParameterName);
-        var tenantId = builder.AddParameter(TenantIdParameterName);
-
         return bff
             .WithEnvironment("Bff__IdentityProvider", "EntraExternalId")
-            .WithEnvironment("Bff__Authority", authority)
-            .WithEnvironment("Bff__ClientId", clientId)
+            .WithEnvironment("Bff__Authority", entra.Authority)
+            .WithEnvironment("Bff__ClientId", entra.BffClientId)
             .WithEnvironment("Bff__ClientSecret", keyVault.GetSecret(ClientSecretName))
-            .WithEnvironment("Bff__ApiScopeTemplate", ReferenceExpression.Create($"api://{tenantId}/{{audience}}/access_as_user"))
+            .WithEnvironment("Bff__ApiScopeTemplate", ReferenceExpression.Create($"api://{entra.TenantId}/{{audience}}/access_as_user"))
             .WithEnvironment("Bff__DataProtection__KeyVaultKeyUri", dataProtectionKeyUri)
             .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser, KeyVaultBuiltInRole.KeyVaultCryptoServiceEncryptionUser)
             .PublishAsAzureContainerApp((_, app) => DisablePlatformDataProtection(app));

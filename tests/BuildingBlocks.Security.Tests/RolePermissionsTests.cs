@@ -53,6 +53,24 @@ public sealed partial class RolePermissionsTests
         RolePermissions.ByRole.Keys.ShouldBe(AdrColumns, ignoreOrder: true);
     }
 
+    [Fact]
+    public void Roles_AreTheRealmRoles_ThatKeycloakAndEntraEmitInTheRolesClaim()
+    {
+        // The realm file is the single source of the role names: Keycloak imports them as realm roles (mapped to the
+        // roles claim), and infra/entra/setup-entra.ps1 creates the same names as app roles on the BFF and every API
+        // (#203), which Entra emits in the roles claim. The matrix only grants what these exact names carry.
+        var path = Path.Combine(RepositoryRoot(), "infra", "keycloak", "carebridge-realm.json");
+        using var realm = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+
+        var realmRoles = realm.RootElement.GetProperty("roles").GetProperty("realm").EnumerateArray()
+            .Select(role => role.GetProperty("name").GetString())
+            .ToList();
+
+        realmRoles.ShouldBe(AdrColumns, ignoreOrder: true);
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "infra", "entra", "setup-entra.ps1"))
+            .ShouldContain("$realm.roles.realm", customMessage: "setup-entra.ps1 derives the app roles from the realm roles");
+    }
+
     [Theory]
     [InlineData(Roles.Auditor, Permissions.Audit.Verify, true)]
     [InlineData(Roles.Auditor, Permissions.Cases.Read, false)]

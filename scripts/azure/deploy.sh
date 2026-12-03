@@ -21,11 +21,16 @@
 #   CAREBRIDGE_BFF_OIDC_AUTHORITY               the BFF's OIDC authority in the external tenant,
 #                                               https://<subdomain>.ciamlogin.com/<tenant ID>/v2.0 (bff-oidc-authority)
 #   CAREBRIDGE_BFF_OIDC_CLIENT_ID               the BFF app registration's client ID (bff-oidc-client-id)
-#   CAREBRIDGE_ENTRA_TENANT_ID                  the external tenant's ID, part of every API scope (entra-tenant-id)
+#   CAREBRIDGE_ENTRA_TENANT_ID                  the external tenant's ID, part of every API scope and of the issuer the
+#                                               context APIs accept (entra-tenant-id)
+#   CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID    the care-management API app registration's client ID, the audience its
+#                                               tokens carry (care-management-api-client-id); one such variable per
+#                                               context API in the AppHost, CAREBRIDGE_<CONTEXT>_API_CLIENT_ID
 #   CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID   object ID of the operators' group in the subscription's tenant that
 #                                               becomes a PostgreSQL Entra administrator (postgres-admin-group-object-id)
 #   CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME        that group's display name (postgres-admin-group-name)
-# The four CAREBRIDGE_BFF/ENTRA values are printed by infra/entra/setup-entra.ps1. None of these values is a secret.
+# The CAREBRIDGE_BFF_*, CAREBRIDGE_ENTRA_* and CAREBRIDGE_*_API_CLIENT_ID values are printed by
+# infra/entra/setup-entra.ps1. None of these values is a secret.
 # Optional:
 #   AZURE_LOCATION                 region (default in the AppHost: eastus)
 #   AZURE_RESOURCE_GROUP           resource group (default in the AppHost: cb-<env>-rg)
@@ -81,6 +86,8 @@ required=(
   "CAREBRIDGE_BFF_OIDC_AUTHORITY:Parameters__bff-oidc-authority"
   "CAREBRIDGE_BFF_OIDC_CLIENT_ID:Parameters__bff-oidc-client-id"
   "CAREBRIDGE_ENTRA_TENANT_ID:Parameters__entra-tenant-id"
+  # One per context API in the AppHost (WithCareBridgeIdentity adds the parameter <context>-api-client-id, #203).
+  "CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID:Parameters__care-management-api-client-id"
   "CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID:Parameters__postgres-admin-group-object-id"
   "CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME:Parameters__postgres-admin-group-name"
 )

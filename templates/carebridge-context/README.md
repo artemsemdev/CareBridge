@@ -61,7 +61,7 @@ named `CareManagement`, it looks like this:
 
 ```csharp
 // src/AppHost/CareBridge.AppHost/AppHost.cs
-var identity = builder.AddCareBridgeKeycloak(...);   // already there (#48)
+// identity: already there; Keycloak in run mode, Entra External ID when published (#48, #203)
 var serviceBus = builder.AddCareBridgeServiceBus(options.UseAzureSqlEdge);   // once, replacing AddAzureServiceBus(...)
 serviceBus.AddCareBridgeIntegrationEvent<CareManagement.Contracts.ExampleItemOpened>("audit");   // one per consumer
 
@@ -73,10 +73,13 @@ builder.AddCareBridgeContext(
     .WithCareBridgeIdentity(identity);   // audience carebridge-care-management
 ```
 
-`WithCareBridgeIdentity` passes the Keycloak authority, the context's audience and the BFF as the authorized party;
-without them the API does not start. The audience must exist in the realm: if the context is not one of the six in
-ADR-018 §3, add its `carebridge-<name>` audience client to `infra/keycloak/carebridge-realm.json` and to
-`CareBridgeIdentityHostingExtensions.Audiences` first.
+`WithCareBridgeIdentity` passes the identity provider's authority, the context's audience and the BFF as the
+authorized party: the Keycloak realm and `carebridge-<name>` in run mode, Entra External ID and the API app's client ID
+(a new parameter `<name>-api-client-id`) when published. Without them the API does not start. The audience must exist
+in the realm: if the context is not one of the six in ADR-018 §3, add its `carebridge-<name>` audience client to
+`infra/keycloak/carebridge-realm.json` and to `CareBridgeIdentityHostingExtensions.Audiences` first. For Azure, add
+`CAREBRIDGE_<NAME>_API_CLIENT_ID` (printed by `infra/entra/setup-entra.ps1`) to the required variables of
+`scripts/azure/deploy.sh` and to `.github/workflows/deploy.yml`, and regenerate `infra/azure`.
 
 The AppHost also needs a reference to the Contracts project, as a library rather than a resource
 (`IsAspireProjectResource="false"`). Every topic needs at least one subscription, or the Service Bus emulator does

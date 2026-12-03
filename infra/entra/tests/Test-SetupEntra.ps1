@@ -88,6 +88,9 @@ $api = $store.applications | Where-Object { 'carebridge-dev-api-carebridge-audit
 Assert-True ($api.api.requestedAccessTokenVersion -eq 2 -and $api.identifierUris[0] -eq "api://$tenantId/carebridge-audit") 'API v2 tokens and identifier URI'
 Assert-True ($output -notmatch 'fake-secret-' -and $output -notmatch [regex]::Escape($store.users[0].password)) 'no secret in the output'
 Assert-True ($output -match [regex]::Escape("https://cbdev.ciamlogin.com/$tenantId/v2.0")) 'authority printed'
+$careManagementApi = $store.applications | Where-Object { 'carebridge-dev-api-carebridge-care-management' -in $_.tags }
+Assert-True ($output -match ('"CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID":\s*"' + [regex]::Escape($careManagementApi.appId) + '"')) 'API client ID printed as a deployment variable (#203)'
+Assert-True ($output -match ('"CAREBRIDGE_BFF_OIDC_CLIENT_ID":\s*"' + [regex]::Escape($bff.appId) + '"')) 'BFF client ID printed as a deployment variable'
 $secretBefore = $state.Vault['bff-oidc-client-secret']
 
 # 2. A second run changes nothing; the app registrations are always sent as a whole.

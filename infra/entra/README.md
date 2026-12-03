@@ -87,17 +87,27 @@ Connect-AzAccount -Tenant <workforce tenant ID>          # the subscription's te
   -SubscriptionId <subscription ID> -KeyVaultName cb-dev-kv-xxxxxx
 ```
 
-It signs in to Graph in the external tenant (browser) and prints the values the deployment needs, none of them secret:
+It signs in to Graph in the external tenant (browser) and prints the values the deployment needs, none of them secret,
+named as the environment variables `scripts/azure/deploy.sh` reads:
 
 ```json
 {
   "CAREBRIDGE_ENTRA_TENANT_ID": "...",
   "CAREBRIDGE_BFF_OIDC_AUTHORITY": "https://{name}.ciamlogin.com/{tenant ID}/v2.0",
   "CAREBRIDGE_BFF_OIDC_CLIENT_ID": "...",
-  "ApiClientIds": { "carebridge-care-management": "...", "...": "..." },
+  "CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID": "...",
+  "CAREBRIDGE_MONITORING_API_CLIENT_ID": "...",
+  "...": "one CAREBRIDGE_<CONTEXT>_API_CLIENT_ID per context audience",
   "KeyVaultSecrets": [ "bff-oidc-client-secret", "persona-cora-password", "..." ]
 }
 ```
+
+The BFF signs in with the authority and its client ID. Each context API accepts only v2 tokens whose `iss` is
+`https://{tenant ID}.ciamlogin.com/{tenant ID}/v2.0`, whose `aud` is its own client ID (`CAREBRIDGE_<CONTEXT>_API_CLIENT_ID`,
+the AppHost parameter `<context>-api-client-id`) and whose `azp` is the BFF's client ID, and takes its permissions from
+the app roles in `roles` (#203, [what the context APIs validate](../../docs/architecture/identity.md#what-the-context-apis-validate)).
+`deploy.sh` requires the client IDs of the contexts the AppHost has (today `CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID`);
+the others are printed already, for the contexts still to come.
 
 Then deploy with those values (`scripts/azure/deploy.sh dev`, see docs/deployment/azure.md), and **run the script again
 with the BFF's URL** so that Entra accepts its redirects:
@@ -121,8 +131,8 @@ subscription or a network call; the `azure-infra` CI job runs it on every pull r
 | Check | What it proves |
 |---|---|
 | `-Check Analyzer` | PSScriptAnalyzer (pinned to an exact version in the script) reports nothing for `infra/entra` with [`PSScriptAnalyzerSettings.psd1`](PSScriptAnalyzerSettings.psd1): every default rule at every severity, plus formatting and PowerShell 7.4 compatibility |
-| `-Check Plan` | `-PlanOnly` derives six APIs, four roles, four personas, their Key Vault secret names and the redirect URIs from the realm file; a tenant ID that is not a GUID, an `http://` or path-carrying BFF URL, an environment name with capitals and a too-short vault name are rejected before anything runs |
-| `-Check Fake` | [`tests/Test-SetupEntra.ps1`](tests/Test-SetupEntra.ps1) runs the script against in-memory fakes of Microsoft Graph and Key Vault ([`tests/EntraFakes.psm1`](tests/EntraFakes.psm1)), which fail on any request they do not know: a first run creates everything (7 app registrations, 7 enterprise apps with assignment required, consent, the user flow, 4 personas with 28 role assignments, 5 secrets in the vault) and prints no secret; a second run changes nothing; after the vault is recreated a new client secret is stored and the persona passwords are reset; `-RotateClientSecret` keeps the newest previous secret and removes older ones; `-WhatIf` writes nothing |
+| `-Check Plan` | `-PlanOnly` derives six APIs (with the deployment variable of each API's client ID), four roles, four personas, their Key Vault secret names and the redirect URIs from the realm file; a tenant ID that is not a GUID, an `http://` or path-carrying BFF URL, an environment name with capitals and a too-short vault name are rejected before anything runs |
+| `-Check Fake` | [`tests/Test-SetupEntra.ps1`](tests/Test-SetupEntra.ps1) runs the script against in-memory fakes of Microsoft Graph and Key Vault ([`tests/EntraFakes.psm1`](tests/EntraFakes.psm1)), which fail on any request they do not know: a first run creates everything (7 app registrations, 7 enterprise apps with assignment required, consent, the user flow, 4 personas with 28 role assignments, 5 secrets in the vault) and prints no secret, but the BFF's and the APIs' client IDs; a second run changes nothing; after the vault is recreated a new client secret is stored and the persona passwords are reset; `-RotateClientSecret` keeps the newest previous secret and removes older ones; `-WhatIf` writes nothing |
 
 What the fakes cannot prove: that Microsoft Graph accepts these exact request bodies (the user flow in particular), the
 Graph permissions the script asks for, and the claims Entra issues. Those need a real external tenant, which this

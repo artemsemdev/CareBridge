@@ -25,8 +25,9 @@ var serviceBus = builder.AddCareBridgeServiceBus(options.UseAzureSqlEdge);
 serviceBus.AddCareBridgeIntegrationEvent<SampleContext.Contracts.ExampleItemOpened>("audit");
 
 // Database sample-context-db, migrator sample-context-migrator, then the API once the migrator has succeeded.
-// WithCareBridgeIdentity: the API accepts only tokens the realm issued to the BFF for carebridge-sample-context.
-// identity is the result of builder.AddCareBridgeKeycloak(...), already in AppHost.cs.
+// WithCareBridgeIdentity: the API accepts only tokens issued to the BFF for its own audience: carebridge-sample-context
+// in the local realm, the API app's client ID (parameter sample-context-api-client-id) in Entra External ID.
+// identity is the AppHost's identity provider (Keycloak in run mode, Entra External ID when published), already there.
 builder.AddCareBridgeContext(
         "sample-context",
         apiProjectPath: "../../Contexts/SampleContext/SampleContext.Api/SampleContext.Api.csproj",

@@ -25,14 +25,6 @@ var messaging = builder.AddAzureServiceBus("messaging")
         // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (see below).
         .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)));
 
-// Keycloak: local OIDC identity provider (ADR-018, #48). Imports infra/keycloak/carebridge-realm.json on every start:
-// the realm roles, the BFF client, one audience per context and the four demo personas. The persona passwords, the
-// BFF client secret and the admin password are generated secret parameters. AppHost:BffUrl sets the BFF client's
-// redirect URIs; the BFF references the returned authority and client secret (#49).
-// Every v2 context trusts the realm through .WithCareBridgeIdentity(identity) on AddCareBridgeContext (#50): the
-// authority, its audience carebridge-<context> and the BFF as the only authorized party. Without them it does not start.
-var identity = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
-
 // Mailpit: local SMTP server with a web inbox, for notification e-mails.
 builder.AddMailPit("mailpit");
 
@@ -47,7 +39,7 @@ if (options.IncludeWeb)
         .WithPnpm(install: true, installArgs: ["--frozen-lockfile"]);
 }
 
-// BFF (#49, ADR-018 §1): OIDC session with the realm above, YARP to the context APIs (each context adds
+// BFF (#49, ADR-018 §1): OIDC session with the identity provider below, YARP to the context APIs (each context adds
 // bff.WithContextRoute(context.Api) when it ships) and, until each cutover, to the legacy gateway below. Its
 // sessions and Data Protection keys live in its own database, "bff-db", migrated by "bff-migrator".
 var bff = builder.AddCareBridgeBff(
@@ -56,25 +48,42 @@ var bff = builder.AddCareBridgeBff(
     options.BffUrl,
     postgres).Bff;
 
+// Identity provider (ADR-018 §2): Keycloak in run mode, Microsoft Entra External ID when published. The BFF signs in
+// with it, and every v2 context trusts it through .WithCareBridgeIdentity(identity) on AddCareBridgeContext (#50, #203):
+// the authority, the context's audience and the BFF as the only authorized party. Without them a context does not start.
+ICareBridgeIdentityProvider identity;
 if (builder.ExecutionContext.IsRunMode)
 {
-    bff.WithKeycloak(identity);
+    // Keycloak (#48) imports infra/keycloak/carebridge-realm.json on every start: the realm roles, the BFF client, one
+    // audience per context (carebridge-<context>) and the four demo personas. The persona passwords, the BFF client
+    // secret and the admin password are generated secret parameters. AppHost:BffUrl sets the BFF client's redirect URIs.
+    var keycloak = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
+    bff.WithKeycloak(keycloak);
     if (web is not null)
     {
         bff.WithSpaDevServer(web);
     }
+
+    identity = keycloak;
 }
 else
 {
-    // Entra External ID replaces Keycloak in Azure (ADR-018 §2, #60): the client secret is a Key Vault reference that
-    // infra/entra writes, and the Data Protection key ring is wrapped with a Key Vault key (docs/architecture/identity.md).
+    // Entra External ID (#60, #203), set up by infra/entra/setup-entra.ps1, which prints every value as a non-secret
+    // parameter: the tenant's authority and ID and the BFF's client ID (shared by the BFF and the contexts), and one
+    // client ID per context API ("<context>-api-client-id", added by WithCareBridgeIdentity). The BFF's client secret is
+    // a Key Vault reference that infra/entra writes, and its Data Protection key ring is wrapped with a Key Vault key
+    // (docs/architecture/identity.md).
     var keyVault = builder.AddCareBridgeKeyVault();
-    bff.WithEntraExternalId(keyVault, builder.AddBffDataProtectionKey(keyVault));
+    var dataProtectionKey = builder.AddBffDataProtectionKey(keyVault);
+    var entra = builder.AddCareBridgeEntraExternalId();
+    bff.WithEntraExternalId(entra, keyVault, dataProtectionKey);
     if (web is not null)
     {
         // The `pnpm build` output goes into the BFF's image, which serves it as static files from wwwroot.
         bff.PublishWithContainerFiles(web, "./wwwroot");
     }
+
+    identity = entra;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -89,13 +98,8 @@ var careManagement = builder.AddCareBridgeContext(
         apiProjectPath: "../../Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj",
         migratorProjectPath: "../../Contexts/CareManagement/CareManagement.Migrator/CareManagement.Migrator.csproj",
         postgres)
-    .WithCareBridgeMessaging(messaging);
-if (builder.ExecutionContext.IsRunMode)
-{
-    // Keycloak runs locally only. In Azure the context APIs validate Entra External ID tokens, which the security
-    // building block takes on in M3 (docs/architecture/identity.md, "Open items").
-    careManagement.WithCareBridgeIdentity(identity);   // audience carebridge-care-management
-}
+    .WithCareBridgeMessaging(messaging)
+    .WithCareBridgeIdentity(identity);   // audience carebridge-care-management; in Azure, parameter care-management-api-client-id
 
 bff.WithContextRoute(careManagement.Api);
 
@@ -116,13 +120,13 @@ if (options.IncludeLegacy)
 // unchanged. The generated Bicep for the dev environment is committed in infra/azure (docs/deployment/azure.md).
 // ------------------------------------------------------------------------------------------------
 
-// Local-only resources never go to Azure: the legacy v0.6 stack (deleted at its cutovers, rewrite plan §4), Keycloak
-// (Entra External ID replaces it in Azure, ADR-018) and Mailpit. The v2 SPA ("web") stays in the model because the
-// BFF consumes it (PublishWithContainerFiles above): Aspire builds it only to copy its output into the BFF's image and
-// deploys no app for it.
+// Local-only resources never go to Azure: the legacy v0.6 stack (deleted at its cutovers, rewrite plan §4) and Mailpit.
+// Keycloak is not even in the publish model (Entra External ID replaces it in Azure, ADR-018). The v2 SPA ("web") stays
+// in the model because the BFF consumes it (PublishWithContainerFiles above): Aspire builds it only to copy its output
+// into the BFF's image and deploys no app for it.
 builder.ExcludeFromAzure(resource =>
     resource.Name.StartsWith("legacy-", StringComparison.Ordinal)
-    || resource.Name is "keycloak" or "mailpit");
+    || resource.Name is "mailpit");
 
 builder.AddCareBridgeAzureLandingZone(postgres, messaging);
 

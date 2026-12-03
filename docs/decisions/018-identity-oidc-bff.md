@@ -126,6 +126,15 @@ kept in the BFF's database and wrapped with a Key Vault key (the platform's own 
 asks Entra for `offline_access`, because Entra issues refresh tokens only then. See
 [Identity and Access](../architecture/identity.md).
 
+**#203, 2026-12-03: the context audience and issuer in Entra External ID.** §3 names the context audiences
+`carebridge-<context>`. Those are the audiences in Keycloak; Entra's v2 access tokens carry the API app registration's
+client ID in `aud` (the identifier URI `api://<tenant ID>/carebridge-<context>` only selects the scope), so in Azure each
+context API's audience is that client ID and `azp` is the BFF app registration's client ID. The issuer is configured
+explicitly as `https://<tenant ID>.ciamlogin.com/<tenant ID>/v2.0`, because Entra External ID publishes its discovery
+document under the tenant's subdomain while naming the tenant ID as the issuer; a configured issuer is the only one
+accepted. Roles are unchanged: `setup-entra.ps1` creates the realm's role names as app roles, emitted in `roles`. See
+[Identity and Access](../architecture/identity.md#what-the-context-apis-validate).
+
 ## Alternatives Considered
 
 **Duende BFF Security Framework:** This is a mature implementation of the same pattern (session management, CSRF header, YARP integration). It was rejected because Duende.BFF is free only for development, testing and personal projects, and production use requires a commercial license (it is sold with the Duende IdentityServer tiers). A public demo that anyone can fork should not depend on license eligibility. The pattern needs only a few hundred lines on top of the ASP.NET Core OIDC/cookie handlers and YARP. Duende's design informs ours.

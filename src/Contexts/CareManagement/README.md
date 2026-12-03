@@ -426,17 +426,14 @@ var careManagement = builder.AddCareBridgeContext(
         apiProjectPath: "../../Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj",
         migratorProjectPath: "../../Contexts/CareManagement/CareManagement.Migrator/CareManagement.Migrator.csproj",
         postgres)
-    .WithCareBridgeMessaging(messaging);
-if (builder.ExecutionContext.IsRunMode)
-{
-    careManagement.WithCareBridgeIdentity(identity);   // audience carebridge-care-management
-}
+    .WithCareBridgeMessaging(messaging)
+    .WithCareBridgeIdentity(identity);   // audience carebridge-care-management; in Azure, parameter care-management-api-client-id
 
 bff.WithContextRoute(careManagement.Api);             // /api/care-management/... through the BFF
 ```
 
 The resources are `care-management-db`, `care-management-migrator` (run to completion before the API starts) and
-`care-management`. Keycloak runs locally only, so the identity wiring is for run mode; the API's Entra External ID
-configuration in Azure follows with the security building block in M3
-([identity](../../../docs/architecture/identity.md)). `infra/azure` has the context's Container App, migration job,
+`care-management`. `identity` is Keycloak in run mode and Entra External ID when published: in Azure the API accepts
+tokens with its own app registration's client ID in `aud` (parameter `care-management-api-client-id`) and the BFF's in
+`azp`, from the tenant's issuer (#203, [identity](../../../docs/architecture/identity.md#what-the-context-apis-validate)). `infra/azure` has the context's Container App, migration job,
 managed identities and role assignments (`scripts/ci/verify-azure-infra.sh --update` regenerates it).
