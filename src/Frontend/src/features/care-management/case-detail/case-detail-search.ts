@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { observationRanges } from "@/features/monitoring";
 
 /** The sections of a case, in the order of its tabs. */
 export const caseTabs = [
@@ -26,10 +27,12 @@ export const caseTabLabels: Record<CaseTab, string> = {
 };
 
 /** The tabs whose data belongs to a bounded context that has not been rewritten yet (docs/v2/rewrite-plan.md). */
-export type PlaceholderCaseTab = Exclude<CaseTab, "overview" | "care-plan">;
+export type PlaceholderCaseTab = Exclude<
+  CaseTab,
+  "overview" | "care-plan" | "observations"
+>;
 
 export const placeholderCaseTabs = [
-  "observations",
   "alerts",
   "tasks",
   "appointments",
@@ -46,10 +49,13 @@ export function isCaseTab(value: string): value is CaseTab {
 
 /**
  * The search params of `/cases/$caseId`: the open tab (`/cases/{id}?tab=care-plan`), so a link, a bookmark or a reload
- * opens the same section. Overview, the default, has no param; an unknown tab falls back to it.
+ * opens the same section. Overview, the default, has no param; an unknown tab falls back to it. The Observations tab
+ * adds its charts' time range (`?tab=observations&range=48h`, monitoring's `observationRanges`); the default range,
+ * 7 days, has no param, and an unknown one falls back to it.
  */
 export const caseDetailSearchSchema = z.object({
   tab: z.catch(z.optional(z.enum(caseTabs)), undefined),
+  range: z.catch(z.optional(z.enum(observationRanges)), undefined),
 });
 
 export type CaseDetailSearch = z.infer<typeof caseDetailSearchSchema>;

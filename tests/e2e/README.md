@@ -107,12 +107,14 @@ tests/e2e
 │   ├── axe.ts                 the accessibility check
 │   ├── seed.ts                the seeding contract
 │   ├── care-management.ts     synthetic patient references and dates; openCase(seed)
-│   └── pages/                 page objects: the app shell, the case list and case page, the sign-in pages
+│   └── pages/                 page objects: the app shell, the case list and case page, the Observations tab,
+│                              the sign-in pages
 ├── tests/
 │   ├── auth.setup.ts          the setup project: signs each persona in once, saves .auth/<persona>.json
 │   ├── smoke/                 @smoke: personas (sign-in, navigation, 403, sign-out) and the deep link
 │   ├── care-management/       @smoke: a coordinator opens a case and sees its activated care plan (#66);
 │   │                          full suite: a coordinator completes a milestone (#67) and closes a case (#210)
+│   ├── monitoring/            full suite: a coordinator records an abnormal reading, highlighted at once (#74)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
 │   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)

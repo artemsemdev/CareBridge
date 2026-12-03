@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { openCaseMutationOptions } from "@/features/care-management/api/cases";
 import { CaseIntakeForm } from "@/features/care-management/intake/CaseIntakeForm";
 import type { OpenCaseFormOutput } from "@/features/care-management/intake/open-case-schema";
-import { SubmissionKey } from "@/features/care-management/intake/submission-key";
+import { SubmissionKey } from "@/shared/api";
 import { Button } from "@/shared/ui/button";
 import {
   Sheet,

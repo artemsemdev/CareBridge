@@ -1,8 +1,8 @@
 /**
  * The `Idempotency-Key` of a form's submissions (docs/developer/api-conventions.md §8): one key per submission, and
  * the same key when the user submits the same values again after a failure, so a retry of a request whose answer was
- * lost (a timeout, a dropped connection) replays the first answer instead of creating a second case. Different values
- * are a new submission with a new key: the API answers `422` to a key reused with another request.
+ * lost (a timeout, a dropped connection) replays the first answer instead of creating a second case or reading.
+ * Different values are a new submission with a new key: the API answers `422` to a key reused with another request.
  *
  * Framework-free; a form keeps one per open form in a ref, and calls `reset()` after a success.
  */

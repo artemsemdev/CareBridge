@@ -25,6 +25,11 @@ Rules:
   through `index.ts`: the router's code splitting moves only what the route file imports directly into the route's
   chunk, so a page exported from `index.ts` would land in the main bundle. `index.ts` exports what the route options
   need before the page loads: search schemas and their defaults, `queryOptions` for loaders.
+- For the same reason, a component that one feature mounts inside another feature's page is imported from its own
+  module too: the case page (care-management) imports monitoring's `ObservationsTab` from
+  `@/features/monitoring/observations/ObservationsTab`, so it stays in the case page's chunk. A build showed it in the
+  main bundle when `index.ts` exported it, because the case page's search schema imports the tab's time ranges from
+  that `index.ts`.
 - No feature component over ~200 lines (#67): ESLint's `max-lines` fails a `.tsx` file in `src/features` over 220
   lines of code (blank lines and comments do not count; tests and stories are left out). A big screen is a module per
   section, each with small components, as the case page is.
@@ -35,7 +40,8 @@ Rules:
 - the case page (`case-detail/`, #67): the header and the tabs, the open tab in the address (`?tab=care-plan`). Each
   tab is a module of its own: `overview/` (key dates, plan progress, and the status changes of #210), `care-plan/`
   (milestones, complete and skip), and one shared placeholder (`case-detail/PlaceholderTab.tsx`) for the tabs whose
-  context has not been rewritten yet (observations, alerts, tasks, appointments, timeline, audit).
+  context has not been rewritten yet (alerts, tasks, appointments, timeline, audit). The Observations tab is
+  monitoring's (below).
 - the status changes (`overview/CaseStatusActions.tsx`, #210), for `cases.write`: put on hold (with a reason), resume,
   close (with an outcome) and mark readmitted (confirmed), each that needs input in its own dialog. The buttons follow
   the case state machine, one table in `overview/case-actions.ts` that a test checks against the context's README.
@@ -43,6 +49,24 @@ Rules:
 `cases/CaseListPage.tsx`, `intake/NewCaseSheet.tsx` and `api/cases.ts` are the worked examples of a list, a form and
 the API calls; `api/care-plan.ts` and `care-plan/CarePlanTab.tsx` of a change under optimistic concurrency, and
 `api/case-transitions.ts` of one that changes another resource too (closing a case cancels its plan).
+
+`monitoring` holds, on the Monitoring API (#74):
+
+- the Observations tab of the case page (`observations/ObservationsTab.tsx`), for `observations.read`: one trend chart
+  per observation type with readings (`VitalsChart`), drawn on the type's threshold bands with abnormal readings
+  marked by severity, its text summary and its table (`ReadingsTable`, TanStack Table), and the time range (48 hours,
+  7 days, 30 days) in the address (`?tab=observations&range=48h`). The charts are a small custom SVG
+  ([README, "Charts"](../../README.md#charts)); their geometry is `observations/chart-geometry.ts`.
+- the record-observation form (`record/`), for `observations.record`: React Hook Form with the Zod schema of
+  `record/record-observation-schema.ts`, the unit and plausible range from the catalog, an `Idempotency-Key` per
+  submission, the API's field errors on the form, and a notice when the new reading is abnormal.
+- the grading of a reading against its bands (`components/grading.ts`), the rules engine's rule as the context's README
+  states it, over the bands that `GET /v1/observation-types` returns: the screen keeps no copy of a limit.
+- `api/observations.ts` (the case's readings over a window, following the cursor; recording a reading) and
+  `api/observation-types.ts` (the catalog).
+
+The tab leaves room for the case's alerts: `ObservationsTab` takes an `alertsPanel`, shown at the top of its side
+column above the record form.
 
 ## Search params
 
@@ -128,7 +152,7 @@ export function closeCaseMutationOptions(queryClient: QueryClient) {
 ```
 
 Generate the `Idempotency-Key` once per submit (`crypto.randomUUID()`) and reuse it when the user retries that submit
-(`intake/submission-key.ts`).
+(`SubmissionKey` from `@/shared/api`, which the case intake and the record-observation form share).
 
 A create that navigates to what it created (`openCaseMutationOptions`) seeds the detail query with the response
 (`setQueryData`) and marks the lists stale without refetching them (`refetchType: "none"`), so the new page shows at

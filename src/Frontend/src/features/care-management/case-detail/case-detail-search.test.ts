@@ -17,6 +17,19 @@ describe("caseDetailSearchSchema", () => {
       expect(caseDetailSearchSchema.parse(search)).toEqual({ tab: undefined });
     },
   );
+
+  it.each(["48h", "7d", "30d"])("keeps the observation range %s", (range) => {
+    expect(
+      caseDetailSearchSchema.parse({ tab: "observations", range }),
+    ).toEqual({ tab: "observations", range });
+  });
+
+  it.each([{ range: "1y" }, { range: 7 }])(
+    "falls back to no range (7 days) for %j",
+    (search) => {
+      expect(caseDetailSearchSchema.parse(search).range).toBeUndefined();
+    },
+  );
 });
 
 describe("toTabParam", () => {
