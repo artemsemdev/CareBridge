@@ -31,7 +31,7 @@ export class ForbiddenError extends Error {
   }
 }
 
-/** The local URL of a location, path and query, for the sign-in to come back to: `/cases?status=active&page=2`. */
+/** The local URL of a location, path and query, for the sign-in to come back to: `/cases?status=active&patientRef=PT-9000`. */
 export function returnUrlOf(
   location: Pick<ParsedLocation, "pathname" | "searchStr">,
 ): string {

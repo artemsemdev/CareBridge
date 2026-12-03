@@ -5,5 +5,9 @@
 
 import type { AnyHandler } from "msw";
 import { sampleContextHandlers } from "@/shared/api/generated/testing/sample-context.handlers";
+import { careManagementHandlers } from "@/shared/api/generated/testing/care-management.handlers";
 
-export const generatedHandlers: AnyHandler[] = [...sampleContextHandlers];
+export const generatedHandlers: AnyHandler[] = [
+  ...sampleContextHandlers,
+  ...careManagementHandlers,
+];

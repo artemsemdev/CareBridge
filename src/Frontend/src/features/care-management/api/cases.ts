@@ -1,0 +1,97 @@
+import {
+  infiniteQueryOptions,
+  mutationOptions,
+  queryOptions,
+} from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import type { CaseFilters } from "@/features/care-management/cases/case-list-search";
+import { createQueryKeys, unwrap } from "@/shared/api";
+import { careManagementApi } from "@/shared/api/generated/care-management";
+import type { OpenCaseRequest } from "@/shared/api/generated/care-management";
+
+/** The query keys of the cases resource: `["care-management", "cases", ...]` (src/features/README.md). */
+export const caseKeys = createQueryKeys<CaseFilters>(
+  "care-management",
+  "cases",
+);
+
+/** Rows per page of the case list. The API allows 1 to 100 and defaults to 25. */
+export const casePageSize = 25;
+
+/**
+ * The case list, one page per API call (`GET /v1/cases`, cursor pagination): the first page without a cursor, each
+ * next one with the `nextCursor` of the page before, until `hasMore` is false. The filters are the query key, so each
+ * combination of filters is its own cached list.
+ */
+export function caseListQueryOptions(filters: CaseFilters) {
+  return infiniteQueryOptions({
+    queryKey: caseKeys.list(filters),
+    queryFn: ({ pageParam, signal }) =>
+      unwrap(
+        careManagementApi.GET("/v1/cases", {
+          params: {
+            query: {
+              ...filters,
+              pageSize: casePageSize,
+              ...(pageParam === undefined ? {} : { cursor: pageParam }),
+            },
+          },
+          signal,
+        }),
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore && lastPage.nextCursor !== null
+        ? lastPage.nextCursor
+        : undefined,
+  });
+}
+
+/** One case with its current care plan (`GET /v1/cases/{id}`). */
+export function caseQueryOptions(id: string) {
+  return queryOptions({
+    queryKey: caseKeys.detail(id),
+    queryFn: ({ signal }) =>
+      unwrap(
+        careManagementApi.GET("/v1/cases/{id}", {
+          params: { path: { id } },
+          signal,
+        }),
+      ),
+  });
+}
+
+export interface OpenCaseVariables {
+  request: OpenCaseRequest;
+  /** One key per submission (`crypto.randomUUID()`), reused when the user retries the same submission. */
+  idempotencyKey: string;
+}
+
+/**
+ * Opens a case at intake (`POST /v1/cases`). The API answers with the new case and its activated care plan, which
+ * seeds the case's detail query, so the detail page can show it at once without fetching it again (the intake form
+ * navigates there on success).
+ *
+ * A new case changes every list, so the lists are invalidated, but not refetched here (`refetchType: "none"`): the
+ * user leaves the list for the new case, and a list refetches when it is shown again. Unlike the general convention
+ * (src/features/README.md), the mutation does not wait for a refetch, so the navigation is immediate.
+ */
+export function openCaseMutationOptions(queryClient: QueryClient) {
+  return mutationOptions({
+    mutationKey: [...caseKeys.all, "open"],
+    mutationFn: ({ request, idempotencyKey }: OpenCaseVariables) =>
+      unwrap(
+        careManagementApi.POST("/v1/cases", {
+          body: request,
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+        }),
+      ),
+    onSuccess: async (opened) => {
+      queryClient.setQueryData(caseKeys.detail(opened.id), opened);
+      await queryClient.invalidateQueries({
+        queryKey: caseKeys.lists(),
+        refetchType: "none",
+      });
+    },
+  });
+}

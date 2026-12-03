@@ -29,6 +29,9 @@ export const apiContexts: readonly ApiContextConfig[] = [
     example:
       "the carebridge-context template's SampleContext, which proves the pipeline until the first real context (M3). Not a product feature.",
   },
-  // The M3 contexts are added like this, one line each:
-  // { name: "care-management", source: "../../contracts/openapi/care-management.v1.json" },
+  // The M3 contexts, one line each.
+  {
+    name: "care-management",
+    source: "../../contracts/openapi/care-management.v1.json",
+  },
 ];

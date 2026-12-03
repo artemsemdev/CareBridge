@@ -42,8 +42,13 @@ describe("App", () => {
   });
 
   it("restores a deep link with filters on a reload: the address is the state", async () => {
-    // A reload of /cases?status=monitoring&page=3: the BFF serves index.html for the path, and the app starts there.
-    window.history.replaceState(null, "", "/cases?status=monitoring&page=3");
+    // A reload of /cases?status=onHold&patientRef=PT-9000: the BFF serves index.html for the path, and the app starts
+    // there.
+    window.history.replaceState(
+      null,
+      "",
+      "/cases?status=onHold&patientRef=PT-9000",
+    );
     server.use(sessionHandler(demoPersonas.drLee));
     render(<App />);
 
@@ -52,11 +57,11 @@ describe("App", () => {
     ).toBeVisible();
     const filters = screen.getByRole("group", { name: "Filter by status" });
     expect(
-      within(filters).getByRole("button", { name: "Monitoring" }),
+      within(filters).getByRole("button", { name: "On hold" }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Page 3")).toBeVisible();
+    expect(screen.getByLabelText("Patient reference")).toHaveValue("PT-9000");
     expect(window.location.pathname + window.location.search).toBe(
-      "/cases?status=monitoring&page=3",
+      "/cases?status=onHold&patientRef=PT-9000",
     );
   });
 });

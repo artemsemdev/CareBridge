@@ -41,11 +41,14 @@ allowBuilds:
 pmOnFail: ignore
 
 # What dependencies may do beyond being installed (`pnpm permissions list`), besides the install scripts above. TanStack
-# Router (#54) ships agent skills (instructions for AI coding assistants) that pnpm 12 can install into the project
-# when approved. They are denied: nothing outside node_modules changes on install, and the install does not stop to
-# ask. A new package that requests something pnpm lists as awaiting approval: decide here (`pnpm approve`).
+# Router (#54) and TanStack Table (#66) ship agent skills (instructions for AI coding assistants) that pnpm 12 can
+# install into the project when approved. They are denied: nothing outside node_modules changes on install, and the
+# install does not stop to ask. A new package that requests something pnpm lists as awaiting approval: decide here
+# (`pnpm approve`).
 permissions:
   "@tanstack/react-router":
     skills: false
   "@tanstack/router-plugin":
+    skills: false
+  "@tanstack/react-table":
     skills: false
