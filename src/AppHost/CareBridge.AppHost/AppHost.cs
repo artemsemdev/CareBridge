@@ -124,8 +124,9 @@ bff.WithContextRoute(careManagement.Api);
 // observation-recorded carries no reading, so only audit subscribes for now.
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
 
-// The alert lifecycle (#72). Audit subscribes for now; notifications (M6) and insights (M7) add theirs when they are built.
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit");
+// The alert lifecycle (#72). Coordination turns every raised alert into a follow-up task (#77); notifications (M6) and
+// insights (M7) add their subscriptions when they are built.
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit", "coordination");
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertAcknowledged>("audit");
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertResolved>("audit");
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("audit");
@@ -139,6 +140,23 @@ var monitoring = builder.AddCareBridgeContext(
     .WithCareBridgeIdentity(identity);   // audience carebridge-monitoring; in Azure, parameter monitoring-api-client-id
 
 bff.WithContextRoute(monitoring.Api);
+
+// Coordination (M5): care tasks (#77), created from monitoring's alert-raised (subscribed above) and by coordinators, with
+// SLA due dates and assignment. "coordination-db", "coordination-migrator", "coordination". task-completed is declared
+// with care-management's subscription above; audit subscribes to the rest, and notifications (M6) add theirs.
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCreated>("audit");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskAssigned>("audit");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskStatusChanged>("audit");
+
+var coordination = builder.AddCareBridgeContext(
+        "coordination",
+        apiProjectPath: "../../Contexts/Coordination/Coordination.Api/Coordination.Api.csproj",
+        migratorProjectPath: "../../Contexts/Coordination/Coordination.Migrator/Coordination.Migrator.csproj",
+        postgres)
+    .WithCareBridgeMessaging(messaging)
+    .WithCareBridgeIdentity(identity);   // audience carebridge-coordination; in Azure, parameter coordination-api-client-id
+
+bff.WithContextRoute(coordination.Api);
 
 // Device simulator (#73, tools/DeviceSimulator), run mode only: live readings for the demo caseload
 // (docs/developer/demo-data.md), posted to monitoring's batch API directly with the realm's carebridge-device-simulator

@@ -251,6 +251,54 @@ module monitoring_roles_postgres 'monitoring-roles-postgres/monitoring-roles-pos
   }
 }
 
+module coordination_migrator_identity 'coordination-migrator-identity/coordination-migrator-identity.bicep' = {
+  name: 'coordination-migrator-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module coordination_migrator_roles_postgres 'coordination-migrator-roles-postgres/coordination-migrator-roles-postgres.bicep' = {
+  name: 'coordination-migrator-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: coordination_migrator_identity.outputs.principalId
+    principalName: coordination_migrator_identity.outputs.principalName
+  }
+}
+
+module coordination_identity 'coordination-identity/coordination-identity.bicep' = {
+  name: 'coordination-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module coordination_roles_messaging 'coordination-roles-messaging/coordination-roles-messaging.bicep' = {
+  name: 'coordination-roles-messaging'
+  scope: rg
+  params: {
+    location: location
+    messaging_outputs_name: messaging.outputs.name
+    principalId: coordination_identity.outputs.principalId
+  }
+}
+
+module coordination_roles_postgres 'coordination-roles-postgres/coordination-roles-postgres.bicep' = {
+  name: 'coordination-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: coordination_identity.outputs.principalId
+    principalName: coordination_identity.outputs.principalName
+  }
+}
+
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
 
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_ID
@@ -296,3 +344,11 @@ output monitoring_migrator_identity_clientId string = monitoring_migrator_identi
 output monitoring_identity_id string = monitoring_identity.outputs.id
 
 output monitoring_identity_clientId string = monitoring_identity.outputs.clientId
+
+output coordination_migrator_identity_id string = coordination_migrator_identity.outputs.id
+
+output coordination_migrator_identity_clientId string = coordination_migrator_identity.outputs.clientId
+
+output coordination_identity_id string = coordination_identity.outputs.id
+
+output coordination_identity_clientId string = coordination_identity.outputs.clientId

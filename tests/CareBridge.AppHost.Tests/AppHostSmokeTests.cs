@@ -9,8 +9,9 @@ namespace CareBridge.AppHost.Tests;
 /// Starts the real AppHost (containers and services) and checks that every resource becomes healthy,
 /// or, for run-to-completion resources such as the database migrators, finishes with exit code 0; then checks the
 /// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm, that the device simulator's
-/// readings land in monitoring and raise alerts there (#73), and that a milestone care-management's scheduler marks
-/// missed raises monitoring's alert through the Service Bus emulator (#71).
+/// readings land in monitoring and raise alerts there (#73), that a milestone care-management's scheduler marks missed
+/// raises monitoring's alert through the Service Bus emulator (#71), and that coordination turns that alert into a
+/// follow-up task (#77).
 /// </summary>
 public sealed class AppHostSmokeTests(ITestOutputHelper output)
 {
@@ -29,10 +30,11 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
         "bff-migrator",
         "care-management-migrator",
         "monitoring-migrator",
+        "coordination-migrator",
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_And_AMissedMilestoneRaisesAnAlert()
+    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_AMissedMilestoneRaisesAnAlert_And_TheAlertBecomesATask()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -139,6 +141,12 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
         missedMilestone.CancelAfter(MissedMilestoneAlertTimeout);
         var missed = await WaitForLogAsync(app, "monitoring", "for missed milestone", missedMilestone.Token);
         output.WriteLine($"monitoring: {missed}");
+
+        // #77, the third hop: coordination consumes that alert-raised from its own subscription and creates the follow-up
+        // task (AlertRaisedHandler logs "Created task {id} for alert {id} (MissedMilestone, High) of case {id}." once it
+        // has saved it). Coordination.Integration.Tests covers the consumer on the emulator in isolation.
+        var task = await WaitForLogAsync(app, "coordination", "(MissedMilestone, ", missedMilestone.Token);
+        output.WriteLine($"coordination: {task}");
     }
 
     private async Task<string> WaitForLogAsync(DistributedApplication app, string name, string text, CancellationToken cancellationToken)
