@@ -14,7 +14,8 @@ src/Contexts/<Context>/
 
 | Context | Status |
 |---|---|
-| [CareManagement](CareManagement/README.md) | M3, built domain-first: `CareManagement.Domain` ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)), then the case intake and query API and the migrator ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), the care plan and milestone API with the milestone scheduler ([#64](https://github.com/artemsemdev/CareBridge/issues/64)), in the AppHost behind the BFF. `CareManagement.Contracts` (#65) follows. |
+| [CareManagement](CareManagement/README.md) | M3, built domain-first: `CareManagement.Domain` ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)), then the case intake and query API and the migrator ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), the care plan and milestone API with the milestone scheduler ([#64](https://github.com/artemsemdev/CareBridge/issues/64)), in the AppHost behind the BFF, and its integration events with the consumers of coordination's events ([#65](https://github.com/artemsemdev/CareBridge/issues/65)). |
+| [Coordination](Coordination/README.md) | M5, built contracts-first: `Coordination.Contracts` with `TaskCompleted` and `AppointmentCompleted`, which care-management consumes ([#65](https://github.com/artemsemdev/CareBridge/issues/65)); the Domain and Api follow in [#77](https://github.com/artemsemdev/CareBridge/issues/77) and [#78](https://github.com/artemsemdev/CareBridge/issues/78). |
 
 Scaffold a context from the repository root with the `carebridge-context` template
 ([templates/carebridge-context](../../templates/carebridge-context/README.md)):
@@ -24,9 +25,10 @@ dotnet new install ./templates/carebridge-context
 dotnet new carebridge-context -n <Context> -o .
 ```
 
-A context can also be built domain-first: start with the generated `<Context>.Domain` project and its
-`<Context>.Domain.Tests`, and list the context in `SolutionLayoutTests.ContextsUnderConstruction` until its Api and
-Contracts projects exist ([solution structure, section 5](../../docs/developer/solution-structure.md#5-architecture-tests)).
+A context can also be built domain-first (start with the generated `<Context>.Domain` project and its
+`<Context>.Domain.Tests`) or contracts-first (start with `<Context>.Contracts`, when another context consumes its events
+before it exists). List it in `SolutionLayoutTests.ContextsUnderConstruction`, with the layer it started with, until it
+has every layer ([solution structure, section 5](../../docs/developer/solution-structure.md#5-architecture-tests)).
 
 The folder is named `Contexts`, not `Services`, because the legacy v0.6 code lives in `src/services/` and
 macOS file systems are case-insensitive.

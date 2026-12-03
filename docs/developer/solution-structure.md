@@ -320,7 +320,7 @@ installed from, as listed by `dotnet new uninstall`).
 
 `SolutionLayoutTests` adds structural checks that the rules rely on: context projects are named
 `<Context>.Domain|Api|Contracts|Migrator` and sit in `src/Contexts/<Context>/`, every context has the Domain, Api
-and Contracts projects (the Migrator is optional; see "Domain-first contexts" below), no project under `src/` has a
+and Contracts projects (the Migrator is optional; see "Domain-first and contracts-first contexts" below), no project under `src/` has a
 `ProjectReference` to a Migrator,
 Domain projects use `Microsoft.NET.Sdk` without a `FrameworkReference`, every Api project references
 `CareBridge.BuildingBlocks.Security` (#50), building blocks are named
@@ -345,19 +345,24 @@ While `src/Contexts/` was empty (until M3), the per-context theories had no data
 (`SkipTestWithoutData`). Since `CareManagement.Domain` (#61) they run for every context, and the CI skip policy
 (`scripts/ci/check-architecture-skips.sh`) fails the `architecture-tests` job if any of them is skipped.
 
-### Domain-first contexts
+### Domain-first and contracts-first contexts
 
 A context may be built domain-first: its Domain project and `<Context>.Domain.Tests` land first, and the Api and
-Contracts projects follow in later issues. Such a context is listed, with the issues that complete it, in
-`SolutionLayoutTests.ContextsUnderConstruction`. For a listed context, `Context_HasDomainApiAndContractsProjects`
-requires the Domain project only, and it fails as soon as the Domain, Api and Contracts projects all exist, so the
-issue that completes the context also removes the entry. `ContextsUnderConstruction_AreExistingContexts` fails for an
-entry that names no context. Every other rule runs against the projects the context has; a rule that needs a missing
-project (for example the Contracts rule) has nothing to check and passes.
+Contracts projects follow in later issues (CareManagement: Domain in #61, Api in #63, Contracts in #65). It may also be
+built contracts-first: its Contracts project lands first because another context consumes its events before it exists,
+and the producer owns the contract (Coordination: `TaskCompleted` and `AppointmentCompleted`, consumed by
+care-management since #65).
 
-| Context | Missing projects | Completed by |
-|---|---|---|
-| CareManagement | Contracts (the Api and Migrator came with #63) | #65 (Contracts) |
+Such a context is listed in `SolutionLayoutTests.ContextsUnderConstruction` with the layer it started with (`Domain` or
+`Contracts`) and the issues that complete it. For a listed context, `Context_HasDomainApiAndContractsProjects` requires
+that layer only, and it fails as soon as the Domain, Api and Contracts projects all exist, so the issue that completes
+the context also removes the entry. `ContextsUnderConstruction_AreExistingContexts` fails for an entry that names no
+context. Every other rule runs against the projects the context has; a rule that needs a missing project (for example
+the Domain rules of a contracts-first context) has nothing to check and passes.
+
+| Context | Started with | Missing projects | Completed by |
+|---|---|---|---|
+| Coordination | Contracts (#65) | Domain, Api | #77 (tasks), #78 (appointments) |
 
 ### Proving the rules fail on a violation
 

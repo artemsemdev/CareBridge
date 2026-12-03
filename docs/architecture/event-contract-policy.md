@@ -250,14 +250,16 @@ is scaffolded (M3 to M6). All events are version 1. Field types use the kinds in
 property. Audit and insights subscribe to every event, and the BFF may subscribe to any of them only to push updates
 to browsers (ADR-014, rule 3); they are listed as "all" below.
 
-### care-management (M3) — `CareManagement.Contracts`
+### care-management (M3) — `CareManagement.Contracts` (committed, #65)
 
 | Event (`carebridge.care-management.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
 |---|---|---|---|---|
-| `case-opened` | `CaseCreated` | monitoring, coordination, all | `caseId`, `patientId`, `carePathwayCode`, `status` (`CaseStatus`), `dischargedAt`, `openedAt` | Drops `PatientName`, `DiagnosisDescription` and `DiagnosisCode` (F10). `patientId` becomes a surrogate `Guid` instead of an external string. `carePathwayCode` lets monitoring choose its rule set without a diagnosis. |
-| `case-status-changed` | `CaseUpdated` | monitoring, coordination, all | `caseId`, `status`, `previousStatus`, `changedAt` | Renamed: the event only ever carried a status change. |
-| `care-plan-activated` | `CarePlanActivated` | monitoring, all | `carePlanId`, `caseId`, `templateCode`, `milestones[]` (`milestoneId`, `milestoneCode`, `dueAt`), `activatedAt` | `TemplateName` becomes `templateCode`. The milestone list with due dates replaces `MilestoneCount`, so monitoring can detect missed milestones from its own projection instead of polling (ADR-014, F9). |
-| `milestone-completed` | `MilestoneCompleted` | monitoring, notifications, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `completedAt` | `MilestoneName` becomes `milestoneCode`. |
+| `case-opened` | `CaseCreated` | monitoring, coordination, all | `caseId`, `dischargedOn` (date), `openedAt` | Drops `PatientName`, `DiagnosisDescription` and `DiagnosisCode` (F10). No patient identifier: the case's `PatientRef` is an external record number, no consumer needs it (they work per case), and the BFF resolves the patient at read time; a pseudonymous `patientId?` can be added later (additive). The care pathway is `templateCode` on `care-plan-activated`, published in the same transaction. The status is always Open, and `case-status-changed` follows at once. |
+| `case-status-changed` | `CaseUpdated` | monitoring, coordination, all | `caseId`, `status` (`CaseStatus`), `previousStatus`, `changedAt` | Renamed: the event only ever carried a status change. No closure outcome and no hold reason. |
+| `care-plan-activated` | `CarePlanActivated` | monitoring, all | `carePlanId`, `caseId`, `templateCode`, `templateVersion`, `milestones[]` (`milestoneId`, `milestoneCode`, `kind` (`MilestoneKind`), `dueOn` (date)), `activatedAt` | `TemplateName` becomes `templateCode`. The milestone list with due dates replaces `MilestoneCount`, so monitoring can detect missed milestones from its own projection instead of polling (ADR-014, F9). Due dates are calendar dates. |
+| `milestone-completed` | `MilestoneCompleted` | monitoring, notifications, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `source` (`MilestoneCompletionSource`), `completedAt`, `taskId?`, `appointmentId?` | `MilestoneName` becomes `milestoneCode`. `source` and the task or appointment id say what completed it. |
+| `milestone-skipped` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `skippedAt` | New. The coordinator's reason stays in the context. |
+| `milestone-missed` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `dueOn`, `missedAt` | New: care-management's milestone scheduler marks a due milestone missed after its grace period. |
 
 ### monitoring (M4) — `Monitoring.Contracts`
 
@@ -269,6 +271,9 @@ to browsers (ADR-014, rule 3); they are listed as "all" below.
 | `alert-resolved` | `AlertResolved` | all | `alertId`, `caseId`, `resolvedByUserId`, `resolvedAt` | `ResolvedBy` (a name) becomes a user id. |
 
 ### coordination (M5) — `Coordination.Contracts`
+
+`task-completed` and `appointment-completed` are committed (#65, contracts-first): care-management consumes them
+before the coordination context exists, so their schemas are fixed, and #77 and #78 publish these exact types.
 
 | Event (`carebridge.coordination.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
 |---|---|---|---|---|
@@ -292,10 +297,13 @@ append-only record; insights builds rebuildable projections.
 ### Enums
 
 Each enum lives in the producing context's Contracts project and is versioned with the events that use it (adding a
-value is a breaking change, section 3). The starting values are the v0.6 ones: `CaseStatus` (Active, Monitoring,
-Completed, Closed), `ObservationType` (BloodPressure, HeartRate, SpO2, Glucose, Temperature, Weight), `AlertType`
-(AbnormalReading, MissedMilestone), `Severity` (Informational, Medium, High, Critical), `TaskPriority` (Low, Medium,
-High, Urgent), `AppointmentType` (FollowUp, LabWork, Specialist) and `NotificationChannel` (Email, InApp, SMS).
+value is a breaking change, section 3). Committed: `CaseStatus` (Open, Active, OnHold, Closed, Readmitted),
+`MilestoneKind` (PhoneCall, Appointment, MedicationReview, Education, SelfMonitoring, Other) and
+`MilestoneCompletionSource` (Manual, Task, Appointment) in care-management, and `AppointmentType` (FollowUp, LabWork,
+Specialist) in coordination. The starting values of the others are the v0.6 ones: `ObservationType` (BloodPressure,
+HeartRate, SpO2, Glucose, Temperature, Weight), `AlertType` (AbnormalReading, MissedMilestone), `Severity`
+(Informational, Medium, High, Critical), `TaskPriority` (Low, Medium, High, Urgent) and `NotificationChannel` (Email,
+InApp, SMS).
 
 ## 8. Retired contracts
 

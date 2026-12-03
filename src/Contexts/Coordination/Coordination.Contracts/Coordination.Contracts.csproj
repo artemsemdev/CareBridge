@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Integration events published by the Coordination context (tasks and appointments, M5). The context is built
+    contracts-first: care-management consumes task-completed and appointment-completed since #65, before coordination
+    itself exists, and the producer owns the contract (docs/architecture/event-contract-policy.md), so these two events
+    live here from the start. #77 and #78 add the Domain and Api projects that publish them, and their other events.
+    This is the only project of the context that other contexts may reference. Keep it free of Domain and Api types.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

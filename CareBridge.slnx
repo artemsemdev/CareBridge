@@ -37,8 +37,13 @@
   <Folder Name="/src/Contexts/CareManagement/">
     <File Path="src/Contexts/CareManagement/README.md" />
     <Project Path="src/Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj" />
+    <Project Path="src/Contexts/CareManagement/CareManagement.Contracts/CareManagement.Contracts.csproj" />
     <Project Path="src/Contexts/CareManagement/CareManagement.Domain/CareManagement.Domain.csproj" />
     <Project Path="src/Contexts/CareManagement/CareManagement.Migrator/CareManagement.Migrator.csproj" />
+  </Folder>
+  <Folder Name="/src/Contexts/Coordination/">
+    <File Path="src/Contexts/Coordination/README.md" />
+    <Project Path="src/Contexts/Coordination/Coordination.Contracts/Coordination.Contracts.csproj" />
   </Folder>
   <Folder Name="/src/Bff/">
     <Project Path="src/Bff/CareBridge.Bff/CareBridge.Bff.csproj" />
