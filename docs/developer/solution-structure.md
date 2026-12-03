@@ -1,7 +1,7 @@
 # Solution Structure
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 This guide describes how the v2 code is laid out, which project may depend on which, how a feature is organized
 inside a context, how to scaffold a new context, and which architecture tests enforce the rules. It implements
@@ -40,7 +40,7 @@ CareBridge/
 │   │   ├── CareBridge.BuildingBlocks.Observability/   Telemetry names, metric conventions, trace context in messages (#42)
 │   │   ├── CareBridge.BuildingBlocks.Security/   Zero-trust JWT validation, ADR-018 permissions, deny by default (#50)
 │   │   └── CareBridge.BuildingBlocks.Testing/      Test harness, referenced by test projects only (#43)
-│   ├── Contexts/                     v2  One folder per bounded context (empty until M3)
+│   ├── Contexts/                     v2  One folder per bounded context; CareManagement since M3 (#61)
 │   │   └── <Context>/
 │   │       ├── <Context>.Domain/
 │   │       ├── <Context>.Api/
@@ -320,7 +320,8 @@ installed from, as listed by `dotnet new uninstall`).
 
 `SolutionLayoutTests` adds structural checks that the rules rely on: context projects are named
 `<Context>.Domain|Api|Contracts|Migrator` and sit in `src/Contexts/<Context>/`, every context has the Domain, Api
-and Contracts projects (the Migrator is optional), no project under `src/` has a `ProjectReference` to a Migrator,
+and Contracts projects (the Migrator is optional; see "Domain-first contexts" below), no project under `src/` has a
+`ProjectReference` to a Migrator,
 Domain projects use `Microsoft.NET.Sdk` without a `FrameworkReference`, every Api project references
 `CareBridge.BuildingBlocks.Security` (#50), building blocks are named
 `CareBridge.BuildingBlocks.*`, the projects under `src/Bff` reference only `src/BuildingBlocks`, `src/ServiceDefaults`
@@ -340,9 +341,23 @@ namespace, and the `GeneratedTypeStandIn.cs` fixtures prove that the filter is n
   assembly, per building block or per BFF project.
 - A project that was not built next to the tests fails the run with an explanation instead of being skipped.
 
-While `src/Contexts/` is empty (until M3), the per-context theories have no data and are reported as skipped
-(`SkipTestWithoutData`). The legacy and building-block rules already run against
-`CareBridge.BuildingBlocks.Contracts`.
+While `src/Contexts/` was empty (until M3), the per-context theories had no data and were reported as skipped
+(`SkipTestWithoutData`). Since `CareManagement.Domain` (#61) they run for every context, and the CI skip policy
+(`scripts/ci/check-architecture-skips.sh`) fails the `architecture-tests` job if any of them is skipped.
+
+### Domain-first contexts
+
+A context may be built domain-first: its Domain project and `<Context>.Domain.Tests` land first, and the Api and
+Contracts projects follow in later issues. Such a context is listed, with the issues that complete it, in
+`SolutionLayoutTests.ContextsUnderConstruction`. For a listed context, `Context_HasDomainApiAndContractsProjects`
+requires the Domain project only, and it fails as soon as the Domain, Api and Contracts projects all exist, so the
+issue that completes the context also removes the entry. `ContextsUnderConstruction_AreExistingContexts` fails for an
+entry that names no context. Every other rule runs against the projects the context has; a rule that needs a missing
+project (for example the Contracts rule) has nothing to check and passes.
+
+| Context | Missing projects | Completed by |
+|---|---|---|
+| CareManagement | Api, Contracts (and the optional Migrator) | #63 (Api, Migrator), #65 (Contracts) |
 
 ### Proving the rules fail on a violation
 

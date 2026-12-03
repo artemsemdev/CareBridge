@@ -12,13 +12,21 @@ src/Contexts/<Context>/
 └── README.md              How to wire the context into the AppHost.
 ```
 
-The folder is empty until the first context milestone (M3). Scaffold a context from the repository root with
-the `carebridge-context` template ([templates/carebridge-context](../../templates/carebridge-context/README.md)):
+| Context | Status |
+|---|---|
+| [CareManagement](CareManagement/README.md) | M3, built domain-first: `CareManagement.Domain` ([#61](https://github.com/artemsemdev/CareBridge/issues/61)); the Api, Contracts and Migrator follow in #63 to #65. |
+
+Scaffold a context from the repository root with the `carebridge-context` template
+([templates/carebridge-context](../../templates/carebridge-context/README.md)):
 
 ```bash
 dotnet new install ./templates/carebridge-context
 dotnet new carebridge-context -n <Context> -o .
 ```
+
+A context can also be built domain-first: start with the generated `<Context>.Domain` project and its
+`<Context>.Domain.Tests`, and list the context in `SolutionLayoutTests.ContextsUnderConstruction` until its Api and
+Contracts projects exist ([solution structure, section 5](../../docs/developer/solution-structure.md#5-architecture-tests)).
 
 The folder is named `Contexts`, not `Services`, because the legacy v0.6 code lives in `src/services/` and
 macOS file systems are case-insensitive.

@@ -13,6 +13,17 @@ public sealed class SolutionLayoutTests
 {
     private static readonly string[] HostReferenceFolders = ["BuildingBlocks", "ServiceDefaults", "Bff"];
 
+    /// <summary>
+    /// Contexts that are built domain-first and do not have all their required projects yet, with the issues that add
+    /// the rest. Such a context must already have its Domain project; every architecture rule still runs against the
+    /// projects it has. The layout test fails as soon as the context is complete, so the entry is removed by the issue
+    /// that completes it (docs/developer/solution-structure.md, section 5).
+    /// </summary>
+    private static readonly Dictionary<string, string> ContextsUnderConstruction = new(StringComparer.Ordinal)
+    {
+        ["CareManagement"] = "#63 adds CareManagement.Api, #65 adds CareManagement.Contracts",
+    };
+
     public static TheoryData<string> ContextProjects => [.. RepositoryLayout.ContextProjects().Select(project => project.Path)];
 
     public static TheoryData<string> ContextFolders =>
@@ -57,8 +68,29 @@ public sealed class SolutionLayoutTests
             .ToList();
 
         // The Migrator is optional: a context without a database of its own needs none.
-        layers.Where(layer => layer != ContextLayer.Migrator)
-            .ShouldBe([ContextLayer.Domain, ContextLayer.Api, ContextLayer.Contracts], ignoreOrder: true);
+        var required = layers.Where(layer => layer != ContextLayer.Migrator).ToList();
+        ContextLayer[] complete = [ContextLayer.Domain, ContextLayer.Api, ContextLayer.Contracts];
+
+        if (ContextsUnderConstruction.TryGetValue(context, out var completedBy))
+        {
+            required.ShouldContain(ContextLayer.Domain, $"{context} is built domain-first, so its Domain project comes first.");
+            required.ToHashSet().SetEquals(complete).ShouldBeFalse(
+                $"{context} now has its Domain, Api and Contracts projects; remove it from {nameof(ContextsUnderConstruction)} ({completedBy}).");
+            return;
+        }
+
+        required.ShouldBe(complete, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void ContextsUnderConstruction_AreExistingContexts()
+    {
+        // A stale entry for a context that was renamed or removed would exempt nothing and hide the mistake.
+        var contexts = RepositoryLayout.ContextProjects()
+            .Select(project => V2Catalog.ParseModuleName(project.Name)?.Context)
+            .ToHashSet(StringComparer.Ordinal);
+
+        ContextsUnderConstruction.Keys.ShouldAllBe(context => contexts.Contains(context));
     }
 
     [Fact]

@@ -1619,6 +1619,9 @@
       "carebridge.shared.contracts": {
         "type": "Project"
       },
+      "caremanagement.domain": {
+        "type": "Project"
+      },
       "Aspire.Hosting.AppHost": {
         "type": "CentralTransitive",
         "requested": "[17.0.0, )",

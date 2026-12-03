@@ -96,7 +96,7 @@ the test jobs, and `web-coverage-comment` for `web`. The workflow targets **unde
 | `web-visual` | On an arm64 runner (`ubuntu-24.04-arm`), in `src/Frontend`: the same setup and install as `web`, `pnpm build-storybook` (uploaded as `storybook-static`), then `pnpm test:visual`: Playwright screenshots of the stories tagged `visual`, light and dark, compared with the committed baselines in the official Playwright container (`linux/arm64`, the platform of the baselines, #52). On failure it uploads `visual-test-report` (HTML report, expected, actual and diff images) and `visual-baselines` (the screenshots of the run, written as baselines, for an intended change; [src/Frontend/README.md](../../src/Frontend/README.md#visual-regression-tests)) | 10 min |
 | `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until the frontend cutover) | 10 min |
 | `release-config` | Validates `release-please-config.json` and `.release-please-manifest.json` against the schemas of the pinned release-please, then runs `scripts/release.sh release-pr --dry-run --preview-ref HEAD` and writes the next version and changelog entry to the job summary ([releasing](../developer/releasing.md#ci-checks)) | 10 min |
-| `coverage` (not required) | Downloads the test results, merges coverage with ReportGenerator, writes the summary and uploads `coverage-report` | 10 min |
+| `coverage` | Downloads the test results, merges coverage with ReportGenerator, writes the summary, uploads `coverage-report` and fails when a `*.Domain` project is below 80 % line coverage (`scripts/ci/domain-coverage-gate.py`, [test strategy §4.2](../testing/test-strategy.md#42-coverage-and-mutation-targets)) | 10 min |
 | `web-coverage-comment` (not required) | On pull requests from branches of this repository: posts the `web` coverage summary as a pull request comment, or updates the one it posted before ([Test results and coverage](#test-results-and-coverage)) | 5 min |
 
 ### End-to-end tests
@@ -198,12 +198,12 @@ spikes under `spikes/` have their own `Directory.Build.props`, are not built by 
 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
 `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
-`context-template`, `azure-infra`, `web`, `web-visual`, `e2e-smoke`, `legacy-web`, `release-config` and `pr-title` from these
+`context-template`, `azure-infra`, `coverage`, `web`, `web-visual`, `e2e-smoke`, `legacy-web`, `release-config` and `pr-title` from these
 workflows, `images` from `images.yml`, plus `dependency-review`, `gitleaks` and `trivy-fs`
 ([Security workflows](#security-workflows)); CodeQL gates through the ruleset's code scanning rule. `images` is the one
 stable check of the images workflow: it fails unless every `image (<name>)` job passed, so adding an image does not
-change the ruleset ([container images](container-images.md#the-images-workflow)). `coverage` and `web-coverage-comment`
-only report and are not required.
+change the ruleset ([container images](container-images.md#the-images-workflow)). `web-coverage-comment` only reports
+and is not required.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 

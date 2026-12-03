@@ -220,7 +220,7 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 | `web-visual` | The screenshots of the stories tagged `visual`, light and dark, match the committed baselines, in the Playwright container on an arm64 runner. Uploads `storybook-static`; on failure the report and new baselines. | `cd src/Frontend && pnpm build-storybook && pnpm test:visual` (Docker; arm64, see `src/Frontend/README.md`) |
 | `legacy-web` | The v0.6 SPA installs cleanly, passes ESLint and builds (`tsc -b && vite build`). Deleted at the frontend cutover. | `cd src/web/carebridge-ui && npm ci && npm run lint && npm run build` |
 | `release-config` | The release-please configuration matches its schemas and a release-please dry run succeeds; the job summary previews the next version and changelog entry ([releasing](docs/developer/releasing.md#ci-checks)). | `scripts/release.sh release-pr --dry-run --preview-ref HEAD` (needs `gh auth login`) |
-| `coverage` (not required) | Merges the coverage of all test jobs into one report. | `scripts/test-coverage.sh` |
+| `coverage` | Merges the coverage of all test jobs into one report and fails when a `*.Domain` project is below 80 % line coverage. | `scripts/test-coverage.sh`, then `python3 scripts/ci/domain-coverage-gate.py artifacts/coverage/report/Cobertura.xml` |
 | `web-coverage-comment` (not required) | Posts the `web` coverage summary as a pull request comment and updates it on later pushes. Skipped for pull requests from forks and Dependabot, whose token is read-only. | `cd src/Frontend && pnpm test:coverage && node scripts/coverage-summary.ts` |
 
 [`.github/workflows/pr-title.yml`](.github/workflows/pr-title.yml) runs the `pr-title` check: the pull request title is a Conventional Commit of at most 92 characters (`scripts/check-commit-msg.sh --pr-title`). It is a separate workflow because it also runs when the title is edited. Reproduce it with `printf '%s\n' "<title>" > /tmp/title && scripts/check-commit-msg.sh --pr-title /tmp/title`.
@@ -247,7 +247,7 @@ Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/d
 
 A security finding is fixed, not suppressed. If it is a false positive or a deliberate, documented choice, accept it narrowly with its reason: secrets in `.gitleaks.toml` or `.gitleaksignore` (see [Secret hygiene](#secret-hygiene)), Trivy findings in `.trivyignore.yaml` with the path and a statement (and an `expired_at` date for vulnerabilities), CodeQL alerts by dismissing them in the Security tab with a reason.
 
-All `ci.yml` checks except `coverage`, `web-coverage-comment` and, until it is added to the ruleset, `e2e-smoke`, plus `pr-title` and `images` (`images.yml`), are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
+All `ci.yml` checks except `web-coverage-comment`, plus `pr-title` and `images` (`images.yml`), are **required** by the `master` ruleset: a pull request cannot merge until they pass. Renaming a job renames its check, so a rename updates the ruleset in the same pull request.
 
 Where to read the results:
 
