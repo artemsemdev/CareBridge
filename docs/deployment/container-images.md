@@ -240,7 +240,8 @@ name:
 
 That is the only entry. `Directory.Build.targets` applies the base image, user and labels, `container-images.sh list`
 finds the projects, and `images.yml` builds, checks, scans, describes and publishes `carebridge-care-management` and
-`carebridge-care-management-migrator` with no workflow change. The `images` check keeps its name.
+`carebridge-care-management-migrator` with no workflow change, and `carebridge-monitoring` and
+`carebridge-monitoring-migrator` since #69. The `images` check keeps its name.
 
 The smoke test of a migrator works for any context: it gets `ConnectionStrings__<context>-db` and an empty database.
 The smoke test of the BFF starts it with an unreachable database and probes `/health/live`. A context API cannot start
@@ -248,7 +249,7 @@ that way: Wolverine checks its message store at start-up, and only the migrator 
 a context API by its `<name>-migrator` sibling, builds that image when the job has not (one image per job), migrates a
 throwaway PostgreSQL database with it, and starts the API on that database with placeholder Service Bus and identity
 settings (`CareBridge__Security__*`), which `/health/live` never uses. Care Management (#63) is the first context
-this runs for.
+this runs for, Monitoring (#69) the second.
 
 ## Azure Container Registry (#59)
 
@@ -299,8 +300,9 @@ Pull requests cover the build, the gates, the smoke test, the scan and the SBOM.
   acceptance check of #58;
 - the package visibility: every package is public, so anyone can pull and verify it without signing in.
   `carebridge-bff` and `carebridge-bff-migrator` were made public once in the package settings. Packages pushed later
-  by `images.yml` (`carebridge-care-management`, `carebridge-care-management-migrator`) are linked to the public
-  repository and came out public without that step; check a new package with an anonymous pull after its first push.
+  by `images.yml` (`carebridge-care-management`, `carebridge-care-management-migrator`, `carebridge-monitoring`,
+  `carebridge-monitoring-migrator`) are linked to the public repository and came out public without that step; check
+  a new package with an anonymous pull after its first push.
 - the retention: the `cleanup (<name>)` jobs keep the 10 newest tagged images of each package (and `master`), with
   their attestations, and delete older versions, untagged leftovers and orphaned referrers
   ([`dataaxiom/ghcr-cleanup-action`](https://github.com/dataaxiom/ghcr-cleanup-action), pinned by SHA). Public

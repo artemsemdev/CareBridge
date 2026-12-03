@@ -1114,7 +1114,8 @@
           "CareBridge.Hosting": "[1.0.0, )",
           "CareManagement.Contracts": "[1.0.0, )",
           "CommunityToolkit.Aspire.Hosting.MailPit": "[17.0.0, )",
-          "Coordination.Contracts": "[1.0.0, )"
+          "Coordination.Contracts": "[1.0.0, )",
+          "Monitoring.Contracts": "[1.0.0, )"
         }
       },
       "carebridge.buildingblocks.contracts": {
@@ -1140,6 +1141,12 @@
         }
       },
       "coordination.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "monitoring.contracts": {
         "type": "Project",
         "dependencies": {
           "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"

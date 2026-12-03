@@ -149,6 +149,18 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
               value: 'carebridge-care-management'
             }
             {
+              name: 'MONITORING_HTTP'
+              value: 'https://monitoring.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'services__monitoring__http__0'
+              value: 'https://monitoring.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'Bff__Contexts__monitoring__Audience'
+              value: 'carebridge-monitoring'
+            }
+            {
               name: 'AZURE_CLIENT_ID'
               value: bff_identity_outputs_clientid
             }

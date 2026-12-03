@@ -103,6 +103,7 @@ public sealed class AppHostBffModelTests
         [
             "postgres", "bff-db", "bff-migrator", "messaging", "keycloak", "mailpit", "web",
             "care-management-db", "care-management-migrator", "care-management",
+            "monitoring-db", "monitoring-migrator", "monitoring",
         ];
         Assert.All(v2, name => Assert.Contains(appHost.Resources, resource => resource.Name == name));
     }

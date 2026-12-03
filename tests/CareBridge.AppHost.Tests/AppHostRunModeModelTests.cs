@@ -34,7 +34,7 @@ public sealed class AppHostRunModeModelTests
         [
             "aca", "logs", "appinsights", "keyvault", "budget", "budget-monthly-usd", "budget-alert-email",
             "bff-dataprotection-key", "bff-oidc-authority", "bff-oidc-client-id", "entra-tenant-id", "care-management-api-client-id",
-            "postgres-admin-group-object-id", "postgres-admin-group-name",
+            "monitoring-api-client-id", "postgres-admin-group-object-id", "postgres-admin-group-name",
         ];
         Assert.DoesNotContain(appHost.Resources, resource => publishOnly.Contains(resource.Name));
     }

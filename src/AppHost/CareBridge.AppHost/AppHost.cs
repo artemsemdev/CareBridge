@@ -115,6 +115,21 @@ var careManagement = builder.AddCareBridgeContext(
 
 bff.WithContextRoute(careManagement.Api);
 
+// Monitoring (M4): observation ingestion (#69); the rules engine, alerts and the projection of active cases follow (#70
+// to #72). "monitoring-db", "monitoring-migrator", "monitoring". observation-recorded carries no reading, so only audit
+// subscribes for now.
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
+
+var monitoring = builder.AddCareBridgeContext(
+        "monitoring",
+        apiProjectPath: "../../Contexts/Monitoring/Monitoring.Api/Monitoring.Api.csproj",
+        migratorProjectPath: "../../Contexts/Monitoring/Monitoring.Migrator/Monitoring.Migrator.csproj",
+        postgres)
+    .WithCareBridgeMessaging(messaging)
+    .WithCareBridgeIdentity(identity);   // audience carebridge-monitoring; in Azure, parameter monitoring-api-client-id
+
+bff.WithContextRoute(monitoring.Api);
+
 // ------------------------------------------------------------------------------------------------
 // Legacy v0.6 stack (ADR-013 strangler fig). Kept running until the legacy cutover, then deleted.
 // Ports, connection-string names and configuration keys match the v0.6 services unchanged.
