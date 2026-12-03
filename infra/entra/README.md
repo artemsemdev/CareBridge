@@ -146,6 +146,38 @@ docker run --rm -v "$PWD:/work:ro" -w /work mcr.microsoft.com/dotnet/sdk:10.0 \
   pwsh -NoProfile -File scripts/ci/verify-entra-setup.ps1
 ```
 
+## Device simulator (not created)
+
+The local realm has one machine client: `carebridge-device-simulator` (#73, [`tools/DeviceSimulator`](../../tools/DeviceSimulator/README.md)),
+which records readings through the monitoring API with the client credentials grant. Its service account holds the
+client role `Observations.Ingest` of `carebridge-monitoring`, and the code maps that role to `observations.record` only
+(`ApplicationRolePermissions`). The simulator is a local demo tool: the AppHost does not publish it, and this script does
+not create its Entra counterpart. It skips the realm's service account user (`serviceAccountClientId`) when it reads the
+personas. To run the simulator against an Entra External ID tenant, create the counterpart by hand:
+
+1. **An app role on the monitoring API.** On the `carebridge-monitoring` API app registration, add an app role with value
+   `Observations.Ingest`, allowed member type **Applications** only, and a description such as "Records readings through
+   the monitoring API". The value must match exactly: the context API reads it from the `roles` claim. The persona roles
+   stay user-only.
+2. **An app registration for the simulator,** for example `CareBridge {env} device simulator`: no redirect URI, no
+   delegated permission. Give it a credential: a certificate (preferred) or a client secret kept in Key Vault, never in a
+   deployment parameter or a file. In Azure a workload identity federated credential is the better choice when the
+   simulator runs as a container app with a managed identity in the same tenant; it does not, for the reason given above
+   for the BFF.
+3. **The application permission.** Under *API permissions*, add `carebridge-monitoring` > *Application permissions* >
+   `Observations.Ingest`, and select **Grant admin consent** (an Application Administrator or Global Administrator). The
+   grant is an app role assignment of the simulator's service principal on the API's.
+4. **The token request.** The simulator asks for `scope=api://{tenant ID}/carebridge-monitoring/.default` with the client
+   credentials grant. Entra then issues a v2 token with `aud` the API's client ID, `azp` the simulator's client ID and
+   `roles` `["Observations.Ingest"]`. Set `CareBridge__ClientCredentials__Scope` to that value; Keycloak needs no scope,
+   because the audience is a default client scope of its client.
+5. **Trust on the monitoring API.** Add the simulator's client ID to `CareBridge:Security:MachineClients` of the
+   monitoring container app. The security building block then accepts its tokens besides the BFF's, as long as they
+   carry application roles only.
+
+Check the current Microsoft Entra External ID pricing first: machine-to-machine (client credentials) tokens in external
+tenants are billed as an add-on. That is one more reason it stays manual and out of the default environment.
+
 ## Removing a role or an audience
 
 The script only adds and updates. Entra refuses to remove an enabled app role or scope, so to retire one: disable it

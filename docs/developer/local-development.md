@@ -204,6 +204,7 @@ aspire stop                         # stop the running AppHost
 | `bff-db`, `bff-migrator` | The BFF's database on `postgres`, and its migrator | The sessions and the Data Protection key ring. `bff-migrator` applies the migrations and exits with code 0; the BFF waits for it. |
 | `care-management`, `care-management-db`, `care-management-migrator` | The Care Management context (#63): its API, its database on `postgres` and its migrator | Cases and care plans. The migrator applies the migrations, creates the outbox tables and seeds eight synthetic cases (`PT-900001` to `PT-900008`), then exits with code 0; the API waits for it. Call it through the BFF: `/api/care-management/v1/cases` ([its README](../../src/Contexts/CareManagement/README.md#api)). |
 | `monitoring`, `monitoring-db`, `monitoring-migrator` | The Monitoring context (#69): its API, its database on `postgres` and its migrator | Observation ingestion. The migrator applies the migrations, creates the outbox tables and seeds a synthetic week of home readings for three demo patients, then exits with code 0; the API waits for it. Call it through the BFF: `/api/monitoring/v1/observations` ([its README](../../src/Contexts/Monitoring/README.md#api)). |
+| `device-simulator` | The remote-monitoring device simulator (`tools/DeviceSimulator`, #73) | **Opt-in:** shown as *Not started*; press its Start button in the dashboard, or set `AppHost:StartDeviceSimulator=true`. Plays scripted scenarios for the demo patients (stable, deteriorating heart failure, missed readings) and posts their readings to `monitoring` directly, with its own client credentials token. See [its README](../../tools/DeviceSimulator/README.md) and [Demo data](demo-data.md). |
 
 These ports are assigned by Aspire; read them from the dashboard or `aspire describe`.
 
@@ -274,6 +275,7 @@ Every credential is an Aspire **parameter**. Nothing is stored in the repository
 | `messaging-sql-pwd` | SQL container of the Service Bus emulator | Generated on first run |
 | `keycloak-password` | Keycloak admin user `admin` | Generated on first run |
 | `keycloak-bff-secret` | Client secret of `carebridge-bff` in the realm, passed to the BFF as `Bff__ClientSecret` (#49) | Generated on first run |
+| `keycloak-device-simulator-secret` | Client secret of `carebridge-device-simulator` in the realm, passed to the device simulator as `CareBridge__ClientCredentials__ClientSecret` (#73) | Generated on first run |
 | `keycloak-cora-password`, `keycloak-dr-lee-password`, `keycloak-omar-password`, `keycloak-ava-password` | Demo persona passwords in the realm | Generated on first run |
 | `legacy-sql-password` | SQL Server `sa` (services and migrator) | Generated on first run |
 | `legacy-rabbitmq-user` | RabbitMQ user | `carebridge` (not a secret, set in `AppHost.cs`) |
@@ -305,6 +307,7 @@ The `AppHost` section of `src/AppHost/CareBridge.AppHost/appsettings.json` can b
 | `AppHost:LegacyGatewayPort` | `5000` | Host port of the legacy gateway (the SPA follows it automatically). |
 | `AppHost:BffUrl` | `https://localhost:7100` | Base URL of the v2 BFF. Sets the redirect URIs of the `carebridge-bff` client in the Keycloak realm. |
 | `AppHost:UseAzureSqlEdge` | `true` on arm64, else `false` | SQL image choice, see below. |
+| `AppHost:StartDeviceSimulator` | `false` | Start `device-simulator` with everything else instead of from its Start button (#73). |
 
 ---
 
@@ -329,7 +332,8 @@ Names and e-mail addresses (`cora@example.com`, …) are synthetic. The subjects
 
 ### How the realm is built
 
-- **No secret in the file.** The persona passwords, the BFF client secret and the BFF URL reach the container as environment variables (`CAREBRIDGE_PERSONA_CORA_PASSWORD`, …, `CAREBRIDGE_BFF_CLIENT_SECRET`, `CAREBRIDGE_BFF_URL`), and the realm file references them with Keycloak's `${VARIABLE}` import placeholders.
+- **No secret in the file.** The persona passwords, the BFF and device simulator client secrets and the BFF URL reach the container as environment variables (`CAREBRIDGE_PERSONA_CORA_PASSWORD`, …, `CAREBRIDGE_BFF_CLIENT_SECRET`, `CAREBRIDGE_DEVICE_SIMULATOR_CLIENT_SECRET`, `CAREBRIDGE_BFF_URL`), and the realm file references them with Keycloak's `${VARIABLE}` import placeholders.
+- **`carebridge-device-simulator`** (#73) is the one machine client: client credentials grant only, no browser flow, `fullScopeAllowed` off. Its service account (`service-account-carebridge-device-simulator`, `sub` `synthetic-device-simulator`) holds the client role `Observations.Ingest` of `carebridge-monitoring`, which a client role mapper puts in `roles`; `carebridge-monitoring` is a default client scope, so every token it gets has that audience and nothing else. Monitoring trusts it besides the BFF ([Security](security.md#6-client-credentials)).
 - **`carebridge-bff`** is a confidential client: authorization code flow only, PKCE with `S256` required, no implicit flow, no direct access grants (ROPC) and no service account. Its redirect URI is `{AppHost:BffUrl}/signin-oidc` and its post-logout redirect URI `{AppHost:BffUrl}/signout-callback-oidc`, the defaults of the ASP.NET Core OpenID Connect handler. Its access token has the audience `carebridge-bff` only, so it is accepted by no context API.
 - **Context audiences.** Each context API (`carebridge-care-management`, `-monitoring`, `-coordination`, `-notifications`, `-audit`, `-insights`) is a client that only receives tokens, and a client scope of the same name with an audience mapper. The scopes are *optional* scopes of the BFF, so a login does not request them. The BFF gets one token per audience with standard token exchange (RFC 8693, Keycloak 26.2+), sending both `scope` and `audience`:
 

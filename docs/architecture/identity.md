@@ -48,6 +48,7 @@ flowchart LR
 | One API per context | Bearer-only clients `carebridge-<context>` | App registrations with identifier URI `api://<tenant ID>/carebridge-<context>`, scope `access_as_user`, v2 tokens |
 | Roles | Realm roles in the `roles` claim | App roles (same names) on the BFF and every API, in the `roles` claim |
 | Personas | Four realm users, generated passwords in user secrets | Four local accounts, generated passwords in Key Vault, **Assignment required** on every app |
+| Machine clients (#73) | `carebridge-device-simulator`: client credentials, client role `Observations.Ingest` of `carebridge-monitoring`, generated secret parameter `keycloak-device-simulator-secret` | Not created: the simulator runs locally only. [infra/entra](../../infra/entra/README.md#device-simulator-not-created) describes the app role and app registration |
 | Token per audience | RFC 8693 token exchange of the session's access token | The session's refresh token redeemed for `api://<tenant ID>/<audience>/access_as_user` |
 | Selected by | `Bff:IdentityProvider = Keycloak` (default) | `Bff:IdentityProvider = EntraExternalId` and `Bff:ApiScopeTemplate`, set by the AppHost in publish mode |
 | Context APIs trust | The realm: `iss` from its discovery document, `aud` `carebridge-<context>`, `azp` `carebridge-bff` | The tenant: `iss` `https://<tenant ID>.ciamlogin.com/<tenant ID>/v2.0`, `aud` the API app's client ID, `azp` the BFF app's client ID ([below](#what-the-context-apis-validate)) |
