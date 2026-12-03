@@ -215,6 +215,11 @@ public static class CareBridgeBffHostingExtensions
     /// Routes a v2 context through the BFF: <c>/api/{name}/{**rest}</c> to the context API's <c>/api/{rest}</c> with a
     /// token for <paramref name="audience"/>. The API is found by service discovery under its resource name.
     /// </summary>
+    /// <remarks>
+    /// The BFF waits for the API to be healthy (run mode). The SPA and the E2E tests reach a context only through the
+    /// BFF, so a healthy BFF has to mean its routes answer; otherwise the first requests after a cold start fail while a
+    /// context still waits for its broker or database.
+    /// </remarks>
     /// <param name="bff">The BFF.</param>
     /// <param name="api">The context API added by <c>AddCareBridgeContext</c>; its resource name is the context name.</param>
     /// <param name="audience">
@@ -233,6 +238,7 @@ public static class CareBridgeBffHostingExtensions
         var name = api.Resource.Name;
         return bff
             .WithReference(api)
+            .WaitFor(api)
             .WithEnvironment($"Bff__Contexts__{name}__Audience", audience ?? CareBridgeIdentityHostingExtensions.AudienceFor(name));
     }
 

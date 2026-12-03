@@ -61,6 +61,20 @@ public sealed class AppHostBffModelTests
         Assert.Contains("ConnectionStrings__bff-db", (await GetEnvironmentAsync(migrator)).Keys);
     }
 
+    [Theory]
+    [InlineData("care-management")]
+    [InlineData("monitoring")]
+    public async Task Bff_WaitsForTheContextApisItRoutesTo(string context)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(cancellationToken);
+
+        var bff = Assert.Single(appHost.Resources, resource => resource.Name == "bff");
+
+        // A healthy BFF means its context routes answer: the E2E tests and the SPA reach a context only through it.
+        Assert.Contains(bff.Annotations.OfType<WaitAnnotation>(), wait => wait.Resource.Name == context && wait.WaitType == WaitType.WaitUntilHealthy);
+    }
+
     [Fact]
     public async Task Bff_ServesTheSpaDevServer_AndRoutesTheLegacyStack()
     {
