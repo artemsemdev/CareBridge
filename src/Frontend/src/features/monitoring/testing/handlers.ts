@@ -6,6 +6,7 @@
 // from the monitoring README, not imported from the screen, so the tests check the screen against an independent copy.
 import { http, HttpResponse } from "msw";
 import type { HttpHandler } from "msw";
+import { alertHandlers } from "@/features/monitoring/testing/alert-handlers";
 import {
   newestFirst,
   observationCatalog,
@@ -245,8 +246,12 @@ export class MonitoringApiFake {
   }
 }
 
-/** The feature's default handlers: the catalog and the sample readings of case 1 (`fixtureCaseId`); nothing records. */
+/**
+ * The feature's default handlers: the catalog and the sample readings of case 1 (`fixtureCaseId`), nothing records;
+ * and no alerts, with the counters at zero (`alert-handlers.ts`).
+ */
 export const monitoringHandlers: HttpHandler[] = [
   observationTypesHandler(),
   caseObservationsHandler(),
+  ...alertHandlers,
 ];

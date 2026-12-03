@@ -5,6 +5,16 @@
 // as a route file imports its page, so that it stays in the case page's chunk. Exported from here, it would land in
 // the main bundle along with the search schema that needs the ranges.
 export {
+  alertKeys,
+  alertQueueQueryOptions,
+  alertSummaryQueryOptions,
+  caseAlertsQueryOptions,
+} from "@/features/monitoring/api/alerts";
+export type { AlertListParams } from "@/features/monitoring/api/alerts";
+export { alertQueueSearchSchema } from "@/features/monitoring/alerts/alert-queue-search";
+export type { AlertQueueSearch } from "@/features/monitoring/alerts/alert-queue-search";
+export { alertNavCount } from "@/features/monitoring/components/alert-nav-count";
+export {
   caseObservationsQueryOptions,
   observationKeys,
   recordObservationMutationOptions,
