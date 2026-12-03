@@ -625,20 +625,6 @@
           "Microsoft.EntityFrameworkCore.SqlServer": "[11.0.0, )"
         }
       },
-      "carebridge.careplanservice": {
-        "type": "Project",
-        "dependencies": {
-          "CareBridge.Shared.Infrastructure": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore.SqlServer": "[11.0.0, )"
-        }
-      },
-      "carebridge.caseservice": {
-        "type": "Project",
-        "dependencies": {
-          "CareBridge.Shared.Infrastructure": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore.SqlServer": "[11.0.0, )"
-        }
-      },
       "carebridge.notificationservice": {
         "type": "Project",
         "dependencies": {

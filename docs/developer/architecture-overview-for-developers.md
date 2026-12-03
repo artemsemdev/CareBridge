@@ -11,7 +11,9 @@ This is a practical guide for developers working in the CareBridge codebase. For
 > v2 BFF is `src/Bff/CareBridge.Bff` ([README](../../src/Bff/CareBridge.Bff/README.md)): the browser holds a session
 > cookie, never a JWT; the BFF exchanges the session's token for one per context and every context validates it; no
 > user headers and no mock authentication. The legacy gateway now runs behind the v2 BFF, with its mock user switched
-> off, until the cutovers delete it.
+> off, until the cutovers delete it. The care-management cutover (#68) deleted the Case Service and the Care Plan
+> Service: cases and care plans belong to the v2 care-management context
+> ([src/Contexts/CareManagement](../../src/Contexts/CareManagement/README.md)), which the diagram below does not show.
 
 ## How the System Fits Together
 
@@ -19,20 +21,17 @@ This is a practical guide for developers working in the CareBridge codebase. For
 graph TB
     UI[React Dashboard<br/>src/web/] -->|HTTP| BFF[BFF<br/>src/gateway/]
 
-    BFF -->|HTTP| CS[Case Service]
-    BFF -->|HTTP| CPS[CarePlan Service]
     BFF -->|HTTP| TS[Task Service]
     BFF -->|HTTP| AS[Appointment Service]
     BFF -->|HTTP| RPT[Reporting Service]
 
-    CS & CPS & OIS & TS & AS -.->|publish events| SB{{Service Bus / RabbitMQ}}
+    OIS & TS & AS -.->|publish events| SB{{Service Bus / RabbitMQ}}
     SB -.->|consume events| CGE[Care-Gap Engine]
     SB -.->|consume events| NS[Notification Service]
     SB -.->|consume events| AUD[Audit Service]
     SB -.->|consume events| RPT
-    SB -.->|consume events| CPS
 
-    CS & CPS & OIS & TS & AS --> SQL[(SQL Database)]
+    OIS & TS & AS --> SQL[(SQL Database)]
     AUD & RPT --> COSMOS[(Cosmos DB)]
     OIS[Observation Service] -.->|FHIR sync| FHIR[(FHIR Service)]
 ```

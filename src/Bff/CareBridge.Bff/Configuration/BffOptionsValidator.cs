@@ -103,7 +103,7 @@ internal sealed partial class BffOptionsValidator : IValidateOptions<BffOptions>
         {
             if (!LegacyPath().IsMatch(path))
             {
-                failures.Add($"Bff:Legacy:ApiPaths: '{path}' must look like /api/<segment>.");
+                failures.Add($"Bff:Legacy:ApiPaths: '{path}' must look like /api/<segment>, optionally with more segments and a {{parameter}} between two of them.");
             }
         }
 
@@ -125,6 +125,8 @@ internal sealed partial class BffOptionsValidator : IValidateOptions<BffOptions>
     [GeneratedRegex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")]
     private static partial Regex ContextName();
 
-    [GeneratedRegex("^/api/[a-z0-9][a-z0-9-]*$")]
+    // Literal segments, optionally with a route parameter between two of them (/api/cases/{caseId}/tasks), never at
+    // the end: a trailing parameter would claim a whole resource (/api/cases/{caseId}) rather than a sub-resource.
+    [GeneratedRegex("^/api/[a-z0-9][a-z0-9-]*(/(\\{[a-z][a-zA-Z0-9]*\\}/)?[a-z0-9][a-z0-9-]*)*$")]
     private static partial Regex LegacyPath();
 }

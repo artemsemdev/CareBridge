@@ -55,12 +55,13 @@ internal sealed record AppHostOptions(
     }
 }
 
-/// <summary>Host ports of the v0.6 stack (CLAUDE.md, docs/developer/local-development.md).</summary>
+/// <summary>
+/// Host ports of the v0.6 stack (CLAUDE.md, docs/developer/local-development.md). 5010 and 5020 were the case and care
+/// plan services, deleted at the care-management cutover (#68).
+/// </summary>
 internal static class LegacyPorts
 {
     public const int Gateway = 5000;
-    public const int Case = 5010;
-    public const int CarePlan = 5020;
     public const int Observation = 5030;
     public const int CareGap = 5040;
     public const int Task = 5050;

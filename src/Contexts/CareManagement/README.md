@@ -1,8 +1,9 @@
 # CareManagement
 
 The care-management bounded context ([ADR-014](../../../docs/decisions/014-right-sized-service-decomposition.md)):
-a patient's post-discharge case, its care plan and the plan's milestones. It replaces the v0.6 Case Service and Care
-Plan Service. The context was scaffolded from the `carebridge-context` template
+a patient's post-discharge case, its care plan and the plan's milestones. It replaced the v0.6 Case Service and Care
+Plan Service, which were deleted at the cutover ([#68](https://github.com/artemsemdev/CareBridge/issues/68)): the BFF
+routes cases and care plans only here, under `/api/care-management`. The context was scaffolded from the `carebridge-context` template
 ([templates/carebridge-context](../../../templates/carebridge-context/README.md)) and is built domain-first.
 
 | Project | What it holds | Status |

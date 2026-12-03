@@ -37,7 +37,7 @@ Code should be self-documenting for its logic. Comments in a healthcare codebase
 **Example:**
 ```csharp
 // PHI: Returns patient demographics (name, DOB, contact) — restrict to CareCoordinator, Clinician roles
-app.MapGet("/api/v1/cases/{id}", async (Guid id, CaseDbContext db) => { ... });
+app.MapGet("/api/v1/cases/{id}", async (Guid id, CareManagementDbContext db) => { ... });
 ```
 
 ```csharp
@@ -187,12 +187,12 @@ public interface IAuditStore
 ```csharp
 // Security: Connection string loaded from environment variable, never hardcoded.
 // See CLAUDE.md credential pattern and Key Vault integration (security-and-compliance.md §Secret Management).
-var connectionString = builder.Configuration.GetConnectionString("CaseDb");
+var connectionString = builder.Configuration.GetConnectionString("TaskDb");
 ```
 
 ```csharp
 // Security: Event payload excludes patient contact info to limit PHI exposure in transit.
-// If the consuming service needs contact details, it must query the Case Service API
+// If the consuming service needs contact details, it must query the care-management API
 // under its own authorization context.
 ```
 

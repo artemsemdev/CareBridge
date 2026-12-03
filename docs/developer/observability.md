@@ -228,12 +228,12 @@ cutover.
 
 | Instrument | Meter | Unit | Tags | Recorded by |
 |---|---|---|---|---|
-| `carebridge.cases.opened` | `CareBridge.CareManagement` | `{case}` | none | v0.6 Case Service, after the case is saved |
+| `carebridge.cases.opened` | `CareBridge.CareManagement` | `{case}` | none | CareManagement, after a case opened at intake is committed (the v0.6 Case Service recorded it until it was deleted at the care-management cutover, #68) |
 | `carebridge.cases.transitioned` | `CareBridge.CareManagement` | `{case}` | `carebridge.case.status` | CareManagement, after a case status change after intake is committed |
 | `carebridge.milestones.transitioned` | `CareBridge.CareManagement` | `{milestone}` | `carebridge.milestone.status` | CareManagement, after a milestone change is committed: `Due` and `Missed` from the milestone scheduler, `Completed` and `Skipped` from coordinators |
 | `carebridge.care_plans.completed` | `CareBridge.CareManagement` | `{care_plan}` | none | CareManagement, when a plan completes because its last milestone was resolved |
 | `carebridge.observations.ingested` | `CareBridge.Monitoring` | `{observation}` | `carebridge.observation.type` | v0.6 Observation Service, after the observation is saved (idempotent duplicates are not counted) |
-| `carebridge.alerts.raised` | `CareBridge.Monitoring` | `{alert}` | `carebridge.alert.severity`, `carebridge.alert.type` | v0.6 Care-Gap Engine, threshold rules and the milestone scan |
+| `carebridge.alerts.raised` | `CareBridge.Monitoring` | `{alert}` | `carebridge.alert.severity`, `carebridge.alert.type` | v0.6 Care-Gap Engine, threshold rules (the milestone scan was deleted at the care-management cutover, #68) |
 | `carebridge.messaging.dead_lettered` | `CareBridge.Messaging` | `{message}` | none | v0.6 event consumers, when a message is moved to its dead-letter queue after the last attempt (section 3) |
 | `carebridge.tasks.sla_breached` | `CareBridge.Coordination` | `{task}` | `carebridge.task.priority` | Not yet: v0.6 tasks have no due date. Arrives with the coordination context's SLA due dates ([#77](https://github.com/artemsemdev/CareBridge/issues/77)) |
 
@@ -281,9 +281,9 @@ The #42 audit removed these from the v0.6 code: the notification service logged 
 care-gap engine logged the observation value and the alert title; the observation service logged the client's
 `Idempotency-Key`. They now log ids and enum values only.
 
-Known exception: the legacy `CaseCreated` event still carries the patient name in its payload (F10, the v0.6 contract).
-The spans never record payloads, so it does not reach the telemetry; it disappears when the care-management context
-replaces the contract.
+The legacy `CaseCreated` event carried the patient name in its payload (F10, the v0.6 contract). The spans never
+recorded payloads, so it did not reach the telemetry. Its publisher, the Case Service, was deleted at the
+care-management cutover (#68); the care-management context's `CaseOpened` carries no patient identifier.
 
 ---
 
@@ -292,25 +292,20 @@ replaces the contract.
 Start everything with `aspire run` (see [local-development.md](local-development.md)) and open the dashboard link it
 prints.
 
-**One trace across services.** Create a case through the gateway (`POST http://localhost:5000/api/cases`), then open
-**Traces** and pick the trace named `POST /api/cases`. It spans five resources (SQL client spans left out):
+**One trace across services.** Post an out-of-range observation through the legacy gateway
+(`POST http://localhost:5000/api/cases/{id}/observations` with an `Idempotency-Key` header, for example SpO2 85; any
+case id works, the observation service does not check it), then open **Traces** and pick the trace that starts at the
+`legacy-gateway` request. The gateway forwards to `legacy-observation` (`POST /api/v1/observations`), which publishes
+`ObservationReceived` (`publish carebridge.events:ObservationReceived`). The consumers continue the same trace:
+the care-gap engine raises `AlertRaised`, the task and notification services handle it and publish `TaskCreated` and
+`NotificationSent`, and audit and reporting record each event. Every consumer span is named
+`process carebridge.events:<event>:<queue>` (section 3).
 
-```text
-legacy-gateway    Server    POST /api/cases
-└─ legacy-gateway    Client    POST
-   └─ legacy-case       Server    POST /api/v1/cases
-      └─ legacy-case       Producer  publish carebridge.events:CaseCreated
-         ├─ legacy-careplan   Consumer  process carebridge.events:CaseCreated:careplan-service
-         │  └─ legacy-careplan   Producer  publish carebridge.events:CarePlanActivated
-         │     ├─ legacy-reporting  Consumer  process carebridge.events:CarePlanActivated:reporting-service
-         │     └─ legacy-audit      Consumer  process carebridge.events:CarePlanActivated:audit-service
-         ├─ legacy-reporting  Consumer  process carebridge.events:CaseCreated:reporting-service
-         └─ legacy-audit      Consumer  process carebridge.events:CaseCreated:audit-service
-```
-
-An out-of-range observation (`POST /api/cases/{id}/observations`, for example SpO2 85) goes further in the same trace:
-`ObservationReceived` → the care-gap engine → `AlertRaised` → the task and notification services → `TaskCreated` and
-`NotificationSent` → audit and reporting.
+The legacy `POST /api/cases` trace through the case and care plan services is gone: both services were deleted at the
+care-management cutover (#68), and the gateway answers 404 for `/api/cases`. A case is now opened through the BFF
+(`POST /api/care-management/v1/cases`, from the v2 SPA's intake form): the trace runs from the `bff` request to the
+`care-management` request, and Wolverine's `send` spans relay `CaseOpened`, `CaseStatusChanged` and `CarePlanActivated`
+from the outbox to Service Bus. No context handles those events yet, so the trace has no handler spans.
 
 Select a span to see its attributes; **Structured logs** filtered by the trace id shows every log line written in it.
 For a v2 context, the request span is followed by Wolverine's `send` and the consumer's handler span (section 3).
@@ -323,8 +318,9 @@ aspire otel logs legacy-caregap                          # structured logs
 aspire export -o telemetry.zip                           # resources, console and structured logs, traces
 ```
 
-**Custom metrics.** Open **Metrics**, pick the resource (`legacy-case`, `legacy-observation`, `legacy-caregap`) and the
-meter (`CareBridge.CareManagement` or `CareBridge.Monitoring`). The counters appear after the first event is recorded
-and the next export (Aspire sets `OTEL_METRIC_EXPORT_INTERVAL` to one second); the dimension filter shows the tag values
-(severity, alert type, observation type). The dashboard's command-line API (`aspire otel`) covers logs, spans and
-traces, not metrics, so metrics are checked in the **Metrics** page; the export tests above cover the pipeline in CI.
+**Custom metrics.** Open **Metrics**, pick the resource (`care-management`, `legacy-observation`, `legacy-caregap`) and
+the meter (`CareBridge.CareManagement` or `CareBridge.Monitoring`). The counters appear after the first event is
+recorded and the next export (Aspire sets `OTEL_METRIC_EXPORT_INTERVAL` to one second); the dimension filter shows the
+tag values (severity, alert type, observation type). The dashboard's command-line API (`aspire otel`) covers logs,
+spans and traces, not metrics, so metrics are checked in the **Metrics** page; the export tests above cover the
+pipeline in CI.

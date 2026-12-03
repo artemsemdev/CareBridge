@@ -42,13 +42,8 @@ builder.Services.AddSingleton(new EventConsumerOptions
 builder.Services.AddScoped<IEventHandler<ObservationReceived>, ObservationReceivedHandler>();
 builder.Services.AddHostedService<EventConsumerBackgroundService>();
 
-var carePlanServiceUrl = builder.Configuration["Services:CarePlanService"] ?? "http://localhost:5020";
-builder.Services.AddHttpClient("CarePlanService", client =>
-{
-    client.BaseAddress = new Uri(carePlanServiceUrl);
-}).AddCareBridgeResilience();
-
-builder.Services.AddHostedService<MilestoneScanBackgroundService>();
+// The missed-milestone scan that polled the legacy Care Plan Service is gone with that service (#68): the v2
+// care-management context schedules milestones and detects the overdue ones itself.
 
 var app = builder.Build();
 

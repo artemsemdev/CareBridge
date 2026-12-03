@@ -11,6 +11,8 @@ This document describes the core operational workflows in CareBridge. Each workf
 
 These workflows map directly to the functional requirements in the [PRD](prd.md) (Sections FR-1 through FR-9) and the domain concepts defined in the [Domain Overview](domain-overview.md).
 
+The diagrams and tables name the v0.6 services. Since the care-management cutover (#68) the care-management context does what the Case Service and the Care Plan Service did; both services were deleted.
+
 ---
 
 ## 1. Discharge Intake and Case Activation
@@ -65,8 +67,8 @@ sequenceDiagram
 | Service | Role |
 |---|---|
 | API Gateway | Authentication, validation, routing |
-| Case Service | Creates and owns the case lifecycle |
-| Care Plan Service | Instantiates care plan from template, activates milestones |
+| Case Service (since #68: care-management context) | Creates and owns the case lifecycle |
+| Care Plan Service (since #68: care-management context) | Instantiates care plan from template, activates milestones |
 | Reporting Service | Builds dashboard and timeline read models |
 | Audit Service | Records immutable audit events |
 
@@ -295,8 +297,8 @@ flowchart TD
 | Service | Role |
 |---|---|
 | Task Service | Owns task lifecycle: creation, assignment, status changes, closure |
-| Case Service | Receives task completion events to update case status |
-| Care Plan Service | Evaluates whether a completed task satisfies a milestone |
+| Case Service (since #68: care-management context) | Receives task completion events to update case status |
+| Care Plan Service (since #68: care-management context) | Evaluates whether a completed task satisfies a milestone |
 | Reporting Service | Updates case timeline and dashboard task counts |
 | Audit Service | Records every task state transition |
 
@@ -385,7 +387,7 @@ sequenceDiagram
 | Service | Role |
 |---|---|
 | Appointment Service | Creates and manages appointment lifecycle |
-| Care Plan Service | Evaluates whether a booked appointment satisfies a milestone |
+| Care Plan Service (since #68: care-management context) | Evaluates whether a booked appointment satisfies a milestone |
 | Notification Service | Schedules and sends appointment reminders; notifies on missed appointments |
 | Task Service | Creates follow-up tasks when appointments are missed |
 | Reporting Service | Updates case timeline and milestone progress |

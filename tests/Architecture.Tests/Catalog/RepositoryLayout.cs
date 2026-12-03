@@ -6,7 +6,8 @@ namespace Architecture.Tests.Catalog;
 /// </summary>
 internal static class RepositoryLayout
 {
-    private const string SolutionFileName = "CareBridge.slnx";
+    /// <summary>The solution file at the repository root.</summary>
+    public const string SolutionFileName = "CareBridge.slnx";
 
     private static readonly Lazy<string> LazyRoot = new(FindRoot);
 
@@ -42,6 +43,34 @@ internal static class RepositoryLayout
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal),
     ];
+
+    /// <summary>
+    /// Gets the names of every project in the repository, at any depth. Build output, package and hidden folders
+    /// (<c>bin</c>, <c>obj</c>, <c>node_modules</c>, <c>artifacts</c>, <c>.git</c>, <c>.claude</c> with its worktrees, ...)
+    /// are not searched.
+    /// </summary>
+    public static IReadOnlyList<string> AllProjectNames()
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        var folders = new Stack<string>([Root]);
+        while (folders.TryPop(out var folder))
+        {
+            foreach (var project in Directory.EnumerateFiles(folder, "*.csproj"))
+            {
+                names.Add(Path.GetFileNameWithoutExtension(project));
+            }
+
+            foreach (var child in Directory.EnumerateDirectories(folder))
+            {
+                if (Path.GetFileName(child) is not ("bin" or "obj" or "node_modules" or "artifacts") && !Path.GetFileName(child).StartsWith('.'))
+                {
+                    folders.Push(child);
+                }
+            }
+        }
+
+        return [.. names];
+    }
 
     private static List<ProjectFile> FindProjects(string folder, int depth)
     {

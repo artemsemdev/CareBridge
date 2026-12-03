@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { v2CaseUrl } from '../v2Links';
 import type { AuditRecordDetail } from '../api/types';
 
 const EVENT_TYPES = [
@@ -201,13 +202,13 @@ export function AuditPage() {
                         <span className="px-4 py-3 text-xs text-gray-500">{record.entityType}</span>
                         <span className="px-4 py-3 text-xs text-gray-400 font-mono truncate max-w-[120px]">{record.entityId.substring(0, 8)}...</span>
                         <span className="px-4 py-3 text-xs">
-                          <Link
-                            to={`/cases/${record.caseId}`}
+                          <a
+                            href={v2CaseUrl(record.caseId)}
                             onClick={e => e.stopPropagation()}
                             className="text-blue-600 hover:underline font-mono"
                           >
                             {record.caseId.substring(0, 8)}...
-                          </Link>
+                          </a>
                         </span>
                         <span className="px-4 py-3 text-xs text-gray-400">{record.serviceSource}</span>
                       </button>

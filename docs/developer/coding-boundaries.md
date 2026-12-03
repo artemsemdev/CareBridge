@@ -13,10 +13,10 @@ These rules exist to keep service boundaries clean, prevent accidental coupling,
 No cross-service SQL queries, no shared connection strings, no "just reading from their table." If you need data from another service, consume its events or call its API.
 
 ### 2. A service MUST NOT import code from another service's Domain or Infrastructure layers
-Each service's domain entities, DbContext, and repositories are private to that service. Never reference `CaseService.Domain` from `TaskService`.
+Each service's domain entities, DbContext, and repositories are private to that service. Never reference `CareManagement.Domain` from another context or service; only `CareManagement.Contracts` is shared.
 
 ### 3. Cross-service data needs MUST be satisfied via events or API calls
-If the Task Service needs the patient name for a task title, it gets it from the `AlertRaised` event payload (which includes case context), not by querying the Case Service database.
+If the Task Service needs the patient name for a task title, it gets it from the `AlertRaised` event payload (which includes case context), not by querying the care-management context's database (which replaced the Case Service, #68).
 
 ### 4. Shared code MUST live in src/shared/ and be limited to infrastructure concerns
 Shared code is for cross-cutting infrastructure only — not business logic.

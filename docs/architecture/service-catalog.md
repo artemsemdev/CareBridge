@@ -19,8 +19,8 @@ For higher-level context on how these services compose into a running system, se
 | # | Service | Runtime | Primary Store | Owns Business Data | Event Producer | Event Consumer |
 |---|---------|---------|---------------|-------------------|----------------|----------------|
 | 1 | API Gateway / BFF | ASP.NET Core | None (stateless) | No | No | No |
-| 2 | Case Service | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
-| 3 | Care Plan Service | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
+| 2 | Case Service (deleted, #68) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
+| 3 | Care Plan Service (deleted, #68) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 4 | Observation Ingestion Service | ASP.NET Core | Azure SQL | Yes | Yes | No |
 | 5 | Care-Gap Engine | ASP.NET Core | Azure SQL (config only) | Rules config | Yes | Yes |
 | 6 | Task Service | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
@@ -30,6 +30,14 @@ For higher-level context on how these services compose into a running system, se
 | 10 | Reporting / Read Model Service | ASP.NET Core | In-memory (Cosmos DB in cloud) | Derived views | No | Yes |
 
 All services run as containers on AKS. All inter-service communication uses Azure Service Bus for asynchronous messaging and direct HTTP only through the API Gateway for synchronous reads.
+
+> **Care-management cutover (#68):** the v0.6 Case Service and Care Plan Service were deleted and replaced by the v2
+> care-management context ([src/Contexts/CareManagement](../../src/Contexts/CareManagement/README.md)), which has its
+> own PostgreSQL database and publishes its integration events (`CaseOpened`, `CaseStatusChanged`, `CarePlanActivated`,
+> `MilestoneCompleted`, `MilestoneSkipped`, `MilestoneMissed`) to the v2 broker, not to the legacy RabbitMQ. Sections 2
+> and 3 are kept as the v0.6 design record. The legacy services below that consumed case and care plan events no
+> longer receive any; their rows that name the Case Service or the Care Plan Service as a source describe the v0.6
+> design.
 
 ---
 
@@ -63,8 +71,6 @@ None. This service is stateless and owns no business data. Session affinity is n
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/dashboard/summary` | Aggregated dashboard view (calls Reporting Service) |
-| GET | `/api/cases/{caseId}` | Proxied to Case Service |
-| GET | `/api/cases/{caseId}/care-plan` | Proxied to Care Plan Service |
 | GET | `/api/cases/{caseId}/observations` | Proxied to Observation Ingestion Service |
 | GET | `/api/cases/{caseId}/tasks` | Proxied to Task Service |
 | POST | `/api/tasks` | Proxied to Task Service |
@@ -74,6 +80,10 @@ None. This service is stateless and owns no business data. Session affinity is n
 | GET | `/api/notifications/history` | Proxied to Notification Service |
 
 All endpoints require a valid Bearer token. The gateway validates the token before forwarding.
+
+Since the care-management cutover (#68) the legacy gateway has no case or care plan routes (`/api/cases`,
+`/api/cases/{caseId}` and `/api/cases/{caseId}/care-plan` answer 404). The browser reaches cases and care plans
+through the v2 BFF at `/api/care-management/v1/cases...`, which forwards to the care-management context.
 
 ### Events Published
 
@@ -88,8 +98,6 @@ None.
 | Dependency | Type | Purpose |
 |------------|------|---------|
 | Microsoft Entra ID | External | JWT validation, JWKS endpoint |
-| Case Service | Internal HTTP | Case queries |
-| Care Plan Service | Internal HTTP | Care plan queries |
 | Observation Ingestion Service | Internal HTTP | Observation queries |
 | Task Service | Internal HTTP | Task CRUD |
 | Appointment Service | Internal HTTP | Appointment CRUD |
@@ -134,6 +142,9 @@ The BFF pattern isolates frontend-specific aggregation logic from domain service
 ---
 
 ## 2. Case Service
+
+> **Deleted at the care-management cutover (#68).** The v0.6 Case Service (port 5010, database
+> `carebridge-case-db`) is gone; the care-management context owns cases now. This section is the v0.6 design record.
 
 ### Purpose
 
@@ -220,6 +231,10 @@ The case is the central aggregate in the domain. Keeping it in its own service m
 ---
 
 ## 3. Care Plan Service
+
+> **Deleted at the care-management cutover (#68).** The v0.6 Care Plan Service (port 5020, database
+> `carebridge-careplan-db`) is gone; the care-management context owns care plans and milestones now and detects missed
+> milestones itself (`MilestoneMissed`). This section is the v0.6 design record.
 
 ### Purpose
 
@@ -426,6 +441,10 @@ This service has no UI-facing API. Rule management is performed through an admin
 | `ObservationReceived` | Observation Ingestion Service | Evaluate observation-triggered rules |
 | `MilestoneOverdue` | Care Plan Service | Evaluate milestone-triggered rules |
 | Timer trigger | Internal scheduler | Evaluate time-based rules (e.g., "no observation in 48 hours") |
+
+The v0.6 engine polled the Care Plan Service (`MilestoneScanBackgroundService`) instead of consuming
+`MilestoneOverdue`. The scan was deleted with the Care Plan Service at the care-management cutover (#68), so the engine
+raises no missed-milestone alerts until monitoring (M4).
 
 ### Dependencies
 
@@ -873,6 +892,10 @@ None. This is a terminal consumer.
 | `AppointmentMissed` | Appointment Service | PendingAppointmentCount--; append to timeline |
 | `NotificationSent` | Notification Service | Append to timeline |
 
+Since the care-management cutover (#68) no service publishes `CaseCreated`, `CaseUpdated`, `CarePlanActivated` or
+`MilestoneCompleted` on RabbitMQ: the active case count and recent cases no longer change, and case timelines get no
+case, care plan or milestone entries until insights (M6, #86).
+
 ### Dependencies
 
 | Dependency | Type | Purpose |
@@ -933,6 +956,10 @@ Service Bus Topics:
 └── appointment-missed       -> Notification Service, Audit, Reporting
 ```
 
+This is the v0.6 design. The Case Service and the Care Plan Service (the `discharge-received` consumer and the
+`case-*` and `milestone-*` producers) were deleted at the care-management cutover (#68); see the note under the
+service inventory.
+
 Each subscribing service has its own subscription on the relevant topic, ensuring independent consumption and backpressure.
 
 ### Synchronous vs Asynchronous
@@ -985,6 +1012,9 @@ This matrix shows runtime dependencies between services. An "E" indicates event-
 | **Notification Service** | -- | E | -- | E | E | E | -- | -- | -- |
 | **Audit Service** | E | E | E | E | E | E | -- | -- | -- |
 | **Reporting Service** | E | E | E | E | E | E | -- | -- | -- |
+
+The Case and Care Plan rows and columns are the v0.6 design; both services were deleted at the care-management
+cutover (#68).
 
 ---
 

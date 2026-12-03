@@ -216,9 +216,7 @@ monitoring, budget), but only for `aspire publish` and `aspire deploy`; `aspire 
 
 | Resource | Port | Notes |
 |---|---|---|
-| `legacy-gateway` | 5000 | API gateway, now behind the BFF: the BFF routes the legacy API paths (`/api/cases`, `/api/alerts`, `/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit`) to it for signed-in users. Its mock user is switched off (`Auth__UseMockAuth=false`). Its downstream URLs (`Services:*`) are injected by the AppHost. |
-| `legacy-case` | 5010 | |
-| `legacy-careplan` | 5020 | |
+| `legacy-gateway` | 5000 | API gateway, now behind the BFF: the BFF routes the legacy API paths (`/api/alerts`, `/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit` and the per-case `/api/cases/{caseId}/observations`, `alerts`, `tasks`, `appointments`, `timeline` and `audit`) to it for signed-in users. Cases and care plans (`/api/cases`, `/api/cases/{caseId}`, `/api/cases/{caseId}/care-plan`) are gone from it: the care-management context serves them under `/api/care-management` ([#68](https://github.com/artemsemdev/CareBridge/issues/68)). Its mock user is switched off (`Auth__UseMockAuth=false`). Its downstream URLs (`Services:*`) are injected by the AppHost. |
 | `legacy-observation` | 5030 | |
 | `legacy-caregap` | 5040 | |
 | `legacy-task` | 5050 | |
@@ -227,18 +225,17 @@ monitoring, budget), but only for `aspire publish` and `aspire deploy`; `aspire 
 | `legacy-audit` | 5080 | In-memory store, RabbitMQ only |
 | `legacy-reporting` | 5090 | In-memory read models, RabbitMQ only |
 | `legacy-ui` | 3000 | React SPA on the Vite dev server, served by the BFF under https://localhost:7100/legacy/ (Vite `base` `/legacy/`). Its API calls are same-origin and go through the BFF with the session cookie and `X-CSRF: 1`; a `401` sends the browser to `/bff/login`. Installs packages first (`legacy-ui-installer`). |
-| `legacy-sql` | assigned | SQL Server with seven databases (`legacy-case-db`, …). Data volume. |
+| `legacy-sql` | assigned | SQL Server with five databases (`legacy-observation-db`, …). Data volume. The case and care plan databases went with their services at the care-management cutover (#68). |
 | `legacy-rabbitmq` | assigned | RabbitMQ with the management UI (link in the dashboard). |
 | `legacy-db-migrator` | – | Runs `tools/db-migrator` once per start to apply the EF Core migrations, then exits with code 0. The services wait for it. |
 
-Each service gets the configuration keys it already reads (`ConnectionStrings:CaseDb`, …, `RabbitMQ:Host`, `RabbitMQ:Port`, `RabbitMQ:User`, `RabbitMQ:Password`) as environment variables, so their `appsettings*.json` files keep `Password=PLACEHOLDER`. Their health checks (`/ready`) decide when they show as healthy.
+Each service gets the configuration keys it already reads (`ConnectionStrings:TaskDb`, …, `RabbitMQ:Host`, `RabbitMQ:Port`, `RabbitMQ:User`, `RabbitMQ:Password`) as environment variables, so their `appsettings*.json` files keep `Password=PLACEHOLDER`. Their health checks (`/ready`) decide when they show as healthy.
 
 Open https://localhost:7100/legacy/ for the legacy UI and sign in as a persona. Port 3000 still answers, but its API calls only work through the BFF. The gateway itself is still reachable directly, without authentication, for local debugging:
 
 ```bash
-curl http://localhost:5000/api/cases
-curl -X POST http://localhost:5000/api/cases -H 'Content-Type: application/json' \
-  -d '{"patientId":"SYN-0001","patientName":"Synthetic Patient One","diagnosisCode":"I50.9","diagnosisDescription":"Heart failure, unspecified","dischargeDate":"2026-11-30T10:00:00Z"}'
+curl http://localhost:5000/api/tasks
+curl http://localhost:5000/api/alerts
 ```
 
 Use synthetic data only (ADR-010).
@@ -473,7 +470,7 @@ npx -y @devcontainers/cli up --workspace-folder .
 npx -y @devcontainers/cli exec --workspace-folder . aspire run
 ```
 
-The CLI does not forward ports to the host, so the dashboard and the UI are only reachable from inside the container (`curl http://localhost:5000/api/cases`); use VS Code when you want them in your browser.
+The CLI does not forward ports to the host, so the dashboard and the UI are only reachable from inside the container (`curl http://localhost:5000/api/tasks`); use VS Code when you want them in your browser.
 
 Everything runs inside one container, so give Docker Desktop at least 8 GB of memory. The first build creates a 2.5 GB image and takes a few minutes; the first `aspire run` inside the container pulls the AppHost's container images (about 5 GB unpacked) again, into the dev container's own engine.
 

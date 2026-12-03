@@ -119,19 +119,25 @@ public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
     {
         using var session = await host.Factory.SignInAsync(Personas.Cora);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/cases", UriKind.Relative));
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/tasks", UriKind.Relative));
         request.Headers.Add("X-CSRF", "1");
-        request.Headers.Add(EchoApi.LocationHeader, "/api/cases/42");
+        request.Headers.Add(EchoApi.LocationHeader, "/api/tasks/42");
         using var response = await session.Browser.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/api/cases/42");
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/api/tasks/42");
     }
 
     [Theory]
-    [InlineData("/api/cases?status=Active")]
+    [InlineData("/api/tasks?status=Open")]
     [InlineData("/api/alerts/7/acknowledge")]
     [InlineData("/api/dashboard/summary")]
+    [InlineData("/api/cases/42/observations?type=SpO2")]
+    [InlineData("/api/cases/42/alerts")]
+    [InlineData("/api/cases/42/tasks")]
+    [InlineData("/api/cases/42/appointments")]
+    [InlineData("/api/cases/42/timeline?category=alert")]
+    [InlineData("/api/cases/42/audit")]
     public async Task LegacyPaths_GoToTheLegacyGatewayUnchanged_WithNoTokenAndNoIdentity(string path)
     {
         using var session = await host.Factory.SignInAsync(Personas.Cora);
@@ -145,6 +151,24 @@ public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
         echo.Header("Cookie").ShouldBeNull();
         echo.Header("X-CSRF").ShouldBeNull();
         echo.Headers.Keys.ShouldNotContain(key => key.StartsWith("X-User", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/cases")]
+    [InlineData("POST", "/api/cases")]
+    [InlineData("GET", "/api/cases/42")]
+    [InlineData("PATCH", "/api/cases/42")]
+    [InlineData("GET", "/api/cases/42/care-plan")]
+    public async Task CasesAndCarePlans_AreNoLongerProxiedToTheLegacyGateway(string method, string path)
+    {
+        // The care-management cutover (#68): cases and care plans are served by the context under
+        // /api/care-management; the legacy case and care plan services are deleted.
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var response = await session.Browser.SendApiAsync(new HttpMethod(method), path);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
     }
 
     [Fact]

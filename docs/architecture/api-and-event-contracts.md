@@ -301,6 +301,12 @@ Authorization: Bearer eyJ...
 | `NotificationSent` | Notification Service | Notification delivered |
 | `NotificationFailed` | Notification Service | Delivery permanently failed |
 
+The Case Service and Care Plan Service rows are v0.6 events. Both services were deleted at the care-management
+cutover (#68). The care-management context publishes v2 integration events instead (`CaseOpened`,
+`CaseStatusChanged`, `CarePlanActivated`, `MilestoneCompleted`, `MilestoneSkipped`, `MilestoneMissed`), named and
+versioned by the [integration event contract policy](event-contract-policy.md), with their JSON Schemas in
+`contracts/events/`.
+
 ---
 
 ## Message Envelope Convention
@@ -426,6 +432,10 @@ See [Failed Message Processing runbook](../runbooks/failed-message-processing.md
 ## Sample Event Payloads
 
 ### CaseCreated
+
+v0.6 sample. The Case Service that published it was deleted at the care-management cutover (#68); its v2 successor,
+`CaseOpened`, carries no patient identifier or diagnosis (see the [contract policy](event-contract-policy.md)).
+
 ```json
 {
   "messageId": "msg-a1b2c3d4",

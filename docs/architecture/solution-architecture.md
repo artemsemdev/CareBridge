@@ -6,6 +6,13 @@
 
 ---
 
+> **Care-management cutover (#68):** this document describes the v0.6 design. The v0.6 Case Service and Care Plan
+> Service were deleted at the care-management cutover and replaced by the v2 care-management context
+> ([src/Contexts/CareManagement](../../src/Contexts/CareManagement/README.md)), which owns cases, care plans and
+> milestones in its own PostgreSQL database and publishes its integration events to the v2 broker. The diagrams and
+> flows below that show the two services are the v0.6 design; the v2 decomposition is in the
+> [rewrite plan, section 3.1](../v2/rewrite-plan.md#31-service-decomposition-from-10-deployables-to-7).
+
 ## Architecture Goals
 
 1. **Demonstrate domain-oriented microservices** with clear bounded contexts, not arbitrary service splitting.
@@ -166,8 +173,8 @@ graph TB
 | Service | Type | Primary Store | Role |
 |---|---|---|---|
 | API Gateway / BFF | Edge | None (stateless) | Auth context, aggregation, routing |
-| Case Service | Domain | Azure SQL | Case lifecycle, patient operational state |
-| Care Plan Service | Domain | Azure SQL | Plan templates, milestone tracking |
+| Case Service (deleted, #68) | Domain | Azure SQL | Case lifecycle, patient operational state |
+| Care Plan Service (deleted, #68) | Domain | Azure SQL | Plan templates, milestone tracking |
 | Observation Service | Domain | Azure SQL | Vital sign ingestion and validation |
 | Care-Gap Engine | Domain | Azure SQL (config) | Rules evaluation, alert generation |
 | Task Service | Operational | Azure SQL | Work item management |
@@ -184,8 +191,8 @@ The service decomposition follows domain-driven design boundaries. Each bounded 
 
 | Bounded Context | Services | Core Entities | Notes |
 |---|---|---|---|
-| **Case Management** | Case Service | Case, Patient (operational view), CaseTimeline | Owns the lifecycle of a post-discharge case |
-| **Care Planning** | Care Plan Service | CarePlan, Milestone, Template | Owns plan structure and progression logic |
+| **Case Management** | Case Service (v0.6); care-management context since #68 | Case, Patient (operational view), CaseTimeline | Owns the lifecycle of a post-discharge case |
+| **Care Planning** | Care Plan Service (v0.6); care-management context since #68 | CarePlan, Milestone, Template | Owns plan structure and progression logic |
 | **Clinical Observation** | Observation Service | Observation, DeviceReading | Owns ingestion, validation, and storage of readings |
 | **Risk Detection** | Care-Gap Engine | Rule, Alert, Threshold | Owns detection logic, not the alert lifecycle after creation |
 | **Operational Work** | Task Service | Task, Comment, Assignment | Owns task lifecycle independently of what triggered the task |
@@ -321,8 +328,7 @@ Each service is the sole writer to its data store. No shared databases.
 
 | Service | Store | Key Entities | Access Pattern |
 |---|---|---|---|
-| Case Service | Azure SQL (case-db) | Case, CaseStatus, PatientRef | CRUD by caseId |
-| Care Plan Service | Azure SQL (careplan-db) | CarePlan, Milestone, Template | CRUD by planId, query by caseId |
+| Care-management context (v2, replaced the Case and Care Plan services at #68) | PostgreSQL (care-management-db) | Case, CarePlan, Milestone | Intake and transitions by caseId, care plan by caseId |
 | Observation Service | Azure SQL (observation-db) | Observation | Write-heavy, query by caseId + time range |
 | Care-Gap Engine | Azure SQL (caregap-db) | Rule, Threshold, AlertConfig | Read-heavy config, write alerts |
 | Task Service | Azure SQL (task-db) | Task, Comment, Assignment | CRUD by taskId, query by owner/status |

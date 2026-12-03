@@ -85,12 +85,27 @@ public sealed class ConfigurationTests
     [InlineData("/api")]
     [InlineData("/cases")]
     [InlineData("/api/cases/{id}")]
+    [InlineData("/api/{id}/tasks")]
+    [InlineData("/api/cases/{id}/{other}/tasks")]
+    [InlineData("/api/cases/{**rest}")]
     public void AMalformedLegacyPath_Fails(string path)
     {
         var options = ValidOptions();
         options.Legacy.ApiPaths = [path];
 
         Validate(options).Failed.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("/api/tasks")]
+    [InlineData("/api/dashboard/summary")]
+    [InlineData("/api/cases/{caseId}/observations")]
+    public void ALegacyPath_MayHaveARouteParameterBetweenTwoSegments(string path)
+    {
+        var options = ValidOptions();
+        options.Legacy.ApiPaths = [path];
+
+        Validate(options).Succeeded.ShouldBeTrue();
     }
 
     [Fact]
@@ -136,7 +151,20 @@ public sealed class ConfigurationTests
         routes.Count.ShouldBe(BffLegacyOptions.DefaultApiPaths.Count);
         routes.ShouldAllBe(route => route.AuthorizationPolicy == "default" && route.Metadata == null);
         routes.ShouldAllBe(route => route.Transforms!.All(transform => !transform.ContainsKey(ContextLocationTransform.Key)));
-        routes.Select(route => route.Match.Path).ShouldContain("/api/cases/{**rest}");
+        routes.Select(route => route.RouteId).ShouldBeUnique();
+        var tasksOfACase = routes.Single(route => route.Match.Path == "/api/cases/{caseId}/tasks/{**rest}");
+        tasksOfACase.RouteId.ShouldBe("legacy-api-cases-caseId-tasks");
+    }
+
+    [Fact]
+    public void TheLegacyDefaults_HaveNoCaseOrCarePlanRoute_AfterTheCareManagementCutover()
+    {
+        // #68: cases and care plans moved to /api/care-management. Only the per-case sub-resources of the legacy
+        // services that are not cut over yet stay under /api/cases.
+        BffLegacyOptions.DefaultApiPaths.ShouldNotContain("/api/cases");
+        BffLegacyOptions.DefaultApiPaths.ShouldAllBe(path => !path.Contains("care-plan", StringComparison.Ordinal));
+        BffLegacyOptions.DefaultApiPaths.Where(path => path.StartsWith("/api/cases/", StringComparison.Ordinal))
+            .ShouldAllBe(path => path.StartsWith("/api/cases/{caseId}/", StringComparison.Ordinal));
     }
 
     [Fact]

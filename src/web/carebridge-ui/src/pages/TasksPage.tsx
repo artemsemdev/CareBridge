@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { api } from '../api/client';
+import { v2CaseUrl } from '../v2Links';
 import type { TaskResponse, TaskStatus, TaskPriority } from '../api/types';
 
 const priorityStyles: Record<TaskPriority, string> = {
@@ -161,9 +161,9 @@ export function TasksPage() {
               <tr key={task.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3">
                   <div className="text-sm font-medium text-gray-900">{task.title}</div>
-                  <Link to={`/cases/${task.caseId}`} className="text-xs text-blue-600 hover:underline">
+                  <a href={v2CaseUrl(task.caseId)} className="text-xs text-blue-600 hover:underline">
                     Case {task.caseId.substring(0, 8)}
-                  </Link>
+                  </a>
                 </td>
                 <td className="px-4 py-3">
                   <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full ${priorityStyles[task.priority]}`}>

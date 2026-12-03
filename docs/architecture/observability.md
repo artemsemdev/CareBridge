@@ -103,7 +103,7 @@ The implemented instruments follow the OpenTelemetry naming conventions (`carebr
 
 | Metric | Service | Type | Description |
 |---|---|---|---|
-| `carebridge_cases_created_total` | Case Service | Counter | Total cases created |
+| `carebridge_cases_opened_total` | Care-management context (replaced the Case Service, #68) | Counter | Total cases opened at intake |
 | `carebridge_observations_ingested_total` | Observation Service | Counter | Total observations processed |
 | `carebridge_observations_rejected_total` | Observation Service | Counter | Rejected observations (validation failure) |
 | `carebridge_alerts_raised_total` | Care-Gap Engine | Counter | Alerts generated, labeled by severity |
@@ -164,6 +164,10 @@ sequenceDiagram
     SB->>AUD: CaseCreated<br/>correlationId: corr-001
     AUD->>AUD: Store audit event<br/>correlationId: corr-001
 ```
+
+The Case Service in this diagram is the v0.6 design; it was deleted at the care-management cutover (#68). Case intake
+now goes through the BFF to the care-management context, which publishes `CaseOpened` to the v2 broker. The traces
+that run today are described in the [developer guide](../developer/observability.md#6-seeing-it-in-the-aspire-dashboard).
 
 - **Origin:** The BFF generates a correlation ID for every incoming request (or uses the client-provided `X-Correlation-ID` header).
 - **Sync propagation:** Passed as an HTTP header to all downstream service calls.

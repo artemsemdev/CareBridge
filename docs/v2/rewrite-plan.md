@@ -182,6 +182,12 @@ A `docs/testing/test-strategy.md` describes the pyramid, naming (`Method_State_E
 4. **Strangle one context at a time (M3 → M6).** Each context milestone ends with a *cutover* issue that switches the BFF routes to the v2 service and **deletes** the corresponding legacy projects and tests.
 5. **Delete the remaining legacy code at launch (M8).** Remove the legacy shared libraries, compose file and archived docs, then cut **v2.0.0**.
 
+Cutover progress against the v0.6 inventory (§2.1):
+
+| Cutover | Legacy deleted | Still on legacy afterwards |
+|---|---|---|
+| [#68](https://github.com/artemsemdev/CareBridge/issues/68) care-management (M3) | Case Service, Care Plan Service, `CareBridge.CaseService.UnitTests`, their databases and migrator targets, AppHost resources, gateway routes (`/api/cases`, `/api/cases/{id}`, `/api/cases/{id}/care-plan`), the care-gap engine's milestone scan, the legacy case pages | Observation, Care-Gap, Task, Appointment, Notification, Audit and Reporting services and the gateway, with the per-case paths `/api/cases/{id}/observations\|alerts\|tasks\|appointments\|timeline\|audit`. Their consumers of case and care plan events get no events any more (known limitations in `.github/release-notes-template.md`) |
+
 Data migration is not needed because all data is synthetic and the generator reseeds it. This is stated explicitly in ADR-013.
 
 ---

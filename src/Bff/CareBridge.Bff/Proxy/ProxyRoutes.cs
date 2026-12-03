@@ -14,9 +14,10 @@ namespace CareBridge.Bff.Proxy;
 /// <c>/api/{name}/v1/cases/42</c> (<see cref="ContextLocationTransform"/>).
 /// </description></item>
 /// <item><description>
-/// <b>Legacy API:</b> each prefix in <see cref="BffLegacyOptions.EffectiveApiPaths"/> to the legacy gateway, unchanged
-/// and authenticated, but with no token and no user identity: the legacy services have no authentication, and the BFF
-/// sends them nothing they could mistake for one. Each cutover removes its prefixes.
+/// <b>Legacy API:</b> each prefix in <see cref="BffLegacyOptions.EffectiveApiPaths"/> (<c>{prefix}/{**rest}</c>, where a
+/// prefix may hold a route parameter such as <c>{caseId}</c>) to the legacy gateway, unchanged and authenticated, but
+/// with no token and no user identity: the legacy services have no authentication, and the BFF sends them nothing they
+/// could mistake for one. Each cutover removes its prefixes.
 /// </description></item>
 /// <item><description>
 /// <b>Dev servers (Aspire run mode):</b> <c>/legacy/{**rest}</c> to the legacy SPA and every other path to the v2 SPA's
@@ -88,7 +89,7 @@ internal static class ProxyRoutes
             {
                 routes.Add(new RouteConfig
                 {
-                    RouteId = $"legacy{path.Replace('/', '-')}",
+                    RouteId = LegacyRouteId(path),
                     ClusterId = legacyCluster,
                     Match = new RouteMatch { Path = $"{path}/{{**rest}}" },
                     AuthorizationPolicy = AuthenticatedPolicy,
@@ -140,6 +141,12 @@ internal static class ProxyRoutes
     [
         Transform("RequestHeaderRemove", "Cookie"),
     ];
+
+    /// <summary>Returns the route ID of a legacy path: <c>/api/cases/{caseId}/tasks</c> is <c>legacy-api-cases-caseId-tasks</c>.</summary>
+    /// <param name="path">The legacy path prefix.</param>
+    /// <returns>The route ID.</returns>
+    public static string LegacyRouteId(string path) =>
+        $"legacy{path.Replace('/', '-').Replace("{", string.Empty, StringComparison.Ordinal).Replace("}", string.Empty, StringComparison.Ordinal)}";
 
     private static Dictionary<string, string> Transform(string name, string value) => new() { [name] = value };
 

@@ -25,7 +25,7 @@ internal static class LegacyResourceExtensions
             .WithHttpEndpoint(port: port, name: "http")
             // /ready covers the SQL Server and RabbitMQ checks of each service (Shared.Infrastructure).
             .WithHttpHealthCheck("/ready")
-            // The v0.6 services rely on appsettings.Development.json (for example MilestoneScan, mock auth).
+            // The v0.6 services rely on appsettings.Development.json (for example mock auth, connection-string defaults).
             .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
             .WithEnvironment("RabbitMQ__Host", rabbitEndpoint.Property(EndpointProperty.Host))
             .WithEnvironment("RabbitMQ__Port", rabbitEndpoint.Property(EndpointProperty.Port))

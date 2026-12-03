@@ -1,8 +1,6 @@
 import type {
-  CaseResponse, CarePlanResponse, PaginatedResponse, ObservationResponse, AlertResponse,
-  TaskResponse, CreateTaskRequest, AppointmentResponse, CreateAppointmentRequest,
-  DashboardSummaryResponse, TimelineResponse,
-  AuditListResponse, AuditRecordDetail, AuditQueryParams,
+  PaginatedResponse, AlertResponse, TaskResponse, CreateTaskRequest,
+  DashboardSummaryResponse, AuditListResponse, AuditRecordDetail, AuditQueryParams,
 } from './types';
 
 // Security: All API calls route through the BFF, which handles authentication and authorization. Behind the v2 BFF
@@ -49,35 +47,10 @@ function patch<T>(path: string, body?: unknown): Promise<T> {
   });
 }
 
+// Cases and care plans moved to the v2 care-management context (#68), and the per-case calls (observations, alerts,
+// tasks, appointments, timeline, audit) went with the legacy case page that made them. The BFF still routes those
+// per-case paths to the legacy gateway until their contexts are cut over.
 export const api = {
-  getCases: (params?: { status?: string; limit?: number; cursor?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.status) qs.set('status', params.status);
-    if (params?.limit) qs.set('limit', String(params.limit));
-    if (params?.cursor) qs.set('cursor', params.cursor);
-    const query = qs.toString() ? `?${qs}` : '';
-    return get<PaginatedResponse<CaseResponse>>(`/api/cases${query}`);
-  },
-  getCase: (caseId: string) => get<CaseResponse>(`/api/cases/${caseId}`),
-  getCarePlan: (caseId: string) => get<CarePlanResponse>(`/api/cases/${caseId}/care-plan`),
-
-  getObservations: (caseId: string, params?: { type?: string; limit?: number; cursor?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.type) qs.set('type', params.type);
-    if (params?.limit) qs.set('limit', String(params.limit));
-    if (params?.cursor) qs.set('cursor', params.cursor);
-    const query = qs.toString() ? `?${qs}` : '';
-    return get<PaginatedResponse<ObservationResponse>>(`/api/cases/${caseId}/observations${query}`);
-  },
-
-  getCaseAlerts: (caseId: string, params?: { status?: string; cursor?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.status) qs.set('status', params.status);
-    if (params?.cursor) qs.set('cursor', params.cursor);
-    const query = qs.toString() ? `?${qs}` : '';
-    return get<PaginatedResponse<AlertResponse>>(`/api/cases/${caseId}/alerts${query}`);
-  },
-
   getAlerts: (params?: { status?: string; severity?: string; type?: string; cursor?: string }) => {
     const qs = new URLSearchParams();
     if (params?.status) qs.set('status', params.status);
@@ -105,20 +78,10 @@ export const api = {
     const query = qs.toString() ? `?${qs}` : '';
     return get<PaginatedResponse<TaskResponse>>(`/api/tasks${query}`);
   },
-  getCaseTasks: (caseId: string) =>
-    get<PaginatedResponse<TaskResponse>>(`/api/cases/${caseId}/tasks`),
   createTask: (data: CreateTaskRequest) =>
     post<TaskResponse>('/api/tasks', data),
   updateTask: (taskId: string, body: { status?: string; assignedTo?: string; priority?: string; completedBy?: string }) =>
     patch<TaskResponse>(`/api/tasks/${taskId}`, body),
-
-  // Appointments
-  getCaseAppointments: (caseId: string) =>
-    get<PaginatedResponse<AppointmentResponse>>(`/api/cases/${caseId}/appointments`),
-  createAppointment: (data: CreateAppointmentRequest) =>
-    post<AppointmentResponse>('/api/appointments', data),
-  updateAppointment: (id: string, body: { status?: string; notes?: string }) =>
-    patch<AppointmentResponse>(`/api/appointments/${id}`, body),
 
   // Audit
   getAuditRecords: (params?: AuditQueryParams) => {
@@ -136,22 +99,7 @@ export const api = {
     return get<AuditListResponse>(`/api/audit${query}`);
   },
   getAuditRecord: (recordId: string) => get<AuditRecordDetail>(`/api/audit/${recordId}`),
-  getCaseAudit: (caseId: string, params?: { limit?: number; cursor?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.limit) qs.set('limit', String(params.limit));
-    if (params?.cursor) qs.set('cursor', params.cursor);
-    const query = qs.toString() ? `?${qs}` : '';
-    return get<AuditListResponse>(`/api/cases/${caseId}/audit${query}`);
-  },
 
-  // Dashboard & Timeline
+  // Dashboard
   getDashboardSummary: () => get<DashboardSummaryResponse>('/api/dashboard/summary'),
-  getCaseTimeline: (caseId: string, params?: { limit?: number; cursor?: string; category?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.limit) qs.set('limit', String(params.limit));
-    if (params?.cursor) qs.set('cursor', params.cursor);
-    if (params?.category) qs.set('category', params.category);
-    const query = qs.toString() ? `?${qs}` : '';
-    return get<TimelineResponse>(`/api/cases/${caseId}/timeline${query}`);
-  },
 };
