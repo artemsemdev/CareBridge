@@ -34,4 +34,9 @@ export const apiContexts: readonly ApiContextConfig[] = [
     name: "care-management",
     source: "../../contracts/openapi/care-management.v1.json",
   },
+  // The M4 contexts.
+  {
+    name: "monitoring",
+    source: "../../contracts/openapi/monitoring.v1.json",
+  },
 ];
