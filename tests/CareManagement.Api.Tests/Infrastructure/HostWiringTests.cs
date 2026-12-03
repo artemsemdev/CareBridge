@@ -6,6 +6,7 @@ using CareManagement.Api.Infrastructure.Telemetry;
 using CareManagement.Domain.CarePlans;
 using CareManagement.Domain.Cases;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Case = CareManagement.Domain.Cases.Case;
 
@@ -69,6 +70,18 @@ public sealed class HostWiringTests(CareManagementApiFactory factory)
             .ToList();
 
         indexes.ShouldBe(["ix_cases_discharge_date_id", "ix_cases_patient_ref", "ix_cases_status_discharge_date_id"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Model_IndexesTheOpenMilestonesByDueDateForTheScheduler()
+    {
+        using var db = new CareManagementDesignTimeDbContextFactory().CreateDbContext([]);
+
+        var index = db.Model.FindEntityType(typeof(Milestone)).ShouldNotBeNull().GetIndexes()
+            .Single(candidate => candidate.GetDatabaseName() == "ix_milestones_open_due_date");
+
+        index.Properties.Select(property => ((IReadOnlyProperty)property).GetColumnName()).ShouldBe(["due_date"]);
+        index.GetFilter().ShouldBe("status IN ('Pending', 'Due')");
     }
 
     [Fact]

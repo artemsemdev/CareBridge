@@ -2,18 +2,24 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CareBridge.BuildingBlocks.Api.Endpoints;
 using CareBridge.BuildingBlocks.Security;
+using CareManagement.Api.Features.AdvanceMilestones;
+using CareManagement.Api.Features.CompleteMilestone;
+using CareManagement.Api.Features.GetCarePlan;
 using CareManagement.Api.Features.GetCase;
 using CareManagement.Api.Features.ListCases;
 using CareManagement.Api.Features.OpenCase;
+using CareManagement.Api.Features.Shared;
+using CareManagement.Api.Features.SkipMilestone;
 using CareManagement.Api.Features.TransitionCase;
 
 namespace CareManagement.Api.Features;
 
 /// <summary>
 /// The single place where the context's vertical slices are registered. Each feature folder under Features/ holds its
-/// endpoint, handler and validator; <c>Features/Shared</c> holds the case representation, the domain-error mapping and
-/// the OpenAPI examples that the case slices share. Add a handler to <see cref="AddFeatures"/> and its endpoint to the
-/// resource's endpoint group.
+/// endpoint, handler and validator; <c>Features/Shared</c> holds the case and care-plan representations, the milestone
+/// command runner, the domain-error mapping and the OpenAPI examples that the slices share. <c>AdvanceMilestones</c> is the
+/// one slice without an endpoint: the milestone scheduler, a hosted service. Add a handler to <see cref="AddFeatures"/> and
+/// its endpoint to the resource's endpoint group.
 /// </summary>
 internal static class FeatureRegistration
 {
@@ -28,6 +34,24 @@ internal static class FeatureRegistration
         services.AddScoped<ListCasesHandler>();
         services.AddScoped<GetCaseHandler>();
         services.AddScoped<TransitionCaseHandler>();
+
+        services.AddScoped<GetCarePlanHandler>();
+        services.AddScoped<MilestoneCommandRunner>();
+        services.AddScoped<CompleteMilestoneHandler>();
+        services.AddScoped<SkipMilestoneHandler>();
+
+        // The milestone scheduler (CareManagement:MilestoneScheduler): Pending to Due on the due date, Due to Missed after
+        // the grace period, on every replica, under optimistic concurrency. A setting out of range stops the host at start.
+        services.AddOptions<MilestoneSchedulerOptions>()
+            .BindConfiguration(MilestoneSchedulerOptions.SectionName)
+            .Validate(
+                scheduler => scheduler.IsValid(),
+                $"{MilestoneSchedulerOptions.SectionName}: Interval is 1 second to 1 day, GracePeriodDays 0 to 30, BatchSize 1 to 500.")
+            .ValidateOnStart();
+        services.AddScoped<DueMilestonesQuery>();
+        services.AddScoped<AdvanceCarePlanHandler>();
+        services.AddSingleton<MilestoneScheduler>();
+        services.AddHostedService<MilestoneSchedulerService>();
         return services;
     }
 
@@ -37,6 +61,7 @@ internal static class FeatureRegistration
         // AddCareBridgeOpenApiDocument("v2"); v1 keeps working until its clients have moved.
         var v1 = app.MapApiVersion(1);
         v1.MapEndpointGroup<CasesEndpointGroup>();
+        v1.MapEndpointGroup<CarePlanEndpointGroup>();
         return app;
     }
 }
@@ -57,5 +82,25 @@ internal sealed class CasesEndpointGroup : IEndpointGroup
         group.MapEndpoint<ListCasesEndpoint>().RequirePermission(Permissions.Cases.Read);
         group.MapEndpoint<GetCaseEndpoint>().RequirePermission(Permissions.Cases.Read);
         group.MapEndpoint<TransitionCaseEndpoint>().RequirePermission(Permissions.Cases.Write);
+    }
+}
+
+/// <summary>
+/// The <c>/api/v1/cases/{id}/care-plan</c> resource, a case's current care plan and its milestones: one line per slice,
+/// with the permission it requires.
+/// </summary>
+internal sealed class CarePlanEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/cases/{id:guid}/care-plan";
+
+    public static string Tag => "CarePlans";
+
+    public static void MapEndpoints(RouteGroupBuilder group)
+    {
+        // ADR-018 §4: reading care plans and milestones needs careplans.read; completing or skipping a milestone
+        // careplans.write. Each has a row in tests/CareManagement.Api.Tests/Security/AuthorizationMatrixTests.cs.
+        group.MapEndpoint<GetCarePlanEndpoint>().RequirePermission(Permissions.CarePlans.Read);
+        group.MapEndpoint<CompleteMilestoneEndpoint>().RequirePermission(Permissions.CarePlans.Write);
+        group.MapEndpoint<SkipMilestoneEndpoint>().RequirePermission(Permissions.CarePlans.Write);
     }
 }

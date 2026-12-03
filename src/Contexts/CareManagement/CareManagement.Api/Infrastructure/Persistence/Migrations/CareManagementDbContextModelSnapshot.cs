@@ -17,7 +17,7 @@ partial class CareManagementDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203010110_InitialCreate";
+    public override string LastMigrationId => "20261203023226_AddOpenMilestoneDueDateIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -198,6 +198,10 @@ partial class CareManagementDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_milestones");
+
+                b.HasIndex("DueDate")
+                    .HasDatabaseName("ix_milestones_open_due_date")
+                    .HasFilter("status IN ('Pending', 'Due')");
 
                 b.HasIndex("CarePlanId", "Position")
                     .IsUnique()

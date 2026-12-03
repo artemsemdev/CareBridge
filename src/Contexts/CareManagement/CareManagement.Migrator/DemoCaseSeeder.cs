@@ -16,7 +16,9 @@ namespace CareManagement.Migrator;
 /// plausible ICD-10-CM codes; nothing refers to a real person. Each case is opened through the same intake steps as
 /// <c>POST /api/v1/cases</c> (<see cref="CaseIntake"/>), so it has an active care plan, and then moved through the
 /// domain's own commands and <see cref="CaseLifecyclePolicy"/>. Dates count back from the migrator's clock, so the
-/// discharge dates are always within the last year and the milestones fall due around today.
+/// discharge dates are always within the last year and the milestones fall due around today. Coordinators have already
+/// worked the follow-up cases: the listed milestones became due and were completed (or one skipped) on their due dates,
+/// and the API's milestone scheduler moves the rest on its first run, so the demo shows due and missed milestones too.
 /// </summary>
 /// <remarks>
 /// Idempotent: it does nothing when the table already has a case, because the migrator runs on every start. Seeders run
@@ -25,16 +27,16 @@ namespace CareManagement.Migrator;
 internal sealed class DemoCaseSeeder(CarePlanTemplateCatalog templates, TimeProvider timeProvider) : ISeeder<CareManagementDbContext>
 {
     /// <summary>
-    /// The seeded cases: patient reference, primary diagnosis, days since discharge, and what happened afterwards, with
-    /// how many days after intake it happened.
+    /// The seeded cases: patient reference, primary diagnosis, days since discharge, what happened afterwards, with how
+    /// many days after intake it happened, and the milestones coordinators completed or skipped before that.
     /// </summary>
     public static IReadOnlyList<DemoCase> Cases { get; } =
     [
         new("PT-900001", "I50.9", DaysSinceDischarge: 2, CaseStatus.Active),
-        new("PT-900002", "J44.1", DaysSinceDischarge: 5, CaseStatus.Active),
-        new("PT-900003", "Z48.812", DaysSinceDischarge: 3, CaseStatus.Active),
-        new("PT-900004", "E11.65", DaysSinceDischarge: 14, CaseStatus.Active),
-        new("PT-900005", "I21.4", DaysSinceDischarge: 9, CaseStatus.OnHold, DaysAfterIntake: 3),
+        new("PT-900002", "J44.1", DaysSinceDischarge: 5, CaseStatus.Active, Completed: ["follow-up-call-48h", "inhaler-technique-education"]),
+        new("PT-900003", "Z48.812", DaysSinceDischarge: 3, CaseStatus.Active, Completed: ["wound-care-education", "follow-up-call-48h"]),
+        new("PT-900004", "E11.65", DaysSinceDischarge: 14, CaseStatus.Active, Completed: ["initial-outreach", "first-home-reading"], Skipped: "follow-up-appointment"),
+        new("PT-900005", "I21.4", DaysSinceDischarge: 9, CaseStatus.OnHold, DaysAfterIntake: 3, Completed: ["initial-outreach"]),
         new("PT-900006", "J18.9", DaysSinceDischarge: 21, CaseStatus.Readmitted, DaysAfterIntake: 6),
         new("PT-900007", "N39.0", DaysSinceDischarge: 40, CaseStatus.Closed, DaysAfterIntake: 35, CaseOutcome.GoalsMet),
         new("PT-900008", "I63.9", DaysSinceDischarge: 30, CaseStatus.Closed, DaysAfterIntake: 10, CaseOutcome.PatientDeclined),
@@ -42,6 +44,9 @@ internal sealed class DemoCaseSeeder(CarePlanTemplateCatalog templates, TimeProv
 
     /// <summary>The hold reason of the seeded on-hold case. Synthetic.</summary>
     public const string HoldReason = "The patient is staying with family out of state until next week.";
+
+    /// <summary>The reason of the seeded skipped milestone. Synthetic.</summary>
+    public const string SkipReason = "The patient was seen by the endocrinology clinic on day six; a separate follow-up visit is not needed.";
 
     /// <inheritdoc />
     public async Task SeedAsync(CareManagementDbContext context, CancellationToken cancellationToken)
@@ -79,6 +84,7 @@ internal sealed class DemoCaseSeeder(CarePlanTemplateCatalog templates, TimeProv
             templates,
             openedAt));
         var (@case, plan) = (opened.Case, opened.CarePlan);
+        Work(demo, plan, openedAt);
 
         _ = demo.Status switch
         {
@@ -90,6 +96,28 @@ internal sealed class DemoCaseSeeder(CarePlanTemplateCatalog templates, TimeProv
         };
 
         return (@case, plan);
+    }
+
+    /// <summary>
+    /// The coordinators' work before the case moved on: each listed milestone became due at 00:15 UTC on its due date
+    /// (the scheduler's first run that day) and was completed or skipped at 11:00 UTC, but never before intake.
+    /// </summary>
+    private static void Work(DemoCase demo, CarePlan plan, DateTimeOffset openedAt)
+    {
+        foreach (var milestone in plan.Milestones.Where(milestone => (demo.Completed ?? []).Contains(milestone.Code) || milestone.Code == demo.Skipped))
+        {
+            var becameDue = At(milestone.DueDate, 0).AddMinutes(15);
+            var resolved = At(milestone.DueDate, 11) < openedAt ? openedAt.AddHours(2) : At(milestone.DueDate, 11);
+            _ = Expect(plan.MarkMilestoneDue(milestone.Id, becameDue < openedAt ? openedAt : becameDue));
+            if (milestone.Code == demo.Skipped)
+            {
+                _ = Expect(plan.SkipMilestone(milestone.Id, Expect(Reason.Create(SkipReason)), resolved));
+            }
+            else if (plan.CompleteMilestone(milestone.Id, MilestoneSource.Manual, resolved).Value is not CompletionRecorded)
+            {
+                throw new InvalidOperationException($"The demo seed data is invalid: {milestone.Code} of {demo.PatientRef} cannot be completed.");
+            }
+        }
     }
 
     private static DateTimeOffset At(DateOnly date, int hour) => new(date.ToDateTime(new TimeOnly(hour, 0)), TimeSpan.Zero);
@@ -110,10 +138,14 @@ internal sealed class DemoCaseSeeder(CarePlanTemplateCatalog templates, TimeProv
 /// <param name="Status">The status the case ends in.</param>
 /// <param name="DaysAfterIntake">How many days after intake the case reached that status (not for Active).</param>
 /// <param name="Outcome">The outcome of a Closed case.</param>
+/// <param name="Completed">The codes of the milestones coordinators completed; due before today.</param>
+/// <param name="Skipped">The code of a milestone a coordinator skipped; due before today.</param>
 internal sealed record DemoCase(
     string PatientRef,
     string PrimaryDiagnosis,
     int DaysSinceDischarge,
     CaseStatus Status,
     int DaysAfterIntake = 0,
-    CaseOutcome? Outcome = null);
+    CaseOutcome? Outcome = null,
+    IReadOnlyList<string>? Completed = null,
+    string? Skipped = null);

@@ -5,6 +5,7 @@ using CareManagement.Api.Infrastructure.Persistence;
 using CareManagement.Api.Infrastructure.Security;
 using CareManagement.Api.Infrastructure.Telemetry;
 using CareManagement.Domain.Templates;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wolverine;
 
 namespace CareManagement.Api.Infrastructure;
@@ -42,6 +43,8 @@ internal static class InfrastructureHostingExtensions
                 ["CareBridge:Security:Authority"] = "https://identity.invalid/realms/openapi",
                 ["CareBridge:Security:Audience"] = "openapi",
                 ["CareBridge:Security:AuthorizedParty"] = "openapi",
+                // No milestone scheduler run against the placeholder database while the generator holds the host.
+                ["CareManagement:MilestoneScheduler:Enabled"] = "false",
                 ["Logging:LogLevel:Default"] = "None",
                 ["Logging:LogLevel:Microsoft.AspNetCore"] = "None",
             });
@@ -62,6 +65,10 @@ internal static class InfrastructureHostingExtensions
             builder.Services.DisableAllWolverineMessagePersistence();
             builder.Services.DisableAllExternalWolverineTransports();
         }
+
+        // Timestamps the domain records have PostgreSQL's microsecond precision, so a command's response and the next
+        // read of the same row agree (DatabasePrecisionTimeProvider). Tests that need their own clock replace it.
+        builder.Services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new DatabasePrecisionTimeProvider(TimeProvider.System)));
 
         // The CareBridge.CareManagement meter. ServiceDefaults exports every CareBridge.* meter and ActivitySource.
         builder.Services.AddSingleton<CareManagementMetrics>();

@@ -112,6 +112,10 @@ public sealed class CareManagementApiFactory(PostgresFixture postgres) : WebAppl
 
         // One node per database: no leader election, so the durability agents start at once.
         builder.UseSetting("Messaging:Durability", "Solo");
+
+        // The milestone scheduler does not run on its own: MilestoneSchedulerTests drive it with a fake clock, and the other
+        // tests rely on milestones staying where the API put them.
+        builder.UseSetting("CareManagement:MilestoneScheduler:Enabled", "false");
         builder.ConfigureServices(services => services.DisableAllExternalWolverineTransports());
     }
 }

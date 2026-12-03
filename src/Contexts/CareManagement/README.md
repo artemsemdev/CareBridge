@@ -8,7 +8,7 @@ Plan Service. The context was scaffolded from the `carebridge-context` template
 | Project | What it holds | Status |
 |---------|---------------|--------|
 | `CareManagement.Domain` | The domain model: the `Case` and `CarePlan` aggregates, their state machines, value objects, domain events and the cross-aggregate policy; the care plan templates as data, with diagnosis-driven selection. No infrastructure. | Done ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)) |
-| `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | Intake and query API done ([#63](https://github.com/artemsemdev/CareBridge/issues/63)); milestones follow in [#64](https://github.com/artemsemdev/CareBridge/issues/64) |
+| `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | Done: intake and query API ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), care plan and milestone API and the milestone scheduler ([#64](https://github.com/artemsemdev/CareBridge/issues/64)) |
 | `CareManagement.Contracts` | The integration events other contexts consume. The only project they may reference. | [#65](https://github.com/artemsemdev/CareBridge/issues/65) |
 | `CareManagement.Migrator` | Applies the migrations, creates Wolverine's message store and seeds the demo caseload. Runs before the API. | Done ([#63](https://github.com/artemsemdev/CareBridge/issues/63)) |
 
@@ -179,8 +179,8 @@ check, so it also holds after the plan has completed or been canceled. #65 relie
 `task-completed` or `appointment-completed` event is harmless. Completing a Missed or Skipped milestone is still an
 `InvalidTransition`.
 
-The scheduler (#64) decides when to mark milestones due and when a due milestone counts as missed; the domain only
-refuses to mark one due before its due date.
+The [milestone scheduler](#milestone-scheduler) decides when to mark milestones due and when a due milestone counts as
+missed; the domain only refuses to mark one due before its due date.
 
 ## Care plan templates
 
@@ -330,7 +330,9 @@ PostgreSQL's `xmin` as the concurrency token of every row
 
 Indexes serve the case list ([API](#api)): `ix_cases_discharge_date_id` (discharge date and id, both descending: the
 list order and its keyset), `ix_cases_status_discharge_date_id` (the status filter in the same order) and
-`ix_cases_patient_ref` (`text_pattern_ops`, for the prefix search). A model change needs a migration
+`ix_cases_patient_ref` (`text_pattern_ops`, for the prefix search). `ix_milestones_open_due_date` is a partial index on
+the due date of the milestones that can still move (`status IN ('Pending', 'Due')`), for the
+[milestone scheduler](#milestone-scheduler)'s query. A model change needs a migration
 (`HostWiringTests.Migrations_MatchTheModel` fails without one):
 
 ```bash
@@ -344,11 +346,19 @@ transition checks `If-Match` against it and EF Core's `WHERE xmin = ...` catches
 both answer `412`. Plans and milestones have their own `xmin` tokens, so a change to a plan in the same transaction is
 checked as well.
 
+A care plan's ETag is the `xmin` of its `care_plans` row, and that row is the version of the **whole aggregate**: when a
+milestone changes, `CareManagementDbContext` updates its plan's row too (`updated_at`, through
+`CarePlanConfiguration.VersionPlansWithChangedMilestones`). Without it, two coordinators completing the last two open
+milestones at the same time would each update only their own milestone row, both saves would succeed, each would have
+seen the other milestone still open, and the plan would never complete. With it, the second save fails on the plan's
+`WHERE xmin = ...`. The case and its plan are separate aggregates with separate ETags: a milestone change does not change
+the case's ETag.
+
 ## API
 
-`CareManagement.Api` serves `/api/v1/cases`; through the BFF the SPA calls it as `/api/care-management/v1/cases`
-(ADR-018). Every endpoint needs a token for the audience `carebridge-care-management` and a permission
-(`AuthorizationMatrixTests`):
+`CareManagement.Api` serves `/api/v1/cases` and, per case, `/api/v1/cases/{id}/care-plan`; through the BFF the SPA calls
+them as `/api/care-management/v1/...` (ADR-018). Every endpoint needs a token for the audience
+`carebridge-care-management` and a permission (`AuthorizationMatrixTests`, ADR-018 §4):
 
 | Endpoint | Permission | What it does |
 |---|---|---|
@@ -356,18 +366,31 @@ checked as well.
 | `GET /api/v1/cases` | `cases.read` | The caseload in pages (cursor pagination). Order: discharge date descending, then id descending, a total order, so pages never overlap or skip. Filters combine with AND: `status` (repeat it for several), `dischargedFrom` and `dischargedTo` (inclusive), `patientRef` (a prefix such as `PT-0001`, case-insensitive). |
 | `GET /api/v1/cases/{id}` | `cases.read` | One case with its current care plan and milestones, and its `ETag`. |
 | `POST /api/v1/cases/{id}:transition` | `cases.write` | `{ "action": "putOnHold" \| "resume" \| "close" \| "markReadmitted", "reason"?, "outcome"? }`. `If-Match` is required. `reason` goes with `putOnHold` only, `outcome` with `close` only. Closing and readmission cancel the care plan in the same transaction (`CaseLifecyclePolicy`). |
+| `GET /api/v1/cases/{id}/care-plan` | `careplans.read` | The case's current plan in full: template code and version, status, dates, cancellation reason, `progress` (milestones per status) and every milestone with its kind, due date, status, `becameDueAt`, `resolvedAt`, `completedBy` (`{ kind, referenceId }`) and `skipReason`. `ETag` is the plan's version. `404` when the case does not exist or has no plan. |
+| `POST /api/v1/cases/{id}/care-plan/milestones/{milestoneId}:complete` | `careplans.write` | Completes a pending or due milestone. The body is optional: none (or `{}`) is a coordinator's completion (`manual`); `{ "source": "task" \| "appointment", "referenceId": "<uuid>" }` records the task or appointment that did it. `If-Match` with the plan's ETag is required. Returns the plan and its new ETag. |
+| `POST /api/v1/cases/{id}/care-plan/milestones/{milestoneId}:skip` | `careplans.write` | `{ "reason": "..." }` (1 to 500 characters, required): skips a pending or due milestone that does not apply. `If-Match` with the plan's ETag is required. Returns the plan and its new ETag. |
 
-The transition is a custom method (`{id}:transition`, AIP-136): one endpoint for the case's state machine instead of
-one per action, matched by ASP.NET Core routing as a complex segment. Errors are RFC 9457 problems
+The transition and the milestone commands are custom methods (`{id}:transition`, `{milestoneId}:complete`,
+`{milestoneId}:skip`, AIP-136): a verb on a resource instead of a `PATCH` of its status, matched by ASP.NET Core routing as
+a complex segment. The milestone commands run through `Features/Shared/MilestoneCommandRunner.cs`: load the plan, check
+`If-Match`, run the domain command, save the plan and its milestones in one transaction. The plan completes itself when
+the last open milestone is completed or skipped (or missed), in the same transaction. Errors are RFC 9457 problems
 (`Features/Shared/DomainProblems.cs`):
 
 | Status | When |
 |---|---|
 | `400` | A field or parameter is missing or invalid; `errors` names it in camelCase. |
-| `404` | The case does not exist. |
-| `409` | The case's status does not allow the transition (`DomainError.InvalidTransition`) or a rule refuses it (`RuleViolated`, with the rule in `rule`). |
-| `412` | `If-Match` is not the case's current `ETag` (it changed since it was read); the response carries the current `ETag`. |
+| `404` | The case does not exist, it has no care plan, or the plan has no milestone with that id (`DomainError.NotFound`). |
+| `409` | The case's or plan's status does not allow the change, for example a milestone of a canceled or completed plan, or completing a skipped or missed milestone (`DomainError.InvalidTransition`), or a rule refuses it (`RuleViolated`, with the rule in `rule`). |
+| `412` | `If-Match` is not the current `ETag` of the case or plan (it changed since it was read, also when the conditional save finds a concurrent change); the response carries the current `ETag`. |
 | `428` | `If-Match` is missing. |
+
+**Idempotent completion.** Completing a milestone that is already completed changes nothing and returns `200` with the
+plan as it is (the domain's `AlreadyCompleted`), the first completion's source and time unchanged. That holds even with
+a stale `If-Match`: RFC 9110 (section 13.1.1) lets a server answer `2xx` instead of `412` when the requested change has
+evidently been made already, so a client that retries a completion whose response it lost gets the plan back. Skipping
+is not idempotent in the domain (skipping a skipped milestone is a `409`), so a stale `If-Match` on `:skip` is always a
+`412`.
 
 Enums are camelCase strings in JSON (`onHold`, `goalsMet`). The OpenAPI document has an example for every request and
 response; its snapshot `contracts/openapi/care-management.v1.json` is the contract the SPA generates its client from
@@ -379,15 +402,64 @@ CAREBRIDGE_EXPORT_OPENAPI=true dotnet test tests/CareManagement.Api.Tests --filt
 
 The context publishes no integration events yet: messaging is wired (Wolverine, the PostgreSQL outbox and the Service
 Bus connection), and every command commits through `IUnitOfWork`, so the events of #65 join the same transaction
-without changing the handlers.
+without changing the handlers. After a commit the handlers dequeue the aggregates' domain events and drop them (the
+metrics below are counted from them); #65 maps them to integration events, `MilestoneMissed` among them.
+
+## Milestone scheduler
+
+Milestones fall due by the calendar, so something has to move them: `Features/AdvanceMilestones`, the one slice without
+an endpoint. A hosted service (`MilestoneSchedulerService`, a `BackgroundService` on a `PeriodicTimer`) runs
+`MilestoneScheduler.RunOnceAsync(now)` when the host starts and then every `Interval`:
+
+1. `DueMilestonesQuery` reads, untracked, the next batch of **active** plans that have a milestone to move, with each
+   plan's version (`xmin`) as read: a **Pending** milestone whose due date is today or earlier becomes **Due**; a **Due**
+   milestone whose due date is more than `GracePeriodDays` ago is **Missed**. With the default grace period of 2 days,
+   a milestone due on 1 December is due from 1 December and missed from 4 December.
+2. `AdvanceCarePlanHandler` loads each plan in its own scope and transaction, evaluates its milestones again, calls
+   `MarkMilestoneDue` and `MarkMilestoneMissed` (both in one run for a pending milestone the scheduler reaches after its
+   grace period), and saves **only over the version the query read**. The plan completes itself when the last open
+   milestone is missed.
+3. A plan that changed in between, by a coordinator or another replica, fails the conditional save: it is skipped,
+   logged at debug level, and read again by the next run. Each run handles a plan at most once.
+
+No lock and no leader: every replica of the API runs the scheduler, and optimistic concurrency keeps two runs (or a run
+and a coordinator) from overwriting each other; the loser simply does nothing. A failed run is logged as a warning and
+the next interval tries again; it never stops the host. Plans that are not active (draft, completed, canceled) are left
+alone. Putting a case on hold does not stop its milestones from falling due (see [Cross-aggregate
+policy](#cross-aggregate-policy)).
+
+**Dates are UTC.** Due dates are calendar dates without a time zone (discharge date plus the template's offset), and the
+scheduler's "today" is the **UTC** calendar date of the current instant (`MilestoneSchedule.Today`), which is also the
+date the domain checks, because the host passes `TimeProvider.GetUtcNow()`. So a milestone becomes due at 00:00 UTC on
+its due date, the evening before in the Americas. One clock for every replica and every patient keeps the rule
+deterministic and testable; a per-patient or per-organization time zone would need a time zone on the case, which
+intake does not collect (yet).
+
+| Setting (`CareManagement:MilestoneScheduler`) | Default | Range |
+|---|---|---|
+| `Enabled` | `true` | The API tests set it to `false` and drive `RunOnceAsync` themselves. |
+| `Interval` | `00:15:00` | 1 second to 1 day |
+| `GracePeriodDays` | `2` | 0 to 30 |
+| `BatchSize` | `25` | 1 to 500 plans per query |
+
+A setting out of range stops the host at start-up. The scheduler takes the time from `TimeProvider`, so the tests move
+it with a `FakeTimeProvider`.
+
+**Telemetry.** Each run is an `AdvanceMilestones` span with the number of plans changed and skipped. On the
+`CareBridge.CareManagement` meter, `carebridge.milestones.transitioned` counts milestone status changes by target
+status (`carebridge.milestone.status`: `Due` and `Missed` from the scheduler, `Completed` and `Skipped` from
+coordinators) and `carebridge.care_plans.completed` counts plans that completed, both after the commit.
 
 ## Demo data
 
 The migrator seeds a synthetic caseload into an empty database (`DemoCaseSeeder`, ADR-010): eight cases `PT-900001` to
 `PT-900008` with plausible ICD-10-CM diagnoses, opened through the same intake steps as the API (`CaseIntake`) and then
 moved through the domain's commands, so every status after intake and every shipped template appears: four Active, one
-On hold, one Readmitted and two Closed. Dates count back from today, so the milestones fall due around now. It does
-nothing when the table already has a case.
+On hold, one Readmitted and two Closed. Dates count back from today, so the milestones fall due around now.
+Coordinators have already worked the follow-up: seven milestones that fell due before today are completed and one is
+skipped with a reason, each on its due date. The rest are still pending; the API's milestone scheduler moves them on its
+first run, so the demo also shows due milestones and, on the on-hold case, a missed one. It does nothing when the table
+already has a case.
 
 ## Tests
 
@@ -411,8 +483,13 @@ dotnet test tests/CareManagement.Integration.Tests    # Docker: PostgreSQL and t
 
 - **API tests** (`CareManagement.Api.Tests`): intake (the case, plan and milestones written by one transaction,
   checked through PostgreSQL's `xmin`), idempotent replay, the template each diagnosis selects, every validation
-  error, pagination and each list filter, every transition with `409`, `412` and `428`, the authorization matrix of
-  every endpoint and persona, and the OpenAPI snapshot.
+  error, pagination and each list filter, every transition with `409`, `412` and `428`; the care plan read, completion
+  with each source, idempotent re-completion (also with a stale `If-Match`), skipping and its reason rules, `404`, `409`,
+  `412` and `428` on the milestone commands, two concurrent completions with the same ETag (one `412`, its retry
+  succeeds) and the plan completing through the API; the scheduler with explicit instants and a `FakeTimeProvider`
+  (due on the UTC due date, missed after the grace period, terminal milestones untouched, the plan completing when its
+  last milestone is missed, a plan changed after the query skipped); the authorization matrix of every endpoint and
+  persona, and the OpenAPI snapshot.
 - **Integration tests** (`CareManagement.Integration.Tests`): the migrator on an empty database (migrations, message
   store, demo caseload) and again on a migrated one, and the API connected to the Service Bus emulator.
 

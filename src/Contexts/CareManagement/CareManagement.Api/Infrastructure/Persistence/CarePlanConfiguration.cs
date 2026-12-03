@@ -1,3 +1,4 @@
+using CareBridge.BuildingBlocks.Data.Conventions;
 using CareManagement.Domain.CarePlans;
 using CareManagement.Domain.Cases;
 using Microsoft.EntityFrameworkCore;
@@ -48,5 +49,35 @@ internal sealed class CarePlanConfiguration : IEntityTypeConfiguration<CarePlan>
         builder.Navigation(plan => plan.Milestones)
             .HasField("_milestones")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    /// <summary>
+    /// Makes the plan's row the version of the whole aggregate: when a milestone changes, its plan is updated too, so
+    /// the plan's <c>xmin</c> (its ETag) moves with every change to the plan or any of its milestones, and EF Core's
+    /// <c>WHERE xmin = ...</c> on the plan catches a concurrent change to <em>another</em> milestone of the same plan.
+    /// Without it, two coordinators could complete the last two open milestones at the same time, each would see the
+    /// other one still open, and the plan would never complete. Called by <see cref="CareManagementDbContext"/> before
+    /// every save; the auditing interceptor then sets the plan's <c>updated_at</c>.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    public static void VersionPlansWithChangedMilestones(DbContext context)
+    {
+        // Entries() detects changes first, so milestones changed through their private setters are Modified here.
+        var changedPlans = context.ChangeTracker.Entries<Milestone>()
+            .Where(entry => entry.State == EntityState.Modified)
+            .Select(entry => entry.Property<Guid>(MilestoneConfiguration.CarePlanIdProperty).CurrentValue)
+            .ToHashSet();
+        if (changedPlans.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var plan in context.ChangeTracker.Entries<CarePlan>())
+        {
+            if (plan.State == EntityState.Unchanged && changedPlans.Contains(plan.Entity.Id))
+            {
+                plan.Property(AuditColumns.UpdatedAt).IsModified = true;
+            }
+        }
     }
 }

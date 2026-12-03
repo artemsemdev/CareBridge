@@ -610,10 +610,776 @@
           }
         }
       }
+    },
+    "/api/v1/cases/{id}/care-plan": {
+      "get": {
+        "tags": [
+          "CarePlans"
+        ],
+        "summary": "Get the care plan of a case",
+        "description": "Returns the case's current care plan: its template, status, progress and every milestone with its due date and how it was resolved. The ETag header is the plan's version, which changes with any milestone: send it back in If-Match to complete or skip a milestone.",
+        "operationId": "GetCarePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The case id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarePlanResponse"
+                },
+                "example": {
+                  "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d91",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "templateCode": "heart-failure",
+                  "templateVersion": 1,
+                  "status": "active",
+                  "createdAt": "2026-11-29T09:15:00+00:00",
+                  "activatedAt": "2026-11-29T09:15:00+00:00",
+                  "endedAt": null,
+                  "cancellationReason": null,
+                  "progress": {
+                    "total": 3,
+                    "pending": 1,
+                    "due": 1,
+                    "completed": 1,
+                    "skipped": 0,
+                    "missed": 0
+                  },
+                  "milestones": [
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d92",
+                      "code": "follow-up-call-48h",
+                      "title": "Follow-up phone call within 48 hours of discharge",
+                      "kind": "phoneCall",
+                      "dueDate": "2026-11-30",
+                      "status": "completed",
+                      "becameDueAt": "2026-11-30T00:15:00+00:00",
+                      "resolvedAt": "2026-11-30T10:42:00+00:00",
+                      "completedBy": {
+                        "kind": "manual",
+                        "referenceId": null
+                      },
+                      "skipReason": null
+                    },
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95",
+                      "code": "medication-reconciliation",
+                      "title": "Medication reconciliation",
+                      "kind": "medicationReview",
+                      "dueDate": "2026-12-01",
+                      "status": "due",
+                      "becameDueAt": "2026-12-01T00:15:00+00:00",
+                      "resolvedAt": null,
+                      "completedBy": null,
+                      "skipReason": null
+                    },
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d93",
+                      "code": "cardiology-follow-up",
+                      "title": "Cardiology or primary care follow-up appointment",
+                      "kind": "appointment",
+                      "dueDate": "2026-12-05",
+                      "status": "pending",
+                      "becameDueAt": null,
+                      "resolvedAt": null,
+                      "completedBy": null,
+                      "skipReason": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Case 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90 does not exist.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/{id}/care-plan/milestones/{milestoneId}:complete": {
+      "post": {
+        "tags": [
+          "CarePlans"
+        ],
+        "summary": "Complete a milestone",
+        "description": "Completes a pending or due milestone of the case's care plan. The body is optional: without one, a coordinator completed it; with source task or appointment and a referenceId, that task or appointment did. Requires If-Match with the plan's ETag: 428 without it, 412 when the plan changed since it was read. Completing a completed milestone changes nothing and returns 200. A missed or skipped milestone, or a plan that is not active, is a 409. When the last open milestone is resolved, the plan completes.",
+        "operationId": "CompleteMilestone",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The case id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "milestoneId",
+            "in": "path",
+            "description": "The milestone id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the resource as the client last read it. The change is made only if it is still the current version: a missing header returns 428, a stale one 412.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CompleteMilestoneRequest"
+                  }
+                ]
+              },
+              "example": {
+                "source": "manual"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarePlanResponse"
+                },
+                "example": {
+                  "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d91",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "templateCode": "heart-failure",
+                  "templateVersion": 1,
+                  "status": "active",
+                  "createdAt": "2026-11-29T09:15:00+00:00",
+                  "activatedAt": "2026-11-29T09:15:00+00:00",
+                  "endedAt": null,
+                  "cancellationReason": null,
+                  "progress": {
+                    "total": 3,
+                    "pending": 1,
+                    "due": 0,
+                    "completed": 2,
+                    "skipped": 0,
+                    "missed": 0
+                  },
+                  "milestones": [
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d92",
+                      "code": "follow-up-call-48h",
+                      "title": "Follow-up phone call within 48 hours of discharge",
+                      "kind": "phoneCall",
+                      "dueDate": "2026-11-30",
+                      "status": "completed",
+                      "becameDueAt": "2026-11-30T00:15:00+00:00",
+                      "resolvedAt": "2026-11-30T10:42:00+00:00",
+                      "completedBy": {
+                        "kind": "manual",
+                        "referenceId": null
+                      },
+                      "skipReason": null
+                    },
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95",
+                      "code": "medication-reconciliation",
+                      "title": "Medication reconciliation",
+                      "kind": "medicationReview",
+                      "dueDate": "2026-12-01",
+                      "status": "completed",
+                      "becameDueAt": "2026-12-01T00:15:00+00:00",
+                      "resolvedAt": "2026-12-03T14:05:00+00:00",
+                      "completedBy": {
+                        "kind": "manual",
+                        "referenceId": null
+                      },
+                      "skipReason": null
+                    },
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d93",
+                      "code": "cardiology-follow-up",
+                      "title": "Cardiology or primary care follow-up appointment",
+                      "kind": "appointment",
+                      "dueDate": "2026-12-05",
+                      "status": "pending",
+                      "becameDueAt": null,
+                      "resolvedAt": null,
+                      "completedBy": null,
+                      "skipReason": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "referenceId": [
+                      "A task or appointment completion needs the referenceId of that task or appointment."
+                    ]
+                  },
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Milestone 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95 does not exist.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Milestone 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95 is Missed; Complete is not allowed in that status.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.13",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The care plan of case 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90 changed since the If-Match version was read. Read it again and repeat the change if it still applies.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc6585#section-3",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "This request changes the resource, so it needs an If-Match header with the resource's current ETag. Read the resource first.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/{id}/care-plan/milestones/{milestoneId}:skip": {
+      "post": {
+        "tags": [
+          "CarePlans"
+        ],
+        "summary": "Skip a milestone",
+        "description": "Skips a pending or due milestone that does not apply to the patient; a reason is required. Requires If-Match with the plan's ETag: 428 without it, 412 when the plan changed since it was read. A completed, missed or skipped milestone, or a plan that is not active, is a 409. When the last open milestone is resolved, the plan completes.",
+        "operationId": "SkipMilestone",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The case id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "milestoneId",
+            "in": "path",
+            "description": "The milestone id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the resource as the client last read it. The change is made only if it is still the current version: a missing header returns 428, a stale one 412.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipMilestoneRequest"
+              },
+              "example": {
+                "reason": "The patient's medications were reconciled at the cardiology clinic before discharge."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarePlanResponse"
+                },
+                "example": {
+                  "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d91",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "templateCode": "heart-failure",
+                  "templateVersion": 1,
+                  "status": "active",
+                  "createdAt": "2026-11-29T09:15:00+00:00",
+                  "activatedAt": "2026-11-29T09:15:00+00:00",
+                  "endedAt": null,
+                  "cancellationReason": null,
+                  "progress": {
+                    "total": 3,
+                    "pending": 1,
+                    "due": 0,
+                    "completed": 1,
+                    "skipped": 1,
+                    "missed": 0
+                  },
+                  "milestones": [
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d92",
+                      "code": "follow-up-call-48h",
+                      "title": "Follow-up phone call within 48 hours of discharge",
+                      "kind": "phoneCall",
+                      "dueDate": "2026-11-30",
+                      "status": "completed",
+                      "becameDueAt": "2026-11-30T00:15:00+00:00",
+                      "resolvedAt": "2026-11-30T10:42:00+00:00",
+                      "completedBy": {
+                        "kind": "manual",
+                        "referenceId": null
+                      },
+                      "skipReason": null
+                    },
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95",
+                      "code": "medication-reconciliation",
+                      "title": "Medication reconciliation",
+                      "kind": "medicationReview",
+                      "dueDate": "2026-12-01",
+                      "status": "skipped",
+                      "becameDueAt": "2026-12-01T00:15:00+00:00",
+                      "resolvedAt": "2026-12-03T14:05:00+00:00",
+                      "completedBy": null,
+                      "skipReason": "The patient's medications were reconciled at the cardiology clinic before discharge."
+                    },
+                    {
+                      "id": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d93",
+                      "code": "cardiology-follow-up",
+                      "title": "Cardiology or primary care follow-up appointment",
+                      "kind": "appointment",
+                      "dueDate": "2026-12-05",
+                      "status": "pending",
+                      "becameDueAt": null,
+                      "resolvedAt": null,
+                      "completedBy": null,
+                      "skipReason": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "reason": [
+                      "A reason is required."
+                    ]
+                  },
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:skip",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Milestone 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95 does not exist.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:skip",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "CarePlan 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d91 is Canceled; SkipMilestone is not allowed in that status.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:skip",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.13",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The care plan of case 019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90 changed since the If-Match version was read. Read it again and repeat the change if it still applies.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:skip",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc6585#section-3",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "This request changes the resource, so it needs an If-Match header with the resource's current ETag. Read the resource first.",
+                  "instance": "/api/v1/cases/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90/care-plan/milestones/019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d95:skip",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CarePlanProgress": {
+        "required": [
+          "total",
+          "pending",
+          "due",
+          "completed",
+          "skipped",
+          "missed"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All milestones of the plan.",
+            "format": "int32"
+          },
+          "pending": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "due": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "skipped": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "missed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CarePlanResponse": {
+        "required": [
+          "id",
+          "caseId",
+          "templateCode",
+          "templateVersion",
+          "status",
+          "createdAt",
+          "activatedAt",
+          "endedAt",
+          "cancellationReason",
+          "progress",
+          "milestones"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateCode": {
+            "type": "string",
+            "description": "The code of the care-plan template, for example general or heart-failure."
+          },
+          "templateVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The version of the template the plan was created from.",
+            "format": "int32"
+          },
+          "status": {
+            "description": "Where the plan stands. An active plan completes by itself when every milestone is completed, skipped or missed.",
+            "$ref": "#/components/schemas/CarePlanStatus"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the plan was completed or canceled.",
+            "format": "date-time"
+          },
+          "cancellationReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the plan was canceled. Present only once it is."
+          },
+          "progress": {
+            "$ref": "#/components/schemas/CarePlanProgress"
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneResponse"
+            },
+            "description": "The milestones, in the order of the template."
+          }
+        }
+      },
       "CarePlanStatus": {
         "enum": [
           "draft",
@@ -810,6 +1576,26 @@
           "readmitted"
         ]
       },
+      "CompleteMilestoneRequest": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What completed the milestone: manual (a coordinator, the default), task or appointment."
+          },
+          "referenceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the task or appointment that completed the milestone. Required for task and appointment, refused for manual.",
+            "format": "uuid"
+          }
+        }
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -866,6 +1652,106 @@
           "selfMonitoring",
           "other"
         ]
+      },
+      "MilestoneResponse": {
+        "required": [
+          "id",
+          "code",
+          "title",
+          "kind",
+          "dueDate",
+          "status",
+          "becameDueAt",
+          "resolvedAt",
+          "completedBy",
+          "skipReason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "The milestone code from the template, for example follow-up-call-48h."
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MilestoneKind"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "The calendar date the milestone falls due. It becomes due at 00:00 UTC on that date.",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MilestoneStatus"
+          },
+          "becameDueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the milestone became due. Absent while it is pending, and when it was resolved before its due date.",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the milestone was completed, skipped or missed.",
+            "format": "date-time"
+          },
+          "completedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What completed the milestone. Present only once it is completed.",
+                "$ref": "#/components/schemas/MilestoneSourceResponse"
+              }
+            ]
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the milestone was skipped. Present only once it is skipped."
+          }
+        }
+      },
+      "MilestoneSourceKind": {
+        "enum": [
+          "manual",
+          "task",
+          "appointment"
+        ]
+      },
+      "MilestoneSourceResponse": {
+        "required": [
+          "kind",
+          "referenceId"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MilestoneSourceKind"
+          },
+          "referenceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the task or appointment that completed the milestone; absent for a manual completion.",
+            "format": "uuid"
+          }
+        }
       },
       "MilestoneStatus": {
         "enum": [
@@ -1004,6 +1890,21 @@
           }
         }
       },
+      "SkipMilestoneRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the milestone does not apply to this patient: 1 to 500 characters. Stored with the milestone, never put in an event."
+          }
+        }
+      },
       "TransitionCaseRequest": {
         "required": [
           "action"
@@ -1036,6 +1937,9 @@
     }
   },
   "tags": [
+    {
+      "name": "CarePlans"
+    },
     {
       "name": "Cases"
     }

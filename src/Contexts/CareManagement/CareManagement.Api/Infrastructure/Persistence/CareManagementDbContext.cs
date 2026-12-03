@@ -35,6 +35,7 @@ public sealed class CareManagementDbContext(DbContextOptions<CareManagementDbCon
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         MilestoneConfiguration.NumberNewMilestones(this);
+        CarePlanConfiguration.VersionPlansWithChangedMilestones(this);
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -42,6 +43,7 @@ public sealed class CareManagementDbContext(DbContextOptions<CareManagementDbCon
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         MilestoneConfiguration.NumberNewMilestones(this);
+        CarePlanConfiguration.VersionPlansWithChangedMilestones(this);
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -55,7 +57,8 @@ public sealed class CareManagementDbContext(DbContextOptions<CareManagementDbCon
         modelBuilder.MapCareBridgeMessageStorage();
 
         // Last, so that the conventions see every entity and property configured above: enums as text, UTC timestamps,
-        // the xmin concurrency token (the ETag of a case) and the audit columns on cases, care_plans and milestones.
+        // the xmin concurrency token (the ETag of a case and of a care plan) and the audit columns on cases, care_plans
+        // and milestones.
         modelBuilder.ApplyCareBridgeConventions();
     }
 }
