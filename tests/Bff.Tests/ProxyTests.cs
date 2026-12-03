@@ -130,10 +130,9 @@ public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
 
     [Theory]
     [InlineData("/api/tasks?status=Open")]
-    [InlineData("/api/alerts/7/acknowledge")]
+    [InlineData("/api/appointments/7")]
     [InlineData("/api/dashboard/summary")]
-    [InlineData("/api/cases/42/observations?type=SpO2")]
-    [InlineData("/api/cases/42/alerts")]
+    [InlineData("/api/audit?caseId=42")]
     [InlineData("/api/cases/42/tasks")]
     [InlineData("/api/cases/42/appointments")]
     [InlineData("/api/cases/42/timeline?category=alert")]
@@ -163,6 +162,26 @@ public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
     {
         // The care-management cutover (#68): cases and care plans are served by the context under
         // /api/care-management; the legacy case and care plan services are deleted.
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var response = await session.Browser.SendApiAsync(new HttpMethod(method), path);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/alerts")]
+    [InlineData("GET", "/api/alerts?status=Open")]
+    [InlineData("PATCH", "/api/alerts/7/acknowledge")]
+    [InlineData("PATCH", "/api/alerts/7/resolve")]
+    [InlineData("GET", "/api/cases/42/alerts")]
+    [InlineData("GET", "/api/cases/42/observations?type=SpO2")]
+    [InlineData("POST", "/api/cases/42/observations")]
+    public async Task ObservationsAndAlerts_AreNoLongerProxiedToTheLegacyGateway(string method, string path)
+    {
+        // The monitoring cutover (#76): observations and alerts are served by the context under /api/monitoring; the
+        // legacy observation service and care-gap engine are deleted.
         using var session = await host.Factory.SignInAsync(Personas.Cora);
 
         using var response = await session.Browser.SendApiAsync(new HttpMethod(method), path);

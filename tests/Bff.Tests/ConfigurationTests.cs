@@ -99,7 +99,7 @@ public sealed class ConfigurationTests
     [Theory]
     [InlineData("/api/tasks")]
     [InlineData("/api/dashboard/summary")]
-    [InlineData("/api/cases/{caseId}/observations")]
+    [InlineData("/api/cases/{caseId}/tasks")]
     public void ALegacyPath_MayHaveARouteParameterBetweenTwoSegments(string path)
     {
         var options = ValidOptions();
@@ -165,6 +165,26 @@ public sealed class ConfigurationTests
         BffLegacyOptions.DefaultApiPaths.ShouldAllBe(path => !path.Contains("care-plan", StringComparison.Ordinal));
         BffLegacyOptions.DefaultApiPaths.Where(path => path.StartsWith("/api/cases/", StringComparison.Ordinal))
             .ShouldAllBe(path => path.StartsWith("/api/cases/{caseId}/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheLegacyDefaults_HaveNoObservationOrAlertRoute_AfterTheMonitoringCutover()
+    {
+        // #76: observations and alerts moved to /api/monitoring. The legacy defaults keep only the paths of the legacy
+        // services that are not cut over yet: tasks, appointments, the dashboard and audit.
+        BffLegacyOptions.DefaultApiPaths.ShouldAllBe(path =>
+            !path.Contains("observations", StringComparison.Ordinal) && !path.Contains("alerts", StringComparison.Ordinal));
+        BffLegacyOptions.DefaultApiPaths.ShouldBe(
+        [
+            "/api/cases/{caseId}/tasks",
+            "/api/cases/{caseId}/appointments",
+            "/api/cases/{caseId}/timeline",
+            "/api/cases/{caseId}/audit",
+            "/api/tasks",
+            "/api/appointments",
+            "/api/dashboard",
+            "/api/audit",
+        ]);
     }
 
     [Fact]
