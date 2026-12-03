@@ -209,7 +209,7 @@ gh attestation verify oci://ghcr.io/artemsemdev/carebridge-bff@$digest --owner a
 ```
 
 A tag works too (`oci://ghcr.io/artemsemdev/carebridge-bff:sha-<commit>`); `gh` resolves it to its digest first.
-Both packages are public, so pulling and verifying needs no `docker login`.
+Every CareBridge package is public, so pulling and verifying needs no `docker login`.
 
 ### Getting the SBOM
 
@@ -297,11 +297,12 @@ Pull requests cover the build, the gates, the smoke test, the scan and the SBOM.
   API and to GHCR);
 - `gh attestation verify` against the pushed digest, which the publish job runs itself, so a green publish job is the
   acceptance check of #58;
-- the package visibility: GHCR creates a package as private; `carebridge-bff` and `carebridge-bff-migrator` were made
-  public once in the package settings, so anyone can pull and verify them without signing in. A new image's package
-  starts private and needs the same one-time change.
+- the package visibility: every package is public, so anyone can pull and verify it without signing in.
+  `carebridge-bff` and `carebridge-bff-migrator` were made public once in the package settings. Packages pushed later
+  by `images.yml` (`carebridge-care-management`, `carebridge-care-management-migrator`) are linked to the public
+  repository and came out public without that step; check a new package with an anonymous pull after its first push.
 - the retention: the `cleanup (<name>)` jobs keep the 10 newest tagged images of each package (and `master`), with
   their attestations, and delete older versions, untagged leftovers and orphaned referrers
   ([`dataaxiom/ghcr-cleanup-action`](https://github.com/dataaxiom/ghcr-cleanup-action), pinned by SHA). Public
-  packages are free to store; the retention keeps the registry tidy and a new, still-private package within the free
-  GitHub Packages storage.
+  packages are free to store; the retention keeps the registry tidy and any package that ends up private within the
+  free GitHub Packages storage.
