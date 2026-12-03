@@ -11,9 +11,8 @@ import type { APIRequestContext } from "@playwright/test";
  * - **Owned by the test.** Each test seeds what it reads, with unique identifiers, so tests run in parallel and in any
  *   order. A seeder that creates something registers how to remove it with `onCleanup`, where the API allows that.
  *
- * There is no v2 data to seed yet: the first context API arrives in M3 (care management). M3 adds methods here, for
- * example `caseFor(builder)`, that POST through `api` and return what the API returned. Until then the fixture provides
- * only the client and the clean-up hook.
+ * The fixture provides the client and the clean-up hook; each context's seeders live next to it and take the seed, for
+ * example `openCase(seed)` in `care-management.ts`, which POSTs through `api` and returns what the API returned.
  */
 export interface Seed {
   /**

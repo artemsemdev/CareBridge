@@ -106,41 +106,73 @@ export class CasesPage {
   }
 }
 
-/** What the case summary shows of the activated care plan. */
+/** What the case page shows of the activated care plan. */
 export interface ExpectedCarePlan {
   templateCode: string;
+  /** The plan's status label ("Active"). */
   status: string;
 }
 
+/** A milestone's state as its badge shows it (src/Frontend/src/features/care-management/components/milestones.ts). */
+export type MilestoneStateLabel =
+  "Upcoming" | "Due" | "Overdue" | "Completed" | "Skipped" | "Missed";
+
 /**
- * The case page at `/cases/{id}` (src/Frontend/src/features/care-management/case-detail/CaseSummary.tsx, minimal until
- * #67): the case header and the summary of its care plan.
+ * The case page at `/cases/{id}` (src/Frontend/src/features/care-management/case-detail/CaseDetailPage.tsx, #67): the
+ * case header above the tabs, the Overview (key dates, care plan progress) and the Care plan tab (the milestones,
+ * complete and skip). Every method that waits for a tab runs the axe check on it.
  */
 export class CaseDetailPage {
   readonly page: Page;
   readonly heading: Locator;
+  readonly tabs: Locator;
+  /** The Overview's summary of the care plan. */
+  readonly planProgress: Locator;
+  /** The Care plan tab's view of the plan. */
   readonly carePlan: Locator;
+  readonly milestones: Locator;
+  /** The progress bar of the open tab (Overview or Care plan). */
+  readonly progress: Locator;
   readonly allCasesLink: Locator;
+  private readonly main: Locator;
   private readonly axe: AxeScanner;
 
   constructor(page: Page, axe: AxeScanner) {
     this.page = page;
     this.axe = axe;
-    const main = page.getByRole("main");
-    this.heading = main.getByRole("heading", { level: 1 });
-    this.carePlan = main.getByRole("region", { name: "Care plan" });
-    this.allCasesLink = main.getByRole("link", { name: "All cases" });
+    this.main = page.getByRole("main");
+    this.heading = this.main.getByRole("heading", { level: 1 });
+    this.tabs = this.main.getByRole("tablist", { name: "Case sections" });
+    this.planProgress = this.main.getByRole("region", {
+      name: "Care plan progress",
+    });
+    this.carePlan = this.main.getByRole("region", {
+      name: "Care plan",
+      exact: true,
+    });
+    this.milestones = this.carePlan.getByRole("list", {
+      name: "Milestones by due date",
+    });
+    this.progress = this.main.getByRole("progressbar", {
+      name: "Care plan progress",
+    });
+    this.allCasesLink = this.main.getByRole("link", { name: "All cases" });
   }
 
-  /** The value of a term in a description list of the region ("Template", "Plan status", "Milestones"). */
-  private definition(region: Locator, term: string): Locator {
-    return region
+  /** The value of a term in the case header's facts ("Primary diagnosis", "Care plan template"). */
+  private fact(term: string): Locator {
+    return this.main
       .getByRole("term")
       .filter({ hasText: term })
       .locator("xpath=following-sibling::dd[1]");
   }
 
-  /** The page shows this case, with its activated care plan and at least one milestone. Then the axe check. */
+  /** The tab with this name ("Overview", "Care plan"). */
+  tab(name: string): Locator {
+    return this.tabs.getByRole("tab", { name, exact: true });
+  }
+
+  /** The page shows this case on its Overview, with its activated care plan and its milestones. Then the axe check. */
   async expectCase(
     caseId: string,
     patientRef: string,
@@ -150,15 +182,62 @@ export class CaseDetailPage {
       (url) => url.pathname === `/cases/${caseId}`,
     );
     await expect(this.heading).toHaveText(patientRef);
-    await expect(this.definition(this.carePlan, "Template")).toHaveText(
+    await expect(this.fact("Care plan template")).toHaveText(
       new RegExp(`^${plan.templateCode}, version \\d+$`),
     );
-    await expect(this.definition(this.carePlan, "Plan status")).toHaveText(
-      plan.status,
-    );
-    await expect(this.definition(this.carePlan, "Milestones")).toHaveText(
-      /^[1-9]\d*$/,
+    await expect(this.tab("Overview")).toHaveAttribute("aria-selected", "true");
+    await expect(this.planProgress).toContainText(`${plan.status} plan`);
+    await expect(this.progress).toHaveAttribute(
+      "aria-valuetext",
+      /^\d+ of [1-9]\d* milestones resolved$/,
     );
     await this.axe.check(this.page);
+  }
+
+  /** Opens a tab by clicking it; the address keeps it (`?tab=`). */
+  async openTab(name: string): Promise<void> {
+    await this.tab(name).click();
+    await expect(this.tab(name)).toHaveAttribute("aria-selected", "true");
+  }
+
+  /** The Care plan tab shows the plan's milestones, and its address says so. Then the axe check. */
+  async expectCarePlan(caseId: string): Promise<void> {
+    await expect(this.page).toHaveURL(
+      (url) =>
+        url.pathname === `/cases/${caseId}` &&
+        url.searchParams.get("tab") === "care-plan",
+    );
+    await expect(this.tab("Care plan")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(this.milestones.getByRole("listitem").first()).toBeVisible();
+    await this.axe.check(this.page);
+  }
+
+  /** The milestone with this title in the Care plan tab. */
+  milestone(title: string): Locator {
+    return this.milestones.getByRole("listitem").filter({
+      has: this.page.getByRole("heading", { name: title, exact: true }),
+    });
+  }
+
+  /** Completes an open milestone with its Complete button. */
+  async completeMilestone(title: string): Promise<void> {
+    await this.milestone(title)
+      .getByRole("button", { name: `Complete ${title}`, exact: true })
+      .click();
+  }
+
+  /** The milestone shows this state; a resolved one no longer offers Complete or Skip. */
+  async expectMilestone(
+    title: string,
+    state: MilestoneStateLabel,
+  ): Promise<void> {
+    const milestone = this.milestone(title);
+    await expect(milestone.getByText(state, { exact: true })).toBeVisible();
+    if (state === "Completed" || state === "Skipped" || state === "Missed") {
+      await expect(milestone.getByRole("button")).toHaveCount(0);
+    }
   }
 }
