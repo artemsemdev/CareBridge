@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    The Coordination migrator: applies the EF Core migrations of CoordinationDbContext, creates or upgrades
+    Wolverine's message store (outbox and inbox tables), then exits with 0 or 1 (no seeder). The AppHost runs
+    it to completion before the API starts (AddCareBridgeContext, docs/developer/data-access.md).
+    It may reference its own Api (for the DbContext), Domain and Contracts, the building blocks and ServiceDefaults.
+    No project may reference it, except test projects (tests/Architecture.Tests).
+  -->
+
+  <PropertyGroup>
+    <!-- Container image carebridge-coordination-migrator (#58, Directory.Build.targets): the AppHost resource name. -->
+    <CareBridgeImageName>coordination-migrator</CareBridgeImageName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Coordination.Api\Coordination.Api.csproj" />
+    <ProjectReference Include="..\..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

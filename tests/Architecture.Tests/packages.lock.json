@@ -1669,10 +1669,37 @@
           "CareManagement.Api": "[1.0.0, )"
         }
       },
+      "coordination.api": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Messaging": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "Coordination.Contracts": "[1.0.0, )",
+          "Coordination.Domain": "[1.0.0, )",
+          "Microsoft.CodeAnalysis": "[5.9.0, )",
+          "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",
+          "Monitoring.Contracts": "[1.0.0, )",
+          "WolverineFx.RuntimeCompilation": "[6.67.0, )"
+        }
+      },
       "coordination.contracts": {
         "type": "Project",
         "dependencies": {
           "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "coordination.domain": {
+        "type": "Project"
+      },
+      "coordination.migrator": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "Coordination.Api": "[1.0.0, )"
         }
       },
       "monitoring.api": {
