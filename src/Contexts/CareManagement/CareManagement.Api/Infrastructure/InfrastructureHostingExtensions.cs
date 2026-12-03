@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using CareBridge.BuildingBlocks.Data.Auditing;
 using CareBridge.BuildingBlocks.Messaging;
 using CareManagement.Api.Infrastructure.Persistence;
@@ -64,6 +65,10 @@ internal static class InfrastructureHostingExtensions
             builder.Services.DisableAllWolverineMessagePersistence();
             builder.Services.DisableAllExternalWolverineTransports();
         }
+
+        // Timestamps the domain records have PostgreSQL's microsecond precision, so a command's response and the next
+        // read of the same row agree (DatabasePrecisionTimeProvider). Tests that need their own clock replace it.
+        builder.Services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new DatabasePrecisionTimeProvider(TimeProvider.System)));
 
         // The CareBridge.CareManagement meter. ServiceDefaults exports every CareBridge.* meter and ActivitySource.
         builder.Services.AddSingleton<CareManagementMetrics>();
