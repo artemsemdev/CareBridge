@@ -10,8 +10,8 @@ namespace Monitoring.Migrator;
 /// Seeds a week of synthetic home readings for the local demo (ADR-010: synthetic data only), for three of
 /// care-management's demo patients: heart failure (<c>PT-900001</c>: weight, blood pressure, heart rate), COPD
 /// (<c>PT-900002</c>: oxygen saturation, heart rate) and type 2 diabetes (<c>PT-900004</c>: blood glucose). The values are
-/// plausible and computed, not random, so every run seeds the same series; the heart-failure weight rises by more than
-/// 2 kg over the last three days, a pattern for the rules engine (#70) to find. Each reading is recorded through the
+/// plausible and computed, not random, so every run seeds the same series; the heart-failure weight rises by 2.2 kg within
+/// 48 hours on each of the last two days, which the weight-gain rule (<c>trend.weight-gain</c>, #70) grades as high. Each reading is recorded through the
 /// domain (<see cref="Observation.Record"/>), with the same checks as the API, two minutes after it was taken.
 /// </summary>
 /// <remarks>
@@ -83,9 +83,9 @@ internal sealed class DemoObservationSeeder(TimeProvider timeProvider) : ISeeder
         {
             var date = lastDay.AddDays(day - (Days - 1));
 
-            // Heart failure: a morning weight from the home scale, flat and then up by 0.8 kg a day over the last three
-            // days; blood pressure and heart rate morning and evening from the cuff.
-            var gain = Math.Max(0, day - (Days - 4)) * 0.8m;
+            // Heart failure: a morning weight from the home scale, flat and then up by 1.1 kg a day over the last three
+            // days, 2.2 kg within 48 hours (trend.weight-gain); blood pressure and heart rate morning and evening from the cuff.
+            var gain = Math.Max(0, day - (Days - 4)) * 1.1m;
             yield return new(heartFailure, ObservationType.BodyWeight, 82.4m + (day % 2 * 0.2m) + gain, At(date, 7, 5), ObservationSource.Device);
             foreach (var (hour, offset) in new[] { (7, 0), (19, 6) })
             {
