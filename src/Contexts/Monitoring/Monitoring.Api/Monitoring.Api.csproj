@@ -7,6 +7,7 @@
     block, ADR-018).
     It may reference its own Domain and Contracts, other contexts' *.Contracts, CareBridge.BuildingBlocks.* and
     CareBridge.ServiceDefaults, but never another context's Domain, Api or Migrator (tests/Architecture.Tests).
+    It consumes care-management's milestone-missed from CareManagement.Contracts (#71).
   -->
 
   <!--
@@ -47,6 +48,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Monitoring.Domain\Monitoring.Domain.csproj" />
     <ProjectReference Include="..\Monitoring.Contracts\Monitoring.Contracts.csproj" />
+    <ProjectReference Include="..\..\CareManagement\CareManagement.Contracts\CareManagement.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Api\CareBridge.BuildingBlocks.Api.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Data\CareBridge.BuildingBlocks.Data.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Messaging\CareBridge.BuildingBlocks.Messaging.csproj" />

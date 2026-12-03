@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using Azure.Messaging.ServiceBus;
+using CareBridge.BuildingBlocks.Contracts;
 using CareBridge.BuildingBlocks.Data.Migrations;
 using CareBridge.BuildingBlocks.Messaging;
 using CareBridge.BuildingBlocks.Testing.Auth;
@@ -14,6 +16,7 @@ using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Contracts;
 using Monitoring.Migrator;
 using Npgsql;
+using MilestoneMissed = CareManagement.Contracts.MilestoneMissed;
 
 namespace Monitoring.Integration.Tests.Infrastructure;
 
@@ -23,12 +26,18 @@ namespace Monitoring.Integration.Tests.Infrastructure;
 /// </summary>
 /// <remarks>
 /// Every topic the context publishes to has a test-only <see cref="TapSubscription"/>, from which tests read the exact
-/// message the API put on the wire. Declare a topic for each new event in <see cref="MonitoringServiceBus"/>.
+/// message the API put on the wire. The topic of care-management's <see cref="MilestoneMissed"/>, which the context
+/// consumes (#71), has the context's <see cref="ContextSubscription"/> as the AppHost declares it, and
+/// <see cref="SendAsync{TEvent}"/> puts an event on it as care-management's host would. Declare a topic for each new
+/// event in <see cref="MonitoringServiceBus"/>.
 /// </remarks>
 public sealed class MonitoringIntegrationFixture : IAsyncLifetime
 {
     /// <summary>The test-only subscription on every topic.</summary>
     public const string TapSubscription = "test-tap";
+
+    /// <summary>The context's subscription on the topics it consumes, as the API listens on it and the AppHost declares it.</summary>
+    public const string ContextSubscription = "monitoring";
 
     /// <summary>The audience the context accepts, as the AppHost passes it.</summary>
     public const string Audience = "carebridge-monitoring";
@@ -52,6 +61,9 @@ public sealed class MonitoringIntegrationFixture : IAsyncLifetime
 
     /// <summary>Gets the topic of <see cref="AlertEscalated"/>.</summary>
     public static string AlertEscalatedTopic => MessagingTopology.TopicFor<AlertEscalated>();
+
+    /// <summary>Gets the topic of care-management's <see cref="MilestoneMissed"/>, which the context consumes.</summary>
+    public static string MilestoneMissedTopic => MessagingTopology.TopicFor<MilestoneMissed>();
 
     /// <summary>
     /// Gets the acknowledgement SLA of Critical alerts in these tests: a few seconds instead of 15 minutes, so the
@@ -184,6 +196,73 @@ public sealed class MonitoringIntegrationFixture : IAsyncLifetime
         throw new TimeoutException($"No message for {id} on {topic}/{TapSubscription}.");
     }
 
+    /// <summary>
+    /// Puts an event on its topic as the producer's Wolverine host would: the versioned alias in <c>Subject</c>, the
+    /// contract JSON as the body and a message id (the consumer's inbox key).
+    /// </summary>
+    /// <typeparam name="TEvent">The event type.</typeparam>
+    /// <param name="integrationEvent">The event.</param>
+    /// <param name="messageId">The message id; a new one by default.</param>
+    /// <returns>The message id.</returns>
+    public Task<Guid> SendAsync<TEvent>(TEvent integrationEvent, Guid? messageId = null)
+        where TEvent : class, IIntegrationEvent =>
+        SendJsonAsync<TEvent>(JsonSerializer.Serialize(integrationEvent, IntegrationEventJson.Options), messageId);
+
+    /// <summary>
+    /// Puts a JSON body on the topic of <typeparamref name="TEvent"/>, with the producer's <c>Subject</c>: for a body
+    /// written by hand from the event's committed JSON Schema (the consumer's side of the contract).
+    /// </summary>
+    /// <typeparam name="TEvent">The event type the body claims to be.</typeparam>
+    /// <param name="json">The body.</param>
+    /// <param name="messageId">The message id; a new one by default.</param>
+    /// <returns>The message id.</returns>
+    public async Task<Guid> SendJsonAsync<TEvent>(string json, Guid? messageId = null)
+        where TEvent : class, IIntegrationEvent
+    {
+        var id = messageId ?? Guid.CreateVersion7();
+        var message = new ServiceBusMessage(BinaryData.FromString(json))
+        {
+            MessageId = id.ToString(),
+            Subject = IntegrationEventDescriptor.For<TEvent>().MessageTypeName,
+            ContentType = "application/json",
+        };
+
+        await using var sender = _serviceBus.Client.CreateSender(MessagingTopology.TopicFor<TEvent>());
+        await sender.SendMessageAsync(message, CancellationToken);
+        return id;
+    }
+
+    /// <summary>
+    /// Reads (and completes) the messages of a topic's <see cref="TapSubscription"/> until it stays empty for
+    /// <paramref name="quietPeriod"/>, and counts the ones that mention <paramref name="id"/>: for "exactly one" checks.
+    /// </summary>
+    /// <param name="topic">The topic.</param>
+    /// <param name="id">An identifier in the message body.</param>
+    /// <param name="quietPeriod">How long the tap must stay empty.</param>
+    /// <returns>The number of messages that mention the id.</returns>
+    public async Task<int> CountTapAsync(string topic, Guid id, TimeSpan quietPeriod)
+    {
+        await using var receiver = _serviceBus.Client.CreateReceiver(topic, TapSubscription);
+        var count = 0;
+        while (true)
+        {
+            var batch = await receiver.ReceiveMessagesAsync(50, quietPeriod, CancellationToken);
+            if (batch.Count == 0)
+            {
+                return count;
+            }
+
+            foreach (var message in batch)
+            {
+                await receiver.CompleteMessageAsync(message, CancellationToken);
+                if (message.Body.ToString().Contains(id.ToString(), StringComparison.OrdinalIgnoreCase))
+                {
+                    count++;
+                }
+            }
+        }
+    }
+
     /// <summary>The real API on the migrated database, publishing to the emulator, trusting the test token issuer.</summary>
     private sealed class MonitoringApi(string databaseConnectionString, string brokerConnectionString, TestTokenIssuer tokens)
         : WebApplicationFactory<Program>
@@ -210,7 +289,8 @@ public sealed class MonitoringIntegrationFixture : IAsyncLifetime
                 .WithTopic(AlertRaisedTopic, TapSubscription)
                 .WithTopic(AlertAcknowledgedTopic, TapSubscription)
                 .WithTopic(AlertResolvedTopic, TapSubscription)
-                .WithTopic(AlertEscalatedTopic, TapSubscription);
+                .WithTopic(AlertEscalatedTopic, TapSubscription)
+                .WithTopic(MilestoneMissedTopic, ContextSubscription, TapSubscription);
     }
 }
 
