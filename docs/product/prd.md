@@ -413,10 +413,10 @@ Owns post-discharge case lifecycle, patient operational summary, and status. (Si
 Owns care-plan templates, milestone execution, and progression. (Since #68: the care-management context.)
 
 #### 4. Observation Ingestion Service
-Receives simulated device readings, validates them, stores them, and publishes events.
+Receives simulated device readings, validates them, stores them, and publishes events. (Since #76: the monitoring context.)
 
 #### 5. Care-Gap Engine
-Evaluates rules and raises alerts based on milestones and observations.
+Evaluates rules and raises alerts based on milestones and observations. (Since #76: the monitoring context.)
 
 #### 6. Task Service
 Owns operational tasks, assignment, comments, due dates, and closure.
@@ -755,8 +755,8 @@ carebridge/
     services/
       case-service/       # deleted at #68; replaced by src/Contexts/CareManagement (v2)
       careplan-service/   # deleted at #68; replaced by src/Contexts/CareManagement (v2)
-      observation-service/
-      caregap-engine/
+      observation-service/  # deleted at #76; replaced by src/Contexts/Monitoring (v2)
+      caregap-engine/       # deleted at #76; replaced by src/Contexts/Monitoring (v2)
       task-service/
       appointment-service/
       notification-service/

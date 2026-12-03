@@ -12,6 +12,11 @@
 > milestones in its own PostgreSQL database and publishes its integration events to the v2 broker. The diagrams and
 > flows below that show the two services are the v0.6 design; the v2 decomposition is in the
 > [rewrite plan, section 3.1](../v2/rewrite-plan.md#31-service-decomposition-from-10-deployables-to-7).
+>
+> **Monitoring cutover (#76):** the v0.6 Observation Service and Care-Gap Engine were deleted the same way and replaced
+> by the v2 monitoring context ([src/Contexts/Monitoring](../../src/Contexts/Monitoring/README.md)), which owns
+> observations, the care-gap rules and alerts in its own PostgreSQL database and publishes its integration events to
+> the v2 broker. The observation alerting and care-gap detection flows below are the v0.6 design.
 
 ## Architecture Goals
 
@@ -175,8 +180,8 @@ graph TB
 | API Gateway / BFF | Edge | None (stateless) | Auth context, aggregation, routing |
 | Case Service (deleted, #68) | Domain | Azure SQL | Case lifecycle, patient operational state |
 | Care Plan Service (deleted, #68) | Domain | Azure SQL | Plan templates, milestone tracking |
-| Observation Service | Domain | Azure SQL | Vital sign ingestion and validation |
-| Care-Gap Engine | Domain | Azure SQL (config) | Rules evaluation, alert generation |
+| Observation Service (deleted, #76) | Domain | Azure SQL | Vital sign ingestion and validation |
+| Care-Gap Engine (deleted, #76) | Domain | Azure SQL (config) | Rules evaluation, alert generation |
 | Task Service | Operational | Azure SQL | Work item management |
 | Appointment Service | Operational | Azure SQL | Follow-up scheduling |
 | Notification Service | Operational | None (stateless + retry log) | Multi-channel notification delivery |
@@ -193,8 +198,8 @@ The service decomposition follows domain-driven design boundaries. Each bounded 
 |---|---|---|---|
 | **Case Management** | Case Service (v0.6); care-management context since #68 | Case, Patient (operational view), CaseTimeline | Owns the lifecycle of a post-discharge case |
 | **Care Planning** | Care Plan Service (v0.6); care-management context since #68 | CarePlan, Milestone, Template | Owns plan structure and progression logic |
-| **Clinical Observation** | Observation Service | Observation, DeviceReading | Owns ingestion, validation, and storage of readings |
-| **Risk Detection** | Care-Gap Engine | Rule, Alert, Threshold | Owns detection logic, not the alert lifecycle after creation |
+| **Clinical Observation** | Observation Service (v0.6); monitoring context since #76 | Observation, DeviceReading | Owns ingestion, validation, and storage of readings |
+| **Risk Detection** | Care-Gap Engine (v0.6); monitoring context since #76 | Rule, Alert, Threshold | Owns detection logic; in v2 also the alert lifecycle after creation |
 | **Operational Work** | Task Service | Task, Comment, Assignment | Owns task lifecycle independently of what triggered the task |
 | **Scheduling** | Appointment Service | Appointment | Owns scheduling state; does not own provider/facility calendars |
 | **Communication** | Notification Service | NotificationTemplate, DeliveryAttempt | Owns delivery; does not own business logic for when to notify |
@@ -329,8 +334,7 @@ Each service is the sole writer to its data store. No shared databases.
 | Service | Store | Key Entities | Access Pattern |
 |---|---|---|---|
 | Care-management context (v2, replaced the Case and Care Plan services at #68) | PostgreSQL (care-management-db) | Case, CarePlan, Milestone | Intake and transitions by caseId, care plan by caseId |
-| Observation Service | Azure SQL (observation-db) | Observation | Write-heavy, query by caseId + time range |
-| Care-Gap Engine | Azure SQL (caregap-db) | Rule, Threshold, AlertConfig | Read-heavy config, write alerts |
+| Monitoring context (v2, replaced the Observation Service and the Care-Gap Engine at #76) | PostgreSQL (monitoring-db) | Observation, Alert (rules embedded as configuration) | Write-heavy ingestion, query by caseId + time range, alert queue |
 | Task Service | Azure SQL (task-db) | Task, Comment, Assignment | CRUD by taskId, query by owner/status |
 | Appointment Service | Azure SQL (appointment-db) | Appointment | CRUD by appointmentId, query by caseId |
 | Audit Service | Cosmos DB (audit-container) | AuditEvent | Append-only, query by caseId/time |

@@ -104,9 +104,9 @@ The implemented instruments follow the OpenTelemetry naming conventions (`carebr
 | Metric | Service | Type | Description |
 |---|---|---|---|
 | `carebridge_cases_opened_total` | Care-management context (replaced the Case Service, #68) | Counter | Total cases opened at intake |
-| `carebridge_observations_ingested_total` | Observation Service | Counter | Total observations processed |
-| `carebridge_observations_rejected_total` | Observation Service | Counter | Rejected observations (validation failure) |
-| `carebridge_alerts_raised_total` | Care-Gap Engine | Counter | Alerts generated, labeled by severity |
+| `carebridge_observations_recorded_total` | Monitoring context (replaced the Observation Service, #76) | Counter | Observations recorded, labeled by source (the v0.6 `carebridge_observations_ingested_total`) |
+| `carebridge_observations_rejected_total` | Monitoring context (replaced the Observation Service, #76) | Counter | Rejected observations (validation failure); planned, not recorded yet |
+| `carebridge_alerts_raised_total` | Monitoring context (replaced the Care-Gap Engine, #76) | Counter | Alerts raised, labeled by type and severity |
 | `carebridge_tasks_created_total` | Task Service | Counter | Tasks created |
 | `carebridge_tasks_overdue_gauge` | Task Service | Gauge | Current overdue task count |
 | `carebridge_notifications_sent_total` | Notification Service | Counter | Notifications sent, labeled by channel and status |
@@ -166,8 +166,10 @@ sequenceDiagram
 ```
 
 The Case Service in this diagram is the v0.6 design; it was deleted at the care-management cutover (#68). Case intake
-now goes through the BFF to the care-management context, which publishes `CaseOpened` to the v2 broker. The traces
-that run today are described in the [developer guide](../developer/observability.md#6-seeing-it-in-the-aspire-dashboard).
+now goes through the BFF to the care-management context, which publishes `CaseOpened` to the v2 broker. The Care-Gap
+Engine was deleted at the monitoring cutover (#76); the monitoring context raises alerts from observations and missed
+milestones. The traces that run today are described in the
+[developer guide](../developer/observability.md#6-seeing-it-in-the-aspire-dashboard).
 
 - **Origin:** The BFF generates a correlation ID for every incoming request (or uses the client-provided `X-Correlation-ID` header).
 - **Sync propagation:** Passed as an HTTP header to all downstream service calls.
@@ -208,7 +210,7 @@ that run today are described in the [developer guide](../developer/observability
 | HPA at max replicas | HPA at maxReplicas for > 10 min | Warning | Review scaling config, consider increasing limits |
 | SQL DTU exhaustion | Elastic pool DTU > 90% for 10 min | Warning | Review query patterns, consider scaling pool |
 | Cosmos DB throttling | 429 response rate > 1% over 5 min | Warning | Review RU consumption, optimize queries or scale |
-| Alert generation stopped | Zero alerts raised in 1 hour (during active cases) | Warning | Check Care-Gap Engine health and connectivity |
+| Alert generation stopped | Zero alerts raised in 1 hour (during active cases) | Warning | Check the monitoring context's health, its `rule-evaluation` queue and its dead letters (the Care-Gap Engine until #76) |
 
 Alerts route to email and Teams webhook (simulated for portfolio). In production, they would integrate with PagerDuty or Opsgenie.
 
@@ -245,6 +247,11 @@ Alerts route to email and Teams webhook (simulated for portfolio). In production
 
 ### "Alerts are not firing"
 
+This flow is the v0.6 design: the Observation Service and the Care-Gap Engine were deleted at the monitoring cutover
+(#76). The monitoring context records the reading and evaluates the rules itself, on its durable local queue
+`rule-evaluation` (no broker hop); see the [high alert volume runbook](../runbooks/high-alert-volume.md) and the
+[monitoring README](../../src/Contexts/Monitoring/README.md#evaluation-pipeline).
+
 1. Check **Business Metrics** dashboard → alert generation rate. Is it zero?
 2. Check **Service Bus Health** → Care-Gap Engine subscription queue depth. Is it growing?
 3. If queue is growing → Care-Gap Engine consumer is down or slow. Check pod status and logs.
@@ -278,8 +285,8 @@ Alerts route to email and Teams webhook (simulated for portfolio). In production
 az servicebus topic subscription show \
   --resource-group rg-carebridge-prod \
   --namespace-name sb-carebridge-prod \
-  --topic-name observation-events \
-  --name caregap-engine-sub \
+  --topic-name task-events \
+  --name notification-service-sub \
   --query "countDetails.deadLetterMessageCount"
 ```
 

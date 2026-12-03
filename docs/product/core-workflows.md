@@ -11,7 +11,7 @@ This document describes the core operational workflows in CareBridge. Each workf
 
 These workflows map directly to the functional requirements in the [PRD](prd.md) (Sections FR-1 through FR-9) and the domain concepts defined in the [Domain Overview](domain-overview.md).
 
-The diagrams and tables name the v0.6 services. Since the care-management cutover (#68) the care-management context does what the Case Service and the Care Plan Service did; both services were deleted.
+The diagrams and tables name the v0.6 services. Since the care-management cutover (#68) the care-management context does what the Case Service and the Care Plan Service did; both services were deleted. Since the monitoring cutover (#76) the monitoring context does what the Observation Service and the Care-Gap Engine did; both services were deleted too. The monitoring context publishes its alert events to the v2 broker, so the legacy Task, Notification, Reporting and Audit services no longer react to them; the steps that create a task or a notification from an alert return with coordination and notifications (M5).
 
 ---
 
@@ -145,8 +145,8 @@ sequenceDiagram
 | Service | Role |
 |---|---|
 | API Gateway | Authentication, routing |
-| Observation Service | Validates, deduplicates, stores readings, publishes events |
-| Care-Gap Engine | Evaluates observations against threshold rules |
+| Observation Service (since #76: monitoring context) | Validates, deduplicates, stores readings, publishes events |
+| Care-Gap Engine (since #76: monitoring context) | Evaluates observations against threshold rules |
 | Task Service | Creates tasks from alerts |
 | Notification Service | Sends alerts to coordinators |
 | Reporting Service | Updates case timeline and observation history |
@@ -226,7 +226,7 @@ flowchart TD
 | Service | Role |
 |---|---|
 | CronJob (AKS) | Triggers the scheduled scan on a configured interval |
-| Care-Gap Engine | Queries case and milestone state, evaluates gap rules, publishes alerts |
+| Care-Gap Engine (since #76: monitoring context) | Queries case and milestone state, evaluates gap rules, publishes alerts |
 | Task Service | Creates tasks from care-gap alerts |
 | Notification Service | Notifies coordinators of detected gaps |
 | Reporting Service | Updates dashboards with new alerts and care gap indicators |

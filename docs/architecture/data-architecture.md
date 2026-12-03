@@ -59,8 +59,7 @@ graph LR
 | Service | Database | Key Entities | Primary Key | Access Pattern |
 |---|---|---|---|---|
 | Care-management context (v2) | care-management-db (PostgreSQL) | Case, CarePlan, Milestone | caseId, carePlanId, milestoneId | Intake and transitions by caseId, list with filters, care plan by caseId |
-| Observation Service | observation-db | Observation, ProcessedMessage | observationId | Write-heavy, range query by caseId + timestamp |
-| Care-Gap Engine | caregap-db | Rule, AlertRecord, CaseContext | ruleId, alertId | Config reads, alert writes, context projection |
+| Monitoring context (v2) | monitoring-db (PostgreSQL) | Observation, Alert (rules are versioned configuration embedded in the context) | observationId, alertId | Write-heavy ingestion, range query by caseId + time, alert queue in triage order |
 | Task Service | task-db | Task, TaskComment | taskId | CRUD by taskId, filtered lists by owner/status |
 | Appointment Service | appointment-db | Appointment | appointmentId | CRUD by appointmentId, query by caseId + date |
 
@@ -68,7 +67,8 @@ All databases are on a shared Azure SQL server using an elastic pool for cost ef
 
 The care-management context replaced the v0.6 Case Service (`case-db`) and Care Plan Service (`careplan-db`) at the
 care-management cutover (#68). Unlike the legacy services it stores its data in its own PostgreSQL database, with
-Wolverine's outbox in the same database.
+Wolverine's outbox in the same database. The monitoring context replaced the v0.6 Observation Service
+(`observation-db`) and Care-Gap Engine (`caregap-db`) the same way at the monitoring cutover (#76).
 
 ---
 
@@ -89,6 +89,10 @@ CaseContext
 ├── lastObservationAt
 └── updatedAt
 ```
+
+This is the v0.6 design; the Care-Gap Engine was deleted at the monitoring cutover (#76). The monitoring context that
+replaced it keeps its own projection of the cases it watches for missed milestones, fed by care-management's
+integration events ([src/Contexts/Monitoring](../../src/Contexts/Monitoring/README.md)).
 
 **Reporting Service → Dashboard View:**
 The Reporting Service consumes events from all services to build a denormalized `CaseDashboardView`:
@@ -410,7 +414,9 @@ graph TB
 
 The Case Service and Care Plan Service in this diagram are the v0.6 design. Both were deleted at the care-management
 cutover (#68): the care-management context now owns cases and care plans, and its events go to the v2 broker, not to
-the legacy services shown here.
+the legacy services shown here. The Observation Service and the Care-Gap Engine were deleted at the monitoring cutover
+(#76) the same way: the monitoring context owns observations and alerts, and the Task, Notification, Reporting and
+Audit services no longer receive `ObservationReceived` or `AlertRaised`.
 
 ---
 
@@ -419,8 +425,7 @@ the legacy services shown here.
 | Service | Owns | Stores In | Projects To |
 |---|---|---|---|
 | Care-management context (v2, replaced the Case and Care Plan services at #68) | Cases, care plans, milestones | PostgreSQL | Integration events → v2 broker |
-| Observation Service | Vital sign readings | Azure SQL | Events → Read Model, Audit, FHIR |
-| Care-Gap Engine | Rules, alert records, case context | Azure SQL | Events → Read Model, Audit |
+| Monitoring context (v2, replaced the Observation Service and the Care-Gap Engine at #76) | Vital sign readings, alerts (rules embedded as configuration) | PostgreSQL | Integration events → v2 broker |
 | Task Service | Tasks, comments | Azure SQL | Events → Read Model, Audit |
 | Appointment Service | Appointments | Azure SQL | Events → Read Model, Audit, FHIR |
 | Audit Service | Audit events | Cosmos DB | None (terminal) |
