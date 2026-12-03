@@ -402,6 +402,11 @@ smoke_http() {
       --env "DeviceSimulator__MonitoringBaseAddress=http://127.0.0.1:1"
     )
   fi
+  if [ "$name" = notifications ]; then
+    # The notifications API refuses to start without its e-mail server (#80). A placeholder SMTP address: nothing
+    # connects to it until an alert is notified by e-mail.
+    env+=(--env "ConnectionStrings__mailpit=Endpoint=smtp://127.0.0.1:1")
+  fi
 
   smoke_containers+=("$container")
   echo "Starting $image on a read-only root filesystem..."
