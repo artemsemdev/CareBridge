@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CareBridge.BuildingBlocks.Api.Concurrency;
 using CareBridge.BuildingBlocks.Api.Endpoints;
 using CareBridge.BuildingBlocks.Api.Errors;
 using CareBridge.BuildingBlocks.Api.Idempotency;
@@ -12,6 +13,9 @@ internal sealed record CreateWidgetRequest(
     [Required, StringLength(50)] string? Name,
     [Required, UniqueWidgetCode] string? Code,
     [Range(1, 1000)] int Quantity);
+
+/// <summary>The request body of <c>POST /api/v1/widgets/{number}/rename</c>.</summary>
+internal sealed record RenameWidgetRequest([Required, StringLength(50)] string? Name);
 
 /// <summary>A widget as returned by the v1 endpoints.</summary>
 internal sealed record WidgetResponse(long Number, string Name, string Code, int Quantity, bool Archived)
@@ -63,6 +67,7 @@ internal sealed class WidgetsEndpointGroup : IEndpointGroup
         group.MapEndpoint<ListWidgetsEndpoint>();
         group.MapEndpoint<ListArchivedWidgetsEndpoint>();
         group.MapEndpoint<ArchiveWidgetEndpoint>();
+        group.MapEndpoint<RenameWidgetEndpoint>();
     }
 }
 
@@ -72,11 +77,13 @@ internal sealed class CreateWidgetEndpoint : IEndpoint
         group.MapPost("/", Handle)
             .WithName("CreateWidget")
             .ProducesValidationProblem()
-            .WithIdempotency();
+            .WithIdempotency()
+            .WithEntityTag();
 
-    private static Created<WidgetResponse> Handle(CreateWidgetRequest request, WidgetStore store)
+    private static Created<WidgetResponse> Handle(CreateWidgetRequest request, WidgetStore store, HttpResponse response)
     {
         var widget = store.Add(request.Name!, request.Code!, request.Quantity);
+        response.SetEntityTag(EntityTags.FromVersion(widget.Version));
         return TypedResults.Created($"/api/v1/widgets/{widget.Number}", WidgetResponse.From(widget));
     }
 }
@@ -87,12 +94,20 @@ internal sealed class GetWidgetEndpoint : IEndpoint
         group.MapGet("/{number:long}", Handle)
             .WithName("GetWidget")
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithEntityTag();
 
-    private static Results<Ok<WidgetResponse>, ProblemHttpResult> Handle([Range(1, long.MaxValue)] long number, WidgetStore store) =>
-        store.Find(number) is { } widget
-            ? TypedResults.Ok(WidgetResponse.From(widget))
-            : ApiProblems.NotFound($"Widget {number} does not exist.");
+    private static Results<Ok<WidgetResponse>, ProblemHttpResult> Handle(
+        [Range(1, long.MaxValue)] long number, WidgetStore store, HttpResponse response)
+    {
+        if (store.Find(number) is not { } widget)
+        {
+            return ApiProblems.NotFound($"Widget {number} does not exist.");
+        }
+
+        response.SetEntityTag(EntityTags.FromVersion(widget.Version));
+        return TypedResults.Ok(WidgetResponse.From(widget));
+    }
 }
 
 internal sealed class ListWidgetsEndpoint : IEndpoint
@@ -148,6 +163,37 @@ internal sealed class ArchiveWidgetEndpoint : IEndpoint
         }
 
         widget.Archived = true;
+        return TypedResults.Ok(WidgetResponse.From(widget));
+    }
+}
+
+/// <summary>An optimistic-concurrency update: <c>If-Match</c> is required and must name the widget's current version.</summary>
+internal sealed class RenameWidgetEndpoint : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
+        group.MapPost("/{number:long}/rename", Handle)
+            .WithName("RenameWidget")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireIfMatch();
+
+    private static Results<Ok<WidgetResponse>, ProblemHttpResult> Handle(
+        long number, RenameWidgetRequest request, WidgetStore store, HttpContext httpContext)
+    {
+        if (store.Find(number) is not { } widget)
+        {
+            return ApiProblems.NotFound($"Widget {number} does not exist.");
+        }
+
+        var current = EntityTags.FromVersion(widget.Version);
+        if (httpContext.Request.CheckIfMatch(current) is not IfMatchResult.Matched)
+        {
+            httpContext.Response.SetEntityTag(current);
+            return ApiProblems.PreconditionFailed($"Widget {number} changed since it was read.");
+        }
+
+        widget.Rename(request.Name!);
+        httpContext.Response.SetEntityTag(EntityTags.FromVersion(widget.Version));
         return TypedResults.Ok(WidgetResponse.From(widget));
     }
 }

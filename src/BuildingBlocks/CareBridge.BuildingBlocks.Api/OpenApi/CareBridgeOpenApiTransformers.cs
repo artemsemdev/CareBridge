@@ -1,3 +1,4 @@
+using CareBridge.BuildingBlocks.Api.Concurrency;
 using CareBridge.BuildingBlocks.Api.Idempotency;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +44,47 @@ internal static class CareBridgeOpenApiTransformers
                 + "request returns 422.",
             Schema = new OpenApiSchema { Type = JsonSchemaType.String, MinLength = 1, MaxLength = 255 },
         });
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Describes entity tags: the required <c>If-Match</c> request header on endpoints that use <c>RequireIfMatch()</c>,
+    /// and the <c>ETag</c> header of the successful responses of endpoints that use <c>WithEntityTag()</c>.
+    /// </summary>
+    public static Task ApplyEntityTagHeaders(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+        if (metadata.OfType<IfMatchMetadata>().Any())
+        {
+            operation.Parameters ??= [];
+            operation.Parameters.Add(new OpenApiParameter
+            {
+                Name = "If-Match",
+                In = ParameterLocation.Header,
+                Required = true,
+                Description =
+                    "The ETag of the resource as the client last read it. The change is made only if it is still the current "
+                    + "version: a missing header returns 428, a stale one 412.",
+                Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+            });
+        }
+
+        if (metadata.OfType<EntityTagMetadata>().Any() && operation.Responses is { } responses)
+        {
+            foreach (var (status, response) in responses)
+            {
+                if (status.StartsWith('2') && response is OpenApiResponse success)
+                {
+                    success.Headers ??= new Dictionary<string, IOpenApiHeader>();
+                    success.Headers["ETag"] = new OpenApiHeader
+                    {
+                        Description = "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                        Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                    };
+                }
+            }
+        }
 
         return Task.CompletedTask;
     }

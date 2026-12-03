@@ -23,6 +23,24 @@ public static class ApiProblems
     public static ProblemHttpResult Conflict(string detail) =>
         TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status409Conflict);
 
+    /// <summary>
+    /// A <c>412 Precondition Failed</c> problem: the request's <c>If-Match</c> names a version of the resource that is no
+    /// longer current, because someone changed it since the client read it.
+    /// </summary>
+    /// <param name="detail">A human-readable explanation that is safe to show to the client.</param>
+    /// <returns>The problem result.</returns>
+    public static ProblemHttpResult PreconditionFailed(string detail) =>
+        TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status412PreconditionFailed);
+
+    /// <summary>
+    /// A <c>428 Precondition Required</c> problem: the endpoint changes the resource only under an <c>If-Match</c>
+    /// precondition, and the request has none.
+    /// </summary>
+    /// <param name="detail">A human-readable explanation that is safe to show to the client.</param>
+    /// <returns>The problem result.</returns>
+    public static ProblemHttpResult PreconditionRequired(string detail) =>
+        TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status428PreconditionRequired);
+
     /// <summary>A <c>422 Unprocessable Content</c> problem, for a well-formed request the server will not process.</summary>
     /// <param name="detail">A human-readable explanation that is safe to show to the client.</param>
     /// <returns>The problem result.</returns>

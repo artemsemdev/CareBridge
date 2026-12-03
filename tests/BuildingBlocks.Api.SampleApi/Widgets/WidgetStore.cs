@@ -7,13 +7,22 @@ internal sealed class Widget(long number, string name, string code, int quantity
 {
     public long Number { get; } = number;
 
-    public string Name { get; } = name;
+    public string Name { get; private set; } = name;
 
     public string Code { get; } = code;
 
     public int Quantity { get; } = quantity;
 
     public bool Archived { get; set; }
+
+    /// <summary>Gets the version, which every rename increments: the widget's entity tag.</summary>
+    public ulong Version { get; private set; } = 1;
+
+    public void Rename(string name)
+    {
+        Name = name;
+        Version++;
+    }
 }
 
 /// <summary>An in-memory widget store that counts how often the create handler ran.</summary>
