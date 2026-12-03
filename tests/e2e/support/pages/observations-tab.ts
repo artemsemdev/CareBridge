@@ -90,6 +90,9 @@ export class ObservationsTab {
       .getByRole("listitem")
       .filter({ hasText: "Reading recorded" });
     await expect(toast).toBeVisible();
+    // A toast under the pointer stays open (Sonner pauses it on hover), and the toaster's corner is where the form's
+    // button was clicked once the alerts panel sits above the form: move the pointer away, as a user's hand would.
+    await this.page.mouse.move(0, 0);
     await expect(toast).toHaveCount(0, { timeout: 15_000 });
   }
 
@@ -128,6 +131,33 @@ export class ObservationsTab {
     return table.getByRole("row").filter({
       has: this.page.getByRole("cell", { name: valueWithUnit, exact: true }),
     });
+  }
+
+  /** The case's alerts panel at the top of the tab (CaseAlertsPanel, #74/#75), for `alerts.read`. */
+  alertsPanel(): Locator {
+    return this.main.getByRole("region", { name: "Alerts" });
+  }
+
+  /** The panel's item of an alert, by its title. */
+  alertItem(title: string): Locator {
+    return this.alertsPanel()
+      .getByRole("list", { name: "Alerts" })
+      .getByRole("listitem")
+      .filter({ hasText: title });
+  }
+
+  /** The panel says the case has no open alert. */
+  async expectNoAlerts(): Promise<void> {
+    await expect(
+      this.alertsPanel().getByText("No open alerts for this case."),
+    ).toBeVisible();
+  }
+
+  /** Follows the panel's link to the queue filtered to the case. */
+  async openAlertQueue(): Promise<void> {
+    await this.alertsPanel()
+      .getByRole("link", { name: "View in alert queue" })
+      .click();
   }
 
   /** Chooses a time range ("48 hours", "7 days", "30 days"); the address keeps it (`?range=`). */
