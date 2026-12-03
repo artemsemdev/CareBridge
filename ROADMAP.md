@@ -6,7 +6,7 @@ The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https:
 
 ## Now
 
-- **[M3 · Care Management](https://github.com/artemsemdev/CareBridge/milestone/4)**: the first bounded-context rewrite, ending with deletion of the legacy services it replaces.
+- **[M3 · Care Management](https://github.com/artemsemdev/CareBridge/milestone/4)**: the first bounded-context rewrite, ending with deletion of the legacy services it replaces. The cutover ([#68](https://github.com/artemsemdev/CareBridge/issues/68)) routes cases and care plans to the care-management context and deletes the legacy Case and Care Plan services, their tests, databases and the legacy case pages.
 
 ## Next
 

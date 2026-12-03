@@ -36,7 +36,7 @@ Using consistent prefixes makes it possible to `grep` the codebase for all comme
 ```csharp
 // PHI: Returns patient demographics (name, DOB, contact info, MRN) for case detail view.
 // Restricted to CareCoordinator and Clinician roles via BFF authorization policy.
-app.MapGet("/api/v1/cases/{id}", async (Guid id, CaseDbContext db) =>
+app.MapGet("/api/v1/cases/{id}", async (Guid id, CareManagementDbContext db) =>
 {
     var caseEntity = await db.Cases.FindAsync(id);
     return caseEntity is null ? Results.NotFound() : Results.Ok(caseEntity.ToDetailDto());
@@ -152,8 +152,8 @@ public interface IAuditStore
 ```csharp
 // Authorization: CareCoordinator role only. Coordinator must be assigned to this case.
 // Clinicians cannot modify case status — they have read-only access via GET endpoint.
-app.MapPut("/api/v1/cases/{id}/status",
-    async (Guid id, UpdateStatusRequest req, ClaimsPrincipal user, CaseDbContext db) =>
+app.MapPost("/api/v1/cases/{id}:transition",
+    async (Guid id, TransitionCaseRequest req, ClaimsPrincipal user, CareManagementDbContext db) =>
 {
     // Verify the requesting coordinator is assigned to this case
     var assignedTo = user.FindFirst("sub")?.Value;
@@ -229,7 +229,7 @@ public void CloseCase(Case caseEntity)
 // Security: Connection string loaded from configuration (env var or Key Vault in production).
 // Never hardcode credentials. See CLAUDE.md §Credential Pattern and
 // security-and-compliance.md §Secret Management.
-var connectionString = builder.Configuration.GetConnectionString("CaseDb");
+var connectionString = builder.Configuration.GetConnectionString("TaskDb");
 ```
 
 **PHI excluded from event payloads:**

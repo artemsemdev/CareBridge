@@ -407,10 +407,10 @@ The product shall use a **microservices architecture** with event-driven workflo
 Responsible for edge access for the web UI, auth context, aggregation, and request routing.
 
 #### 2. Case Service
-Owns post-discharge case lifecycle, patient operational summary, and status.
+Owns post-discharge case lifecycle, patient operational summary, and status. (Since #68: the care-management context.)
 
 #### 3. Care Plan Service
-Owns care-plan templates, milestone execution, and progression.
+Owns care-plan templates, milestone execution, and progression. (Since #68: the care-management context.)
 
 #### 4. Observation Ingestion Service
 Receives simulated device readings, validates them, stores them, and publishes events.
@@ -753,8 +753,8 @@ carebridge/
   src/
     gateway/
     services/
-      case-service/
-      careplan-service/
+      case-service/       # deleted at #68; replaced by src/Contexts/CareManagement (v2)
+      careplan-service/   # deleted at #68; replaced by src/Contexts/CareManagement (v2)
       observation-service/
       caregap-engine/
       task-service/

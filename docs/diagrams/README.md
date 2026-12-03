@@ -91,7 +91,7 @@ with the finding IDs from [`docs/v2/rewrite-plan.md` section 2.3](../v2/rewrite-
 
 | Finding | Where it shows on the diagram |
 |---|---|
-| **F9**: synchronous HTTP inside event flows | The two red dashed arrows between Care-Gap Engine and Care Plan Service. Care Plan's `TaskCompletedHandler` calls `GET /api/v1/alerts/{id}` while it handles a `TaskCompleted` event, and Care-Gap's `MilestoneScanBackgroundService` polls `GET /api/v1/care-plans?status=Active` every 15 minutes. |
+| **F9**: synchronous HTTP inside event flows | The two red dashed arrows between Care-Gap Engine and Care Plan Service. Care Plan's `TaskCompletedHandler` called `GET /api/v1/alerts/{id}` while it handled a `TaskCompleted` event, and Care-Gap's `MilestoneScanBackgroundService` polled `GET /api/v1/care-plans?status=Active` every 15 minutes. Both were deleted with the Care Plan Service at the care-management cutover ([#68](https://github.com/artemsemdev/CareBridge/issues/68)), and the care-management context that replaced it consumes coordination's completion events instead; the diagram keeps the v0.6 baseline. |
 | **F2**: mock authentication | The red "Mock auth middleware" node between the SPA and the gateway. `Auth:UseMockAuth` defaults to `true`, and no service authenticates. |
 | **F4**: best-effort publish, no outbox | RabbitMQ subtitle. Every service commits to SQL, then publishes in a `try/catch` that swallows failures. |
 | **F3**: no dead-letter queue | RabbitMQ subtitle. `x-retry-count` is read but never written, so failing messages requeue forever. Since [#168](https://github.com/artemsemdev/CareBridge/issues/168) the legacy consumer retries a failing message 3 times and then moves it to `<queue>.dlq` ([observability guide](../developer/observability.md#failures-retries-and-dead-letters-v06)); the diagram keeps the v0.6 baseline. |
@@ -126,3 +126,6 @@ Top findings:
 
 These are static maintenance signals, not proof of defects. They feed the v2 SPA rewrite (feature
 folders, generated API client, tests), and the v2 "after" diagnosis will be compared against this baseline.
+`CasesPage`, `CaseDetailPage` and `CaseTimeline` were deleted at the care-management cutover (#68);
+the v2 SPA's case list and case detail pages replace them. The numbers above are the baseline at
+`0296234`.

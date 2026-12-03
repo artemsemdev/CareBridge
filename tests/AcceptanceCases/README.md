@@ -90,6 +90,19 @@ The loader finds this folder by walking up from the test binaries to `CareBridge
 The legacy-bound tests are deleted with the legacy code at the cutovers (#76 for CareGapEngine, #89 for
 AuditService). The catalogs stay: from then on the v2 domain tests (#70, #84) are what run them.
 
+## Cut-over legacy tests
+
+Legacy tests that had no catalog, and the v2 tests that cover their rules since the cutover that deleted them:
+
+| Cutover | Legacy test | Covered by |
+|---|---|---|
+| #68 care-management | `CaseDbContextTests.CanAddAndRetrieveCase` | `CareManagement.Api.Tests`: `OpenCaseTests`, `GetCaseTests` |
+| #68 care-management | `CaseDbContextTests.CanListCases` | `CareManagement.Api.Tests`: `ListCasesTests` |
+| #68 care-management | `CaseDbContextTests.CanUpdateCaseStatus` | `CareManagement.Api.Tests`: `TransitionCaseTests`; `CareManagement.Domain.Tests`: `CaseTests`, `CaseLifecyclePolicyTests` (an invalid transition is now a 409, legacy finding F11) |
+| #68 care-management | none: the Care Plan Service had no tests (plan activation, milestone completion from task and appointment events) | `CareManagement.Domain.Tests`: `CarePlanTests`, `MilestoneTests`, `TemplateInstantiationTests`; `CareManagement.Api.Tests`: `GetCarePlanTests`, `CompleteMilestoneTests`, `SkipMilestoneTests`, `MilestoneSchedulerTests`, `CoordinationCompletionTests` |
+
+No catalog targeted the case or care plan services, so none was removed or retargeted at #68.
+
 ## Adding a catalog
 
 1. Create `tests/AcceptanceCases/<area>/<name>.json` with `"catalog": "<area>/<name>"` and the `$schema` line.

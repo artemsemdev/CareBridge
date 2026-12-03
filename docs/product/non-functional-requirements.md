@@ -51,7 +51,7 @@ All targets are specified for the reference implementation using synthetic data.
 
 | Mechanism | Where applied |
 |---|---|
-| **Horizontal Pod Autoscaler (HPA)** | API Gateway, Case Service, Task Service, Appointment Service, Reporting Service. Scales based on CPU and memory utilization. |
+| **Horizontal Pod Autoscaler (HPA)** | API Gateway, Case Service (since #68: care-management context), Task Service, Appointment Service, Reporting Service. Scales based on CPU and memory utilization. |
 | **KEDA (Kubernetes Event-Driven Autoscaling)** | Observation Service, Care-Gap Engine, Notification Service. Scales based on Service Bus queue depth, enabling scale-to-zero during idle periods and rapid scale-out during bursts. |
 | **Cosmos DB autoscale** | Read model collections scale throughput (RU/s) automatically based on demand. |
 | **Azure SQL elastic pools** | Service databases can share resources and scale independently as needed. |

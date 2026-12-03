@@ -52,6 +52,8 @@ Passed!  - Failed: 0, Passed: 83, Skipped: 0, Total: 83 - BuildingBlocks.Testing
 ```
 
 The 7 skipped architecture tests are the per-context rules, which have no data until the first context exists (M3).
+`CareBridge.CaseService.UnitTests` was deleted with the Case Service at the care-management cutover (#68); its cases
+are covered by `CareManagement.Api.Tests` and `CareManagement.Domain.Tests`.
 With `--filter "Category!=Integration"`, `BuildingBlocks.Testing.Tests` runs 76 tests instead of 83.
 
 ### xUnit v3 in VSTest mode
@@ -439,7 +441,7 @@ import { CaseList } from "./CaseList";
 
 describe("CaseList", () => {
   it("shows an empty state when there are no cases", async () => {
-    server.use(http.get("/api/cases", () => HttpResponse.json({ items: [] })));
+    server.use(http.get("/api/care-management/v1/cases", () => HttpResponse.json({ items: [] })));
 
     renderWithProviders(<CaseList />);
 
@@ -447,7 +449,7 @@ describe("CaseList", () => {
   });
 
   it("has no axe violations", async () => {
-    // No server.use here: the default handlers (src/test/msw/handlers.ts) answer GET /api/cases.
+    // No server.use here: the default handlers (src/test/msw/handlers.ts) answer GET /api/care-management/v1/cases.
     const { container } = renderWithProviders(<CaseList />);
 
     expect(await axe(container)).toHaveNoViolations();

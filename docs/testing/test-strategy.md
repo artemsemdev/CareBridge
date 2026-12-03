@@ -270,7 +270,7 @@ v0.6 has 140 unit tests in seven `tests/unit/*` projects on xUnit 2, some using 
 
 | Cutover | Legacy test projects deleted |
 |---|---|
-| #68 (care-management) | `CareBridge.CaseService.UnitTests` |
+| #68 (care-management) | `CareBridge.CaseService.UnitTests` (deleted; covered by the CareManagement tests, see [`tests/AcceptanceCases`](../../tests/AcceptanceCases/README.md#cut-over-legacy-tests)) |
 | #76 (monitoring) | `CareBridge.CareGapEngine.UnitTests` |
 | #83 (coordination and notifications) | `CareBridge.TaskService.UnitTests`, `CareBridge.AppointmentService.UnitTests` |
 | #89 (audit and insights, shared libraries) | `CareBridge.AuditService.UnitTests`, `CareBridge.ReportingService.UnitTests`, `CareBridge.Contracts.UnitTests` |

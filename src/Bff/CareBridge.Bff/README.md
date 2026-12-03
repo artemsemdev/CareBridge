@@ -25,7 +25,7 @@ ServiceDefaults, never a context (`tests/Architecture.Tests`).
 | `POST /bff/logout` | Anonymous (succeeds with an expired session too), `X-CSRF: 1` | Revokes the refresh token, deletes the session and the cookie, and returns `{ logoutUrl }`. |
 | `GET /bff/logout/end-session?handle=...` | Anonymous, browser navigation | Redeems the single-use handle (valid 2 minutes) that `POST /bff/logout` returned and redirects to the identity provider's end-session endpoint with the `id_token_hint` (RP-initiated logout), which returns to `/signout-callback-oidc` and then `/`. The ID token never reaches the browser. |
 | `/api/{context}/{**rest}` | Session, `X-CSRF: 1` | Proxied to the context's `/api/{rest}` with `Authorization: Bearer <token for carebridge-{context}>`. |
-| Legacy API paths (`/api/cases`, `/api/alerts`, `/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit`) | Session, `X-CSRF: 1` | Proxied unchanged to the legacy gateway, with no token and no user header. Aspire run mode only. |
+| Legacy API paths (`/api/alerts`, `/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit`, and per case `/api/cases/{caseId}/observations`, `alerts`, `tasks`, `appointments`, `timeline`, `audit`; `BffLegacyOptions.DefaultApiPaths`) | Session, `X-CSRF: 1` | Proxied unchanged to the legacy gateway, with no token and no user header. Aspire run mode only. Cases and care plans left at the care-management cutover (#68): `/api/cases`, `/api/cases/{id}` and `/api/cases/{id}/care-plan` are `404`; the SPA uses `/api/care-management/...`. |
 | `/health/live`, `/health/ready` | Anonymous | ServiceDefaults probes. |
 | Anything else | Anonymous | The SPA: a file from `wwwroot`, `index.html` for a client-side route, or `404` for a missing file. In Aspire run mode, the Vite dev server (`/legacy/...` goes to the legacy SPA's). |
 
@@ -139,7 +139,7 @@ everything as environment variables; there is no secret in `appsettings.json`.
 | `SessionIdleTimeout`, `SessionAbsoluteLifetime` | `00:30:00`, `08:00:00` | |
 | `TokenRefreshThreshold` | `00:01:00` | |
 | `Contexts:{name}:Address`, `:Audience` | `https+http://{name}`, `carebridge-{name}` | AppHost: `bff.WithContextRoute(api)` per context (M3) |
-| `Legacy:GatewayAddress`, `Legacy:UiAddress`, `Legacy:ApiPaths` | none (no legacy routes) | AppHost, run mode only |
+| `Legacy:GatewayAddress`, `Legacy:UiAddress`, `Legacy:ApiPaths` | none (no legacy routes); `ApiPaths` defaults to `BffLegacyOptions.DefaultApiPaths`, prefixes of literal segments with at most a `{parameter}` between two of them | AppHost, run mode only |
 | `Spa:DevServerAddress` | none (serve `RootPath`) | AppHost, run mode only |
 | `Spa:RootPath` | `wwwroot` | |
 | `RateLimiting:PermitLimit`, `:Window` | `300`, `00:01:00` | |

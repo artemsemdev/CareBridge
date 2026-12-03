@@ -58,14 +58,17 @@ graph LR
 
 | Service | Database | Key Entities | Primary Key | Access Pattern |
 |---|---|---|---|---|
-| Case Service | case-db | Case, CaseStatusHistory, PatientRef | caseId (GUID) | CRUD by caseId, list with filters |
-| Care Plan Service | careplan-db | CarePlanTemplate, CarePlan, Milestone | planId, milestoneId | CRUD by planId, query by caseId |
+| Care-management context (v2) | care-management-db (PostgreSQL) | Case, CarePlan, Milestone | caseId, carePlanId, milestoneId | Intake and transitions by caseId, list with filters, care plan by caseId |
 | Observation Service | observation-db | Observation, ProcessedMessage | observationId | Write-heavy, range query by caseId + timestamp |
 | Care-Gap Engine | caregap-db | Rule, AlertRecord, CaseContext | ruleId, alertId | Config reads, alert writes, context projection |
 | Task Service | task-db | Task, TaskComment | taskId | CRUD by taskId, filtered lists by owner/status |
 | Appointment Service | appointment-db | Appointment | appointmentId | CRUD by appointmentId, query by caseId + date |
 
 All databases are on a shared Azure SQL server using an elastic pool for cost efficiency. Logical isolation is enforced by per-service credentials — each service's managed identity only has access to its own database.
+
+The care-management context replaced the v0.6 Case Service (`case-db`) and Care Plan Service (`careplan-db`) at the
+care-management cutover (#68). Unlike the legacy services it stores its data in its own PostgreSQL database, with
+Wolverine's outbox in the same database.
 
 ---
 
@@ -405,14 +408,17 @@ graph TB
     TASK -->|events| RM & AUDIT
 ```
 
+The Case Service and Care Plan Service in this diagram are the v0.6 design. Both were deleted at the care-management
+cutover (#68): the care-management context now owns cases and care plans, and its events go to the v2 broker, not to
+the legacy services shown here.
+
 ---
 
 ## Data Ownership Summary
 
 | Service | Owns | Stores In | Projects To |
 |---|---|---|---|
-| Case Service | Cases, patient operational view | Azure SQL | Events → Read Model, Audit, FHIR |
-| Care Plan Service | Plans, milestones, templates | Azure SQL | Events → Read Model, Audit, FHIR |
+| Care-management context (v2, replaced the Case and Care Plan services at #68) | Cases, care plans, milestones | PostgreSQL | Integration events → v2 broker |
 | Observation Service | Vital sign readings | Azure SQL | Events → Read Model, Audit, FHIR |
 | Care-Gap Engine | Rules, alert records, case context | Azure SQL | Events → Read Model, Audit |
 | Task Service | Tasks, comments | Azure SQL | Events → Read Model, Audit |
