@@ -163,7 +163,7 @@ token.
 | `/inbox`                                                   | `routes/inbox.tsx`         | `notifications.inbox`             | Placeholder (M5)                                                               |
 | `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=` | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write`                       |
 | `/cases/$caseId?tab=&range=`                               | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail (#67); status changes: `cases.write`, milestones `careplans.write` |
-| `/alerts`                                                  | `routes/alerts.tsx`        | `alerts.read`                     | Placeholder (M4)                                                               |
+| `/alerts?status=&severity=&type=&escalated=&caseId=`       | `routes/alerts.tsx`        | `alerts.read`                     | Alert queue (#75); acknowledge and resolve need `alerts.triage`                |
 | `/tasks`                                                   | `routes/tasks.tsx`         | `coordination.read`               | Placeholder (M5)                                                               |
 | `/appointments`                                            | `routes/appointments.tsx`  | `coordination.read`               | Placeholder (M5)                                                               |
 | `/insights`                                                | `routes/insights.tsx`      | `insights.read`                   | Placeholder (M6)                                                               |

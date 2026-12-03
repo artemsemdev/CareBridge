@@ -17,7 +17,9 @@ import { PlaceholderTab } from "@/features/care-management/case-detail/Placehold
 import { todayIsoDate } from "@/features/care-management/components/format";
 import { OverviewTab } from "@/features/care-management/overview/OverviewTab";
 import { defaultObservationRange, toRangeParam } from "@/features/monitoring";
-// Not through the feature's index.ts: the tab stays in this page's chunk (src/features/monitoring/index.ts).
+// Not through the feature's index.ts: the tab and the alerts panel stay in this page's chunk
+// (src/features/monitoring/index.ts).
+import { CaseAlertsPanel } from "@/features/monitoring/alerts/CaseAlertsPanel";
 import { ObservationsTab } from "@/features/monitoring/observations/ObservationsTab";
 import { hasPermission } from "@/shared/auth/permissions";
 import { Button } from "@/shared/ui/button";
@@ -34,7 +36,8 @@ const route = getRouteApi("/cases/$caseId");
  *   status changes on the Overview (`cases.write`, #210).
  * - Each tab is a module of the feature: `overview/`, `care-plan/`, and a shared placeholder for the tabs whose bounded
  *   context has not been rewritten yet. Observations is monitoring's (`ObservationsTab`, #74), shown only with
- *   `observations.read`: without it the tab is not listed, and a link to it opens the Overview. Only the open tab is
+ *   `observations.read`: without it the tab is not listed, and a link to it opens the Overview. With `alerts.read` its side
+ *   column starts with the case's alerts (`CaseAlertsPanel`, #75), which show a new alert without a reload. Only the open tab is
  *   mounted, so the care plan and the readings load when their tab opens.
  * - The tabs follow the WAI-ARIA tabs pattern (Radix UI): arrow keys, Home and End move between them.
  */
@@ -56,6 +59,9 @@ export function CaseDetailPage() {
   });
   const canRecordObservations = route.useRouteContext({
     select: ({ user }) => hasPermission(user, "observations.record"),
+  });
+  const canReadAlerts = route.useRouteContext({
+    select: ({ user }) => hasPermission(user, "alerts.read"),
   });
   const visibleTabs = caseTabs.filter(
     (value) => value !== "observations" || canReadObservations,
@@ -133,6 +139,9 @@ export function CaseDetailPage() {
                 });
               }}
               canRecord={canRecordObservations}
+              alertsPanel={
+                canReadAlerts ? <CaseAlertsPanel caseId={caseId} /> : undefined
+              }
             />
           </TabsContent>
         )}

@@ -65,8 +65,26 @@ the API calls; `api/care-plan.ts` and `care-plan/CarePlanTab.tsx` of a change un
 - `api/observations.ts` (the case's readings over a window, following the cursor; recording a reading) and
   `api/observation-types.ts` (the catalog).
 
-The tab leaves room for the case's alerts: `ObservationsTab` takes an `alertsPanel`, shown at the top of its side
-column above the record form.
+- the alert queue (`alerts/AlertQueuePage.tsx`, `/alerts`, #75), for `alerts.read`: the API's alerts in triage order
+  (TanStack Table, "Load more" on the cursor), with the filters in the address (`alerts/alert-queue-search.ts`; open
+  and acknowledged by default). With `alerts.triage`: acknowledge, resolve with a note (`ResolveAlertDialog`, 1 to
+  1000 characters), and acknowledge a selection in one batch, with each alert's outcome reported
+  (`alerts/batch-outcome.ts`). Every action sends the alert's ETag; a `412` or `409` reads the queue again and says so
+  (`alerts/use-alert-triage.ts`).
+- the queue's keyboard shortcuts: one table (`alerts/queue-shortcuts.ts`) that the `?` dialog lists and the handler
+  (`alerts/queue-keyboard.ts`) runs, a roving focus on the rows (`AlertTable`), and no shortcut while typing in a
+  field or in a dialog.
+- the SLA countdown of an open critical alert (`alerts/EscalationStatus.tsx`), from the API's `escalationDueAt`: a
+  `timer` whose changes are never announced, and one polite announcement on the page when an alert on screen crosses
+  into escalation.
+- the sidebar's Alerts counter (`components/alert-nav-count.ts`, from `GET /v1/alerts:summarize`): the open alerts,
+  the critical ones shown first; it refreshes every 30 seconds, on window focus, and after triage or a recorded
+  reading.
+- the case's alerts (`alerts/CaseAlertsPanel.tsx`, #74), for `alerts.read`, at the top of the Observations tab's side
+  column (`ObservationsTab`'s `alertsPanel`), linking to the queue filtered to the case. After a reading is recorded
+  in the tab it polls every 2 seconds for 30 seconds, so an alert the rules raise shows without a reload.
+- `api/alerts.ts`: the queue (infinite), a case's alerts, the counters and the triage mutations; every mutation, and
+  recording a reading, invalidates `alertKeys.all`.
 
 ## Search params
 

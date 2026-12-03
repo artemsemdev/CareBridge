@@ -46,9 +46,21 @@ export class AppShell {
     await expect(this.userMenu(persona)).toBeVisible();
   }
 
-  /** The navigation shows exactly these items, in this order. */
+  /**
+   * A navigation link's name: the label, then the item's counter if it has one ("Alerts (3 open, 1 critical)"). Other
+   * tests' data (an alert a reading raised) may give an item a counter at any time.
+   */
+  static linkName(label: string): RegExp {
+    return new RegExp(
+      `^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\(.+\\))?$`,
+    );
+  }
+
+  /** The navigation shows exactly these items, in this order (with any counter). */
   async expectNavigation(labels: readonly string[]): Promise<void> {
-    await expect(this.navigation.getByRole("link")).toHaveText([...labels]);
+    await expect(this.navigation.getByRole("link")).toHaveText(
+      labels.map((label) => AppShell.linkName(label)),
+    );
   }
 
   /** The screen has rendered for the persona: its address, its heading and the user menu. Then the axe check. */
@@ -62,7 +74,7 @@ export class AppShell {
   /** Follows the screen's link in the navigation (a router navigation, no page load). */
   async openFromNavigation(screen: Screen): Promise<void> {
     await this.navigation
-      .getByRole("link", { name: screen.label, exact: true })
+      .getByRole("link", { name: AppShell.linkName(screen.label) })
       .click();
   }
 

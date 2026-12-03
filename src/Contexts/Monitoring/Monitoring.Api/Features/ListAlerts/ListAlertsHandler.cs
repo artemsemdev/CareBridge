@@ -1,6 +1,8 @@
 using CareBridge.BuildingBlocks.Api.Pagination;
 using CareBridge.BuildingBlocks.Data.Conventions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Monitoring.Api.Features.RaiseAlerts;
 using Monitoring.Api.Features.Shared;
 using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Domain.Alerts;
@@ -15,7 +17,8 @@ namespace Monitoring.Api.Features.ListAlerts;
 /// </summary>
 /// <param name="db">The context.</param>
 /// <param name="paginator">Parses and issues cursors.</param>
-internal sealed class ListAlertsHandler(MonitoringDbContext db, CursorPaginator paginator)
+/// <param name="options">The alert settings: the SLA behind each item's <c>escalationDueAt</c>.</param>
+internal sealed class ListAlertsHandler(MonitoringDbContext db, CursorPaginator paginator, IOptions<AlertOptions> options)
 {
     /// <summary>The cursor scope: a cursor of another listing is refused.</summary>
     public const string CursorScope = "monitoring.alerts";
@@ -85,7 +88,7 @@ internal sealed class ListAlertsHandler(MonitoringDbContext db, CursorPaginator 
             .ToListAsync(cancellationToken);
 
         return paginator.ToPage(
-            rows.ConvertAll(row => AlertResponse.From(row.Alert, row.Version)),
+            rows.ConvertAll(row => AlertResponse.From(row.Alert, row.Version, options.Value.CriticalAcknowledgementSla)),
             page,
             item => new AlertCursor((int)item.Severity, item.RaisedAt, item.Id));
     }

@@ -80,6 +80,25 @@ public sealed class AlertQueryTests(MonitoringApiFactory factory)
         fetched.ShouldBeEquivalentTo(raised);
     }
 
+    [IntegrationFact]
+    public async Task EscalationDueAt_IsRaisedAtPlusTheSla_ForAnOpenCriticalAlertOnly()
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+        var caseId = Guid.CreateVersion7();
+        await AlertApi.RecordAndWaitAsync(client, caseId, AlertApi.FastHeartRate(caseId), 1);
+        var alerts = await AlertApi.RecordAndWaitAsync(client, caseId, AlertApi.CriticalOxygen(caseId), 2);
+        var critical = alerts.Single(alert => alert.Severity == Severity.Critical);
+        var high = alerts.Single(alert => alert.Severity == Severity.High);
+
+        // The default SLA (Monitoring:Alerts:CriticalAcknowledgementSla): 15 minutes.
+        critical.EscalationDueAt.ShouldBe(critical.RaisedAt + TimeSpan.FromMinutes(15));
+        (await AlertApi.GetAsync(client, critical.Id)).EscalationDueAt.ShouldBe(critical.EscalationDueAt);
+        high.EscalationDueAt.ShouldBeNull();
+
+        // Acknowledged in time: nothing is due any more.
+        (await AlertApi.AcknowledgedAsync(client, critical)).EscalationDueAt.ShouldBeNull();
+    }
+
     [IntegrationTheory]
     [InlineData("status=closed", "status")]
     [InlineData("status=Open", "status")]

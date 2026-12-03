@@ -97,8 +97,13 @@ describe("the Observations tab", () => {
   it("is hidden from an operations manager, and a link to it opens the Overview", async () => {
     const fake = serve();
     let monitoringRequests = 0;
+    // The sidebar's alert counter (alerts.read, which Omar has) is not the tab's: only the readings and the catalog count.
     const count = ({ request }: { request: Request }) => {
-      if (new URL(request.url).pathname.startsWith("/api/monitoring/")) {
+      const { pathname } = new URL(request.url);
+      if (
+        pathname.startsWith("/api/monitoring/") &&
+        !pathname.startsWith("/api/monitoring/v1/alerts")
+      ) {
         monitoringRequests += 1;
       }
     };

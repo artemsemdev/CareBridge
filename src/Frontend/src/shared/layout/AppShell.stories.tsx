@@ -85,6 +85,36 @@ export const Cora: Story = {
   },
 };
 
+/**
+ * The Alerts counter as the queue's summary sets it (#75): the open alerts, with the critical ones first in a solid
+ * critical pill with an icon (not only a colour), and in the link's name what the numbers mean.
+ */
+export const AlertCounter: Story = {
+  tags: ["visual"],
+  args: {
+    currentPath: "/cases",
+    counts: {
+      inbox: 3,
+      alerts: {
+        count: 7,
+        urgent: 2,
+        description: "7 open, 2 critical, 1 escalated",
+      },
+    },
+    children: <PlaceholderPage title="Cases" />,
+  },
+  play: async ({ canvas }) => {
+    const nav = within(canvas.getByRole("navigation", { name: "Main" }));
+    const alerts = nav.getByRole("link", {
+      name: "Alerts (7 open, 2 critical, 1 escalated)",
+    });
+    await expect(alerts).toBeVisible();
+    const urgent = alerts.parentElement?.querySelector("[data-urgent]");
+    await expect(urgent).toHaveTextContent("2");
+    await expect(urgent?.querySelector("svg")).not.toBeNull();
+  },
+};
+
 /** The clinician: clinical review, without audit or administration. */
 export const DrLee: Story = {
   name: "Dr. Lee",

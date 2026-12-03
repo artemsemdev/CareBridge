@@ -1,19 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireNavAccess } from "@/app/routing/guards";
-import { PlaceholderPage } from "@/app/routing/PlaceholderPage";
+import { alertQueueSearchSchema } from "@/features/monitoring";
+import { AlertQueuePage } from "@/features/monitoring/alerts/AlertQueuePage";
 
-/** `/alerts`: routed and guarded, not built yet. */
+/**
+ * `/alerts?status=&severity=&type=&escalated=&caseId=`: the alert queue (#75), for `alerts.read`. The search params are
+ * the queue's filters, validated by the feature's schema; the order is always the API's triage order.
+ */
 export const Route = createFileRoute("/alerts")({
   staticData: { breadcrumb: "Alerts" },
+  validateSearch: alertQueueSearchSchema,
   beforeLoad: (options) => requireNavAccess("alerts", options),
-  component: AlertsPage,
+  component: AlertQueuePage,
 });
-
-function AlertsPage() {
-  return (
-    <PlaceholderPage
-      title="Alerts"
-      description="Alerts raised by the monitoring rules, to acknowledge, escalate and resolve. They arrive with Monitoring & Care Gaps (M4)."
-    />
-  );
-}

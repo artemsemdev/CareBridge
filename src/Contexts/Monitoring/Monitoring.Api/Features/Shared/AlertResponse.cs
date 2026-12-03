@@ -33,6 +33,7 @@ namespace Monitoring.Api.Features.Shared;
 /// <param name="ResolvedBy">Who resolved it.</param>
 /// <param name="ResolutionNote">What was done about it.</param>
 /// <param name="EscalatedAt">When it was escalated.</param>
+/// <param name="EscalationDueAt">When an open Critical alert is (or was) due to escalate.</param>
 /// <param name="Etag">The alert's version.</param>
 internal sealed record AlertResponse(
     Guid Id,
@@ -79,6 +80,8 @@ internal sealed record AlertResponse(
     string? ResolutionNote,
     [property: Description("When the alert was escalated: a critical alert nobody acknowledged within the SLA. It stays open.")]
     DateTimeOffset? EscalatedAt,
+    [property: Description("When an open critical alert escalates (or escalated) unless acknowledged: raisedAt plus the critical acknowledgement SLA. Null for every other alert.")]
+    DateTimeOffset? EscalationDueAt,
     [property: Description("The alert's version, the same value as the ETag header: send it in If-Match (or a batch item's etag) to change the alert.")]
     string Etag)
 {
@@ -90,8 +93,12 @@ internal sealed record AlertResponse(
     /// <summary>Maps an alert and its version.</summary>
     /// <param name="alert">The alert.</param>
     /// <param name="version">The version of its row (<c>xmin</c>).</param>
+    /// <param name="criticalAcknowledgementSla">
+    /// The configured SLA (<c>Monitoring:Alerts:CriticalAcknowledgementSla</c>), for <see cref="EscalationDueAt"/>: the
+    /// queue counts down to it. The escalation itself was scheduled with the SLA at raise time.
+    /// </param>
     /// <returns>The representation.</returns>
-    public static AlertResponse From(Alert alert, uint version)
+    public static AlertResponse From(Alert alert, uint version, TimeSpan criticalAcknowledgementSla)
     {
         ArgumentNullException.ThrowIfNull(alert);
 
@@ -119,6 +126,7 @@ internal sealed record AlertResponse(
             alert.ResolvedBy,
             alert.ResolutionNote,
             alert.EscalatedAt,
+            alert.Status == AlertStatus.Open ? alert.EscalationDueAt(criticalAcknowledgementSla) : null,
             EntityTags.FromVersion(version));
     }
 

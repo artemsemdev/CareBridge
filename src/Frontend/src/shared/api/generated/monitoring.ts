@@ -358,6 +358,11 @@ export interface components {
        * @description When the alert was escalated: a critical alert nobody acknowledged within the SLA. It stays open.
        */
       escalatedAt: null | string;
+      /**
+       * Format: date-time
+       * @description When an open critical alert escalates (or escalated) unless acknowledged: raisedAt plus the critical acknowledgement SLA. Null for every other alert.
+       */
+      escalationDueAt: null | string;
       /** @description The alert's version, the same value as the ETag header: send it in If-Match (or a batch item's etag) to change the alert. */
       etag: string;
     };
@@ -1402,6 +1407,7 @@ export interface operations {
            *           "resolvedBy": null,
            *           "resolutionNote": null,
            *           "escalatedAt": null,
+           *           "escalationDueAt": "2026-12-01T08:15:01.204518+00:00",
            *           "etag": "\"4711\""
            *         },
            *         {
@@ -1450,6 +1456,7 @@ export interface operations {
            *           "resolvedBy": null,
            *           "resolutionNote": null,
            *           "escalatedAt": null,
+           *           "escalationDueAt": null,
            *           "etag": "\"4720\""
            *         }
            *       ],
@@ -1554,6 +1561,7 @@ export interface operations {
            *       "resolvedBy": null,
            *       "resolutionNote": null,
            *       "escalatedAt": null,
+           *       "escalationDueAt": "2026-12-01T08:15:01.204518+00:00",
            *       "etag": "\"4711\""
            *     }
            */
@@ -1662,6 +1670,7 @@ export interface operations {
            *       "resolvedBy": null,
            *       "resolutionNote": null,
            *       "escalatedAt": null,
+           *       "escalationDueAt": null,
            *       "etag": "\"4712\""
            *     }
            */
@@ -1836,6 +1845,7 @@ export interface operations {
            *       "resolvedBy": "synthetic-persona-dr-lee",
            *       "resolutionNote": "Called the patient; reading repeated at 95 %. Probe was loose.",
            *       "escalatedAt": null,
+           *       "escalationDueAt": null,
            *       "etag": "\"4713\""
            *     }
            */
@@ -2035,6 +2045,7 @@ export interface operations {
            *             "resolvedBy": null,
            *             "resolutionNote": null,
            *             "escalatedAt": null,
+           *             "escalationDueAt": null,
            *             "etag": "\"4712\""
            *           },
            *           "detail": null

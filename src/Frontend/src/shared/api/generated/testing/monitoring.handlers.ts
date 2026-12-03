@@ -48,6 +48,7 @@ export const monitoringExamples = {
         resolvedBy: null,
         resolutionNote: null,
         escalatedAt: null,
+        escalationDueAt: "2026-12-01T08:15:01.204518+00:00",
         etag: '"4711"',
       },
       {
@@ -97,6 +98,7 @@ export const monitoringExamples = {
         resolvedBy: null,
         resolutionNote: null,
         escalatedAt: null,
+        escalationDueAt: null,
         etag: '"4720"',
       },
     ],
@@ -146,6 +148,7 @@ export const monitoringExamples = {
           resolvedBy: null,
           resolutionNote: null,
           escalatedAt: null,
+          escalationDueAt: null,
           etag: '"4712"',
         },
         detail: null,
@@ -499,6 +502,7 @@ export const monitoringExamples = {
     resolvedBy: null,
     resolutionNote: null,
     escalatedAt: null,
+    escalationDueAt: "2026-12-01T08:15:01.204518+00:00",
     etag: '"4711"',
   } satisfies paths["/v1/alerts/{id}"]["get"]["responses"][200]["content"]["application/json"],
   AcknowledgeAlert: {
@@ -538,6 +542,7 @@ export const monitoringExamples = {
     resolvedBy: null,
     resolutionNote: null,
     escalatedAt: null,
+    escalationDueAt: null,
     etag: '"4712"',
   } satisfies paths["/v1/alerts/{id}:acknowledge"]["post"]["responses"][200]["content"]["application/json"],
   ResolveAlert: {
@@ -578,6 +583,7 @@ export const monitoringExamples = {
     resolutionNote:
       "Called the patient; reading repeated at 95 %. Probe was loose.",
     escalatedAt: null,
+    escalationDueAt: null,
     etag: '"4713"',
   } satisfies paths["/v1/alerts/{id}:resolve"]["post"]["responses"][200]["content"]["application/json"],
   ListCaseObservations: {

@@ -385,11 +385,16 @@ routes are `/api/monitoring/v1/alerts...`. An alert in JSON:
   "acknowledgedAt": null, "acknowledgedBy": null,
   "resolvedAt": null, "resolvedBy": null, "resolutionNote": null,
   "escalatedAt": null,
+  "escalationDueAt": "2026-12-01T08:15:01.204518+00:00",
   "etag": "\"4711\""
 }
 ```
 
-The evidence values are written without trailing zeros, like an observation's value.
+The evidence values are written without trailing zeros, like an observation's value. `escalationDueAt` is set on an
+Open Critical alert only: `raisedAt` plus the configured `CriticalAcknowledgementSla`, so the SPA's queue can count down
+to the escalation (#75). It stays set once `escalatedAt` is, and is `null` once the alert is acknowledged or resolved.
+The escalation itself was scheduled with the SLA in force when the alert was raised, so after a change of the setting
+the two may differ for alerts raised before it.
 
 ## API
 
