@@ -2,10 +2,14 @@ using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 using Monitoring.Api.Infrastructure.Telemetry;
 using Monitoring.Domain.Observations;
+using Monitoring.Domain.Rules;
 
 namespace Monitoring.Api.Tests.Infrastructure;
 
-/// <summary>The observation metric: recorded observations, counted by source, never tagged with a reading.</summary>
+/// <summary>
+/// The context's metrics: recorded observations counted by source, rule hits by kind and severity; never tagged with a
+/// reading.
+/// </summary>
 public sealed class MonitoringMetricsTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 3, 9, 30, 0, TimeSpan.Zero);
@@ -52,9 +56,52 @@ public sealed class MonitoringMetricsTests
         recorded.ShouldAllBe(measurement => measurement.TagKeys.Count == 1 && measurement.TagKeys[0] == "carebridge.observation.source");
     }
 
-    private static Observation Record(ObservationSource source)
+    [Fact]
+    public void HitsRecorded_CountsTheHitsByKindOfRuleAndSeverity()
     {
-        var measurement = Measurement.Create(ObservationType.HeartRate, 72m, "/min").Value.ShouldBeOfType<Measurement>();
+        using var services = new ServiceCollection().AddMetrics().BuildServiceProvider();
+        var metrics = new MonitoringMetrics(services.GetRequiredService<IMeterFactory>());
+        var recorded = new List<(long Value, Dictionary<string, object?> Tags)>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, meterListener) =>
+        {
+            if (instrument.Name == MonitoringMetrics.RuleHitsRecorded)
+            {
+                meterListener.EnableMeasurementEvents(instrument);
+            }
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+        {
+            var byKey = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (var tag in tags)
+            {
+                byKey[tag.Key] = tag.Value;
+            }
+
+            recorded.Add((value, byKey));
+        });
+        listener.Start();
+        var hits = RuleCatalog.LoadEmbedded().Evaluate(
+            [
+                Record(ObservationSource.Device, ObservationType.HeartRate, 130m),
+                Record(ObservationSource.Device, ObservationType.HeartRate, 45m),
+                Record(ObservationSource.Device, ObservationType.SystolicBloodPressure, 185m),
+            ],
+            [],
+            Now);
+
+        metrics.HitsRecorded(hits);
+
+        recorded.Select(measurement => (measurement.Value, measurement.Tags["carebridge.rule.kind"], measurement.Tags["carebridge.rule_hit.severity"]))
+            .ShouldBe([(2L, (object?)"Threshold", (object?)"High"), (1L, "Threshold", "Critical")], ignoreOrder: true);
+        recorded.ShouldAllBe(measurement => measurement.Tags.Count == 2, "a hit is never tagged with a case, an observation or a reading");
+    }
+
+    private static Observation Record(ObservationSource source) => Record(source, ObservationType.HeartRate, 72m);
+
+    private static Observation Record(ObservationSource source, ObservationType type, decimal value)
+    {
+        var measurement = Measurement.Create(type, value, type.Unit).Value.ShouldBeOfType<Measurement>();
         var effectiveAt = EffectiveTime.Create(Now.AddMinutes(-5), Now).Value.ShouldBeOfType<EffectiveTime>();
         return Observation.Record(Guid.CreateVersion7(), measurement, effectiveAt, source, Now).Value.ShouldBeOfType<Observation>();
     }

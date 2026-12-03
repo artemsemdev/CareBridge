@@ -1,0 +1,11 @@
+{
+  "$schema": "./rule-definition.schema.json",
+  "id": "threshold.body-temperature",
+  "version": 1,
+  "title": "Body temperature above 38.5 Cel",
+  "observationCode": "8310-5",
+  "basis": "The v0.6 CareGapEngine ThresholdEvaluator (temperature, acceptance cases TE-15 and TE-16): above 38.5 degrees Celsius is elevated.",
+  "bands": [
+    { "severity": "Medium", "above": 38.5, "title": "Elevated body temperature" }
+  ]
+}

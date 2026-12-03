@@ -1,0 +1,12 @@
+{
+  "$schema": "./rule-definition.schema.json",
+  "id": "threshold.blood-glucose",
+  "version": 1,
+  "title": "Blood glucose outside 70 to 300 mg/dL",
+  "observationCode": "2339-0",
+  "basis": "The v0.6 CareGapEngine ThresholdEvaluator (glucose, acceptance cases TE-12 to TE-14): above 300 or below 70 is high, both bounds normal.",
+  "bands": [
+    { "severity": "High", "above": 300, "title": "High blood glucose" },
+    { "severity": "High", "below": 70, "title": "Low blood glucose" }
+  ]
+}

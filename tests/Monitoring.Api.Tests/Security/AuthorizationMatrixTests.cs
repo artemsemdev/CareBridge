@@ -29,6 +29,7 @@ public sealed class AuthorizationMatrixTests(MonitoringAuthorizationFactory fact
         { "POST", "/api/v1/observations:batch", Permissions.Observations.Record },
         { "GET", "/api/v1/observations/{id:guid}", Permissions.Observations.Read },
         { "GET", "/api/v1/cases/{caseId:guid}/observations", Permissions.Observations.Read },
+        { "GET", "/api/v1/observation-types", Permissions.Observations.Read },
     };
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();

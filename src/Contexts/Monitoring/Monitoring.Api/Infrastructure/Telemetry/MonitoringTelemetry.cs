@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using CareBridge.BuildingBlocks.Observability.Metrics;
 using Monitoring.Domain.Observations;
+using Monitoring.Domain.Rules;
 
 namespace Monitoring.Api.Infrastructure.Telemetry;
 
@@ -24,6 +25,9 @@ internal static class MonitoringTelemetry
     /// <summary>The span attribute that carries the number of observations a batch recorded.</summary>
     public const string ObservationCountAttribute = "carebridge.observations.count";
 
+    /// <summary>The span attribute that carries the number of rule hits an evaluation produced.</summary>
+    public const string RuleHitCountAttribute = "carebridge.rule_hits.count";
+
     /// <summary>Gets the context's spans: one per use case that is worth its own span in a trace.</summary>
     public static ActivitySource ActivitySource { get; } = new(Name);
 }
@@ -33,15 +37,30 @@ internal static class MonitoringTelemetry
 /// (<c>carebridge.&lt;things&gt;.&lt;what happened&gt;</c>, UCUM units, bounded tag values), which
 /// <see cref="CareBridgeMeterExtensions"/> checks when the meter is created. Readings are never a tag.
 /// </summary>
-internal sealed class MonitoringMetrics
+/// <remarks>
+/// Public, like every type in a Wolverine handler's signature: Wolverine compiles the code that calls a handler into
+/// another assembly.
+/// </remarks>
+public sealed class MonitoringMetrics
 {
     /// <summary>The counter of recorded observations, tagged with their source (manual entry or device feed).</summary>
     public const string ObservationsRecorded = "carebridge.observations.recorded";
 
+    /// <summary>The counter of rule hits handed to the alert port, tagged with the kind of rule and the severity.</summary>
+    public const string RuleHitsRecorded = "carebridge.rule_hits.recorded";
+
     private static readonly MetricTagKey SourceTag = MetricTagKey.Create("carebridge.observation.source");
+
+    private static readonly MetricTagKey RuleKindTag = MetricTagKey.Create("carebridge.rule.kind");
+
+    private static readonly MetricTagKey SeverityTag = MetricTagKey.Create("carebridge.rule_hit.severity");
 
     private readonly Counter<long> _observationsRecorded;
 
+    private readonly Counter<long> _ruleHitsRecorded;
+
+    /// <summary>Initializes a new instance of the <see cref="MonitoringMetrics"/> class.</summary>
+    /// <param name="meterFactory">The meter factory.</param>
     public MonitoringMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.CreateCareBridgeMeter(MonitoringTelemetry.Name);
@@ -49,6 +68,10 @@ internal sealed class MonitoringMetrics
             ObservationsRecorded,
             "{observation}",
             "Observations recorded, by source: manual entry or a device feed.");
+        _ruleHitsRecorded = meter.CreateCareBridgeCounter(
+            RuleHitsRecorded,
+            "{hit}",
+            "Rule hits recorded, by kind of rule (threshold or trend) and severity.");
     }
 
     /// <summary>Records stored observations, after their transaction committed.</summary>
@@ -60,6 +83,18 @@ internal sealed class MonitoringMetrics
         foreach (var bySource in observations.GroupBy(observation => observation.Source))
         {
             _observationsRecorded.Add(bySource.Count(), SourceTag.With(bySource.Key));
+        }
+    }
+
+    /// <summary>Records rule hits handed to the alert port.</summary>
+    /// <param name="hits">The hits.</param>
+    public void HitsRecorded(IEnumerable<RuleHit> hits)
+    {
+        ArgumentNullException.ThrowIfNull(hits);
+
+        foreach (var group in hits.GroupBy(hit => (hit.Rule.Kind, hit.Severity)))
+        {
+            _ruleHitsRecorded.Add(group.Count(), RuleKindTag.With(group.Key.Kind), SeverityTag.With(group.Key.Severity));
         }
     }
 }

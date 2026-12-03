@@ -3,6 +3,7 @@ using CareBridge.BuildingBlocks.Testing.Categories;
 using Microsoft.EntityFrameworkCore;
 using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Domain.Observations;
+using Monitoring.Domain.Rules;
 using Monitoring.Integration.Tests.Infrastructure;
 
 namespace Monitoring.Integration.Tests.Persistence;
@@ -60,7 +61,7 @@ public sealed class MigratorTests(MonitoringIntegrationFixture fixture)
     }
 
     [IntegrationFact]
-    public async Task Migrator_SeedsAHeartFailureWeightGainOfMoreThan2KgOverThreeDays()
+    public async Task Migrator_SeedsAHeartFailureWeightGainThatTheWeightGainRuleFinds()
     {
         var database = await fixture.CreateDatabaseAsync("migrator_weights");
         (await MonitoringIntegrationFixture.MigrateAsync(database.ConnectionString, CancellationToken)).ShouldBe(0);
@@ -70,12 +71,13 @@ public sealed class MigratorTests(MonitoringIntegrationFixture fixture)
                 .Where(observation => observation.CaseId == HeartFailureCase && observation.Type == ObservationType.BodyWeight)
                 .ToListAsync(CancellationToken))
             .OrderBy(observation => observation.EffectiveAt)
-            .Select(observation => observation.Value)
             .ToList();
 
-        // The pattern the rules engine (#70) is meant to find in the demo.
+        // The pattern the demo shows (#70): 2.2 kg within 48 hours on each of the last two days.
         weights.Count.ShouldBe(7);
-        (weights[^1] - weights[^4]).ShouldBeGreaterThan(2m);
+        var hits = RuleCatalog.LoadEmbedded().Evaluate(weights, weights, DateTimeOffset.UtcNow);
+        hits.ShouldAllBe(hit => hit.Rule.Id == "trend.weight-gain" && hit.Severity == Severity.High);
+        hits.Select(hit => hit.ObservationId).ShouldBe([weights[5].Id, weights[6].Id], ignoreOrder: true);
     }
 
     private static MonitoringDbContext Open(string connectionString)

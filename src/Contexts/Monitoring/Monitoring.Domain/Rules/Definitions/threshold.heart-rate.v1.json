@@ -1,0 +1,12 @@
+{
+  "$schema": "./rule-definition.schema.json",
+  "id": "threshold.heart-rate",
+  "version": 1,
+  "title": "Heart rate outside 50 to 120 /min",
+  "observationCode": "8867-4",
+  "basis": "The v0.6 CareGapEngine ThresholdEvaluator (heart rate, acceptance cases TE-06 to TE-08): above 120 or below 50 is high, both bounds normal.",
+  "bands": [
+    { "severity": "High", "above": 120, "title": "High heart rate" },
+    { "severity": "High", "below": 50, "title": "Low heart rate" }
+  ]
+}

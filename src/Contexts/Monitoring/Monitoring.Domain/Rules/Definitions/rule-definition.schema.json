@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CareBridge monitoring rule definition",
+  "description": "One version of a monitoring rule (Monitoring context, #70), in a file named <id>.v<version>.json next to this schema. A 'threshold.' rule grades each reading of its type by severity bands; a 'trend.' rule reports a rise of a case's readings within a window. RuleCatalog checks the same rules, and the ones across bands and files, when it loads the definitions; this schema is for editors and reviewers. See src/Contexts/Monitoring/README.md, 'Rules'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "title", "observationCode", "basis"],
+  "properties": {
+    "$schema": {
+      "description": "Editor hint that points at this schema. The loader ignores it.",
+      "type": "string"
+    },
+    "id": {
+      "description": "Rule id, the same in every version: 'threshold.' or 'trend.' and a lower-case kebab-case name. Every hit carries it.",
+      "type": "string",
+      "pattern": "^(threshold|trend)\\.[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "version": {
+      "description": "Rule version. The highest version of an id is evaluated; every hit carries the version that produced it.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "description": "What the rule checks, for people.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "observationCode": {
+      "description": "The LOINC code of the observation type the rule evaluates. At their latest versions, no two threshold rules may have the same code.",
+      "enum": ["8867-4", "8480-6", "8462-4", "59408-5", "29463-7", "2339-0", "8310-5"]
+    },
+    "basis": {
+      "description": "Where the limits come from: the legacy rule, a guideline, a clinical decision. For reviewers.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "bands": {
+      "description": "Threshold rules only. Within a direction, a band further from normal must be strictly more severe, and every 'below' limit must be at most every 'above' limit. Limits lie strictly inside the type's plausible range, with at most 2 decimal places.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/band" }
+    },
+    "criteria": {
+      "description": "Trend rules only. One criterion per window.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/criterion" }
+    }
+  },
+  "oneOf": [
+    {
+      "properties": { "id": { "pattern": "^threshold\\." } },
+      "required": ["bands"],
+      "not": { "required": ["criteria"] }
+    },
+    {
+      "properties": { "id": { "pattern": "^trend\\." } },
+      "required": ["criteria"],
+      "not": { "required": ["bands"] }
+    }
+  ],
+  "$defs": {
+    "severity": {
+      "description": "A Severity name.",
+      "enum": ["Low", "Medium", "High", "Critical"]
+    },
+    "band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "title"],
+      "oneOf": [
+        { "required": ["above"], "not": { "required": ["below"] } },
+        { "required": ["below"], "not": { "required": ["above"] } }
+      ],
+      "properties": {
+        "severity": { "$ref": "#/$defs/severity" },
+        "above": {
+          "description": "Values strictly above this limit are in the band.",
+          "type": "number",
+          "multipleOf": 0.01
+        },
+        "below": {
+          "description": "Values strictly below this limit are in the band.",
+          "type": "number",
+          "multipleOf": 0.01
+        },
+        "title": {
+          "description": "The title of a hit in this band. Never put in logs, metrics or events.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "windowHours", "riseAbove", "title"],
+      "properties": {
+        "severity": { "$ref": "#/$defs/severity" },
+        "windowHours": {
+          "description": "How far back from the latest reading the window reaches, in hours; both ends included.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 720
+        },
+        "riseAbove": {
+          "description": "A rise strictly greater than this, in the type's unit, meets the criterion. The rise is the latest reading minus the lowest reading of the window.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "multipleOf": 0.01
+        },
+        "title": {
+          "description": "The title of a hit on this criterion. Never put in logs, metrics or events.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    }
+  }
+}

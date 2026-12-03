@@ -7,7 +7,7 @@ rule that the legacy code enforced cannot be lost in the rewrite.
 
 | Catalog | Cases | Legacy source | Executed against legacy | Consumed by |
 |---|---|---|---|---|
-| [`caregap/threshold-evaluator`](caregap/threshold-evaluator.json) | 19 (`TE-01`…`TE-19`), 1 superseded | `CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs` | Yes, all 19 | #70 (`tests/Monitoring.Domain.Tests`) |
+| [`caregap/threshold-evaluator`](caregap/threshold-evaluator.json) | 19 (`TE-01`…`TE-19`), 1 superseded | `CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs` | Yes, all 19 | #70: `Monitoring.Domain.Tests` `ThresholdAcceptanceCasesTests` runs all 19 (TE-17 included) |
 | [`audit/audit-event-mapper`](audit/audit-event-mapper.json) | 19 (`AM-01`…`AM-19`) | `CareBridge.AuditService.UnitTests/AuditEventMapperTests.cs` | Yes, all 19 | #84 (`tests/Audit.Domain.Tests`) |
 | [`audit/in-memory-audit-store`](audit/in-memory-audit-store.json) | 18 (`AS-01`…`AS-18`) | `CareBridge.AuditService.UnitTests/InMemoryAuditStoreTests.cs` | No, data only | #84 (append-only store) |
 | [`audit/audit-event-handler`](audit/audit-event-handler.json) | 7 (`AH-01`…`AH-07`) | `CareBridge.AuditService.UnitTests/AuditEventHandlerTests.cs` | No, data only | #84 (audit consumer) |
@@ -89,6 +89,11 @@ The loader finds this folder by walking up from the test binaries to `CareBridge
 
 The legacy-bound tests are deleted with the legacy code at the cutovers (#76 for CareGapEngine, #89 for
 AuditService). The catalogs stay: from then on the v2 domain tests (#70, #84) are what run them.
+The threshold catalog already runs in v2: `ThresholdAcceptanceCasesTests` (#70) evaluates every case through the
+embedded rule catalog (`Monitoring.Domain.Rules`), with the legacy types mapped to their LOINC codes (blood pressure to
+systolic 8480-6, SpO2 to 59408-5, and so on). It includes the superseded TE-17, because a single weight still raises
+nothing in v2; the weight trend that replaces legacy's deferral has its own tests (`TrendRuleTests`,
+`TrendRuleProperties`).
 
 ## Cut-over legacy tests
 
