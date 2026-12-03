@@ -2,6 +2,7 @@ using System.Reflection;
 using CareBridge.BuildingBlocks.Data.Auditing;
 using CareBridge.BuildingBlocks.Messaging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Monitoring.Api.Features.EscalateAlerts;
 using Monitoring.Api.Features.EvaluateRules;
 using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Api.Infrastructure.Security;
@@ -48,12 +49,18 @@ internal static class InfrastructureHostingExtensions
 
         // The DbContext (through AddCareBridgeDbContext), Wolverine over Service Bus, the transactional outbox and
         // durable inbox in the context's database, and IIntegrationEventPublisher / IUnitOfWork for the handlers
-        // (docs/developer/messaging.md). The context publishes observation-recorded and consumes nothing yet; the
-        // projection of active cases subscribes to care-management's events with #71. Rule evaluation (#70) runs on a
-        // durable local queue that ingestion feeds through the same outbox (RuleEvaluationQueue): no broker involved.
+        // (docs/developer/messaging.md). The context publishes observation-recorded and the four alert events (#72) and
+        // consumes nothing yet; the projection of active cases subscribes to care-management's events with #71. Rule
+        // evaluation (#70) runs on a durable local queue that ingestion feeds through the same outbox (RuleEvaluationQueue),
+        // and the escalation of Critical alerts on another, as scheduled messages (AlertEscalationQueue): no broker involved.
         builder.AddCareBridgeMessaging<MonitoringDbContext>(ContextName, MonitoringDbContext.ConnectionName, messaging => messaging
             .Publish<ObservationRecorded>()
-            .ConfigureWolverine(RuleEvaluationQueue.Configure));
+            .Publish<AlertRaised>()
+            .Publish<AlertAcknowledged>()
+            .Publish<AlertResolved>()
+            .Publish<AlertEscalated>()
+            .ConfigureWolverine(RuleEvaluationQueue.Configure)
+            .ConfigureWolverine(AlertEscalationQueue.Configure));
 
         if (buildTimeOpenApi)
         {

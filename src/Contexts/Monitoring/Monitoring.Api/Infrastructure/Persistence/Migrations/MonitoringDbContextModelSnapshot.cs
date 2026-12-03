@@ -16,7 +16,7 @@ partial class MonitoringDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203124240_InitialCreate";
+    public override string LastMigrationId => "20261203145723_AddAlerts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,179 @@ partial class MonitoringDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("WolverineEnabled", "true");
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Monitoring.Domain.Alerts.Alert", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("AcknowledgedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("acknowledged_at");
+
+                b.Property<string>("AcknowledgedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("acknowledged_by");
+
+                b.Property<Guid>("CaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("DeduplicationKey")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("deduplication_key");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("description");
+
+                b.Property<DateTimeOffset?>("EscalatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("escalated_at");
+
+                b.Property<string>("Evidence")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("evidence");
+
+                b.Property<DateTimeOffset>("LastOccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_occurred_at");
+
+                b.Property<Guid?>("MilestoneId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("milestone_id");
+
+                b.Property<string>("ObservationCode")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("observation_code");
+
+                b.Property<Guid?>("ObservationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("observation_id");
+
+                b.PrimitiveCollection<Guid[]>("ObservationIds")
+                    .IsRequired()
+                    .HasColumnType("uuid[]")
+                    .HasColumnName("observation_ids");
+
+                b.Property<DateTimeOffset>("RaisedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("raised_at");
+
+                b.Property<int>("RepeatCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("repeat_count");
+
+                b.Property<string>("ResolutionNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("resolution_note");
+
+                b.Property<DateTimeOffset?>("ResolvedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("resolved_at");
+
+                b.Property<string>("ResolvedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("resolved_by");
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("RuleId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("rule_id");
+
+                b.Property<int?>("RuleVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("rule_version");
+
+                b.Property<string>("Severity")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("severity");
+
+                b.Property<int>("SeverityRank")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("integer")
+                    .HasColumnName("severity_rank")
+                    .HasComputedColumnSql("CASE severity WHEN 'Low' THEN 0 WHEN 'Medium' THEN 1 WHEN 'High' THEN 2 WHEN 'Critical' THEN 3 END", true);
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("type");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("UpdatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("updated_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_alerts");
+
+                b.HasIndex("MilestoneId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_alerts_milestone_id")
+                    .HasFilter("milestone_id IS NOT NULL");
+
+                b.HasIndex("CaseId", "DeduplicationKey")
+                    .IsUnique()
+                    .HasDatabaseName("ux_alerts_case_id_deduplication_key")
+                    .HasFilter("deduplication_key IS NOT NULL");
+
+                b.HasIndex("CaseId", "RuleId")
+                    .HasDatabaseName("ix_alerts_case_id_rule_id");
+
+                b.HasIndex("Status", "Severity")
+                    .HasDatabaseName("ix_alerts_status_severity");
+
+                b.HasIndex("SeverityRank", "RaisedAt", "Id")
+                    .IsDescending(true, false, false)
+                    .HasDatabaseName("ix_alerts_triage");
+
+                b.ToTable("alerts");
+
+                b.HasAnnotation("CareBridge:Audited", true);
+            });
 
         modelBuilder.Entity("Monitoring.Domain.Observations.Observation", b =>
             {

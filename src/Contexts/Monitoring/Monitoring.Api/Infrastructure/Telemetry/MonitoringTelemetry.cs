@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using CareBridge.BuildingBlocks.Observability.Metrics;
+using Monitoring.Domain.Alerts;
 using Monitoring.Domain.Observations;
 using Monitoring.Domain.Rules;
 
@@ -28,6 +29,12 @@ internal static class MonitoringTelemetry
     /// <summary>The span attribute that carries the number of rule hits an evaluation produced.</summary>
     public const string RuleHitCountAttribute = "carebridge.rule_hits.count";
 
+    /// <summary>The span attribute that carries the number of alerts an evaluation raised.</summary>
+    public const string AlertsRaisedAttribute = "carebridge.alerts.count";
+
+    /// <summary>The span attribute that carries the id of an alert.</summary>
+    public const string AlertIdAttribute = "carebridge.alert.id";
+
     /// <summary>Gets the context's spans: one per use case that is worth its own span in a trace.</summary>
     public static ActivitySource ActivitySource { get; } = new(Name);
 }
@@ -49,15 +56,38 @@ public sealed class MonitoringMetrics
     /// <summary>The counter of rule hits handed to the alert port, tagged with the kind of rule and the severity.</summary>
     public const string RuleHitsRecorded = "carebridge.rule_hits.recorded";
 
+    /// <summary>The counter of rule hits that raised no alert, tagged with the outcome: a repeat or a duplicate.</summary>
+    public const string RuleHitsDeduplicated = "carebridge.rule_hits.deduplicated";
+
+    /// <summary>The counter of raised alerts, tagged with the alert type and the severity.</summary>
+    public const string AlertsRaised = "carebridge.alerts.raised";
+
+    /// <summary>The counter of alert lifecycle changes, tagged with the action: acknowledge, resolve or escalate.</summary>
+    public const string AlertsTransitioned = "carebridge.alerts.transitioned";
+
     private static readonly MetricTagKey SourceTag = MetricTagKey.Create("carebridge.observation.source");
 
     private static readonly MetricTagKey RuleKindTag = MetricTagKey.Create("carebridge.rule.kind");
 
     private static readonly MetricTagKey SeverityTag = MetricTagKey.Create("carebridge.rule_hit.severity");
 
+    private static readonly MetricTagKey DeduplicationTag = MetricTagKey.Create("carebridge.deduplication.outcome");
+
+    private static readonly MetricTagKey AlertTypeTag = MetricTagKey.Create("carebridge.alert.type");
+
+    private static readonly MetricTagKey AlertSeverityTag = MetricTagKey.Create("carebridge.alert.severity");
+
+    private static readonly MetricTagKey AlertActionTag = MetricTagKey.Create("carebridge.alert.action");
+
     private readonly Counter<long> _observationsRecorded;
 
     private readonly Counter<long> _ruleHitsRecorded;
+
+    private readonly Counter<long> _ruleHitsDeduplicated;
+
+    private readonly Counter<long> _alertsRaised;
+
+    private readonly Counter<long> _alertsTransitioned;
 
     /// <summary>Initializes a new instance of the <see cref="MonitoringMetrics"/> class.</summary>
     /// <param name="meterFactory">The meter factory.</param>
@@ -72,6 +102,18 @@ public sealed class MonitoringMetrics
             RuleHitsRecorded,
             "{hit}",
             "Rule hits recorded, by kind of rule (threshold or trend) and severity.");
+        _ruleHitsDeduplicated = meter.CreateCareBridgeCounter(
+            RuleHitsDeduplicated,
+            "{hit}",
+            "Rule hits that raised no alert: counted as a repeat of an open alert, or a duplicate of a hit already held.");
+        _alertsRaised = meter.CreateCareBridgeCounter(
+            AlertsRaised,
+            "{alert}",
+            "Alerts raised, by type (threshold, trend, missed milestone) and severity.");
+        _alertsTransitioned = meter.CreateCareBridgeCounter(
+            AlertsTransitioned,
+            "{alert}",
+            "Alert lifecycle changes, by action: acknowledge, resolve or escalate.");
     }
 
     /// <summary>Records stored observations, after their transaction committed.</summary>
@@ -97,4 +139,41 @@ public sealed class MonitoringMetrics
             _ruleHitsRecorded.Add(group.Count(), RuleKindTag.With(group.Key.Kind), SeverityTag.With(group.Key.Severity));
         }
     }
+
+    /// <summary>Records rule hits that raised no alert, after their transaction committed.</summary>
+    /// <param name="outcome">What de-duplication decided.</param>
+    /// <param name="count">How many hits.</param>
+    public void HitsDeduplicated(DeduplicationOutcome outcome, int count)
+    {
+        if (count > 0)
+        {
+            _ruleHitsDeduplicated.Add(count, DeduplicationTag.With(outcome));
+        }
+    }
+
+    /// <summary>Records raised alerts, after their transaction committed.</summary>
+    /// <param name="alerts">The alerts.</param>
+    public void Raised(IEnumerable<Alert> alerts)
+    {
+        ArgumentNullException.ThrowIfNull(alerts);
+
+        foreach (var group in alerts.GroupBy(alert => (alert.Type, alert.Severity)))
+        {
+            _alertsRaised.Add(group.Count(), AlertTypeTag.With(group.Key.Type), AlertSeverityTag.With(group.Key.Severity));
+        }
+    }
+
+    /// <summary>Records an alert lifecycle change, after its transaction committed.</summary>
+    /// <param name="action">The action.</param>
+    public void Transitioned(AlertAction action) => _alertsTransitioned.Add(1, AlertActionTag.With(action));
+}
+
+/// <summary>What de-duplication did with a rule hit that raised no alert (<c>carebridge.rule_hits.deduplicated</c>).</summary>
+public enum DeduplicationOutcome
+{
+    /// <summary>Counted as a repeat of the case's open alert of the rule.</summary>
+    Repeat,
+
+    /// <summary>An alert already held the hit's observation: a retried or re-reported hit.</summary>
+    Duplicate,
 }

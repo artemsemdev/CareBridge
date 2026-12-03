@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
 using CareBridge.BuildingBlocks.Testing.Waiting;
 using Monitoring.Api.Features.EvaluateRules;
+using Monitoring.Api.Features.RaiseAlerts;
+using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Domain.Rules;
+using Wolverine;
 
 namespace Monitoring.Api.Tests.Infrastructure;
 
@@ -86,17 +89,18 @@ public sealed class RecordedRuleHits
 }
 
 /// <summary>
-/// The port as the API tests see it: the production <see cref="LoggingRuleHitHandler"/> (log and metric) and then
-/// <see cref="RecordedRuleHits"/>.
+/// The port as the API tests see it: the production <see cref="RuleHitAlerting"/> (log, metric, alerts) and then
+/// <see cref="RecordedRuleHits"/>, inside the evaluation's transaction.
 /// </summary>
 /// <param name="recorded">The recorded hits.</param>
 /// <param name="inner">The production handler.</param>
-public sealed class RecordingRuleHitHandler(RecordedRuleHits recorded, LoggingRuleHitHandler inner) : IRuleHitHandler
+public sealed class RecordingRuleHitHandler(RecordedRuleHits recorded, RuleHitAlerting inner) : IRuleHitHandler
 {
     /// <inheritdoc />
-    public async Task HandleAsync(IReadOnlyList<RuleHit> hits, CancellationToken cancellationToken)
+    public async Task<OutgoingMessages> HandleAsync(IReadOnlyList<RuleHit> hits, MonitoringDbContext db, CancellationToken cancellationToken)
     {
-        await inner.HandleAsync(hits, cancellationToken);
+        var outgoing = await inner.HandleAsync(hits, db, cancellationToken);
         await recorded.RecordAsync(hits, cancellationToken);
+        return outgoing;
     }
 }

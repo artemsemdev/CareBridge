@@ -2,23 +2,32 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CareBridge.BuildingBlocks.Api.Endpoints;
 using CareBridge.BuildingBlocks.Security;
+using Monitoring.Api.Features.AcknowledgeAlert;
+using Monitoring.Api.Features.BatchAcknowledgeAlerts;
+using Monitoring.Api.Features.EscalateAlerts;
 using Monitoring.Api.Features.EvaluateRules;
+using Monitoring.Api.Features.GetAlert;
 using Monitoring.Api.Features.GetObservation;
+using Monitoring.Api.Features.ListAlerts;
 using Monitoring.Api.Features.ListCaseObservations;
 using Monitoring.Api.Features.ListObservationTypes;
+using Monitoring.Api.Features.RaiseAlerts;
 using Monitoring.Api.Features.RecordObservation;
 using Monitoring.Api.Features.RecordObservationBatch;
+using Monitoring.Api.Features.ResolveAlert;
 using Monitoring.Api.Features.Shared;
+using Monitoring.Api.Features.SummarizeAlerts;
 using Monitoring.Domain.Rules;
 
 namespace Monitoring.Api.Features;
 
 /// <summary>
 /// The single place where the context's vertical slices are registered. Each feature folder under Features/ holds its
-/// endpoint and handler (<c>EvaluateRules</c> holds a message handler and the rules' port instead);
-/// <c>Features/Shared</c> holds the observation representation, the ingestion path that both record slices share
-/// (<see cref="ObservationIngestion"/>), the domain-error mapping and the OpenAPI examples. Add a handler to
-/// <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
+/// endpoint and handler (<c>EvaluateRules</c> holds a message handler and the rules' port instead, <c>RaiseAlerts</c> the
+/// port's implementation, <c>EscalateAlerts</c> the scheduled escalation); <c>Features/Shared</c> holds the observation
+/// and alert representations, the ingestion path that both record slices share (<see cref="ObservationIngestion"/>), the
+/// alert command runner (<see cref="AlertCommandRunner"/>), the domain-error mapping and the OpenAPI examples. Add a
+/// handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
 /// </summary>
 internal static class FeatureRegistration
 {
@@ -31,10 +40,26 @@ internal static class FeatureRegistration
 
         // The rules (#70), loaded once and validated at startup: a broken definition stops the host. Ingestion stages
         // their evaluation on the durable local queue; the handler hands the hits to the port, which the alert lifecycle
-        // (#72) implements. Until then LoggingRuleHitHandler logs and counts them.
+        // (#72) implements: RuleHitAlerting de-duplicates them into alerts.
         services.AddSingleton(RuleCatalog.LoadEmbedded());
         services.AddScoped<RuleEvaluationQueue>();
-        services.AddScoped<IRuleHitHandler, LoggingRuleHitHandler>();
+        // A plain type registration, never a factory lambda: Wolverine generates the handler's code from it and refuses
+        // to locate an opaque factory at run time.
+        services.AddScoped<IRuleHitHandler, RuleHitAlerting>();
+
+        // The alert lifecycle (#72): the SLA and the de-duplication window, validated at startup; the entry point of
+        // missed-milestone alerts (#71); the scheduled escalation; and the triage slices.
+        services.AddOptions<AlertOptions>()
+            .BindConfiguration(AlertOptions.SectionName)
+            .Validate(options => options.IsValid(), AlertOptions.ValidationMessage)
+            .ValidateOnStart();
+        services.AddScoped<MissedMilestoneAlerting>();
+        services.AddScoped<AlertEscalator>();
+        services.AddScoped<AlertCommandRunner>();
+        services.AddScoped<GetAlertHandler>();
+        services.AddScoped<ListAlertsHandler>();
+        services.AddScoped<BatchAcknowledgeAlertsHandler>();
+        services.AddScoped<SummarizeAlertsHandler>();
 
         services.AddScoped<ObservationIngestion>();
         services.AddScoped<RecordObservationHandler>();
@@ -53,6 +78,9 @@ internal static class FeatureRegistration
         v1.MapEndpointGroup<ObservationBatchEndpointGroup>();
         v1.MapEndpointGroup<CaseObservationsEndpointGroup>();
         v1.MapEndpointGroup<ObservationTypesEndpointGroup>();
+        v1.MapEndpointGroup<AlertsEndpointGroup>();
+        v1.MapEndpointGroup<AlertBatchAcknowledgeEndpointGroup>();
+        v1.MapEndpointGroup<AlertSummaryEndpointGroup>();
         return app;
     }
 }
@@ -107,4 +135,45 @@ internal sealed class CaseObservationsEndpointGroup : IEndpointGroup
 
     public static void MapEndpoints(RouteGroupBuilder group) =>
         group.MapEndpoint<ListCaseObservationsEndpoint>().RequirePermission(Permissions.Observations.Read);
+}
+
+/// <summary>
+/// The <c>/api/v1/alerts</c> resource: the triage queue. Reading needs <c>alerts.read</c>; acknowledging and resolving
+/// need <c>alerts.triage</c> (ADR-018 §4: coordinators and clinicians triage, the operations manager only reads).
+/// </summary>
+internal sealed class AlertsEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/alerts";
+
+    public static string Tag => "Alerts";
+
+    public static void MapEndpoints(RouteGroupBuilder group)
+    {
+        group.MapEndpoint<ListAlertsEndpoint>().RequirePermission(Permissions.Alerts.Read);
+        group.MapEndpoint<GetAlertEndpoint>().RequirePermission(Permissions.Alerts.Read);
+        group.MapEndpoint<AcknowledgeAlertEndpoint>().RequirePermission(Permissions.Alerts.Triage);
+        group.MapEndpoint<ResolveAlertEndpoint>().RequirePermission(Permissions.Alerts.Triage);
+    }
+}
+
+/// <summary>The <c>/api/v1/alerts:batchAcknowledge</c> action (AIP-136), a group of its own like <c>:batch</c>.</summary>
+internal sealed class AlertBatchAcknowledgeEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/alerts:batchAcknowledge";
+
+    public static string Tag => "Alerts";
+
+    public static void MapEndpoints(RouteGroupBuilder group) =>
+        group.MapEndpoint<BatchAcknowledgeAlertsEndpoint>().RequirePermission(Permissions.Alerts.Triage);
+}
+
+/// <summary>The <c>/api/v1/alerts:summarize</c> action (AIP-136): the counters of the triage queue.</summary>
+internal sealed class AlertSummaryEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/alerts:summarize";
+
+    public static string Tag => "Alerts";
+
+    public static void MapEndpoints(RouteGroupBuilder group) =>
+        group.MapEndpoint<SummarizeAlertsEndpoint>().RequirePermission(Permissions.Alerts.Read);
 }

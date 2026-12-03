@@ -41,6 +41,24 @@ public sealed class MonitoringIntegrationFixture : IAsyncLifetime
     /// <summary>Gets the topic of <see cref="ObservationRecorded"/>.</summary>
     public static string ObservationRecordedTopic => MessagingTopology.TopicFor<ObservationRecorded>();
 
+    /// <summary>Gets the topic of <see cref="AlertRaised"/>.</summary>
+    public static string AlertRaisedTopic => MessagingTopology.TopicFor<AlertRaised>();
+
+    /// <summary>Gets the topic of <see cref="AlertAcknowledged"/>.</summary>
+    public static string AlertAcknowledgedTopic => MessagingTopology.TopicFor<AlertAcknowledged>();
+
+    /// <summary>Gets the topic of <see cref="AlertResolved"/>.</summary>
+    public static string AlertResolvedTopic => MessagingTopology.TopicFor<AlertResolved>();
+
+    /// <summary>Gets the topic of <see cref="AlertEscalated"/>.</summary>
+    public static string AlertEscalatedTopic => MessagingTopology.TopicFor<AlertEscalated>();
+
+    /// <summary>
+    /// Gets the acknowledgement SLA of Critical alerts in these tests: a few seconds instead of 15 minutes, so the
+    /// scheduled escalation runs on the real durable queue within a test's bounded wait.
+    /// </summary>
+    public static TimeSpan CriticalAcknowledgementSla { get; } = TimeSpan.FromSeconds(3);
+
     /// <summary>Gets the API's database.</summary>
     public PostgresDatabase Database { get; private set; } = null!;
 
@@ -179,6 +197,7 @@ public sealed class MonitoringIntegrationFixture : IAsyncLifetime
             // One node per database: no leader election, so the durability agents start at once.
             builder.UseSetting("Messaging:Durability", "Solo");
             builder.UseSetting("Logging:LogLevel:Default", "Warning");
+            builder.UseSetting("Monitoring:Alerts:CriticalAcknowledgementSla", CriticalAcknowledgementSla.ToString("c", CultureInfo.InvariantCulture));
         }
     }
 
@@ -187,7 +206,11 @@ public sealed class MonitoringIntegrationFixture : IAsyncLifetime
     {
         protected override ServiceBusEmulatorConfig CreateConfig() =>
             new ServiceBusEmulatorConfig()
-                .WithTopic(ObservationRecordedTopic, TapSubscription);
+                .WithTopic(ObservationRecordedTopic, TapSubscription)
+                .WithTopic(AlertRaisedTopic, TapSubscription)
+                .WithTopic(AlertAcknowledgedTopic, TapSubscription)
+                .WithTopic(AlertResolvedTopic, TapSubscription)
+                .WithTopic(AlertEscalatedTopic, TapSubscription);
     }
 }
 

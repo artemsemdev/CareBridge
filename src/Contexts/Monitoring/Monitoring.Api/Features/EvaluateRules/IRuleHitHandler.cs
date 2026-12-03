@@ -1,4 +1,6 @@
+using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Domain.Rules;
+using Wolverine;
 
 namespace Monitoring.Api.Features.EvaluateRules;
 
@@ -9,23 +11,24 @@ namespace Monitoring.Api.Features.EvaluateRules;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Until #72, <see cref="LoggingRuleHitHandler"/> records the hits in a structured log and the
-/// <c>carebridge.rule_hits.recorded</c> metric. #72 replaces it with the <c>Alert</c> aggregate: it de-duplicates hits
-/// (the same rule and anchor observation, or an open alert of the same rule for the case), runs the alert lifecycle and
-/// publishes <c>AlertRaised</c>, all in the transaction it is called in, so a hit becomes an alert exactly when the
-/// evaluation commits.
+/// The implementation is <see cref="RaiseAlerts.RuleHitAlerting"/>: it de-duplicates the hits into alerts, saves them on
+/// the handler's <see cref="MonitoringDbContext"/> and returns what the alerts send (<c>alert-raised</c>, scheduled
+/// escalations), which the handler cascades. Wolverine commits the alerts, the messages and the handled envelope in one
+/// transaction, so a hit becomes an alert exactly when the evaluation commits. The context is passed in rather than
+/// injected, so the port always writes in the handler's transaction, whatever Wolverine's code generation decides.
 /// </para>
 /// <para>
 /// A hit can be delivered more than once: the evaluation is retried after a failure, and the trend rule reports an
-/// anchor again when a late reading becomes its baseline. An implementation must be idempotent for the same rule,
-/// version and observation. If it throws, the evaluation is retried and, after the last retry, dead-lettered.
+/// anchor again when a late reading becomes its baseline. An implementation must be idempotent for the same rule and
+/// observation. If it throws, the evaluation is retried and, after the last retry, dead-lettered.
 /// </para>
 /// </remarks>
 public interface IRuleHitHandler
 {
     /// <summary>Handles the hits of one evaluation.</summary>
     /// <param name="hits">The hits, at least one.</param>
+    /// <param name="db">The evaluation handler's context, in its transaction.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
-    /// <returns>A task that completes when the hits are handled.</returns>
-    Task HandleAsync(IReadOnlyList<RuleHit> hits, CancellationToken cancellationToken);
+    /// <returns>The messages to send when the transaction commits.</returns>
+    Task<OutgoingMessages> HandleAsync(IReadOnlyList<RuleHit> hits, MonitoringDbContext db, CancellationToken cancellationToken);
 }

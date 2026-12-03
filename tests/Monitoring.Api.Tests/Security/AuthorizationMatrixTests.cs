@@ -32,6 +32,16 @@ public sealed class AuthorizationMatrixTests(MonitoringAuthorizationFactory fact
         { "GET", "/api/v1/observations/{id:guid}", Permissions.Observations.Read },
         { "GET", "/api/v1/cases/{caseId:guid}/observations", Permissions.Observations.Read },
         { "GET", "/api/v1/observation-types", Permissions.Observations.Read },
+
+        // Reading alerts and their counters needs alerts.read: coordinators, clinicians and the operations manager.
+        // Triage (acknowledge, resolve, the batch) needs alerts.triage: coordinators and clinicians only. The auditor has
+        // neither (ADR-018 §4).
+        { "GET", "/api/v1/alerts", Permissions.Alerts.Read },
+        { "GET", "/api/v1/alerts/{id:guid}", Permissions.Alerts.Read },
+        { "GET", "/api/v1/alerts:summarize", Permissions.Alerts.Read },
+        { "POST", "/api/v1/alerts/{id:guid}:acknowledge", Permissions.Alerts.Triage },
+        { "POST", "/api/v1/alerts/{id:guid}:resolve", Permissions.Alerts.Triage },
+        { "POST", "/api/v1/alerts:batchAcknowledge", Permissions.Alerts.Triage },
     };
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();
