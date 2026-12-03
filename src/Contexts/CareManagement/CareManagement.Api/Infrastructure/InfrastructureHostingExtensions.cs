@@ -1,11 +1,11 @@
 using System.Reflection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using CareBridge.BuildingBlocks.Data.Auditing;
 using CareBridge.BuildingBlocks.Messaging;
 using CareManagement.Api.Infrastructure.Persistence;
 using CareManagement.Api.Infrastructure.Security;
 using CareManagement.Api.Infrastructure.Telemetry;
 using CareManagement.Domain.Templates;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wolverine;
 
 namespace CareManagement.Api.Infrastructure;
