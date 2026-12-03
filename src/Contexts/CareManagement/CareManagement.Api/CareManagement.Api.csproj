@@ -7,7 +7,8 @@
     block, ADR-018).
     It may reference its own Domain and Contracts, other contexts' *.Contracts, CareBridge.BuildingBlocks.* and
     CareBridge.ServiceDefaults, but never another context's Domain, Api or Migrator (tests/Architecture.Tests).
-    CareManagement.Contracts (the integration events) follows in #65; until then the context publishes nothing.
+    It publishes the integration events of CareManagement.Contracts through the outbox and consumes the task and
+    appointment completions of Coordination.Contracts (#65).
   -->
 
   <!--
@@ -50,7 +51,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CareManagement.Contracts\CareManagement.Contracts.csproj" />
     <ProjectReference Include="..\CareManagement.Domain\CareManagement.Domain.csproj" />
+    <ProjectReference Include="..\..\Coordination\Coordination.Contracts\Coordination.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Api\CareBridge.BuildingBlocks.Api.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Data\CareBridge.BuildingBlocks.Data.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Messaging\CareBridge.BuildingBlocks.Messaging.csproj" />

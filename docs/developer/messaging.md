@@ -119,8 +119,12 @@ public static class CaseOpenedHandler
 
 Because the handler takes the DbContext, Wolverine wraps it in a transaction (`AutoApplyTransactions`): the handler's
 changes and the inbox row that marks the message handled are saved together. Throw `NonTransientMessageException` for
-a message that can never succeed (section 7). A handler may publish follow-up events by returning them or through
-`IMessageBus`; they go through the same outbox.
+a message that can never succeed (section 7). A handler may publish follow-up events by returning them (for example as
+`OutgoingMessages`) or through `IMessageBus`; they go through the same outbox, in the handler's transaction. Such
+cascaded events do not pass through `IIntegrationEventPublisher`, so `AddCareBridgeMessaging` stamps the CloudEvents
+properties (section 9) on every envelope sent to a published event's topic (`CustomizeOutgoing`); an event published
+either way looks the same on the wire. Care-management's `TaskCompletedHandler` is an example: it completes a milestone
+and returns `milestone-completed` (#65).
 
 ## 5. Topology
 
@@ -260,6 +264,8 @@ never early.
 handler span continues that trace. ServiceDefaults registers Wolverine's `ActivitySource` and meter, so a trace runs
 from the HTTP request through the outbox and Service Bus into the handler in the Aspire dashboard. The span tree, and
 how it differs from the messaging conventions, is in [observability.md](observability.md#v2-wolverine-over-azure-service-bus).
+`CareManagement.Integration.Tests` checks it end to end: an intake's send spans are in the request's trace and its
+messages carry that trace in `parent-id`, and a consumed event's cascaded `milestone-completed` carries the producer's.
 
 ## 10. Configuration and code generation
 

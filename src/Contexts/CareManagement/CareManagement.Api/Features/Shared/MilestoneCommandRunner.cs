@@ -21,12 +21,15 @@ namespace CareManagement.Api.Features.Shared;
 ///   resolved;</item>
 ///   <item>saves the plan and its milestones in one transaction. The plan's row is updated with any milestone, so EF
 ///   Core's <c>WHERE xmin = ...</c> catches a concurrent change to any part of the plan, which is a <c>412</c> as well,
-///   and nothing is saved.</item>
+///   and nothing is saved. The integration events of the change (<c>milestone-completed</c>, <c>milestone-skipped</c>)
+///   are staged in the outbox of the same transaction (#65).</item>
 /// </list>
-/// A command that changes nothing (completing a completed milestone) saves nothing and returns the plan as it is.
+/// A command that changes nothing (completing a completed milestone) saves and publishes nothing and returns the plan as
+/// it is.
 /// </summary>
 internal sealed class MilestoneCommandRunner(
     CareManagementDbContext db,
+    IIntegrationEventPublisher events,
     IUnitOfWork unitOfWork,
     CareManagementMetrics metrics,
     TimeProvider timeProvider)
@@ -74,9 +77,13 @@ internal sealed class MilestoneCommandRunner(
 
         if (plan.DomainEvents.Count == 0)
         {
-            // The domain raises an event for every change, so nothing changed: nothing to save.
+            // The domain raises an event for every change, so nothing changed: nothing to save or publish.
             return new MilestoneCommandResult.Applied(CarePlanRepresentation.From(plan, db.VersionOf(plan)));
         }
+
+        // milestone-completed or milestone-skipped joins the transaction through the outbox.
+        var domainEvents = plan.DequeueDomainEvents();
+        await events.PublishAllAsync(IntegrationEventMapper.Map(domainEvents, plan), cancellationToken);
 
         try
         {
@@ -92,8 +99,7 @@ internal sealed class MilestoneCommandRunner(
                 .SingleAsync(cancellationToken)));
         }
 
-        // The domain events stay in-process until #65 maps them to integration events.
-        metrics.CarePlanChanged(plan.DequeueDomainEvents());
+        metrics.CarePlanChanged(domainEvents);
         return new MilestoneCommandResult.Applied(CarePlanRepresentation.From(plan, db.VersionOf(plan)));
     }
 }

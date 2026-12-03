@@ -9,16 +9,15 @@ Plan Service. The context was scaffolded from the `carebridge-context` template
 |---------|---------------|--------|
 | `CareManagement.Domain` | The domain model: the `Case` and `CarePlan` aggregates, their state machines, value objects, domain events and the cross-aggregate policy; the care plan templates as data, with diagnosis-driven selection. No infrastructure. | Done ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)) |
 | `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | Done: intake and query API ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), care plan and milestone API and the milestone scheduler ([#64](https://github.com/artemsemdev/CareBridge/issues/64)) |
-| `CareManagement.Contracts` | The integration events other contexts consume. The only project they may reference. | [#65](https://github.com/artemsemdev/CareBridge/issues/65) |
+| `CareManagement.Contracts` | The integration events other contexts consume (see [Integration events](#integration-events)). The only project they may reference. | Done ([#65](https://github.com/artemsemdev/CareBridge/issues/65)) |
 | `CareManagement.Migrator` | Applies the migrations, creates Wolverine's message store and seeds the demo caseload. Runs before the API. | Done ([#63](https://github.com/artemsemdev/CareBridge/issues/63)) |
 
 Tests: `tests/CareManagement.Domain.Tests` (unit, CsCheck property-based and Verify snapshot tests, ADR-019 layers 1
 and 2), `tests/CareManagement.Api.Tests` (the API through `WebApplicationFactory` on PostgreSQL, the authorization
 matrix and the OpenAPI contract, layers 3 and 6) and `tests/CareManagement.Integration.Tests` (the migrator and the
-messaging wiring against PostgreSQL and the Service Bus emulator, layers 4 and 5); see [Tests](#tests). Until the
-Contracts project exists, `SolutionLayoutTests.ContextsUnderConstruction` in `tests/Architecture.Tests` lists the
-context ([solution structure, section 5](../../../docs/developer/solution-structure.md#5-architecture-tests)). Every
-other architecture rule already runs against its Domain, Api and Migrator projects.
+integration events against PostgreSQL and the Service Bus emulator, layers 4 and 5); see [Tests](#tests). With its
+Contracts project in place the context has every layer, and every architecture rule runs against it
+([solution structure, section 5](../../../docs/developer/solution-structure.md#5-architecture-tests)).
 
 ## Domain model
 
@@ -293,7 +292,7 @@ these rules, so the application layer always goes through the policy.
 ## Domain events
 
 Aggregates record domain events; the application layer dequeues them with `DequeueDomainEvents()` after a command
-and maps them to integration events in #65. They are in-process facts, not contracts. They carry identifiers, codes,
+and maps them to [integration events](#integration-events). They are in-process facts, not contracts. They carry identifiers, codes,
 statuses and dates only: never a reason, title, diagnosis or other free text. `ModelShapeTests` checks this by
 reflection.
 
@@ -400,10 +399,7 @@ response; its snapshot `contracts/openapi/care-management.v1.json` is the contra
 CAREBRIDGE_EXPORT_OPENAPI=true dotnet test tests/CareManagement.Api.Tests --filter "FullyQualifiedName~OpenApiSnapshotTests"
 ```
 
-The context publishes no integration events yet: messaging is wired (Wolverine, the PostgreSQL outbox and the Service
-Bus connection), and every command commits through `IUnitOfWork`, so the events of #65 join the same transaction
-without changing the handlers. After a commit the handlers dequeue the aggregates' domain events and drop them (the
-metrics below are counted from them); #65 maps them to integration events, `MilestoneMissed` among them.
+Every command publishes its [integration events](#integration-events) in the transaction that saves it.
 
 ## Milestone scheduler
 
@@ -450,6 +446,70 @@ it with a `FakeTimeProvider`.
 status (`carebridge.milestone.status`: `Due` and `Missed` from the scheduler, `Completed` and `Skipped` from
 coordinators) and `carebridge.care_plans.completed` counts plans that completed, both after the commit.
 
+## Integration events
+
+`CareManagement.Contracts` holds the events the context publishes (#65); their JSON Schemas are in
+[contracts/events](../../../contracts/events/README.md) and the rules they follow in the
+[event contract policy](../../../docs/architecture/event-contract-policy.md). Each is a topic
+`carebridge.care-management.<event>.v1`.
+
+| Event | Published when | Payload |
+|---|---|---|
+| `case-opened` | Intake | `caseId`, `dischargedOn`, `openedAt` |
+| `case-status-changed` | Every case transition, intake's Open → Active included | `caseId`, `status`, `previousStatus`, `changedAt` |
+| `care-plan-activated` | Intake activates the plan | `carePlanId`, `caseId`, `templateCode`, `templateVersion`, `milestones` (`milestoneId`, `milestoneCode`, `kind`, `dueOn`), `activatedAt` |
+| `milestone-completed` | A coordinator, a task or an appointment completes a milestone | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `source` (`Manual`, `Task`, `Appointment`), `completedAt`, `taskId`?, `appointmentId`? |
+| `milestone-skipped` | A coordinator skips a milestone | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `skippedAt` |
+| `milestone-missed` | The [milestone scheduler](#milestone-scheduler) marks a milestone missed | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `dueOn`, `missedAt` |
+
+**PHI-minimized.** The events carry identifiers, codes, statuses and dates (policy, section 4):
+
+- **No patient identifier.** `PatientRef` is the hospital's record number in a real deployment, which the policy
+  keeps off the bus, and no consumer needs it: coordination, engagement and insights work per case, and the BFF
+  resolves the patient of a case when it builds a screen. A pseudonymous `patientId` can be added later as an optional
+  property (an additive change) if a consumer ever needs to group cases by patient.
+- **No diagnosis.** The ICD-10 code is clinical data; the care pathway is `templateCode` (`heart-failure`, `copd`, ...),
+  which is all a consumer needs to know which plan the patient is on.
+- **No free text.** Hold, skip and cancellation reasons, milestone titles and the closure outcome stay in the context.
+  `dischargedOn` is a date, which the policy allows.
+
+**Mapping.** `Features/Shared/IntegrationEventMapper.cs` maps the aggregates' domain events, which the handlers dequeue
+**before** the commit, and stages the result with `IIntegrationEventPublisher`: the outbox rows are written in the same
+`IUnitOfWork` transaction as the aggregates, so an event is published if and only if its change is saved. A refused
+command or an idempotent no-op raises no domain event and publishes nothing. `CarePlanDrafted`, `MilestoneBecameDue`,
+`CarePlanCompleted` and `CarePlanCanceled` are not published: intake drafts and activates in one transaction, consumers
+have the due dates from `care-plan-activated`, completion follows from the milestone events, and a plan is canceled only
+when its case is closed or readmitted, which `case-status-changed` says. Each can be added later as a new event type.
+
+**Consumed.** The context subscribes (subscription `care-management`) to coordination's
+`carebridge.coordination.task-completed` and `carebridge.coordination.appointment-completed`. Their contracts are in
+`Coordination.Contracts`, a contracts-first project of the coordination context ([its README](../../Coordination/README.md)):
+the producer owns the contract, and coordination's Api (#77, #78) will publish exactly these types. When either event
+carries a `milestoneId`, `Features/CompleteMilestoneFromCoordination` completes the milestone through the domain
+(`CarePlan.CompleteMilestone` with `MilestoneSource.FromTask` or `FromAppointment`) and cascades `milestone-completed`.
+Wolverine's transactional middleware commits the inbox row, the plan and the outbox row in one transaction.
+
+| The event | What happens |
+|---|---|
+| Completes an open milestone | The milestone is completed with the task or appointment as its source; `milestone-completed` is published. |
+| Is delivered again (same message id) | The durable inbox drops it before the handler runs. |
+| Is a copy with a new id, or a second task for a completed milestone | `AlreadyCompleted`: nothing is saved or published. |
+| Has no `milestoneId` | Dropped (most tasks are not about a milestone). |
+| Names a milestone the context does not know, or one of another case | Logged as a warning and dropped: a retry cannot fix it, and dead-lettering a well-formed event from a healthy producer would only page someone. The ids are in the log for investigation. |
+| Names a milestone of a canceled or completed plan, or a skipped or missed milestone | The domain refuses it; logged and dropped, nothing changes. A task finished after its case was closed is normal. |
+| Carries an empty task or appointment id | A malformed event: `NonTransientMessageException`, dead-lettered at once. |
+| Conflicts with a concurrent change to the plan | The `xmin` check fails the save; the messaging retry policy runs the handler again on the current plan. |
+
+`carebridge.milestone_completions.received` on the `CareBridge.CareManagement` meter counts these events by
+`carebridge.completion.source` (`Task`, `Appointment`) and `carebridge.completion.outcome` (`Completed`,
+`AlreadyCompleted`, `NotLinked`, `UnknownMilestone`, `CaseMismatch`, `NotCompletable`).
+
+**Tracing.** The outbox keeps the trace: Wolverine stores the current activity's W3C `traceparent` on each envelope
+(the `parent-id` property on the Service Bus message), and its send spans and the consumer's handler span continue that
+trace. So in the Aspire dashboard an intake is one trace from the BFF's request through the API's `OpenCase` span to
+the three send spans, and a `task-completed` continues coordination's trace through the handler to the
+`milestone-completed` send. `IntegrationEventsTests` and `CoordinationConsumerTests` check both.
+
 ## Demo data
 
 The migrator seeds a synthetic caseload into an empty database (`DemoCaseSeeder`, ADR-010): eight cases `PT-900001` to
@@ -489,15 +549,34 @@ dotnet test tests/CareManagement.Integration.Tests    # Docker: PostgreSQL and t
   succeeds) and the plan completing through the API; the scheduler with explicit instants and a `FakeTimeProvider`
   (due on the UTC due date, missed after the grace period, terminal milestones untouched, the plan completing when its
   last milestone is missed, a plan changed after the query skipped); the authorization matrix of every endpoint and
-  persona, and the OpenAPI snapshot.
+  persona, and the OpenAPI snapshot. With Wolverine's transports stubbed and its message tracking: the integration
+  events each command stages (none for a refused command or an idempotent re-completion), and the
+  `task-completed`/`appointment-completed` handlers invoked in the host (completion, a duplicate, an event without a
+  milestone, an unknown milestone, another case's milestone, a canceled plan). `IntegrationEventMapperTests` unit-test
+  the mapping and that the wire JSON carries no patient reference, diagnosis, title or reason.
 - **Integration tests** (`CareManagement.Integration.Tests`): the migrator on an empty database (migrations, message
-  store, demo caseload) and again on a migrated one, and the API connected to the Service Bus emulator.
+  store, demo caseload) and again on a migrated one, and the API connected to the Service Bus emulator, with the
+  AppHost's topics for the context and a test-only `test-tap` subscription on each, from which the tests read the
+  messages as delivered. `IntegrationEventsTests`: intake delivers its three events with the CloudEvents properties,
+  without PHI, in the request's trace (its send spans included); transitions, completion, skipping and the scheduler
+  deliver theirs. `CoordinationConsumerTests` put coordination's events on their topics: the milestone is completed
+  and `milestone-completed` continues the producer's trace; the same message three times and a copy with a new id
+  give one completion, one event and one inbox row; an event for a completed or an unknown milestone changes nothing
+  and dead-letters nothing.
+- **Contract tests** (`tests/Contracts.Tests`): the schemas, snapshots, compatibility and PHI guard of the events in
+  `CareManagement.Contracts` and `Coordination.Contracts`.
 
 ## Wire it into the AppHost
 
 `src/AppHost/CareBridge.AppHost/AppHost.cs`:
 
 ```csharp
+// One topic per event, with a subscription per consuming context (audit stands in until the audit context, M6).
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseOpened>("audit");
+// ... CaseStatusChanged, CarePlanActivated, MilestoneCompleted, MilestoneSkipped, MilestoneMissed
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCompleted>("care-management", "audit");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentCompleted>("care-management", "audit");
+
 var careManagement = builder.AddCareBridgeContext(
         "care-management",
         apiProjectPath: "../../Contexts/CareManagement/CareManagement.Api/CareManagement.Api.csproj",
@@ -513,4 +592,5 @@ The resources are `care-management-db`, `care-management-migrator` (run to compl
 `care-management`. `identity` is Keycloak in run mode and Entra External ID when published: in Azure the API accepts
 tokens with its own app registration's client ID in `aud` (parameter `care-management-api-client-id`) and the BFF's in
 `azp`, from the tenant's issuer (#203, [identity](../../../docs/architecture/identity.md#what-the-context-apis-validate)). `infra/azure` has the context's Container App, migration job,
-managed identities and role assignments (`scripts/ci/verify-azure-infra.sh --update` regenerates it).
+managed identities and role assignments, and the topics and subscriptions in `messaging/messaging.bicep`
+(`scripts/ci/verify-azure-infra.sh --update` regenerates it).

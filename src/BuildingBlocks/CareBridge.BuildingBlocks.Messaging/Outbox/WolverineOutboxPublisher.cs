@@ -49,13 +49,8 @@ internal sealed class WolverineOutboxPublisher<TDbContext>(IDbContextOutbox<TDbC
     private DeliveryOptions CreateDeliveryOptions<TEvent>(TEvent integrationEvent, DateTimeOffset? scheduledTime)
         where TEvent : class, IIntegrationEvent
     {
-        var descriptor = IntegrationEventDescriptor.For(integrationEvent.GetType());
         var options = new DeliveryOptions { ScheduledTime = scheduledTime };
-        options.Headers[CloudEventProperties.SpecVersion] = IntegrationEventEnvelope.CloudEventsSpecVersion;
-        options.Headers[CloudEventProperties.Type] = descriptor.Type;
-        options.Headers[CloudEventProperties.Source] = descriptor.Source;
-        options.Headers[CloudEventProperties.DataVersion] = descriptor.Version.ToString(CultureInfo.InvariantCulture);
-        options.Headers[CloudEventProperties.Time] = clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture);
+        CloudEventProperties.Apply(options.Headers, IntegrationEventDescriptor.For(integrationEvent.GetType()), clock.GetUtcNow());
         return options;
     }
 }
@@ -80,4 +75,23 @@ public static class CloudEventProperties
 
     /// <summary>CloudEvents <c>time</c>: when the event was staged, in UTC (ISO 8601).</summary>
     public const string Time = "cloudEvents:time";
+
+    /// <summary>
+    /// Writes the CloudEvents attributes of an event into envelope headers. <see cref="Time"/> is written only when it is
+    /// missing, so the time an <see cref="IIntegrationEventPublisher"/> staged the event wins over a later stamp.
+    /// </summary>
+    /// <param name="headers">The headers of a Wolverine envelope or delivery options.</param>
+    /// <param name="descriptor">The event's contract identity.</param>
+    /// <param name="now">The time to record when none is set yet.</param>
+    internal static void Apply(IDictionary<string, string?> headers, IntegrationEventDescriptor descriptor, DateTimeOffset now)
+    {
+        headers[SpecVersion] = IntegrationEventEnvelope.CloudEventsSpecVersion;
+        headers[Type] = descriptor.Type;
+        headers[Source] = descriptor.Source;
+        headers[DataVersion] = descriptor.Version.ToString(CultureInfo.InvariantCulture);
+        if (!headers.TryGetValue(Time, out var time) || string.IsNullOrEmpty(time))
+        {
+            headers[Time] = now.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+        }
+    }
 }

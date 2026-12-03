@@ -21,9 +21,11 @@ namespace CareManagement.Api.Features.TransitionCase;
 ///   <item>saves the case and the plan in one transaction. EF Core checks both rows' <c>xmin</c>, so a change that
 ///   slipped in between the load and the save is a <c>412</c> as well, and nothing is saved.</item>
 /// </list>
+/// The integration event <c>case-status-changed</c> is staged in the outbox of the same transaction (#65).
 /// </summary>
 internal sealed class TransitionCaseHandler(
     CareManagementDbContext db,
+    IIntegrationEventPublisher events,
     IUnitOfWork unitOfWork,
     CareManagementMetrics metrics,
     TimeProvider timeProvider)
@@ -63,20 +65,23 @@ internal sealed class TransitionCaseHandler(
             return new TransitionCaseResult.Refused(error);
         }
 
+        // case-status-changed joins the transaction through the outbox. The plan's cancellation (closing, readmission)
+        // publishes nothing of its own: the case's new status says it.
+        await events.PublishAllAsync(
+            IntegrationEventMapper.Map([.. @case.DequeueDomainEvents(), .. plan?.DequeueDomainEvents() ?? []], plan),
+            cancellationToken);
+
         try
         {
             await unitOfWork.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Someone changed the case or its plan after it was loaded. Report the version the client has to read.
+            // Someone changed the case or its plan after it was loaded; nothing was saved or published. Report the
+            // version the client has to read.
             db.ChangeTracker.Clear();
             return new TransitionCaseResult.Stale(current);
         }
-
-        // The domain events stay in-process until #65 maps them to integration events.
-        _ = @case.DequeueDomainEvents();
-        _ = plan?.DequeueDomainEvents();
 
         metrics.CaseTransitioned(@case.Status);
         return new TransitionCaseResult.Transitioned(CaseRepresentation.From(@case, plan, db.VersionOf(@case)));

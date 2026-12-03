@@ -2,14 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
+using CareBridge.BuildingBlocks.Testing.Waiting;
 using CareManagement.Integration.Tests.Infrastructure;
 
 namespace CareManagement.Integration.Tests.Messaging;
 
 /// <summary>
-/// The API with its messaging wired to the real Service Bus emulator, before the context has any integration event
-/// (#65): the Wolverine host starts, the dead-letter health check reaches the broker, and intake commits through the
-/// outbox's unit of work without leaving an envelope behind.
+/// The API with its messaging wired to the real Service Bus emulator: the Wolverine host starts with its topics and
+/// subscriptions, the dead-letter health check reaches the broker, and intake commits through the outbox's unit of work,
+/// whose envelopes are sent and leave the outbox empty.
 /// </summary>
 [Collection(CareManagementIntegrationTestGroup.Name)]
 public sealed class MessagingWiringTests(CareManagementIntegrationFixture fixture)
@@ -28,7 +29,7 @@ public sealed class MessagingWiringTests(CareManagementIntegrationFixture fixtur
     }
 
     [IntegrationFact]
-    public async Task OpenCase_ThroughTheOutboxUnitOfWork_CommitsAndLeavesNoEnvelope()
+    public async Task OpenCase_ThroughTheOutboxUnitOfWork_CommitsAndDrainsTheOutbox()
     {
         using var client = fixture.CreateClient(Personas.Cora);
 
@@ -41,8 +42,10 @@ public sealed class MessagingWiringTests(CareManagementIntegrationFixture fixtur
         (await CareManagementIntegrationFixture.ScalarAsync(fixture.Database,
             "select count(*) from cases where patient_ref = 'PT-700001' and status = 'Active'"))
             .ShouldBe(1);
-        (await CareManagementIntegrationFixture.ScalarAsync(fixture.Database,
-            "select count(*) from wolverine.wolverine_outgoing_envelopes"))
-            .ShouldBe(0, "the context publishes no integration event yet");
+        await Eventually.UntilAsync(
+            async _ => await CareManagementIntegrationFixture.ScalarAsync(fixture.Database, "select count(*) from wolverine.wolverine_outgoing_envelopes") == 0,
+            TimeSpan.FromSeconds(30),
+            "the outbox is drained once the broker has the events",
+            cancellationToken: CancellationToken);
     }
 }

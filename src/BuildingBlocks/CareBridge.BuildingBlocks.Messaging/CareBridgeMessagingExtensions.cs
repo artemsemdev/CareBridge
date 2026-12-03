@@ -259,9 +259,14 @@ public static class CareBridgeMessagingExtensions
             wolverine.RegisterMessageType(eventType, IntegrationEventDescriptor.For(eventType).MessageTypeName);
         }
 
+        // Every outgoing envelope of a published event carries the CloudEvents attributes, also when a handler cascades
+        // the event (returns it, or sends it through IMessageBus) instead of staging it with IIntegrationEventPublisher.
         foreach (var eventType in messaging.Published)
         {
-            wolverine.PublishMessage(eventType).ToAzureServiceBusTopic(MessagingTopology.TopicFor(eventType));
+            var descriptor = IntegrationEventDescriptor.For(eventType);
+            wolverine.PublishMessage(eventType)
+                .ToAzureServiceBusTopic(MessagingTopology.TopicFor(eventType))
+                .CustomizeOutgoing(envelope => CloudEventProperties.Apply(envelope.Headers, descriptor, TimeProvider.System.GetUtcNow()));
         }
 
         var subscription = MessagingTopology.SubscriptionFor(messaging.ContextName);
