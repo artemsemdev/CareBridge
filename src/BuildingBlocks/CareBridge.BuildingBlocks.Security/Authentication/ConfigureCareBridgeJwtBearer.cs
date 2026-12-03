@@ -7,9 +7,11 @@ namespace CareBridge.BuildingBlocks.Security.Authentication;
 
 /// <summary>
 /// Configures the real <c>JwtBearer</c> handler from <see cref="CareBridgeSecurityOptions"/> (ADR-018 §3): signature
-/// against the authority's JWKS, <c>iss</c> from its discovery document, the context audience, <c>exp</c> and
-/// <c>nbf</c>, RS256 only, and <c>azp</c> equal to the BFF. Claims keep their JWT names (<c>MapInboundClaims = false</c>):
-/// <c>name</c> is the name claim and <c>roles</c> the role claim.
+/// against the authority's JWKS, <c>iss</c> from its discovery document or, if configured, exactly
+/// <see cref="CareBridgeSecurityOptions.Issuer"/>, the context audience, <c>exp</c> and <c>nbf</c>, RS256 only, and
+/// <c>azp</c> equal to the BFF. Claims keep their JWT names (<c>MapInboundClaims = false</c>): <c>name</c> is the name
+/// claim and <c>roles</c> the role claim, which Keycloak's realm-role mapper and Entra's app roles both emit, so one
+/// role-to-permission matrix serves both identity providers.
 /// </summary>
 internal sealed class ConfigureCareBridgeJwtBearer(IOptions<CareBridgeSecurityOptions> securityOptions, IHostEnvironment environment)
     : IConfigureNamedOptions<JwtBearerOptions>
@@ -42,8 +44,12 @@ internal sealed class ConfigureCareBridgeJwtBearer(IOptions<CareBridgeSecurityOp
 
         options.TokenValidationParameters = new TokenValidationParameters
         {
-            // The issuer and the signing keys come from the authority's discovery document.
+            // The signing keys come from the authority's discovery document, and so does the issuer unless it is
+            // configured (Entra External ID: the discovery document lives under the tenant's subdomain, the tokens name
+            // the tenant ID). A configured issuer is the only one accepted, whatever the discovery document says.
             ValidateIssuer = true,
+            ValidIssuer = string.IsNullOrEmpty(security.Issuer) ? null : security.Issuer,
+            IssuerValidator = security.Issuer is { Length: > 0 } issuer ? (tokenIssuer, _, _) => ValidateConfiguredIssuer(tokenIssuer, issuer) : null,
             ValidateAudience = true,
             ValidAudience = security.Audience,
             ValidateLifetime = true,
@@ -58,6 +64,15 @@ internal sealed class ConfigureCareBridgeJwtBearer(IOptions<CareBridgeSecurityOp
 
         options.Events = new AuthorizedPartyJwtBearerEvents(security.AuthorizedParty!);
     }
+
+    /// <summary>
+    /// Accepts exactly the configured issuer (ordinal). The default validator would also accept the discovery document's
+    /// issuer, which the handler adds to the valid issuers; with an issuer configured, only that one is trusted.
+    /// </summary>
+    private static string ValidateConfiguredIssuer(string tokenIssuer, string issuer) =>
+        string.Equals(tokenIssuer, issuer, StringComparison.Ordinal)
+            ? tokenIssuer
+            : throw new SecurityTokenInvalidIssuerException($"The token's issuer (iss) must be '{issuer}'.") { InvalidIssuer = tokenIssuer };
 }
 
 /// <summary>

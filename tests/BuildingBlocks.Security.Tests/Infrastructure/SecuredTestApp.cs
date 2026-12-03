@@ -12,7 +12,8 @@ namespace BuildingBlocks.Security.Tests.Infrastructure;
 
 /// <summary>
 /// An in-memory service wired like a context's Api: ServiceDefaults' health probes, <c>AddCareBridgeSecurity</c> with the
-/// real JwtBearer handler, and a <see cref="TestTokenIssuer"/> it trusts through <c>UseCareBridgeTestTokens</c>.
+/// real JwtBearer handler, and a <see cref="TestTokenIssuer"/> it trusts through <c>UseCareBridgeTestTokens</c> (Keycloak's
+/// shape) or, with a <c>trust</c> callback, through another identity provider's settings (<see cref="EntraTestTenant"/>).
 /// </summary>
 internal sealed class SecuredTestApp : IAsyncDisposable
 {
@@ -42,7 +43,8 @@ internal sealed class SecuredTestApp : IAsyncDisposable
 
     public static async Task<SecuredTestApp> StartAsync(
         Action<IEndpointRouteBuilder> mapEndpoints,
-        string environment = "Production")
+        string environment = "Production",
+        Action<IWebHostBuilder, TestTokenIssuer>? trust = null)
     {
         var tokens = new TestTokenIssuer();
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = environment });
@@ -50,7 +52,15 @@ internal sealed class SecuredTestApp : IAsyncDisposable
         builder.Logging.ClearProviders();
         builder.AddDefaultHealthChecks();
         builder.AddCareBridgeSecurity();
-        builder.WebHost.UseCareBridgeTestTokens(tokens, Audience);
+        if (trust is null)
+        {
+            builder.WebHost.UseCareBridgeTestTokens(tokens, Audience);
+        }
+        else
+        {
+            // Another identity provider's settings (EntraTestTenant), with the same test signing key.
+            trust(builder.WebHost, tokens);
+        }
 
         var app = builder.Build();
         app.UseCareBridgeSecurity();

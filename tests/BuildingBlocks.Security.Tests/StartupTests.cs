@@ -13,8 +13,9 @@ using Microsoft.IdentityModel.Tokens;
 namespace BuildingBlocks.Security.Tests;
 
 /// <summary>
-/// A service fails to start rather than fail open (ADR-018 §3): without its trust settings, or with an HTTP authority
-/// outside Development. With them, the JwtBearer handler is configured as the ADR requires.
+/// A service fails to start rather than fail open (ADR-018 §3): without its trust settings, or with an HTTP authority or
+/// issuer outside Development. With them, the JwtBearer handler is configured as the ADR requires, with the issuer from
+/// the discovery document (Keycloak) or exactly the configured one (Entra External ID, #203).
 /// </summary>
 public sealed class StartupTests
 {
@@ -103,6 +104,62 @@ public sealed class StartupTests
             () => parameters.NameClaimType.ShouldBe(CareBridgeClaimTypes.Name),
             () => parameters.RoleClaimType.ShouldBe(CareBridgeClaimTypes.Roles),
             () => parameters.ClockSkew.ShouldBe(TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
+    public async Task JwtBearer_WithoutAnIssuer_TakesItFromTheDiscoveryDocument()
+    {
+        // Keycloak (run mode): the authority is the issuer, so nothing restricts iss beyond the discovery document.
+        await using var app = Build(Complete, Environments.Production);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var parameters = Bearer(app).TokenValidationParameters;
+
+        parameters.ShouldSatisfyAllConditions(
+            () => parameters.ValidateIssuer.ShouldBeTrue(),
+            () => parameters.ValidIssuer.ShouldBeNull(),
+            () => parameters.IssuerValidator.ShouldBeNull());
+    }
+
+    [Fact]
+    public async Task JwtBearer_WithAnIssuer_AcceptsExactlyThatIssuer()
+    {
+        // Entra External ID (publish mode): the discovery document under the tenant's subdomain, the issuer under its ID.
+        const string tenant = "11111111-1111-4111-8111-111111111111";
+        const string authority = $"https://carebridgetest.ciamlogin.com/{tenant}/v2.0";
+        const string issuer = $"https://{tenant}.ciamlogin.com/{tenant}/v2.0";
+        var settings = new Dictionary<string, string?>(Complete)
+        {
+            ["CareBridge:Security:Authority"] = authority,
+            ["CareBridge:Security:Issuer"] = issuer,
+        };
+        await using var app = Build(settings, Environments.Production);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        var options = Bearer(app);
+        var parameters = options.TokenValidationParameters;
+
+        options.ShouldSatisfyAllConditions(
+            () => options.Authority.ShouldBe(authority),
+            () => options.RequireHttpsMetadata.ShouldBeTrue(),
+            () => parameters.ValidIssuer.ShouldBe(issuer),
+            () => parameters.IssuerValidator.ShouldNotBeNull(),
+            () => parameters.IssuerValidator!(issuer, null!, parameters).ShouldBe(issuer),
+            () => Should.Throw<SecurityTokenInvalidIssuerException>(() => parameters.IssuerValidator!(authority, null!, parameters)));
+    }
+
+    [Theory]
+    [InlineData("/relative/v2.0", "CareBridge:Security:Issuer must be an absolute http(s) URL")]
+    [InlineData("", "CareBridge:Security:Issuer must be an absolute http(s) URL")]
+    [InlineData("http://issuer.example.com/v2.0", "CareBridge:Security:Issuer must use HTTPS outside the Development environment")]
+    public async Task Start_WithAnInvalidIssuer_Fails(string issuer, string message)
+    {
+        var settings = new Dictionary<string, string?>(Complete) { ["CareBridge:Security:Issuer"] = issuer };
+        await using var app = Build(settings, Environments.Production);
+
+        var exception = await Should.ThrowAsync<OptionsValidationException>(() => app.StartAsync(TestContext.Current.CancellationToken));
+
+        exception.Message.ShouldContain(message);
     }
 
     private static JwtBearerOptions Bearer(WebApplication app) =>

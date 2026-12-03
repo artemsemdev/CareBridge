@@ -13,20 +13,31 @@ public sealed class CareBridgeSecurityOptions
 
     /// <summary>
     /// Gets or sets the OIDC authority. The handler downloads the discovery document and signing keys (JWKS) from it,
-    /// and accepts only tokens whose <c>iss</c> is the issuer the discovery document names. Locally
-    /// <c>http://localhost:{port}/realms/carebridge</c>; in Azure the Entra External ID tenant.
+    /// and, unless <see cref="Issuer"/> is set, accepts only tokens whose <c>iss</c> is the issuer the discovery document
+    /// names. Locally <c>http://localhost:{port}/realms/carebridge</c>; in Azure the Entra External ID tenant,
+    /// <c>https://{subdomain}.ciamlogin.com/{tenant ID}/v2.0</c>.
     /// </summary>
     public string? Authority { get; set; }
 
     /// <summary>
-    /// Gets or sets the context audience the service accepts, for example <c>carebridge-care-management</c>. A token for
+    /// Gets or sets the only accepted <c>iss</c>, when it differs in form from the authority. Optional: without it the
+    /// issuer comes from the authority's discovery document (Keycloak, where the two are the same URL). Entra External ID
+    /// publishes its discovery document under the tenant's subdomain but issues tokens as
+    /// <c>https://{tenant ID}.ciamlogin.com/{tenant ID}/v2.0</c>; the AppHost sets that value in Azure, so a token is
+    /// accepted only from that exact issuer.
+    /// </summary>
+    public string? Issuer { get; set; }
+
+    /// <summary>
+    /// Gets or sets the context audience the service accepts: <c>carebridge-care-management</c> in the local realm, the
+    /// API app registration's client ID in Entra External ID (v2 tokens carry the client ID in <c>aud</c>). A token for
     /// another context is rejected, so it cannot be replayed here.
     /// </summary>
     public string? Audience { get; set; }
 
     /// <summary>
     /// Gets or sets the only client allowed to call the service: tokens must carry it in <c>azp</c>. It is the BFF's client
-    /// ID, <c>carebridge-bff</c>.
+    /// ID: <c>carebridge-bff</c> in the local realm, the BFF app registration's client ID in Entra External ID.
     /// </summary>
     public string? AuthorizedParty { get; set; }
 
