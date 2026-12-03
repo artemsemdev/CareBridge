@@ -21,7 +21,6 @@ using Wolverine.ErrorHandling;
 using Wolverine.Postgresql;
 using Wolverine.Runtime.Interop;
 using Wolverine.Runtime.Serialization;
-using Wolverine.Util;
 
 namespace CareBridge.BuildingBlocks.Messaging;
 
@@ -253,7 +252,7 @@ public static class CareBridgeMessagingExtensions
 
         // The versioned alias from [IntegrationEvent], never the CLR name (ADR-016 risk 7, spike F-10): the naming
         // strategy sets it on outgoing envelopes, the registration maps it back to the type on incoming ones.
-        WolverineMessageNaming.InsertFirst<IntegrationEventMessageNaming>();
+        IntegrationEventMessageNaming.EnsureRegistered();
         foreach (var eventType in messaging.Published.Concat(messaging.Subscribed).Distinct())
         {
             wolverine.RegisterMessageType(eventType, IntegrationEventDescriptor.For(eventType).MessageTypeName);
