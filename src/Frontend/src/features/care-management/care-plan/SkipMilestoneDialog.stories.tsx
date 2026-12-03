@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, within } from "storybook/test";
 import { SkipMilestoneDialog } from "@/features/care-management/care-plan/SkipMilestoneDialog";
+import { settleAnimations } from "@/features/care-management/testing/animations";
 import { mixedCarePlan } from "@/features/care-management/testing/case-fixtures";
 
 const meta = {
@@ -16,15 +17,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-/** Waits for the dialog's fade and zoom to finish, so the axe check after the story measures the colors at rest. */
-async function settleAnimations() {
-  await Promise.all(
-    document
-      .getAnimations()
-      .map((animation) => animation.finished.catch(() => undefined)),
-  );
-}
 
 /** The dialog names the milestone and starts on the reason. */
 export const Open: Story = {

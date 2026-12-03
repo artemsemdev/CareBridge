@@ -96,13 +96,13 @@ describe("caseListQueryOptions sort", () => {
 });
 
 describe("caseQueryOptions", () => {
-  it("loads one case", async () => {
+  it("loads one case with its ETag", async () => {
     const opened = buildCaseResponse();
     server.use(caseDetailHandler([opened]));
 
     await expect(
       createTestQueryClient().query(caseQueryOptions(opened.id)),
-    ).resolves.toEqual(opened);
+    ).resolves.toEqual({ data: opened, etag: '"1"' });
   });
 
   it("throws the API's problem for a missing case", async () => {
@@ -142,13 +142,16 @@ describe("openCaseMutationOptions", () => {
         },
         idempotencyKey: "key-1",
       });
-      openedId = opened.id;
+      openedId = opened.data.id;
     });
 
     expect(calls[0]?.idempotencyKey).toBe("key-1");
     expect(queryClient.getQueryData(caseKeys.detail(openedId))).toMatchObject({
-      patientRef: "PT-000123",
-      carePlan: { templateCode: "heart-failure", status: "active" },
+      data: {
+        patientRef: "PT-000123",
+        carePlan: { templateCode: "heart-failure", status: "active" },
+      },
+      etag: '"1"',
     });
     expect(queryClient.getQueryState(caseKeys.list({}))?.isInvalidated).toBe(
       true,

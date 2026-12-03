@@ -27,7 +27,8 @@ const route = getRouteApi("/cases/$caseId");
  * (`?tab=care-plan`, `case-detail-search.ts`), so a link or a reload opens the same section; switching tabs replaces
  * the history entry rather than adding one, so the back button leaves the case.
  *
- * - The case comes from the query cache, which the route's loader filled (or the intake seeded).
+ * - The case comes from the query cache, which the route's loader filled (or the intake seeded), with its ETag for the
+ *   status changes on the Overview (`cases.write`, #210).
  * - Each tab is a module of the feature: `overview/`, `care-plan/`, and a shared placeholder for the tabs whose bounded
  *   context has not been rewritten yet. Only the open tab is mounted, so the care plan loads when its tab opens.
  * - The tabs follow the WAI-ARIA tabs pattern (Radix UI): arrow keys, Home and End move between them.
@@ -36,10 +37,15 @@ export function CaseDetailPage() {
   const { caseId } = route.useParams();
   const { tab = defaultCaseTab } = route.useSearch();
   const navigate = route.useNavigate();
+  const canChangeStatus = route.useRouteContext({
+    select: ({ user }) => hasPermission(user, "cases.write"),
+  });
   const canChangePlan = route.useRouteContext({
     select: ({ user }) => hasPermission(user, "careplans.write"),
   });
-  const { data: caseItem } = useSuspenseQuery(caseQueryOptions(caseId));
+  const {
+    data: { data: caseItem, etag },
+  } = useSuspenseQuery(caseQueryOptions(caseId));
   const today = todayIsoDate();
 
   function openTab(next: CaseTab) {
@@ -76,6 +82,8 @@ export function CaseDetailPage() {
         <TabsContent value="overview">
           <OverviewTab
             caseItem={caseItem}
+            etag={etag}
+            canChangeStatus={canChangeStatus}
             today={today}
             onOpenCarePlan={() => {
               openTab("care-plan");

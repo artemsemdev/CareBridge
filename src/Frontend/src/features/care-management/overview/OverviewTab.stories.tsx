@@ -21,6 +21,8 @@ const meta = {
         activatedAt: "2026-11-25T14:00:00+00:00",
       },
     }),
+    etag: null,
+    canChangeStatus: false,
     today: fixtureToday,
     onOpenCarePlan: fn(),
   },
