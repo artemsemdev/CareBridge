@@ -75,18 +75,20 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
         }
 
         // Legacy UI flows go through the legacy gateway; the list endpoints prove gateway -> service -> SQL works. Cases
-        // and care plans are no longer there: the care-management context serves them (#68).
+        // and care plans are no longer there: the care-management context serves them (#68). Neither are observations
+        // and alerts: the monitoring context serves them (#76).
         using var gateway = app.CreateHttpClient("legacy-gateway", "http");
-        foreach (var path in new[] { "/api/tasks", "/api/alerts", "/api/audit" })
+        foreach (var path in new[] { "/api/tasks", "/api/dashboard/summary", "/api/audit" })
         {
             using var response = await gateway.GetAsync(new Uri(path, UriKind.Relative), startup.Token);
             output.WriteLine($"GET {path} -> {(int)response.StatusCode}");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        using (var retired = await gateway.GetAsync(new Uri("/api/cases", UriKind.Relative), startup.Token))
+        foreach (var path in new[] { "/api/cases", "/api/alerts", $"/api/cases/{Guid.NewGuid()}/observations" })
         {
-            output.WriteLine($"GET /api/cases -> {(int)retired.StatusCode}");
+            using var retired = await gateway.GetAsync(new Uri(path, UriKind.Relative), startup.Token);
+            output.WriteLine($"GET {path} -> {(int)retired.StatusCode}");
             Assert.Equal(HttpStatusCode.NotFound, retired.StatusCode);
         }
 

@@ -13,22 +13,10 @@ builder.AddCareBridgeDefaults();
 // Security: Service URLs loaded from configuration. In production, services communicate
 // within the AKS cluster via ClusterIP — not exposed externally.
 var services = builder.Configuration.GetSection("Services");
-var observationServiceUrl = services["ObservationService"] ?? "http://localhost:5030";
-var careGapEngineUrl = services["CareGapEngine"] ?? "http://localhost:5040";
 var taskServiceUrl = services["TaskService"] ?? "http://localhost:5050";
 var appointmentServiceUrl = services["AppointmentService"] ?? "http://localhost:5060";
 var reportingServiceUrl = services["ReportingService"] ?? "http://localhost:5090";
 var auditServiceUrl = services["AuditService"] ?? "http://localhost:5080";
-
-builder.Services.AddHttpClient("ObservationService", client =>
-{
-    client.BaseAddress = new Uri(observationServiceUrl);
-}).AddHttpMessageHandler<CorrelationIdForwardingHandler>().AddCareBridgeResilience();
-
-builder.Services.AddHttpClient("CareGapEngine", client =>
-{
-    client.BaseAddress = new Uri(careGapEngineUrl);
-}).AddHttpMessageHandler<CorrelationIdForwardingHandler>().AddCareBridgeResilience();
 
 builder.Services.AddHttpClient("TaskService", client =>
 {
@@ -95,50 +83,9 @@ if (useMockAuth)
 
 // Cases and care plans (/api/cases, /api/cases/{caseId}, /api/cases/{caseId}/care-plan) are served by the v2
 // care-management context through the BFF (/api/care-management, #68); the legacy Case and Care Plan services are
-// deleted. The per-case sub-resources below belong to the legacy services that are not cut over yet.
-
-// GET /api/cases/{caseId}/observations → Observation Service GET /api/v1/observations?caseId={caseId}
-app.MapGet("/api/cases/{caseId:guid}/observations", async (Guid caseId, HttpContext ctx, IHttpClientFactory factory) =>
-{
-    var qs = ctx.Request.QueryString.Value ?? string.Empty;
-    var separator = string.IsNullOrEmpty(qs) ? "?" : qs + "&";
-    return await ProxyAsync(ctx, factory, "ObservationService", HttpMethod.Get,
-        $"/api/v1/observations?caseId={caseId}{(string.IsNullOrEmpty(qs) ? "" : "&" + qs.TrimStart('?'))}");
-});
-
-// POST /api/cases/{caseId}/observations → Observation Service POST /api/v1/observations (forward Idempotency-Key)
-app.MapPost("/api/cases/{caseId:guid}/observations", async (Guid caseId, HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "ObservationService", HttpMethod.Post, "/api/v1/observations",
-        forwardHeaders: ["Idempotency-Key"]));
-
-// GET /api/cases/{caseId}/alerts → Care-Gap Engine GET /api/v1/alerts?caseId={caseId}
-app.MapGet("/api/cases/{caseId:guid}/alerts", async (Guid caseId, HttpContext ctx, IHttpClientFactory factory) =>
-{
-    var qs = ctx.Request.QueryString.Value ?? string.Empty;
-    return await ProxyAsync(ctx, factory, "CareGapEngine", HttpMethod.Get,
-        $"/api/v1/alerts?caseId={caseId}{(string.IsNullOrEmpty(qs) ? "" : "&" + qs.TrimStart('?'))}");
-});
-
-// GET /api/alerts → Care-Gap Engine GET /api/v1/alerts
-app.MapGet("/api/alerts", async (HttpContext ctx, IHttpClientFactory factory) =>
-{
-    var qs = ctx.Request.QueryString.Value ?? string.Empty;
-    return await ProxyAsync(ctx, factory, "CareGapEngine", HttpMethod.Get, $"/api/v1/alerts{qs}");
-});
-
-// GET /api/alerts/{alertId} → Care-Gap Engine GET /api/v1/alerts/{alertId}
-app.MapGet("/api/alerts/{alertId:guid}", async (Guid alertId, HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "CareGapEngine", HttpMethod.Get, $"/api/v1/alerts/{alertId}"));
-
-// PATCH /api/alerts/{alertId}/acknowledge → Care-Gap Engine PATCH /api/v1/alerts/{alertId}/acknowledge
-app.MapMethods("/api/alerts/{alertId:guid}/acknowledge", ["PATCH"],
-    async (Guid alertId, HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "CareGapEngine", HttpMethod.Patch, $"/api/v1/alerts/{alertId}/acknowledge"));
-
-// PATCH /api/alerts/{alertId}/resolve → Care-Gap Engine PATCH /api/v1/alerts/{alertId}/resolve
-app.MapMethods("/api/alerts/{alertId:guid}/resolve", ["PATCH"],
-    async (Guid alertId, HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "CareGapEngine", HttpMethod.Patch, $"/api/v1/alerts/{alertId}/resolve"));
+// deleted. Observations and alerts (/api/cases/{caseId}/observations, /api/cases/{caseId}/alerts, /api/alerts) are
+// served by the v2 monitoring context through the BFF (/api/monitoring, #76); the legacy Observation Service and
+// Care-Gap Engine are deleted. The routes below belong to the legacy services that are not cut over yet.
 
 // --- Task Service endpoints ---
 

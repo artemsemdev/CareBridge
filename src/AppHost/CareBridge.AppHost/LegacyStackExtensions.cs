@@ -12,7 +12,7 @@ namespace CareBridge.AppHost;
 internal static class LegacyStackExtensions
 {
     /// <summary>
-    /// Adds the legacy stack: SQL Server with one database per service, RabbitMQ, the EF Core migrator, the seven
+    /// Adds the legacy stack: SQL Server with one database per service, RabbitMQ, the EF Core migrator, the five
     /// services that are not cut over yet, the gateway and, with <see cref="AppHostOptions.IncludeLegacyUi"/>, the legacy SPA. In run mode the
     /// BFF routes the legacy API paths to the gateway and serves the legacy SPA under <c>/legacy/</c>.
     /// </summary>
@@ -38,9 +38,8 @@ internal static class LegacyStackExtensions
 
         // One database per service, with the v0.6 physical names (tools/db-migrator/appsettings.json). Aspire creates
         // them when SQL Server is ready; the connection-string names (TaskDb, ...) are set in WithDatabase below. The case
-        // and care plan databases went with their services at the care-management cutover (#68).
-        var observationDb = legacySql.AddDatabase("legacy-observation-db", "carebridge-observation-db");
-        var careGapDb = legacySql.AddDatabase("legacy-caregap-db", "carebridge-caregap-db");
+        // and care plan databases went with their services at the care-management cutover (#68), the observation and
+        // care-gap databases at the monitoring cutover (#76).
         var taskDb = legacySql.AddDatabase("legacy-task-db", "carebridge-task-db");
         var appointmentDb = legacySql.AddDatabase("legacy-appointment-db", "carebridge-appointment-db");
         var notificationDb = legacySql.AddDatabase("legacy-notification-db", "carebridge-notification-db");
@@ -53,17 +52,9 @@ internal static class LegacyStackExtensions
                 $"{sqlEndpoint.Property(EndpointProperty.Host)},{sqlEndpoint.Property(EndpointProperty.Port)}"))
             .WithEnvironment("SqlServer__UserId", legacySql.Resource.UserNameReference)
             .WithEnvironment("SQL_SA_PASSWORD", legacySql.Resource.PasswordParameter)
-            .WaitFor(observationDb)
-            .WaitFor(careGapDb)
             .WaitFor(taskDb)
             .WaitFor(appointmentDb)
             .WaitFor(notificationDb);
-
-        var observationService = builder.AddLegacyService("legacy-observation", "observation-service/CareBridge.ObservationService", LegacyPorts.Observation, legacyRabbit)
-            .WithDatabase(observationDb, "ObservationDb", migrator);
-
-        var careGapEngine = builder.AddLegacyService("legacy-caregap", "caregap-engine/CareBridge.CareGapEngine", LegacyPorts.CareGap, legacyRabbit)
-            .WithDatabase(careGapDb, "CareGapDb", migrator);
 
         var taskService = builder.AddLegacyService("legacy-task", "task-service/CareBridge.TaskService", LegacyPorts.Task, legacyRabbit)
             .WithDatabase(taskDb, "TaskDb", migrator);
@@ -83,8 +74,6 @@ internal static class LegacyStackExtensions
             .WithHttpEndpoint(port: options.LegacyGatewayPort, name: "http")
             .WithHttpHealthCheck("/ready")
             .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
-            .WithDownstream("ObservationService", observationService)
-            .WithDownstream("CareGapEngine", careGapEngine)
             .WithDownstream("TaskService", taskService)
             .WithDownstream("AppointmentService", appointmentService)
             .WithDownstream("ReportingService", reportingService)
@@ -97,7 +86,7 @@ internal static class LegacyStackExtensions
         gateway.WithEnvironment("Auth__UseMockAuth", "false");
 
         // The legacy pages keep working through the BFF until the cutovers: the BFF routes the legacy API paths
-        // (/api/alerts, /api/tasks, /api/cases/{caseId}/observations, ...; BffLegacyOptions.DefaultApiPaths) to the
+        // (/api/tasks, /api/dashboard, /api/cases/{caseId}/tasks, ...; BffLegacyOptions.DefaultApiPaths) to the
         // gateway for signed-in users, without a token or user identity. The legacy stack is local only, so the
         // published BFF has no legacy routes.
         if (builder.ExecutionContext.IsRunMode)

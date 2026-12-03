@@ -48,6 +48,9 @@ public sealed class SolutionLayoutTests
         ["CareBridge.CaseService"] = "#68 (care-management cutover)",
         ["CareBridge.CarePlanService"] = "#68 (care-management cutover)",
         ["CareBridge.CaseService.UnitTests"] = "#68 (care-management cutover)",
+        ["CareBridge.ObservationService"] = "#76 (monitoring cutover)",
+        ["CareBridge.CareGapEngine"] = "#76 (monitoring cutover)",
+        ["CareBridge.CareGapEngine.UnitTests"] = "#76 (monitoring cutover)",
     };
 
     public static TheoryData<string> CutOverLegacyProjectNames => [.. CutOverLegacyProjects.Keys];

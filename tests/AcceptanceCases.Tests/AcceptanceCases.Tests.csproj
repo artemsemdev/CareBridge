@@ -2,10 +2,11 @@
 
   <!--
     Keeps the acceptance-case catalogs in tests/AcceptanceCases honest (#43, test strategy §9):
-    - CatalogIntegrityTests: every catalog loads and traces back to its legacy test;
+    - CatalogIntegrityTests: every catalog loads and traces back to its legacy test while that test still exists;
     - the *CatalogTests classes run the executable catalogs against the legacy code.
     This is the only v2 test project that references legacy code. The legacy references and the tests that use them
-    are deleted at the cutovers: CareGapEngine at #76, AuditService at #89.
+    are deleted at the cutovers: CareGapEngine at #76 (done: the threshold catalog is run only by
+    Monitoring.Domain.Tests since then), AuditService at #89.
   -->
 
   <PropertyGroup>
@@ -30,7 +31,6 @@
   </ItemGroup>
 
   <ItemGroup Label="Legacy code under test (removed at the cutovers)">
-    <ProjectReference Include="..\..\src\services\caregap-engine\CareBridge.CareGapEngine\CareBridge.CareGapEngine.csproj" />
     <ProjectReference Include="..\..\src\services\audit-service\CareBridge.AuditService\CareBridge.AuditService.csproj" />
   </ItemGroup>
 

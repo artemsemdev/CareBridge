@@ -6,7 +6,7 @@
   "legacySource": "tests/unit/CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs",
   "consumedBy": [
     "#70 Monitoring rules: tests/Monitoring.Domain.Tests (ThresholdAcceptanceCasesTests) runs all 19 cases, superseded included, against the embedded rule catalog",
-    "tests/AcceptanceCases.Tests runs every case against the legacy evaluator until the #76 cutover"
+    "tests/AcceptanceCases.Tests checks the catalog (case count, IDs, superseded reasons); it ran every case against the legacy evaluator until the #76 cutover deleted the CareGapEngine and its tests"
   ],
   "cases": [
     {

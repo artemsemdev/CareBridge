@@ -70,9 +70,7 @@
   <Folder Name="/src/services/">
     <Project Path="src/services/appointment-service/CareBridge.AppointmentService/CareBridge.AppointmentService.csproj" />
     <Project Path="src/services/audit-service/CareBridge.AuditService/CareBridge.AuditService.csproj" />
-    <Project Path="src/services/caregap-engine/CareBridge.CareGapEngine/CareBridge.CareGapEngine.csproj" />
     <Project Path="src/services/notification-service/CareBridge.NotificationService/CareBridge.NotificationService.csproj" />
-    <Project Path="src/services/observation-service/CareBridge.ObservationService/CareBridge.ObservationService.csproj" />
     <Project Path="src/services/reporting-service/CareBridge.ReportingService/CareBridge.ReportingService.csproj" />
     <Project Path="src/services/task-service/CareBridge.TaskService/CareBridge.TaskService.csproj" />
   </Folder>
@@ -157,7 +155,6 @@
   <Folder Name="/tests/unit/">
     <Project Path="tests/unit/CareBridge.AppointmentService.UnitTests/CareBridge.AppointmentService.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.AuditService.UnitTests/CareBridge.AuditService.UnitTests.csproj" />
-    <Project Path="tests/unit/CareBridge.CareGapEngine.UnitTests/CareBridge.CareGapEngine.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.Contracts.UnitTests/CareBridge.Contracts.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.ReportingService.UnitTests/CareBridge.ReportingService.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.TaskService.UnitTests/CareBridge.TaskService.UnitTests.csproj" />
