@@ -83,6 +83,31 @@ const storybookRecommended = /** @type {import("eslint").Linter.Config[]} */ (
   /** @type {unknown} */ (storybook.configs["flat/recommended"])
 );
 
+/**
+ * No feature component over ~200 lines (#67): v0.6's case page was one 680-line component (F18). A screen is split into
+ * a module per tab or section, each with small components. Blank lines and comments do not count; the limit is per
+ * file, so it leaves 20 lines for the imports and props on top of a 200-line component. Tests, stories and test-only
+ * code are not components and are left out.
+ *
+ * Exported for its own test (scripts/eslint/component-size-rule.test.ts).
+ *
+ * @type {import("eslint").Linter.Config}
+ */
+export const componentSizeConfig = {
+  files: ["src/features/**/*.tsx"],
+  ignores: [
+    "src/features/**/*.test.tsx",
+    "src/features/**/*.stories.tsx",
+    "src/features/**/testing/**",
+  ],
+  rules: {
+    "max-lines": [
+      "error",
+      { max: 220, skipBlankLines: true, skipComments: true },
+    ],
+  },
+};
+
 export default defineConfig([
   globalIgnores([
     "dist",
@@ -154,6 +179,7 @@ export default defineConfig([
       ],
     },
   },
+  componentSizeConfig,
   {
     // The file routes (#54) export `Route`, the route's options, next to the components it renders. The router plugin
     // moves those components into a module of their own (code splitting), which is what Fast Refresh reloads.

@@ -106,11 +106,13 @@ tests/e2e
 │   ├── flows.ts               sign-in from the home page; the access check per persona
 │   ├── axe.ts                 the accessibility check
 │   ├── seed.ts                the seeding contract
+│   ├── care-management.ts     synthetic patient references and dates; openCase(seed)
 │   └── pages/                 page objects: the app shell, the case list and case page, the sign-in pages
 ├── tests/
 │   ├── auth.setup.ts          the setup project: signs each persona in once, saves .auth/<persona>.json
 │   ├── smoke/                 @smoke: personas (sign-in, navigation, 403, sign-out) and the deep link
-│   ├── care-management/       @smoke: a coordinator opens a case and sees its activated care plan (#66)
+│   ├── care-management/       @smoke: a coordinator opens a case and sees its activated care plan (#66);
+│   │                          full suite: a coordinator completes a milestone (#67)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
 │   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)
@@ -172,8 +174,9 @@ test.describe("the inbox", () => {
   pages are not scanned (not CareBridge's markup); the legacy SPA's violations are reported, not enforced.
 - **Data:** each test creates what it reads through the `seed` fixture (`support/seed.ts`): `seed.api` is a request
   context on the BFF with the persona's session and `X-CSRF: 1`, so data goes through the same API, and the same
-  authorization, as the SPA's. Data is synthetic only (ADR-010). The case intake test creates its case through the
-  form itself, with a random `PT-1…` reference, since the intake is what it tests.
+  authorization, as the SPA's. Data is synthetic only (ADR-010). A context's seeders take the seed:
+  `openCase(seed)` (`support/care-management.ts`) opens a case with a random `PT-1…` reference and returns the API's
+  answer. The case intake test creates its case through the form itself, since the intake is what it tests.
 
 ## Debugging a failure
 

@@ -6,7 +6,12 @@ import {
   NetworkError,
   UnauthorizedError,
 } from "@/shared/api/api-error";
-import { createApiClient, csrfHeader, unwrap } from "@/shared/api/client";
+import {
+  createApiClient,
+  csrfHeader,
+  unwrap,
+  unwrapVersioned,
+} from "@/shared/api/client";
 import { sampleContextApi } from "@/shared/api/generated/sample-context";
 import { sampleContextExamples } from "@/shared/api/generated/testing/sample-context.handlers";
 import { problemResponse } from "@/shared/api/testing/bff";
@@ -196,5 +201,46 @@ describe("unwrap", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 409, detail: "Already closed." });
+  });
+});
+
+describe("unwrapVersioned", () => {
+  function getVersionedItem() {
+    return unwrapVersioned(
+      sampleContextApi.GET("/v1/example-items/{id}", {
+        params: { path: { id: itemId } },
+      }),
+    );
+  }
+
+  it("returns the body with the ETag the API sent", async () => {
+    server.use(
+      http.get(itemUrl, () =>
+        HttpResponse.json(sampleContextExamples.GetExampleItem, {
+          headers: { ETag: '"7"' },
+        }),
+      ),
+    );
+
+    await expect(getVersionedItem()).resolves.toEqual({
+      data: sampleContextExamples.GetExampleItem,
+      etag: '"7"',
+    });
+  });
+
+  it("returns a null ETag when the response has none", async () => {
+    server.use(
+      http.get(itemUrl, () =>
+        HttpResponse.json(sampleContextExamples.GetExampleItem),
+      ),
+    );
+
+    await expect(getVersionedItem()).resolves.toMatchObject({ etag: null });
+  });
+
+  it("throws the ApiError of a failed response", async () => {
+    server.use(http.get(itemUrl, () => problemResponse(404)));
+
+    await expect(getVersionedItem()).rejects.toMatchObject({ status: 404 });
   });
 });

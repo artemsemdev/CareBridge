@@ -13,3 +13,11 @@ export function formatCalendarDate(isoDate: string): string {
   const time = Date.parse(isoDate);
   return Number.isNaN(time) ? isoDate : dateFormat.format(time);
 }
+
+/**
+ * Today's calendar date in UTC (`2026-12-03`), the clock the API's due dates follow: a milestone falls due at 00:00
+ * UTC on its due date.
+ */
+export function todayIsoDate(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}

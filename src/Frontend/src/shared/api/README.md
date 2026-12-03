@@ -4,19 +4,19 @@ The typed API client of the SPA ([#53](https://github.com/artemsemdev/CareBridge
 response type comes from the OpenAPI documents of the bounded contexts; nothing here or in a feature declares an API
 type by hand. How features use it: [features/README.md](../../features/README.md).
 
-| File                       | What it holds                                                                                                                                       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client.ts`                | `createApiClient` (openapi-fetch, `credentials: "same-origin"`, base `/api/<context>`), `csrfMiddleware` (`X-CSRF: 1`), `errorMiddleware`, `unwrap` |
-| `api-error.ts`             | `ApiError` (problem details as typed fields), `UnauthorizedError` (`401`), `NetworkError` (no response)                                             |
-| `problem-details.ts`       | The `ProblemDetails` type and `parseProblemDetails`                                                                                                 |
-| `error-mapping.ts`         | `toFormErrors` (validation errors → field errors) and `toErrorNotice` (any error → toast text)                                                      |
-| `query-client.ts`          | `createQueryClient` (defaults, retry policy, `onUnauthorized` hook) and `shouldRetry`                                                               |
-| `query-keys.ts`            | `createQueryKeys`, the key factory every feature uses                                                                                               |
-| `index.ts`                 | The public surface: `import { unwrap, ApiError, createQueryKeys } from "@/shared/api"`                                                              |
-| `generated/`               | **Generated, committed, never edited**: `<context>.ts` (types and the context's client) and `testing/` (MSW handlers)                               |
-| `__fixtures__/`            | OpenAPI documents that are not a real context's snapshot: the template's `sample-context.v1.json`                                                   |
-| `examples/sample-context/` | **Example only**: the conventions applied to the sample context, compiled and tested. Delete it with the sample once real contexts exist            |
-| `testing/bff.ts`           | Test-only: `rejectWithoutCsrfHeader` (the BFF's CSRF check, used by the generated handlers) and `problemResponse` for `server.use(...)` overrides   |
+| File                       | What it holds                                                                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client.ts`                | `createApiClient` (openapi-fetch, `credentials: "same-origin"`, base `/api/<context>`), `csrfMiddleware` (`X-CSRF: 1`), `errorMiddleware`, `unwrap`, `unwrapVersioned` |
+| `api-error.ts`             | `ApiError` (problem details as typed fields), `UnauthorizedError` (`401`), `NetworkError` (no response)                                                                |
+| `problem-details.ts`       | The `ProblemDetails` type and `parseProblemDetails`                                                                                                                    |
+| `error-mapping.ts`         | `toFormErrors` (validation errors → field errors) and `toErrorNotice` (any error → toast text)                                                                         |
+| `query-client.ts`          | `createQueryClient` (defaults, retry policy, `onUnauthorized` hook) and `shouldRetry`                                                                                  |
+| `query-keys.ts`            | `createQueryKeys`, the key factory every feature uses                                                                                                                  |
+| `index.ts`                 | The public surface: `import { unwrap, ApiError, createQueryKeys } from "@/shared/api"`                                                                                 |
+| `generated/`               | **Generated, committed, never edited**: `<context>.ts` (types and the context's client) and `testing/` (MSW handlers)                                                  |
+| `__fixtures__/`            | OpenAPI documents that are not a real context's snapshot: the template's `sample-context.v1.json`                                                                      |
+| `examples/sample-context/` | **Example only**: the conventions applied to the sample context, compiled and tested. Delete it with the sample once real contexts exist                               |
+| `testing/bff.ts`           | Test-only: `rejectWithoutCsrfHeader` (the BFF's CSRF check, used by the generated handlers) and `problemResponse` for `server.use(...)` overrides                      |
 
 ## Generation
 
@@ -61,6 +61,9 @@ const item = await unwrap(
 - A call either returns the success body or throws. `errorMiddleware` turns every response outside 2xx into an
   `ApiError` and a failed `fetch` into a `NetworkError`; a cancelled request keeps its `AbortError`. `unwrap`
   narrows the result to the success body.
+- `unwrapVersioned` returns `{ data, etag }`: the success body and its `ETag` header (`null` without one), for a
+  resource under optimistic concurrency. The client sends the ETag back in `If-Match` with its next change; the API
+  answers `428` without it and `412` when the resource changed since (features/README.md, "Optimistic concurrency").
 
 ### `ApiError`
 

@@ -1,20 +1,8 @@
-import { randomInt } from "node:crypto";
+import { daysAgo, uniquePatientRef } from "../../support/care-management.ts";
 import { signInFromHome } from "../../support/flows.ts";
 import { expect, test } from "../../support/fixtures.ts";
 import { CaseDetailPage, CasesPage } from "../../support/pages/cases-page.ts";
 import { personas, screen } from "../../support/personas.ts";
-
-/** A synthetic patient reference no other test uses: `PT-1` and nine random digits (the demo seed uses PT-9000xx). */
-function uniquePatientRef(): string {
-  return `PT-1${randomInt(0, 1_000_000_000).toString().padStart(9, "0")}`;
-}
-
-/** The ISO date some days before today, in UTC like the API's clock and the browser's (playwright.config.ts). */
-function daysAgo(days: number): string {
-  const date = new Date();
-  date.setUTCDate(date.getUTCDate() - days);
-  return date.toISOString().slice(0, 10);
-}
 
 // The first write of a v2 context through the whole system (#66): the SPA's intake form, the BFF's token exchange and
 // CSRF check, Care Management opening the case and activating the care plan its diagnosis selects, and the BFF

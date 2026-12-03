@@ -14,8 +14,9 @@ export {
   csrfMiddleware,
   errorMiddleware,
   unwrap,
+  unwrapVersioned,
 } from "@/shared/api/client";
-export type { ApiClientOptions } from "@/shared/api/client";
+export type { ApiClientOptions, Versioned } from "@/shared/api/client";
 export { toErrorNotice, toFormErrors } from "@/shared/api/error-mapping";
 export type {
   ErrorNotice,
