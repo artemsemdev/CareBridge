@@ -89,3 +89,23 @@ export async function unwrap<Result extends FetchResult>(
   }
   return data as Exclude<Result["data"], undefined>;
 }
+
+/** A success body with the version the API sent for it (`ETag`), to send back in `If-Match` when changing it. */
+export interface Versioned<Data> {
+  data: Data;
+  /** The response's `ETag` header as sent (a quoted strong tag such as `"7"`), or `null` when it had none. */
+  etag: string | null;
+}
+
+/**
+ * `unwrap` for a resource under optimistic concurrency (docs/developer/api-conventions.md): returns the success body
+ * and its `ETag`, which the client sends back unchanged in `If-Match` with its next change of the resource. The API
+ * answers `428` without the header and `412` when the resource changed since that version.
+ */
+export async function unwrapVersioned<Result extends FetchResult>(
+  call: Promise<Result>,
+): Promise<Versioned<Exclude<Result["data"], undefined>>> {
+  const result = await call;
+  const data = await unwrap(Promise.resolve(result));
+  return { data, etag: result.response.headers.get("ETag") };
+}
