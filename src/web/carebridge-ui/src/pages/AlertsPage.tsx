@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { api } from '../api/client';
+import { v2CaseUrl } from '../v2Links';
 import type { AlertResponse, AlertSeverity, AlertType } from '../api/types';
 
 const severityBadgeStyles: Record<AlertSeverity, string> = {
@@ -160,12 +160,12 @@ function AlertRow({
         {typeLabels[alert.type] ?? alert.type}
       </td>
       <td className="px-4 py-3 text-sm">
-        <Link
-          to={`/cases/${alert.caseId}`}
+        <a
+          href={v2CaseUrl(alert.caseId)}
           className="text-blue-600 hover:underline font-mono text-xs"
         >
           {alert.caseId.slice(0, 8)}…
-        </Link>
+        </a>
       </td>
       <td className="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
         {alert.age}

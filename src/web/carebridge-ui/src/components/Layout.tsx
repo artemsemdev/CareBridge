@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { v2CasesUrl } from '../v2Links';
 
 function AlertBadge() {
   const { data } = useQuery({
@@ -52,16 +53,13 @@ export function Layout() {
           >
             Dashboard
           </NavLink>
-          <NavLink
-            to="/cases"
-            className={({ isActive }) =>
-              `block px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-              }`
-            }
+          {/* Cases moved to the v2 SPA (#68). */}
+          <a
+            href={v2CasesUrl}
+            className="block px-3 py-2 rounded-md text-sm font-medium transition-colors text-gray-600 hover:bg-gray-100 hover:text-gray-900"
           >
             Cases
-          </NavLink>
+          </a>
           <NavLink
             to="/alerts"
             className={({ isActive }) =>
