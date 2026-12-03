@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace CareBridge.AppHost.Tests;
@@ -7,11 +8,15 @@ namespace CareBridge.AppHost.Tests;
 /// <summary>
 /// Starts the real AppHost (containers and services) and checks that every resource becomes healthy,
 /// or, for run-to-completion resources such as the database migrators, finishes with exit code 0; then checks the
-/// legacy gateway, the Keycloak realm and that the BFF starts a sign-in against that realm.
+/// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm and that the device simulator's
+/// readings land in monitoring (#73).
 /// </summary>
 public sealed class AppHostSmokeTests(ITestOutputHelper output)
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(10);
+
+    // The demo promise of #73: the simulator's first readings are stored within two minutes of it starting.
+    private static readonly TimeSpan FirstReadingsTimeout = TimeSpan.FromMinutes(2);
 
     // Resources that run once and exit instead of staying up.
     private static readonly HashSet<string> RunToCompletionResources = new(StringComparer.OrdinalIgnoreCase)
@@ -23,7 +28,7 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_And_TheBffSignsInThere()
+    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_And_DeviceReadingsLand()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -35,6 +40,9 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
                 "--AppHost:IncludeLegacyUi=false",
                 // Throwaway containers: no Docker volumes, so generated passwords never meet stale data.
                 "--AppHost:PersistData=false",
+                // Opt-in otherwise (WithExplicitStart): started here, so its client credentials against the real realm
+                // and monitoring's machine-client trust are exercised end to end.
+                "--AppHost:StartDeviceSimulator=true",
             ],
             cancellationToken);
 
@@ -100,6 +108,53 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
         output.WriteLine($"GET /bff/login -> {(int)login.StatusCode} {login.Headers.Location?.GetLeftPart(UriPartial.Path)}");
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
         Assert.Contains("/realms/carebridge/protocol/openid-connect/auth", login.Headers.Location?.AbsolutePath, StringComparison.Ordinal);
+
+        // The device simulator (#73) got a client credentials token from the realm and monitoring stored its first batch
+        // (POST /api/v1/observations:batch answered 2xx): it logs "Stored a batch" only then. A token without the
+        // Observations.Ingest role, or a monitoring that does not trust the client, would be logged as refused instead.
+        using var readings = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        readings.CancelAfter(FirstReadingsTimeout);
+        var stored = await WaitForLogAsync(app, "device-simulator", "Stored a batch", readings.Token);
+        output.WriteLine($"device-simulator: {stored}");
+    }
+
+    private async Task<string> WaitForLogAsync(DistributedApplication app, string name, string text, CancellationToken cancellationToken)
+    {
+        // Keep the resource's last lines, so a timeout shows what it logged instead (a refused token, an unreachable API).
+        // Watch the resource rather than its name: a project's logs are kept under its instance's name (with a suffix).
+        var seen = new Queue<string>();
+        var resource = app.Services.GetRequiredService<DistributedApplicationModel>().Resources.Single(r => r.Name == name);
+        var logs = app.Services.GetRequiredService<ResourceLoggerService>();
+        try
+        {
+            await foreach (var batch in logs.WatchAsync(resource).WithCancellation(cancellationToken))
+            {
+                foreach (var line in batch)
+                {
+                    if (line.Content.Contains(text, StringComparison.Ordinal))
+                    {
+                        return line.Content;
+                    }
+
+                    seen.Enqueue(line.Content);
+                    if (seen.Count > 40)
+                    {
+                        seen.Dequeue();
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            foreach (var line in seen)
+            {
+                output.WriteLine($"{name}: {line}");
+            }
+
+            throw;
+        }
+
+        throw new InvalidOperationException($"{name} stopped logging before '{text}'.");
     }
 
     private static async Task WaitUntilReadyAsync(DistributedApplication app, string name, CancellationToken cancellationToken)

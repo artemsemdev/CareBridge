@@ -80,13 +80,33 @@ public sealed class Case : AggregateRoot
     /// <param name="dischargeDate">The discharge date, already checked against <paramref name="now"/>.</param>
     /// <param name="now">The current time.</param>
     /// <returns>The new case.</returns>
-    public static Case Open(PatientRef patientRef, DiagnosisCode primaryDiagnosis, DischargeDate dischargeDate, DateTimeOffset now)
+    public static Case Open(PatientRef patientRef, DiagnosisCode primaryDiagnosis, DischargeDate dischargeDate, DateTimeOffset now) =>
+        Open(Guid.CreateVersion7(now), patientRef, primaryDiagnosis, dischargeDate, now);
+
+    /// <summary>
+    /// Opens a case with a given id. Only the demo seeder uses it: the demo caseload has fixed ids that the other
+    /// contexts' demo data and the device simulator share (docs/developer/demo-data.md). Intake through the API always
+    /// generates the id.
+    /// </summary>
+    /// <param name="id">The case id; not <see cref="Guid.Empty"/>.</param>
+    /// <param name="patientRef">The patient reference.</param>
+    /// <param name="primaryDiagnosis">The primary diagnosis.</param>
+    /// <param name="dischargeDate">The discharge date, already checked against <paramref name="now"/>.</param>
+    /// <param name="now">The current time.</param>
+    /// <returns>The new case.</returns>
+    /// <exception cref="ArgumentException"><paramref name="id"/> is empty.</exception>
+    public static Case Open(Guid id, PatientRef patientRef, DiagnosisCode primaryDiagnosis, DischargeDate dischargeDate, DateTimeOffset now)
     {
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("A case id cannot be empty.", nameof(id));
+        }
+
         ArgumentNullException.ThrowIfNull(patientRef);
         ArgumentNullException.ThrowIfNull(primaryDiagnosis);
         ArgumentNullException.ThrowIfNull(dischargeDate);
 
-        var @case = new Case(Guid.CreateVersion7(now), patientRef, primaryDiagnosis, dischargeDate, now);
+        var @case = new Case(id, patientRef, primaryDiagnosis, dischargeDate, now);
         @case.Raise(new CaseOpened(@case.Id, patientRef, dischargeDate.Value, now));
         return @case;
     }

@@ -82,6 +82,85 @@ public sealed class IdentityHostingTests
         builder.Resources.ShouldNotContain(resource => resource.Name == "template-check-api-client-id");
     }
 
+    [Fact]
+    public async Task WithCareBridgeClientCredentials_PassesAuthorityClientIdAndTheGeneratedSecret()
+    {
+        // #73: the device simulator's identity. The secret is a generated secret parameter that Keycloak imports too.
+        using var builder = DistributedApplicationTestingBuilder.Create();
+        var identity = builder.AddCareBridgeKeycloak(Path.Combine(AppContext.BaseDirectory, "carebridge-realm.json"), BffUrl);
+        var simulator = builder.AddContainer("device-simulator", "mcr.microsoft.com/dotnet/aspnet")
+            .WithCareBridgeClientCredentials(identity, CareBridgeIdentityHostingExtensions.DeviceSimulatorClientId);
+
+        var environment = await EnvironmentOfAsync(simulator.Resource);
+        var keycloak = await EnvironmentOfAsync(identity.Keycloak.Resource);
+
+        environment.ShouldSatisfyAllConditions(
+            () => environment["CareBridge__ClientCredentials__Authority"].ShouldBe("{keycloak.bindings.http.url}/realms/carebridge"),
+            () => environment["CareBridge__ClientCredentials__ClientId"].ShouldBe("carebridge-device-simulator"),
+            () => environment["CareBridge__ClientCredentials__ClientSecret"].ShouldBe("{keycloak-device-simulator-secret.value}"),
+            () => environment["CareBridge__ClientCredentials__AllowHttpMetadata"].ShouldBe("true"),
+            () => keycloak["CAREBRIDGE_DEVICE_SIMULATOR_CLIENT_SECRET"].ShouldBe("{keycloak-device-simulator-secret.value}"));
+        identity.MachineClientSecrets[CareBridgeIdentityHostingExtensions.DeviceSimulatorClientId].Resource.Secret.ShouldBeTrue();
+        simulator.Resource.Annotations.OfType<WaitAnnotation>().ShouldContain(wait => wait.Resource == identity.Keycloak.Resource);
+    }
+
+    [Fact]
+    public void WithCareBridgeClientCredentials_UnknownClient_IsRejected()
+    {
+        using var builder = DistributedApplicationTestingBuilder.Create();
+        var identity = builder.AddCareBridgeKeycloak(Path.Combine(AppContext.BaseDirectory, "carebridge-realm.json"), BffUrl);
+        var service = builder.AddContainer("another-client", "mcr.microsoft.com/dotnet/aspnet");
+
+        var exception = Should.Throw<ArgumentException>(() => service.WithCareBridgeClientCredentials(identity, CareBridgeIdentityHostingExtensions.BffClientId));
+
+        exception.Message.ShouldContain("not a machine client");
+    }
+
+    [Fact]
+    public async Task TrustMachineClient_ItsOwnContext_AddsTheClientToTheTrustedMachineClients()
+    {
+        using var builder = DistributedApplicationTestingBuilder.Create();
+        var api = builder.AddContainer("monitoring", "mcr.microsoft.com/dotnet/aspnet")
+            .TrustMachineClient("monitoring", CareBridgeIdentityHostingExtensions.DeviceSimulatorClientId);
+
+        var environment = await EnvironmentOfAsync(api.Resource);
+
+        environment["CareBridge__Security__MachineClients__0"].ShouldBe("carebridge-device-simulator");
+    }
+
+    [Fact]
+    public void TrustMachineClient_AnotherContext_IsRejected()
+    {
+        // The realm issues the simulator's tokens for carebridge-monitoring only: care management would never get one.
+        using var builder = DistributedApplicationTestingBuilder.Create();
+        var api = builder.AddContainer("care-management", "mcr.microsoft.com/dotnet/aspnet");
+
+        var exception = Should.Throw<ArgumentException>(
+            () => api.TrustMachineClient("care-management", CareBridgeIdentityHostingExtensions.DeviceSimulatorClientId));
+
+        exception.Message.ShouldContain("carebridge-monitoring");
+    }
+
+    [Fact]
+    public void MachineClients_AreClientsOfTheRealmFileWithTheirSecretVariable()
+    {
+        var realm = System.Text.Json.JsonElement.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "carebridge-realm.json")));
+        var clients = realm.GetProperty("clients").EnumerateArray()
+            .ToDictionary(client => client.GetProperty("clientId").GetString()!, StringComparer.Ordinal);
+
+        foreach (var machineClient in CareBridgeIdentityHostingExtensions.MachineClients)
+        {
+            var client = clients[machineClient.ClientId];
+            client.GetProperty("secret").GetString().ShouldBe($"${{{machineClient.SecretVariable}}}");
+            client.GetProperty("serviceAccountsEnabled").GetBoolean().ShouldBeTrue();
+            client.GetProperty("standardFlowEnabled").GetBoolean().ShouldBeFalse();
+            client.GetProperty("directAccessGrantsEnabled").GetBoolean().ShouldBeFalse();
+            client.GetProperty("fullScopeAllowed").GetBoolean().ShouldBeFalse();
+            client.GetProperty("defaultClientScopes").EnumerateArray().Select(scope => scope.GetString())
+                .ShouldContain(machineClient.Audience);
+        }
+    }
+
     [Theory]
     [InlineData("care-management", "carebridge-care-management")]
     [InlineData("monitoring", "carebridge-monitoring")]
@@ -91,7 +170,7 @@ public sealed class IdentityHostingTests
         CareBridgeIdentityHostingExtensions.Audiences.ShouldContain(audience);
     }
 
-    private static async Task<Dictionary<string, string>> EnvironmentOfAsync(ContainerResource resource)
+    private static async Task<Dictionary<string, string>> EnvironmentOfAsync(IResourceWithEnvironment resource)
     {
         // Publish mode renders endpoint references as manifest expressions instead of waiting for allocated ports.
         var context = new EnvironmentCallbackContext(new DistributedApplicationExecutionContext(DistributedApplicationOperation.Publish));

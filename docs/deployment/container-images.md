@@ -19,6 +19,11 @@ build provenance** attestation and a signed **SPDX SBOM** attestation.
 |---|---|---|---|---|---|
 | `ghcr.io/artemsemdev/carebridge-bff` | `src/Bff/CareBridge.Bff` (with the SPA in `wwwroot`) | `mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled` | `1654` | 63.8 MB | 140.9 MB |
 | `ghcr.io/artemsemdev/carebridge-bff-migrator` | `src/Bff/CareBridge.Bff.Migrator` | `mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled` | `1654` | 63.6 MB | 140.4 MB |
+| `ghcr.io/artemsemdev/carebridge-device-simulator` | `tools/DeviceSimulator` (#73) | `mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled` | `1654` | 56.6 MB (arm64, local build) | 138.9 MB (arm64) |
+
+The context images (`carebridge-care-management`, `carebridge-monitoring` and their migrators) follow the same pattern
+([How a context gets its images](#how-a-context-gets-its-images)). The device simulator's image is a demo tool: it is
+built, scanned and pushed to GHCR like the others, but the AppHost does not publish it and nothing deploys it to Azure.
 
 Sizes are for `linux/amd64`, the platform CI builds and Azure Container Apps runs, measured on 2026-12-02. "Compressed"
 is the sum of the image's gzip-compressed layers: what the registry stores and what a node downloads. "On disk" is
@@ -31,7 +36,7 @@ and verify by **digest**, which the publish job prints in its summary.
 ## How an image is built
 
 [`Directory.Build.targets`](../../Directory.Build.targets) turns every project that declares
-`<CareBridgeImageName>` into an image. The name is the project's resource name in the AppHost, so the image of resource
+`<CareBridgeImageName>` into an image; `container-images.sh list` looks under `src/` and `tools/`. The name is the project's resource name in the AppHost, so the image of resource
 `bff` is `carebridge-bff`.
 
 | Setting | Value | Why |
@@ -114,6 +119,8 @@ met by keeping images framework-dependent and untrimmed.
   `--read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cap-drop ALL --security-opt no-new-privileges`:
   - `bff`: starts without its database (an unreachable address, no EF Core retries), answers `/health/live` with
     `200` and serves the SPA as described above. `/health/ready` needs the database and is not probed.
+  - `device-simulator`: starts with placeholder client credentials (an `https://login.invalid` authority) and an
+    unreachable monitoring address, and answers `/health/live` with `200` while its batches wait for a retry.
   - `bff-migrator`: runs the way its Container Apps job runs before a deployment (#59), with only
     `ConnectionStrings__bff-db`, against an empty `postgres:18` container with a password generated for the run. It
     must exit with `0` and leave its tables (3) and the EF Core migration history behind. It then runs a second time
@@ -251,6 +258,11 @@ throwaway PostgreSQL database with it, and starts the API on that database with 
 settings (`CareBridge__Security__*`), which `/health/live` never uses. Care Management (#63) is the first context
 this runs for, Monitoring (#69) the second.
 
+A tool gets an image the same way: the device simulator (#73) sets `<CareBridgeImageName>device-simulator</CareBridgeImageName>`
+in `tools/DeviceSimulator/CareBridge.DeviceSimulator.csproj`, and `images.yml` builds, smoke-tests, scans and publishes
+`carebridge-device-simulator` with no workflow change, because the image list is computed by `container-images.sh list`.
+Its smoke test needs placeholder client credentials, which `smoke_http` passes for that name.
+
 ## Azure Container Registry (#59)
 
 This change pushes to GHCR only: there is no Azure subscription yet (ADR-017; [Azure landing zone](azure.md)).
@@ -302,7 +314,7 @@ Pull requests cover the build, the gates, the smoke test, the scan and the SBOM.
   `carebridge-bff` and `carebridge-bff-migrator` were made public once in the package settings. Packages pushed later
   by `images.yml` (`carebridge-care-management`, `carebridge-care-management-migrator`, `carebridge-monitoring`,
   `carebridge-monitoring-migrator`) are linked to the public repository and came out public without that step; check
-  a new package with an anonymous pull after its first push.
+  a new package (next: `carebridge-device-simulator`, #73) with an anonymous pull after its first push.
 - the retention: the `cleanup (<name>)` jobs keep the 10 newest tagged images of each package (and `master`), with
   their attestations, and delete older versions, untagged leftovers and orphaned referrers
   ([`dataaxiom/ghcr-cleanup-action`](https://github.com/dataaxiom/ghcr-cleanup-action), pinned by SHA). Public

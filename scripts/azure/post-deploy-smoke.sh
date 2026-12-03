@@ -111,7 +111,7 @@ while IFS= read -r user; do
     echo "::add-mask::$value"
   fi
   export "$variable=$value"
-done < <(jq -r '.users[].username' "$repo_root/infra/keycloak/carebridge-realm.json")
+done < <(jq -r '.users[] | select(.serviceAccountClientId == null) | .username' "$repo_root/infra/keycloak/carebridge-realm.json")
 
 # 3. The @smoke tests against the environment. Nothing is started or stopped: the global setup only waits until the
 # environment is ready (tests/e2e/README.md, "Against a running environment").

@@ -183,12 +183,30 @@ persistence or transports, so it starts without Docker.
 
 ## 6. Client credentials
 
-No machine-to-machine caller exists today. All synchronous calls are BFF → service with a user token, and messages run
-under each service's own identity. The only expected non-user caller is the synthetic RPM feed (ADR-018 §3). It would
-use the client credentials grant with an application role (`Observations.Ingest`). The monitoring milestone decides
-between that and publishing through Service Bus, because M2M authentication is a billed add-on in Entra External ID.
-When it is added, it gets a new permission and an app-role → permission mapping next to `RolePermissions`, and its own
-rows in the matrix. Until then, `AuthorizedParty` accepts only the BFF.
+All user calls are BFF → service with a user token, and messages run under each service's own identity. One non-user
+caller exists, the one ADR-018 §3 expected: the synthetic remote-monitoring feed, the device simulator
+(`tools/DeviceSimulator`, #73). The monitoring milestone decided for the client credentials grant over publishing
+through Service Bus: the simulator then exercises the same batch API, validation and idempotency as any device would.
+
+- **Identity.** Keycloak client `carebridge-device-simulator`: confidential, client credentials only, `fullScopeAllowed`
+  off, its service account holding the client role `Observations.Ingest` of `carebridge-monitoring`, emitted in `roles`.
+  Its tokens have `aud` `carebridge-monitoring`, `azp` `carebridge-device-simulator`, no `name`. The secret is the
+  generated parameter `keycloak-device-simulator-secret`.
+- **Application roles.** `ApplicationRoles` lists the roles a machine client may hold, and `ApplicationRolePermissions`
+  maps them to permissions, next to `RolePermissions`: `Observations.Ingest` grants `observations.record` and nothing
+  else. No new permission was needed. The persona matrix and the realm roles stay the four personas (ADR-018 §4).
+- **Trust.** `CareBridge:Security:MachineClients` lists the client IDs a context accepts besides `AuthorizedParty`. The
+  AppHost sets it on monitoring only (`TrustMachineClient`, which also checks the client's audience is the context's).
+  A machine client's token must carry application roles only, and a BFF token none, so a persona role can never reach a
+  context through a machine identity and an application role never through the BFF. A machine token without a role is
+  authenticated but authorized for nothing (`403`).
+- **Tests.** `MachineClients` in the Testing building block is the Object Mother; `TestTokenIssuer.CreateToken(machineClient)`
+  mints its tokens; `UseCareBridgeTestTokens(..., machineClients)` trusts it; `Matrix.MachineClientCases(...)` and
+  `AssertMachineClientAsync` add a row per endpoint to a context's matrix. `tests/Identity.Integration.Tests` checks the
+  real realm's token and trust.
+- **Azure.** Not wired: the simulator is a local demo tool and is not in the publish model. M2M tokens are a billed
+  add-on in Entra External ID; [infra/entra/README.md](../../infra/entra/README.md#device-simulator-not-created)
+  describes the app role and app registration someone would create.
 
 ## 7. Architecture rules
 

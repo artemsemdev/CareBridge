@@ -135,6 +135,17 @@ document under the tenant's subdomain while naming the tenant ID as the issuer; 
 accepted. Roles are unchanged: `setup-entra.ps1` creates the realm's role names as app roles, emitted in `roles`. See
 [Identity and Access](../architecture/identity.md#what-the-context-apis-validate).
 
+**#73, 2026-12-03: the synthetic RPM feed uses the client credentials grant.** §3 left the choice between client
+credentials and Service Bus to the monitoring milestone. The device simulator (`tools/DeviceSimulator`) is a confidential
+Keycloak client, `carebridge-device-simulator`, whose service account holds one client role of the monitoring audience,
+`Observations.Ingest`. In code an application role maps to permissions separately from the persona matrix of §4,
+which stays unchanged: `Observations.Ingest` grants the observations record permission and nothing else. A context
+accepts a machine client's token only if it lists the client in `CareBridge:Security:MachineClients` (monitoring does,
+through the AppHost) and the token carries application roles only; a BFF token may carry none. The simulator runs in
+`aspire run` only, so Entra's billed M2M add-on is not needed; the Entra counterpart (an app role with allowed member
+type Applications on the monitoring API) is documented in `infra/entra/README.md`, not created. See
+[Security](../developer/security.md#6-client-credentials).
+
 ## Alternatives Considered
 
 **Duende BFF Security Framework:** This is a mature implementation of the same pattern (session management, CSRF header, YARP integration). It was rejected because Duende.BFF is free only for development, testing and personal projects, and production use requires a commercial license (it is sold with the Duende IdentityServer tiers). A public demo that anyone can fork should not depend on license eligibility. The pattern needs only a few hundred lines on top of the ASP.NET Core OIDC/cookie handlers and YARP. Duende's design informs ours.

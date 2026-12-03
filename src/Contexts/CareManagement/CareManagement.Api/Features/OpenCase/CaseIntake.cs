@@ -21,17 +21,24 @@ internal static class CaseIntake
     /// <param name="dischargeDate">The discharge date.</param>
     /// <param name="templates">The care-plan template catalog.</param>
     /// <param name="now">The current time.</param>
+    /// <param name="caseId">
+    /// A fixed case id, for the demo seeder's caseload (docs/developer/demo-data.md); <see langword="null"/>, as in the
+    /// API, generates one.
+    /// </param>
     /// <returns>The Active case and its Active plan, or the <see cref="DomainError"/> that refused them.</returns>
     public static Result<OpenedCase> Open(
         PatientRef patientRef,
         DiagnosisCode primaryDiagnosis,
         DischargeDate dischargeDate,
         CarePlanTemplateCatalog templates,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? caseId = null)
     {
         ArgumentNullException.ThrowIfNull(templates);
 
-        var @case = Case.Open(patientRef, primaryDiagnosis, dischargeDate, now);
+        var @case = caseId is { } id
+            ? Case.Open(id, patientRef, primaryDiagnosis, dischargeDate, now)
+            : Case.Open(patientRef, primaryDiagnosis, dischargeDate, now);
 
         var instance = templates.SelectFor(primaryDiagnosis).Instantiate(dischargeDate);
         if (instance.Value is not CarePlanTemplateInstance template)

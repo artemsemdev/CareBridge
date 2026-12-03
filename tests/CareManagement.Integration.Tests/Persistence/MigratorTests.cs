@@ -47,6 +47,10 @@ public sealed class MigratorTests(CareManagementIntegrationFixture fixture)
         cases.Select(@case => (@case.PatientRef.Value, @case.PrimaryDiagnosis.Value, @case.Status, @case.Outcome))
             .ShouldBe(DemoCases, ignoreOrder: true);
 
+        // The fixed ids that monitoring's demo readings and the device simulator share (docs/developer/demo-data.md).
+        cases.ShouldAllBe(@case => @case.Id == Guid.Parse($"0190d000-0000-7000-8000-000000{@case.PatientRef.Value.Substring(3)}"));
+        cases.Single(@case => @case.PatientRef.Value == "PT-900001").Id.ShouldBe(Guid.Parse("0190d000-0000-7000-8000-000000900001"));
+
         // Every case has its plan: active while follow-up continues, canceled once the case ended.
         var plans = await db.CarePlansWithMilestones().AsNoTracking().ToListAsync(CancellationToken);
         plans.Count.ShouldBe(cases.Count);

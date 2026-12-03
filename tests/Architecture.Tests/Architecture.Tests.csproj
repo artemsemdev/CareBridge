@@ -34,14 +34,15 @@
 
   <!--
     Every v2 production project is referenced through a wildcard, so a context scaffolded under src/Contexts,
-    a block added under src/BuildingBlocks or a project of the BFF under src/Bff is built, copied next to the tests
-    and checked without editing this file. V2Catalog discovers the same projects at run time and fails if one was
-    not built.
+    a block added under src/BuildingBlocks, a project of the BFF under src/Bff or a v2 tool directly under tools/ (the
+    device simulator; the legacy tools sit one level deeper) is built, copied next to the tests and checked without
+    editing this file. V2Catalog discovers the same projects at run time and fails if one was not built.
   -->
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)src/Contexts/*/*/*.csproj" />
     <ProjectReference Include="$(RepoRoot)src/BuildingBlocks/*/*.csproj" />
     <ProjectReference Include="$(RepoRoot)src/Bff/*/*.csproj" />
+    <ProjectReference Include="$(RepoRoot)tools/*/*.csproj" />
   </ItemGroup>
 
   <!--

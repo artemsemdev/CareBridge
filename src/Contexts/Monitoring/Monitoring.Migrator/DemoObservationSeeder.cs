@@ -16,9 +16,10 @@ namespace Monitoring.Migrator;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Monitoring cannot know the ids care-management gives its demo cases: they are generated at intake and the context has
-/// no copy of the caseload before the projection of active cases (#71). The readings use fixed synthetic case ids
-/// (<see cref="CaseIdOf"/>) that end in the patient reference's digits instead.
+/// The readings use the demo caseload's fixed case ids (<see cref="CaseIdOf"/>), which care-management's demo seeder gives
+/// its cases and the device simulator (tools/DeviceSimulator) sends readings for: <c>PT-900001</c> is
+/// <c>0190d000-0000-7000-8000-000000900001</c>. They are literals here because no context references another's projects;
+/// docs/developer/demo-data.md is the one list of them.
 /// </para>
 /// <para>
 /// Idempotent: it does nothing when the table already has an observation, because the migrator runs on every start.
@@ -34,7 +35,10 @@ internal sealed class DemoObservationSeeder(TimeProvider timeProvider) : ISeeder
     /// <summary>The synthetic patient references whose cases get readings, as in care-management's demo caseload.</summary>
     public static IReadOnlyList<string> PatientRefs { get; } = ["PT-900001", "PT-900002", "PT-900004"];
 
-    /// <summary>The fixed synthetic case id of a demo patient: <c>PT-900001</c> is <c>0190d000-0000-7000-8000-000000900001</c>.</summary>
+    /// <summary>
+    /// The fixed demo case id of a synthetic patient (docs/developer/demo-data.md): <c>PT-900001</c> is
+    /// <c>0190d000-0000-7000-8000-000000900001</c>, the id care-management's demo seeder gives the case.
+    /// </summary>
     /// <param name="patientRef">The synthetic patient reference.</param>
     /// <returns>The case id.</returns>
     public static Guid CaseIdOf(string patientRef)

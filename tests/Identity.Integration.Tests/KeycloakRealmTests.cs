@@ -119,6 +119,52 @@ public sealed class KeycloakRealmTests(KeycloakRealmFixture realm) : IClassFixtu
     }
 
     [IntegrationFact]
+    public async Task ClientCredentials_DeviceSimulator_TokenCarriesOnlyObservationsIngestForMonitoring()
+    {
+        // #73: the device simulator's own identity, least privilege: one application role, one audience, no persona.
+        var ct = TestContext.Current.CancellationToken;
+        var machineClient = MachineClients.DeviceSimulator;
+
+        var token = await realm.GetClientCredentialsTokenAsync(CareBridgeIdentityHostingExtensions.DeviceSimulatorClientId, ct);
+
+        var claims = JwtClaims.Parse(token);
+        claims.ShouldSatisfyAllConditions(
+            () => claims.GetStrings(CareBridgeClaimTypes.Roles).ShouldBe([ApplicationRoles.ObservationsIngest]),
+            () => claims.GetStrings(CareBridgeClaimTypes.Audience).ShouldBe([machineClient.Audience]),
+            () => claims.GetString(CareBridgeClaimTypes.AuthorizedParty).ShouldBe(machineClient.ClientId),
+            () => claims.GetString(CareBridgeClaimTypes.Subject).ShouldBe(machineClient.Subject),
+            () => claims.GetString(CareBridgeClaimTypes.Name).ShouldBeNull(),
+            () => claims.GetString("email").ShouldBeNull());
+    }
+
+    [IntegrationFact]
+    public async Task ClientCredentials_WrongSecret_IsRefused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        using var response = await realm.RequestClientCredentialsAsync(
+            CareBridgeIdentityHostingExtensions.DeviceSimulatorClientId, ct, clientSecret: "not-the-secret");
+
+        using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        response.ShouldSatisfyAllConditions(
+            () => response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized),
+            () => error.RootElement.GetProperty("error").GetString().ShouldBe("unauthorized_client"));
+    }
+
+    [IntegrationFact]
+    public async Task ClientCredentials_Bff_IsRefused()
+    {
+        // The BFF has no service account: it only ever acts for a signed-in user.
+        var ct = TestContext.Current.CancellationToken;
+        var bffSecret = await realm.Identity.BffClientSecret.Resource.GetValueAsync(ct);
+
+        using var response = await realm.RequestClientCredentialsAsync(CareBridgeIdentityHostingExtensions.BffClientId, ct, clientSecret: bffSecret);
+
+        response.IsSuccessStatusCode.ShouldBeFalse();
+        response.StatusCode.ShouldBeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized);
+    }
+
+    [IntegrationFact]
     public async Task PasswordGrant_CorrectPassword_IsRefused()
     {
         var ct = TestContext.Current.CancellationToken;

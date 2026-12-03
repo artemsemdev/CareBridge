@@ -58,6 +58,48 @@ public sealed class KeycloakRealmFixture : AspireAppFixture<KeycloakRealmFixture
         await Identity.PersonaPasswords[userName].Resource.GetValueAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"The password of '{userName}' has no value.");
 
+    /// <summary>
+    /// Asks the realm's token endpoint for a client credentials token as a machine client (#73), as the device simulator
+    /// does, with its generated client secret unless <paramref name="clientSecret"/> is given.
+    /// </summary>
+    /// <param name="clientId">The machine client's ID, for example <c>carebridge-device-simulator</c>.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <param name="clientSecret">Another secret to send, for the refusal tests.</param>
+    /// <returns>The token endpoint's response. The caller disposes it.</returns>
+    public async Task<HttpResponseMessage> RequestClientCredentialsAsync(string clientId, CancellationToken cancellationToken, string? clientSecret = null)
+    {
+        var authority = await Identity.Authority.GetValueAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The authority has no value.");
+        clientSecret ??= await Identity.MachineClientSecrets[clientId].Resource.GetValueAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The client secret of '{clientId}' has no value.");
+
+        using var http = new HttpClient();
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = clientId,
+            ["client_secret"] = clientSecret,
+        });
+        return await http.PostAsync(new Uri($"{authority}/protocol/openid-connect/token"), form, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Gets a client credentials access token of a machine client (#73).</summary>
+    /// <param name="clientId">The machine client's ID.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The access token.</returns>
+    public async Task<string> GetClientCredentialsTokenAsync(string clientId, CancellationToken cancellationToken)
+    {
+        using var response = await RequestClientCredentialsAsync(clientId, cancellationToken).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"The realm refused the client credentials of '{clientId}': {(int)response.StatusCode} {body}");
+        }
+
+        return System.Text.Json.JsonElement.Parse(body).GetProperty("access_token").GetString()
+            ?? throw new InvalidOperationException("The token response has no access_token.");
+    }
+
     /// <inheritdoc />
     protected override Task<IDistributedApplicationTestingBuilder> CreateBuilderAsync(CancellationToken cancellationToken) =>
         Task.FromResult(DistributedApplicationTestingBuilder.Create());

@@ -324,10 +324,15 @@ evaluate the seeded readings: they bypass ingestion, so no evaluation is queued 
 Each reading goes through `Observation.Record` with the same checks as the API. It does nothing when the table already
 has an observation.
 
-Monitoring cannot know the ids care-management gives its demo cases (they are generated at intake), so the readings use
-fixed synthetic case ids that end in the patient reference's digits: `0190d000-0000-7000-8000-000000900001` for
-`PT-900001`, and so on. They link to the demo caseload once the projection of active cases (#71) gives monitoring the
-case ids.
+The readings use the demo caseload's fixed case ids, which end in the patient reference's digits:
+`0190d000-0000-7000-8000-000000900001` for `PT-900001`, and so on. Care-management's demo seeder gives its cases the
+same ids and the device simulator (`tools/DeviceSimulator`, #73) sends live readings for them, so all three line up
+without referencing each other's projects. [Demo data](../../../docs/developer/demo-data.md) is the one list of them.
+
+The device simulator records through `POST /api/v1/observations:batch` with its own client credentials token
+(`azp` `carebridge-device-simulator`, role `Observations.Ingest`). The API trusts that client besides the BFF because the
+AppHost sets `CareBridge:Security:MachineClients` (`TrustMachineClient`); the role grants `observations.record` only, so
+the simulator can read nothing (`tests/Monitoring.Api.Tests/Security/AuthorizationMatrixTests.cs`).
 
 ## Tests
 

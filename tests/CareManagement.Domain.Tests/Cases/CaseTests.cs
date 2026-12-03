@@ -55,6 +55,34 @@ public sealed class CaseTests
             () => @case.DomainEvents.ShouldBe([new CaseOpened(@case.Id, Patient, DischargedOn, Now)]));
     }
 
+    [Fact]
+    public void Open_WithAGivenId_OpensTheCaseWithThatId()
+    {
+        // The demo seeder's fixed ids (docs/developer/demo-data.md).
+        var id = Guid.Parse("0190d000-0000-7000-8000-000000900001");
+
+        var @case = Case.Open(id, Patient, HeartFailure, Discharge, Now);
+
+        @case.ShouldSatisfyAllConditions(
+            () => @case.Id.ShouldBe(id),
+            () => @case.Status.ShouldBe(CaseStatus.Open),
+            () => @case.DomainEvents.ShouldBe([new CaseOpened(id, Patient, DischargedOn, Now)]));
+    }
+
+    [Fact]
+    public void Open_WithAnEmptyId_Throws()
+    {
+        Should.Throw<ArgumentException>(() => Case.Open(Guid.Empty, Patient, HeartFailure, Discharge, Now));
+    }
+
+    [Fact]
+    public void Open_WithoutAnId_GeneratesAVersion7IdFromNow()
+    {
+        var @case = Case.Open(Patient, HeartFailure, Discharge, Now);
+
+        @case.Id.Version.ShouldBe(7);
+    }
+
     [Theory]
     [MemberData(nameof(Allowed))]
     public void Transition_Allowed_ChangesStatusAndRaisesOneEvent(CaseStatus from, CaseAction action, CaseStatus to)

@@ -24,10 +24,14 @@ internal static class RepositoryLayout
 
     /// <summary>
     /// Gets the v2 host projects outside the contexts: the BFF and its migrator,
-    /// <c>src/Bff/&lt;Project&gt;/&lt;Project&gt;.csproj</c>.
+    /// <c>src/Bff/&lt;Project&gt;/&lt;Project&gt;.csproj</c>, and the v2 tools, <c>tools/&lt;Tool&gt;/&lt;Project&gt;.csproj</c>
+    /// (the device simulator, #73). The legacy tools sit one level deeper (<c>tools/db-migrator/CareBridge.DbMigrator</c>).
     /// </summary>
     public static IReadOnlyList<ProjectFile> HostProjects() =>
-        FindProjects(Path.Combine(Root, "src", "Bff"), depth: 1);
+    [
+        .. FindProjects(Path.Combine(Root, "src", "Bff"), depth: 1)
+            .Concat(FindProjects(Path.Combine(Root, "tools"), depth: 1)),
+    ];
 
     /// <summary>
     /// Gets the names of the v0.6 legacy projects (services, gateway, shared libraries and tools). Their assembly

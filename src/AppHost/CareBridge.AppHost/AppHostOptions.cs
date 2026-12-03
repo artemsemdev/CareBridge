@@ -27,6 +27,10 @@ namespace CareBridge.AppHost;
 /// Use Azure SQL Edge instead of SQL Server 2022 for every SQL Server container. Defaults to <see langword="true"/>
 /// on arm64 hosts, where the amd64-only SQL Server image crashes under QEMU emulation.
 /// </param>
+/// <param name="StartDeviceSimulator">
+/// Start the device simulator (#73, resource <c>device-simulator</c>) with the AppHost. Default <see langword="false"/>:
+/// it is in the dashboard but starts only from its Start button (tools/DeviceSimulator/README.md). Run mode only.
+/// </param>
 internal sealed record AppHostOptions(
     bool IncludeWeb,
     bool IncludeLegacy,
@@ -34,7 +38,8 @@ internal sealed record AppHostOptions(
     bool PersistData,
     int LegacyGatewayPort,
     Uri BffUrl,
-    bool UseAzureSqlEdge)
+    bool UseAzureSqlEdge,
+    bool StartDeviceSimulator)
 {
     public const string SectionName = "AppHost";
 
@@ -51,7 +56,8 @@ internal sealed record AppHostOptions(
             PersistData: section.GetValue(nameof(PersistData), true),
             LegacyGatewayPort: section.GetValue(nameof(LegacyGatewayPort), LegacyPorts.Gateway),
             BffUrl: section.GetValue(nameof(BffUrl), DefaultBffUrl) ?? DefaultBffUrl,
-            UseAzureSqlEdge: section.GetValue(nameof(UseAzureSqlEdge), RuntimeInformation.OSArchitecture == Architecture.Arm64));
+            UseAzureSqlEdge: section.GetValue(nameof(UseAzureSqlEdge), RuntimeInformation.OSArchitecture == Architecture.Arm64),
+            StartDeviceSimulator: section.GetValue(nameof(StartDeviceSimulator), false));
     }
 }
 

@@ -8,8 +8,8 @@
 #   scripts/ci/container-images.sh sbom bff        # SPDX JSON SBOM with Syft
 #   scripts/ci/container-images.sh clean bff       # removes the local image and its files
 #
-# An image exists for every project that sets <CareBridgeImageName> in its project file (Directory.Build.targets);
-# nothing here lists them by name. The image of a project with the CareBridgeAddSpaToPublish target (the BFF) also
+# An image exists for every project under src/ or tools/ that sets <CareBridgeImageName> in its project file
+# (Directory.Build.targets); nothing here lists them by name. The image of a project with the CareBridgeAddSpaToPublish target (the BFF) also
 # contains the SPA: run `pnpm build` in src/Frontend first.
 #
 # Output, under artifacts/images/ (gitignored):
@@ -55,7 +55,7 @@ image_projects() {
     if [ -n "$image" ]; then
       echo "$image $project"
     fi
-  done < <(find src -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | LC_ALL=C sort)
+  done < <(find src tools -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | LC_ALL=C sort)
 }
 
 project_of() {
@@ -358,7 +358,9 @@ migrate_for_context_api() {
 
 # An HTTP app: answers /health/live. The BFF starts without its database (the probes and the SPA do not need it) and
 # also serves the SPA with the strict Content-Security-Policy. A context API starts on a database its migrator has
-# migrated, with placeholder broker and identity settings that are never used: /health/live needs neither.
+# migrated, with placeholder broker and identity settings that are never used: /health/live needs neither. The device
+# simulator starts with placeholder client credentials and an unreachable monitoring API: it keeps retrying its batches
+# while its probes answer.
 smoke_http() {
   local container port body headers code migrated_connection=""
   container="carebridge-smoke-$name-$$"
@@ -389,6 +391,16 @@ smoke_http() {
     # The BFF refuses to start without an authority and client credentials (ADR-018 §3). Placeholders, never used:
     # nothing in this test signs in.
     env+=(--env "Bff__Authority=https://login.invalid/realms/carebridge" --env "Bff__ClientSecret=smoke-test-placeholder")
+  fi
+  if [ "$name" = device-simulator ]; then
+    # The simulator refuses to start without its client credentials and a monitoring address (#73). Placeholders: the
+    # token request fails and the batches wait for a retry, which /health/live does not depend on.
+    env+=(
+      --env "CareBridge__ClientCredentials__Authority=https://login.invalid/realms/carebridge"
+      --env "CareBridge__ClientCredentials__ClientId=carebridge-device-simulator"
+      --env "CareBridge__ClientCredentials__ClientSecret=smoke-test-placeholder"
+      --env "DeviceSimulator__MonitoringBaseAddress=http://127.0.0.1:1"
+    )
   fi
 
   smoke_containers+=("$container")

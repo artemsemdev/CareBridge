@@ -180,8 +180,9 @@ public sealed class SolutionLayoutTests
     [MemberData(nameof(HostProjects))]
     public void HostProject_ReferencesOnlyBuildingBlocksServiceDefaultsAndItsOwnProjects(string projectPath)
     {
-        // The BFF (#49) and its migrator may use the building blocks and ServiceDefaults, never a context project or
-        // legacy code (ADR-014, ADR-018). This also catches a ProjectReference that uses no type yet.
+        // The BFF (#49), its migrator and the v2 tools (the device simulator, #73) may use the building blocks and
+        // ServiceDefaults, never a context project or legacy code (ADR-014, ADR-018). This also catches a
+        // ProjectReference that uses no type yet.
         var allowed = HostReferenceFolders
             .Select(folder => Path.Combine(RepositoryLayout.Root, "src", folder) + Path.DirectorySeparatorChar)
             .ToList();

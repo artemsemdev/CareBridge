@@ -185,7 +185,9 @@ function Get-CareBridgePlan {
                 ClientIdVariable = "CAREBRIDGE_$(($_.clientId -replace '^carebridge-', '').ToUpperInvariant().Replace('-', '_'))_API_CLIENT_ID"
             }
         })
-    $personas = @($realm.users | ForEach-Object {
+    # Personas only: a service account user (serviceAccountClientId, the device simulator's, #73) is a machine identity,
+    # which infra/entra/README.md documents but this script does not create.
+    $personas = @($realm.users | Where-Object { -not (Get-OptionalValue $_ 'serviceAccountClientId') } | ForEach-Object {
             [pscustomobject]@{
                 Name        = $_.username
                 Email       = $_.email

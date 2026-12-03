@@ -6,9 +6,9 @@ The full guide is [docs/developer/security.md](../../../docs/developer/security.
 
 | Area | Public API | Folder |
 |---|---|---|
-| Host wiring | `AddCareBridgeSecurity()`, `UseCareBridgeSecurity()`, `CareBridgeSecurityOptions` (`CareBridge:Security`: `Authority`, `Issuer`, `Audience`, `AuthorizedParty`, `AllowHttpMetadata`, `ClockSkew`) | root, `Authentication/` |
-| Permissions and roles | `Permissions` (one constant per ADR-018 §4 row, `All`, `IsKnown`), `Roles`, `RolePermissions` (`ByRole`, `Grants`, `RolesWith`, `For(roles)`, `For(principal)`), `CareBridgeClaimTypes` | root |
-| Authorization | `RequirePermission(permission)` on an endpoint or group, `RequiredPermissionMetadata`, `PermissionPolicies` (`Fallback`, `For`, `Configure`) | `Authorization/` |
+| Host wiring | `AddCareBridgeSecurity()`, `UseCareBridgeSecurity()`, `CareBridgeSecurityOptions` (`CareBridge:Security`: `Authority`, `Issuer`, `Audience`, `AuthorizedParty`, `MachineClients`, `AllowHttpMetadata`, `ClockSkew`) | root, `Authentication/` |
+| Permissions and roles | `Permissions` (one constant per ADR-018 §4 row, `All`, `IsKnown`), `Roles`, `RolePermissions` (`ByRole`, `Grants`, `RolesWith`, `For(roles)`, `For(principal)`), `ApplicationRoles` and `ApplicationRolePermissions` (machine clients, #73), `CareBridgeClaimTypes` | root |
+| Authorization | `RequirePermission(permission)` on an endpoint or group, `RequiredPermissionMetadata`, `PermissionPolicies` (`Fallback`, `For`, `RolesGranting`, `Configure`) | `Authorization/` |
 | Actor | `ICurrentActor` (`Actor`, `GetRequiredActor()`), `Actor` (`Subject`, `DisplayName`, `Roles`, `Permissions`, `HasPermission`, `FromPrincipal`) | `Actors/` |
 
 What `AddCareBridgeSecurity` does:
@@ -22,13 +22,17 @@ What `AddCareBridgeSecurity` does:
 - Fails at startup when `Authority`, `Audience` or `AuthorizedParty` is missing, or the authority or a configured
   issuer is not an absolute HTTP(S) URL. Discovery over plain HTTP is allowed only in the Development environment, or when
   `AllowHttpMetadata` is set explicitly (the AppHost sets it for the local Keycloak container).
-- Registers one policy per permission, satisfied by the roles that grant it in `RolePermissions`. The fallback and
+- Accepts, besides the BFF's, the tokens of the machine clients listed in `MachineClients` (#73), whose `azp` is their
+  own client ID. Such a token must carry application roles only (`ApplicationRoles`, for example `Observations.Ingest`),
+  and a BFF token must carry none; anything else is a `401`. Without `MachineClients` only the BFF is trusted.
+- Registers one policy per permission, satisfied by the roles that grant it in `RolePermissions` and
+  `ApplicationRolePermissions` (`PermissionPolicies.RolesGranting`). The fallback and
   default policies require an authenticated user, so an endpoint without metadata is never anonymous. Only the
   ServiceDefaults health probes (`/health/live`, `/health/ready`) opt out with `AllowAnonymous()`.
 - Registers `ICurrentActor`, which reads the actor from the validated token only, never from a header or the body.
 
-Client credentials (machine-to-machine) tokens are not issued today; see
-[security.md](../../../docs/developer/security.md#client-credentials).
+Client credentials (machine-to-machine) tokens: one machine client exists, the device simulator, which records readings
+through monitoring; see [security.md](../../../docs/developer/security.md#6-client-credentials).
 
 Dependencies: the ASP.NET Core shared framework and `Microsoft.AspNetCore.Authentication.JwtBearer`. Like every
 building block it never references a context (`tests/Architecture.Tests`), and a context's `*.Domain` project may not

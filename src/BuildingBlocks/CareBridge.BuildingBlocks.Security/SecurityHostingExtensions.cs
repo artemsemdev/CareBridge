@@ -19,7 +19,8 @@ public static class SecurityHostingExtensions
     ///   <item>
     ///     <b>Authentication</b>: the real <c>JwtBearer</c> handler, the only scheme. It checks the signature against the
     ///     authority's keys, <c>iss</c>, the context audience, <c>exp</c>/<c>nbf</c>, the RS256 algorithm and that
-    ///     <c>azp</c> is the BFF. Configuration: section <c>CareBridge:Security</c> (<see cref="CareBridgeSecurityOptions"/>).
+    ///     <c>azp</c> is the BFF (or a machine client the service trusts, with application roles only). Configuration:
+    ///     section <c>CareBridge:Security</c> (<see cref="CareBridgeSecurityOptions"/>).
     ///     The service fails to start if the authority, audience or authorized party is missing.
     ///   </item>
     ///   <item>

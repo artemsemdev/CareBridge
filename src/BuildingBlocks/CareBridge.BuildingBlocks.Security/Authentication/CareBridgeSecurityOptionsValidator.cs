@@ -5,8 +5,9 @@ namespace CareBridge.BuildingBlocks.Security.Authentication;
 
 /// <summary>
 /// Refuses a trust configuration that would make the service accept the wrong tokens, or none: a missing authority,
-/// audience or authorized party, a relative authority or issuer, or an HTTP authority or issuer outside Development. Runs
-/// at start-up (<c>ValidateOnStart</c>), so the service fails to start instead of failing open (ADR-018 §3).
+/// audience or authorized party, a relative authority or issuer, an HTTP authority or issuer outside Development, or a
+/// machine client that is empty or the BFF itself. Runs at start-up (<c>ValidateOnStart</c>), so the service fails to
+/// start instead of failing open (ADR-018 §3).
 /// </summary>
 internal sealed class CareBridgeSecurityOptionsValidator(IHostEnvironment environment) : IValidateOptions<CareBridgeSecurityOptions>
 {
@@ -58,6 +59,18 @@ internal sealed class CareBridgeSecurityOptionsValidator(IHostEnvironment enviro
         if (string.IsNullOrWhiteSpace(options.AuthorizedParty))
         {
             failures.Add($"{section}:AuthorizedParty is not configured: set it to the BFF's client ID, carebridge-bff (in Entra External ID, the BFF app's client ID). {Hint}");
+        }
+
+        foreach (var client in options.MachineClients)
+        {
+            if (string.IsNullOrWhiteSpace(client))
+            {
+                failures.Add($"{section}:MachineClients has an empty entry. List the client IDs of the machine clients the service trusts, or none.");
+            }
+            else if (string.Equals(client, options.AuthorizedParty, StringComparison.Ordinal))
+            {
+                failures.Add($"{section}:MachineClients must not contain the authorized party '{client}': the BFF calls with user tokens only.");
+            }
         }
 
         if (options.ClockSkew < TimeSpan.Zero || options.ClockSkew > TimeSpan.FromMinutes(5))

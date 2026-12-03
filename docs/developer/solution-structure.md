@@ -78,6 +78,7 @@ CareBridge/
 │   ├── Bff.Tests/                    v2  BFF component tests against a fake OIDC provider and an echo API (#49)
 │   ├── Bff.Integration.Tests/        v2  BFF against real Keycloak and PostgreSQL (Docker, #49)
 │   ├── CareBridge.AppHost.Tests/     v2  AppHost model tests and the smoke test (#37, #49)
+│   ├── DeviceSimulator.Tests/        v2  Device simulator: scenarios, run, clients; batches to the real Monitoring API (#73)
 │   └── unit/                         legacy  7 xUnit v2 projects, 140 tests
 │
 ├── scripts/
@@ -85,6 +86,7 @@ CareBridge/
 │   └── ci/verify-context-template.sh v2  Generates a context into a throwaway copy and tests it (#174)
 │
 └── tools/
+    ├── DeviceSimulator/              v2  Remote-monitoring device simulator for live demo data (#73); a host under the architecture rules
     └── db-migrator/                  legacy  Removed with the last legacy service
 ```
 

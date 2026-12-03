@@ -117,6 +117,42 @@ public sealed class TestTokenIssuer : IDisposable
         return _handler.CreateToken(descriptor);
     }
 
+    /// <summary>
+    /// Creates a signed client credentials token for a machine client, shaped like the one Keycloak issues to the device
+    /// simulator (#73): <c>sub</c> (the service account), <c>azp</c> (the client ID), a <c>roles</c> array and the audience;
+    /// no <c>name</c> or <c>email</c>, because no person signed in.
+    /// </summary>
+    /// <param name="client">The machine client.</param>
+    /// <param name="audience">The audience; defaults to the client's own <see cref="MachineClient.Audience"/>.</param>
+    /// <param name="roles">The roles; defaults to the client's application role. An empty list makes a token without roles.</param>
+    /// <param name="authorizedParty">The <c>azp</c> claim; defaults to the client ID.</param>
+    /// <returns>The compact JWT.</returns>
+    public string CreateToken(MachineClient client, string? audience = null, IReadOnlyList<string>? roles = null, string? authorizedParty = null)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        var now = TimeProvider.GetUtcNow();
+        var claims = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            [CareBridgeClaimTypes.Subject] = client.Subject,
+            [CareBridgeClaimTypes.AuthorizedParty] = authorizedParty ?? client.ClientId,
+            [CareBridgeClaimTypes.Roles] = (roles ?? [client.Role]).ToArray(),
+            ["typ"] = "Bearer",
+            ["jti"] = Guid.NewGuid().ToString(),
+        };
+
+        return _handler.CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = DefaultIssuer,
+            Audience = audience ?? client.Audience,
+            IssuedAt = now.UtcDateTime,
+            NotBefore = now.UtcDateTime,
+            Expires = now.AddMinutes(5).UtcDateTime,
+            Claims = claims,
+            SigningCredentials = CreateSigningCredentials(SecurityAlgorithms.RsaSha256),
+        });
+    }
+
     /// <summary>Creates a token that the services must reject, for the token-validation tests (ADR-018 §5).</summary>
     /// <param name="kind">What is wrong with the token.</param>
     /// <param name="persona">The persona.</param>
