@@ -127,6 +127,7 @@ function Invoke-PlanCheck {
     Assert-Plan (@($plan.Personas.Name) -join ',' -eq 'cora,dr.lee,omar,ava') "personas: $(@($plan.Personas.Name) -join ',')"
     Assert-Plan ((@($plan.Personas.SecretName) -join ',') -eq 'persona-cora-password,persona-dr-lee-password,persona-omar-password,persona-ava-password') 'persona secret names'
     Assert-Plan ($plan.Apis[0].IdentifierUri -eq "api://$($validArguments.TenantId)/carebridge-care-management") 'identifier URI'
+    Assert-Plan ($plan.Apis[0].ClientIdVariable -eq 'CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID') "client ID variable: $($plan.Apis[0].ClientIdVariable)"
     Assert-Plan ((@($plan.Bff.RedirectUris) -join ',') -eq 'https://bff.example.test/signin-oidc,https://bff.example.test/signout-callback-oidc') 'redirect URIs'
     Write-Output "-PlanOnly: $(@($plan.Apis).Count) APIs, $(@($plan.Roles).Count) roles, $(@($plan.Personas).Count) personas, $(@($plan.Bff.RedirectUris).Count) redirect URIs, from the realm file."
 

@@ -173,12 +173,16 @@ function Get-CareBridgePlan {
         })
     $apis = @($realm.clients | Where-Object { Get-OptionalValue $_ 'bearerOnly' } | ForEach-Object {
             [pscustomobject]@{
-                Audience      = $_.clientId
-                IdentifierUri = "api://$Tenant/$($_.clientId)"
-                Scope         = "api://$Tenant/$($_.clientId)/$ApiScopeName"
-                ScopeId       = ConvertTo-StableGuid "scope:$($_.clientId):$ApiScopeName"
-                Tag           = "carebridge-$EnvironmentName-api-$($_.clientId)"
-                DisplayName   = "CareBridge $EnvironmentName $($_.clientId)"
+                Audience         = $_.clientId
+                IdentifierUri    = "api://$Tenant/$($_.clientId)"
+                Scope            = "api://$Tenant/$($_.clientId)/$ApiScopeName"
+                ScopeId          = ConvertTo-StableGuid "scope:$($_.clientId):$ApiScopeName"
+                Tag              = "carebridge-$EnvironmentName-api-$($_.clientId)"
+                DisplayName      = "CareBridge $EnvironmentName $($_.clientId)"
+                # The deployment variable with the API's client ID, for example CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID for
+                # carebridge-care-management; scripts/azure/deploy.sh passes it as the AppHost parameter
+                # care-management-api-client-id, the audience the context API accepts (#203).
+                ClientIdVariable = "CAREBRIDGE_$(($_.clientId -replace '^carebridge-', '').ToUpperInvariant().Replace('-', '_'))_API_CLIENT_ID"
             }
         })
     $personas = @($realm.users | ForEach-Object {
@@ -575,17 +579,18 @@ foreach ($persona in $plan.Personas) {
     }
 }
 
-# 7. What the deployment and the services need. None of it is secret. The services validate v2 tokens whose 'aud' is
-# their API's client ID and whose 'azp' is the BFF's client ID (docs/architecture/identity.md).
-$apiClientIds = [ordered]@{}
-foreach ($api in $plan.Apis) {
-    $apiClientIds[$api.Audience] = $apiApps[$api.Audience].appId
-}
-
-[pscustomobject]@{
+# 7. What the deployment and the services need, as the environment variables scripts/azure/deploy.sh reads. None of it
+# is secret. The context APIs validate v2 tokens whose 'iss' is https://{tenant ID}.ciamlogin.com/{tenant ID}/v2.0, whose
+# 'aud' is their API's client ID (CAREBRIDGE_<CONTEXT>_API_CLIENT_ID) and whose 'azp' is the BFF's client ID
+# (docs/architecture/identity.md).
+$deployment = [ordered]@{
     CAREBRIDGE_ENTRA_TENANT_ID    = $TenantId
     CAREBRIDGE_BFF_OIDC_AUTHORITY = "https://$subdomain.ciamlogin.com/$TenantId/v2.0"
     CAREBRIDGE_BFF_OIDC_CLIENT_ID = $bffApp.appId
-    ApiClientIds                  = $apiClientIds
-    KeyVaultSecrets               = @($ClientSecretName) + @($plan.Personas.SecretName)
-} | ConvertTo-Json -Depth 4
+}
+foreach ($api in $plan.Apis) {
+    $deployment[$api.ClientIdVariable] = $apiApps[$api.Audience].appId
+}
+$deployment.KeyVaultSecrets = @($ClientSecretName) + @($plan.Personas.SecretName)
+
+[pscustomobject]$deployment | ConvertTo-Json -Depth 4
