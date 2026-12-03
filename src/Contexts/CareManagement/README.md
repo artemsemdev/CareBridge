@@ -7,12 +7,13 @@ Plan Service. The context was scaffolded from the `carebridge-context` template
 
 | Project | What it holds | Status |
 |---------|---------------|--------|
-| `CareManagement.Domain` | The domain model: the `Case` and `CarePlan` aggregates, their state machines, value objects, domain events and the cross-aggregate policy. No infrastructure. | Done ([#61](https://github.com/artemsemdev/CareBridge/issues/61)) |
+| `CareManagement.Domain` | The domain model: the `Case` and `CarePlan` aggregates, their state machines, value objects, domain events and the cross-aggregate policy; the care plan templates as data, with diagnosis-driven selection. No infrastructure. | Done ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)) |
 | `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | [#63](https://github.com/artemsemdev/CareBridge/issues/63), [#64](https://github.com/artemsemdev/CareBridge/issues/64) |
 | `CareManagement.Contracts` | The integration events other contexts consume. The only project they may reference. | [#65](https://github.com/artemsemdev/CareBridge/issues/65) |
 | `CareManagement.Migrator` | Applies the migrations, creates Wolverine's message store and seeds. Runs before the API. | [#63](https://github.com/artemsemdev/CareBridge/issues/63) |
 
-Tests: `tests/CareManagement.Domain.Tests` (unit and CsCheck property-based tests, ADR-019 layers 1 and 2). Until
+Tests: `tests/CareManagement.Domain.Tests` (unit, CsCheck property-based and Verify snapshot tests, ADR-019 layers 1
+and 2). Until
 the Api and Contracts projects exist, `SolutionLayoutTests.ContextsUnderConstruction` in `tests/Architecture.Tests`
 lists the context, so the layout test accepts the Domain project alone
 ([solution structure, section 5](../../../docs/developer/solution-structure.md#5-architecture-tests)). Every other
@@ -26,7 +27,8 @@ CareManagement.Domain/
 ├── Cases/       Case, CaseStatus, CaseAction, CaseOutcome, PatientRef, DiagnosisCode, DischargeDate, case events
 ├── CarePlans/   CarePlan, Milestone, statuses, TemplateRef, MilestoneDefinition, MilestoneSource, plan events,
 │                CompleteMilestoneResult (a union)
-└── Policies/    CaseLifecyclePolicy: the rules that span a case and its plan
+├── Policies/    CaseLifecyclePolicy: the rules that span a case and its plan
+└── Templates/   Care plan templates as data (*.json, embedded), their JSON Schema, CarePlanTemplateCatalog
 ```
 
 Two aggregates, each changed in its own methods only:
@@ -128,9 +130,9 @@ stateDiagram-v2
 | **Completed** (terminal) | 409 | 409 | — |
 | **Canceled** (terminal) | 409 | 409 | — |
 
-A plan is created as a Draft from a `TemplateRef` and a list of at most 50 `MilestoneDefinition`s. Template storage
-and selection by diagnosis are [#62](https://github.com/artemsemdev/CareBridge/issues/62); the domain only records
-which template version was used. The milestones keep the template's order and are fixed once the plan exists.
+A plan is created as a Draft from a `TemplateRef` and a list of at most 50 `MilestoneDefinition`s, usually from a
+template ([Care plan templates](#care-plan-templates)). The plan records the template version it was created from.
+The milestones keep the template's order and are fixed once the plan exists.
 
 Invariants:
 
@@ -178,6 +180,98 @@ check, so it also holds after the plan has completed or been canceled. #65 relie
 
 The scheduler (#64) decides when to mark milestones due and when a due milestone counts as missed; the domain only
 refuses to mark one due before its due date.
+
+## Care plan templates
+
+Templates are data, not code ([#62](https://github.com/artemsemdev/CareBridge/issues/62)): one JSON file per template
+version in [`CareManagement.Domain/Templates/`](CareManagement.Domain/Templates/). The project embeds every
+`Templates/*.json` file through a wildcard, and `CarePlanTemplateCatalog.LoadEmbedded()` loads every embedded
+template, so **adding a template or a new version is adding a file**: no code, no project file, no list to update.
+`EmbeddedTemplatesTests` proves it: the files on disk, the embedded resources and the loaded templates are the same set.
+
+| Template | Selected by (ICD-10-CM prefixes) | Milestones |
+|---|---|---|
+| `general` | Fallback: any diagnosis no other template claims | Outreach call (2 days), first home reading (3), follow-up appointment (7), plan review (14), 30-day completion (30): the v0.6 schedule |
+| `heart-failure` | `I50`, `I11.0`, `I13.0`, `I13.2` | 48-hour call, medication reconciliation, daily weight self-monitoring, warning-sign and diet education, cardiology follow-up, 30-day review |
+| `copd` | `J43`, `J44` | 48-hour call, inhaler technique education, medication reconciliation, pulmonology follow-up, pulmonary rehabilitation referral, 30-day review |
+| `post-surgical` | `Z47.1`, `Z48`, `T81.4` | Wound care education, 48-hour call, pain medication review, wound check, surgical follow-up, 30-day review |
+
+The clinical content is **illustrative, synthetic and generic: it is not clinical guidance**. The templates show the
+mechanism; a real deployment gets its pathways from its clinicians.
+
+### File format
+
+`<code>.v<version>.json`, for example `heart-failure.v1.json`, checked by
+[`care-plan-template.schema.json`](CareManagement.Domain/Templates/care-plan-template.schema.json) in the same
+folder. Each template file points at the schema with `"$schema"`, so editors validate and complete it. The schema
+lives next to the templates rather than in `contracts/` (which holds integration events other contexts consume): a
+template is internal data of this context, and the schema belongs with the files it describes. It is not embedded.
+
+```json
+{
+  "$schema": "./care-plan-template.schema.json",
+  "code": "heart-failure",
+  "version": 1,
+  "title": "Heart failure post-discharge follow-up",
+  "diagnosisPrefixes": ["I50", "I11.0"],
+  "milestones": [
+    { "code": "follow-up-call-48h", "title": "Follow-up phone call within 48 hours of discharge", "kind": "PhoneCall", "dueAfterDays": 2 }
+  ]
+}
+```
+
+| Property | Rule |
+|---|---|
+| `code` | The `TemplateRef` code: lower-case kebab-case, at most 64 characters; the same in every version. |
+| `version` | An integer of 1 or higher. Together with `code` it must match the file name. |
+| `title` | 1 to 200 characters. |
+| `diagnosisPrefixes` | Required, `[]` for none. ICD-10-CM codes or prefixes of them in upper-case dotted form (`I50`, `I50.2`, `J`), each listed once. |
+| `milestones` | 1 to 50 (`CarePlan.MaxMilestones`), in plan order. Each has a `code` (kebab-case, unique in the template), a `title` (1 to 200 characters), a `kind` (a `MilestoneKind` name, exact case) and `dueAfterDays` (0 to 365, days after the discharge date). |
+
+### Loading and validation
+
+The catalog parses the files with `System.Text.Json` (source-generated, base class library only) and checks every
+file against the model's own rules (`TemplateRef.Create`, `MilestoneDefinition.Create`, the due-date range and the
+milestone limit), strictly: an unknown or repeated property, a number where text belongs or a kind in the wrong case
+is an error. Across files it checks that each code and version is defined once, that the `general` fallback exists,
+and that no two templates claim the same prefix in their latest versions (selection would be ambiguous).
+
+A broken template **fails the load** with a `CarePlanTemplateException` that lists every problem, each naming the
+file and property, for example:
+
+```text
+The care plan templates are invalid (2 problem(s)):
+- copd.v2.json: milestones[1].dueAfterDays: A milestone falls due 0 to 365 days after discharge.
+- The diagnosis prefix J44 is claimed by more than one template: asthma@1, copd@2. Each prefix selects one template.
+```
+
+The host loads the catalog once at startup and registers it as a singleton (#63), so a broken template stops the
+service before it serves a request. The tests load the shipped templates on every run, so a broken file fails CI
+first. A broken template is a defect in shipped data, not invalid input, so it throws instead of returning a
+`DomainError`.
+
+### Selection
+
+`CarePlanTemplateCatalog.SelectFor(diagnosis)` picks the template for a new plan:
+
+1. Only the **latest version** of each template takes part.
+2. The template with the **longest prefix** of the normalized diagnosis code wins: with `I50` and `I50.2` configured,
+   `I50.22` selects the `I50.2` template and `I50.9` the `I50` one.
+3. When no prefix matches, the **`general`** template is used.
+
+### Versioning on plans
+
+`template.Instantiate(dischargeDate)` returns a `Result<CarePlanTemplateInstance>`: the template's `TemplateRef` and
+one `MilestoneDefinition` per milestone, due `dueAfterDays` after discharge. `instance.CreateDraft(caseId, now)` (or
+`CarePlan.CreateDraft` with the same arguments) creates the plan, which stores the `TemplateRef`; `CarePlanDrafted`
+carries the code and version.
+
+To change a template, add a file with the next version (`copd.v2.json`) and keep the old one. New plans use the
+new version; existing plans keep their milestones and their recorded `TemplateRef`, which
+`CarePlanTemplateCatalog.Find(plan.Template)` still resolves. Never edit a version that plans may already use.
+
+To add a template: add `<code>.v1.json` with its prefixes, run the tests, and accept the new snapshot that
+`TemplateSnapshotTests` writes (`tests/CareManagement.Domain.Tests/Templates/Snapshots/`, reviewed in the pull request).
 
 ## Cross-aggregate policy
 
@@ -237,6 +331,10 @@ dotnet test tests/CareManagement.Domain.Tests
   leaves a terminal state, the case follows the matrix, an Active plan is Completed if and only if all its
   milestones are terminal, and replaying the events gives the aggregate's current state. A failure prints a seed;
   add it as `seed:` to replay it.
+- **Template tests**: the selection rules (longest prefix, highest version, fallback, resolving an older version),
+  load-time validation against synthetic broken templates supplied by the tests, the schema kept in step with the
+  loader, and one **Verify snapshot** per shipped template of the plan it creates for a fixed discharge date
+  (`Templates/Snapshots/*.verified.json`).
 
 ## Wire it into the AppHost
 
