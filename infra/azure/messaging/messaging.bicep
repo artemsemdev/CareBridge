@@ -122,6 +122,46 @@ resource monitoring_observation_recorded_v1_audit 'Microsoft.ServiceBus/namespac
   parent: monitoring_observation_recorded_v1
 }
 
+resource monitoring_alert_raised_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.monitoring.alert-raised.v1'
+  parent: messaging
+}
+
+resource monitoring_alert_raised_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: monitoring_alert_raised_v1
+}
+
+resource monitoring_alert_acknowledged_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.monitoring.alert-acknowledged.v1'
+  parent: messaging
+}
+
+resource monitoring_alert_acknowledged_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: monitoring_alert_acknowledged_v1
+}
+
+resource monitoring_alert_resolved_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.monitoring.alert-resolved.v1'
+  parent: messaging
+}
+
+resource monitoring_alert_resolved_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: monitoring_alert_resolved_v1
+}
+
+resource monitoring_alert_escalated_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.monitoring.alert-escalated.v1'
+  parent: messaging
+}
+
+resource monitoring_alert_escalated_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: monitoring_alert_escalated_v1
+}
+
 output serviceBusEndpoint string = messaging.properties.serviceBusEndpoint
 
 output serviceBusHostName string = split(replace(messaging.properties.serviceBusEndpoint, 'https://', ''), ':')[0]

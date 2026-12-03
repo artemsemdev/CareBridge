@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Monitoring.Api.Features.EvaluateRules;
+using Monitoring.Api.Features.RaiseAlerts;
 using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Migrator;
 using Wolverine;
@@ -122,9 +123,9 @@ public sealed class MonitoringApiFactory(PostgresFixture postgres) : WebApplicat
         {
             services.DisableAllExternalWolverineTransports();
 
-            // The rule hits reach the production port (log and metric) and then RuleHits, for the tests to wait on.
+            // The rule hits reach the production port (log, metric, alerts) and then RuleHits, for the tests to wait on.
             services.AddSingleton(RuleHits);
-            services.AddScoped<LoggingRuleHitHandler>();
+            services.AddScoped<RuleHitAlerting>();
             services.Replace(ServiceDescriptor.Scoped<IRuleHitHandler, RecordingRuleHitHandler>());
         });
     }

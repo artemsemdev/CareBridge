@@ -106,10 +106,307 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/alerts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List alerts
+     * @description Returns alerts one page at a time in triage order: the most severe first, then the oldest raised; the id breaks ties. Pass nextCursor as cursor for the next page. Filters combine with AND; status, severity and type can be repeated and match any of their values. A client that changes the filters starts again from the first page.
+     */
+    get: operations["ListAlerts"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/alerts/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get an alert
+     * @description Returns one alert with its triage state and evidence. The ETag header (also the etag field) is the alert's version: send it in If-Match to acknowledge or resolve the alert.
+     */
+    get: operations["GetAlert"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/alerts/{id}:acknowledge": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Acknowledge an alert
+     * @description Marks an open alert as seen by the care team: it moves to acknowledged with the user and the time, and stops counting toward escalation. Requires If-Match with the alert's ETag: 428 without it, 412 when the alert changed since it was read. An alert that is acknowledged or resolved already is a 409.
+     */
+    post: operations["AcknowledgeAlert"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/alerts/{id}:resolve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Resolve an alert
+     * @description Closes an open or acknowledged alert with a note of what was done; resolving an open alert directly dismisses it. A later hit of the same rule raises a new alert. Requires If-Match with the alert's ETag: 428 without it, 412 when the alert changed since it was read. A resolved alert is a 409.
+     */
+    post: operations["ResolveAlert"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/alerts:batchAcknowledge": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Acknowledge several alerts
+     * @description Acknowledges up to 100 alerts, each with the etag it was read with. Each item is applied on its own, so the batch is not atomic: the response is 200 with one result per item in request order, whose outcome is acknowledged (with the alert and its new etag), notFound, preconditionFailed (the alert changed since it was read; etag is its current version) or conflict (it is acknowledged or resolved already). An invalid request is a 400 and acknowledges nothing.
+     */
+    post: operations["BatchAcknowledgeAlerts"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/alerts:summarize": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Count the alerts that need attention
+     * @description Returns the open and the acknowledged alerts by severity, and how many open alerts are escalated (critical and not acknowledged within the SLA), for every case or for one. Resolved alerts are not counted.
+     */
+    get: operations["SummarizeAlerts"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AlertCounts: {
+      /** Format: int32 */
+      low: number | string;
+      /** Format: int32 */
+      medium: number | string;
+      /** Format: int32 */
+      high: number | string;
+      /** Format: int32 */
+      critical: number | string;
+      /**
+       * Format: int32
+       * @description The sum of the severities.
+       */
+      total?: number | string;
+    };
+    AlertEvidenceReadingResponse: {
+      /** Format: uuid */
+      observationId: string;
+      /**
+       * Format: double
+       * @description The value, in unit, without trailing zeros.
+       */
+      value: number | string;
+      /** @description The UCUM unit of the value. */
+      unit: string;
+      /**
+       * Format: date-time
+       * @description When the reading was taken, in UTC.
+       */
+      effectiveAt: string;
+    };
+    AlertEvidenceResponse: {
+      /** @description The readings, oldest first: the one reading of a threshold alert; the lowest and the latest reading of a trend. */
+      readings: components["schemas"]["AlertEvidenceReadingResponse"][];
+      /**
+       * Format: double
+       * @description The limit that was crossed, in the readings' unit: a band's limit, or the largest rise a trend allows.
+       */
+      limit: number | string;
+      /**
+       * Format: double
+       * @description The change a trend measured: the latest reading minus the lowest one in the window.
+       */
+      change: null | number | string;
+      /**
+       * Format: date-time
+       * @description The start of a trend's window, in UTC.
+       */
+      windowStart: null | string;
+      /**
+       * Format: date-time
+       * @description The end of a trend's window, in UTC: the latest reading's effective time.
+       */
+      windowEnd: null | string;
+    };
+    AlertResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      caseId: string;
+      /** @description What raised the alert: threshold (one abnormal reading), trend (a change over a case's readings) or missedMilestone. */
+      type: components["schemas"]["AlertType"];
+      /** @description How urgent the alert is: low, medium, high or critical. */
+      severity: components["schemas"]["Severity"];
+      /** @description Where triage stands: open, acknowledged or resolved. */
+      status: components["schemas"]["AlertStatus"];
+      /** @description A short title for the queue, for example High heart rate. */
+      title: string;
+      /** @description A sentence for the clinician; for a rule alert it states the reading and the limit. */
+      description: string;
+      /** @description The rule of a threshold or trend alert, for example threshold.heart-rate. */
+      ruleId: null | string;
+      /**
+       * Format: int32
+       * @description The version of the rule's definition that raised the alert.
+       */
+      ruleVersion: null | number | string;
+      /** @description The LOINC code of the readings a rule alert is about. */
+      observationCode: null | string;
+      /**
+       * Format: uuid
+       * @description The observation that raised a rule alert: the reading, or the latest reading of the trend.
+       */
+      observationId: null | string;
+      /** @description Every observation whose hit the alert holds: the raising one, then the repeats. */
+      observationIds: string[];
+      evidence: null | components["schemas"]["AlertEvidenceResponse"];
+      /**
+       * Format: uuid
+       * @description The missed care-plan milestone of a missedMilestone alert.
+       */
+      milestoneId: null | string;
+      /**
+       * Format: date-time
+       * @description When the alert was raised, in UTC.
+       */
+      raisedAt: string;
+      /**
+       * Format: date-time
+       * @description When its latest hit was evaluated, in UTC: raisedAt until a repeat.
+       */
+      lastOccurredAt: string;
+      /**
+       * Format: int32
+       * @description How many later hits of the same rule the alert absorbed instead of raising new alerts.
+       */
+      repeatCount: number | string;
+      /**
+       * Format: date-time
+       * @description When the alert was acknowledged; absent if it never was, also when it was resolved directly.
+       */
+      acknowledgedAt: null | string;
+      /** @description The subject of the user who acknowledged it. */
+      acknowledgedBy: null | string;
+      /**
+       * Format: date-time
+       * @description When the alert was resolved.
+       */
+      resolvedAt: null | string;
+      /** @description The subject of the user who resolved it. */
+      resolvedBy: null | string;
+      /** @description What was done about the alert, 1 to 1000 characters. */
+      resolutionNote: null | string;
+      /**
+       * Format: date-time
+       * @description When the alert was escalated: a critical alert nobody acknowledged within the SLA. It stays open.
+       */
+      escalatedAt: null | string;
+      /** @description The alert's version, the same value as the ETag header: send it in If-Match (or a batch item's etag) to change the alert. */
+      etag: string;
+    };
+    /** @enum {unknown} */
+    AlertStatus: "open" | "acknowledged" | "resolved";
+    AlertSummaryResponse: {
+      /** @description The open alerts by severity: the triage queue. */
+      open: components["schemas"]["AlertCounts"];
+      /** @description The acknowledged alerts by severity: seen, not resolved yet. */
+      acknowledged: components["schemas"]["AlertCounts"];
+      /**
+       * Format: int32
+       * @description How many open alerts are escalated: critical, and nobody acknowledged them within the SLA.
+       */
+      escalated: number | string;
+    };
+    /** @enum {unknown} */
+    AlertType: "threshold" | "trend" | "missedMilestone";
+    BatchAcknowledgeAlertItem: {
+      /**
+       * Format: uuid
+       * @description The alert id.
+       */
+      id: null | string;
+      /** @description The alert's etag as the list or GET returned it, quotes included, for example "4711". */
+      etag: null | string;
+    };
+    BatchAcknowledgeAlertResult: {
+      /** Format: uuid */
+      id: string;
+      /** @description acknowledged; notFound; preconditionFailed (the alert changed since it was read, like a 412); conflict (acknowledged or resolved already, like a 409). */
+      outcome: components["schemas"]["BatchAcknowledgeOutcome"];
+      /** @description The alert's version now: the new one when acknowledged, the current one for preconditionFailed and conflict. Absent for notFound. */
+      etag: null | string;
+      alert: null | components["schemas"]["AlertResponse"];
+      /** @description Why the item was not acknowledged, a sentence for the user. Absent when acknowledged. */
+      detail: null | string;
+    };
+    BatchAcknowledgeAlertsRequest: {
+      /** @description The alerts to acknowledge, 1 to 100, each with the etag it was read with. An id may appear once. */
+      items: null | components["schemas"]["BatchAcknowledgeAlertItem"][];
+    };
+    BatchAcknowledgeAlertsResponse: {
+      /** @description One result per item, in request order. */
+      results: components["schemas"]["BatchAcknowledgeAlertResult"][];
+    };
+    /** @enum {unknown} */
+    BatchAcknowledgeOutcome:
+      "acknowledged" | "notFound" | "preconditionFailed" | "conflict";
     HttpValidationProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -169,6 +466,11 @@ export interface components {
       /** @description The trend rules that follow a case's readings of the type over time, such as the weight gain. Empty for most types. */
       trendRules: components["schemas"]["TrendRuleResponse"][];
     };
+    PagedResponseOfAlertResponse: {
+      items: components["schemas"]["AlertResponse"][];
+      nextCursor: null | string;
+      hasMore: boolean;
+    };
     PagedResponseOfObservationResponse: {
       items: components["schemas"]["ObservationResponse"][];
       nextCursor: null | string;
@@ -223,6 +525,10 @@ export interface components {
        */
       effectiveAt: null | string;
       source: null | components["schemas"]["ObservationSource"];
+    };
+    ResolveAlertRequest: {
+      /** @description What was done about the alert, 1 to 1000 characters after trimming. Stored on the alert, never published in an event. */
+      note: null | string;
     };
     /** @enum {unknown} */
     Severity: "low" | "medium" | "high" | "critical";
@@ -292,6 +598,26 @@ export interface components {
   headers: never;
   pathItems: never;
 }
+export type AlertCounts = components["schemas"]["AlertCounts"];
+export type AlertEvidenceReadingResponse =
+  components["schemas"]["AlertEvidenceReadingResponse"];
+export type AlertEvidenceResponse =
+  components["schemas"]["AlertEvidenceResponse"];
+export type AlertResponse = components["schemas"]["AlertResponse"];
+export type AlertStatus = components["schemas"]["AlertStatus"];
+export type AlertSummaryResponse =
+  components["schemas"]["AlertSummaryResponse"];
+export type AlertType = components["schemas"]["AlertType"];
+export type BatchAcknowledgeAlertItem =
+  components["schemas"]["BatchAcknowledgeAlertItem"];
+export type BatchAcknowledgeAlertResult =
+  components["schemas"]["BatchAcknowledgeAlertResult"];
+export type BatchAcknowledgeAlertsRequest =
+  components["schemas"]["BatchAcknowledgeAlertsRequest"];
+export type BatchAcknowledgeAlertsResponse =
+  components["schemas"]["BatchAcknowledgeAlertsResponse"];
+export type BatchAcknowledgeOutcome =
+  components["schemas"]["BatchAcknowledgeOutcome"];
 export type HttpValidationProblemDetails =
   components["schemas"]["HttpValidationProblemDetails"];
 export type ObservationResponse = components["schemas"]["ObservationResponse"];
@@ -300,6 +626,8 @@ export type ObservationTypeListResponse =
   components["schemas"]["ObservationTypeListResponse"];
 export type ObservationTypeResponse =
   components["schemas"]["ObservationTypeResponse"];
+export type PagedResponseOfAlertResponse =
+  components["schemas"]["PagedResponseOfAlertResponse"];
 export type PagedResponseOfObservationResponse =
   components["schemas"]["PagedResponseOfObservationResponse"];
 export type ProblemDetails = components["schemas"]["ProblemDetails"];
@@ -310,6 +638,7 @@ export type RecordObservationBatchResponse =
   components["schemas"]["RecordObservationBatchResponse"];
 export type RecordObservationRequest =
   components["schemas"]["RecordObservationRequest"];
+export type ResolveAlertRequest = components["schemas"]["ResolveAlertRequest"];
 export type Severity = components["schemas"]["Severity"];
 export type ThresholdBandResponse =
   components["schemas"]["ThresholdBandResponse"];
@@ -988,6 +1317,843 @@ export interface operations {
            *     }
            */
           "application/json": components["schemas"]["ObservationTypeListResponse"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  ListAlerts: {
+    parameters: {
+      query?: {
+        /** @description Only alerts in these statuses: open, acknowledged, resolved. Repeat the parameter for several: status=open&status=acknowledged. */
+        status?: string[];
+        /** @description Only alerts of these severities: low, medium, high, critical. Repeat the parameter for several. */
+        severity?: string[];
+        /** @description Only alerts of these types: threshold, trend, missedMilestone. Repeat the parameter for several. */
+        type?: string[];
+        /** @description Only the alerts of this case. */
+        caseId?: string;
+        /** @description true for escalated alerts only (critical alerts nobody acknowledged within the SLA), false for the others. */
+        escalated?: boolean;
+        /** @description The nextCursor of the previous page. Omit it for the first page. */
+        cursor?: string;
+        /** @description Items per page, 1 to 100. Default 25. */
+        pageSize?: number | string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "items": [
+           *         {
+           *           "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+           *           "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+           *           "type": "threshold",
+           *           "severity": "critical",
+           *           "status": "open",
+           *           "title": "Critical oxygen saturation",
+           *           "description": "Oxygen saturation of 86 % is below 90 %.",
+           *           "ruleId": "threshold.oxygen-saturation",
+           *           "ruleVersion": 1,
+           *           "observationCode": "59408-5",
+           *           "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *           "observationIds": [
+           *             "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30"
+           *           ],
+           *           "evidence": {
+           *             "readings": [
+           *               {
+           *                 "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *                 "value": 86,
+           *                 "unit": "%",
+           *                 "effectiveAt": "2026-12-01T08:00:00+00:00"
+           *               }
+           *             ],
+           *             "limit": 90,
+           *             "change": null,
+           *             "windowStart": null,
+           *             "windowEnd": null
+           *           },
+           *           "milestoneId": null,
+           *           "raisedAt": "2026-12-01T08:00:01.204518+00:00",
+           *           "lastOccurredAt": "2026-12-01T08:00:01.204518+00:00",
+           *           "repeatCount": 0,
+           *           "acknowledgedAt": null,
+           *           "acknowledgedBy": null,
+           *           "resolvedAt": null,
+           *           "resolvedBy": null,
+           *           "resolutionNote": null,
+           *           "escalatedAt": null,
+           *           "etag": "\"4711\""
+           *         },
+           *         {
+           *           "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e02",
+           *           "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d91",
+           *           "type": "trend",
+           *           "severity": "high",
+           *           "status": "acknowledged",
+           *           "title": "Weight gain of more than 2 kg in 48 hours",
+           *           "description": "Body weight rose by 2.1 kg within 48 hours, more than 2 kg: from 81.4 kg on 2026-11-29 07:30 UTC to 83.5 kg on 2026-12-01 07:30 UTC.",
+           *           "ruleId": "trend.weight-gain",
+           *           "ruleVersion": 1,
+           *           "observationCode": "29463-7",
+           *           "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a41",
+           *           "observationIds": [
+           *             "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a41",
+           *             "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a42"
+           *           ],
+           *           "evidence": {
+           *             "readings": [
+           *               {
+           *                 "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a40",
+           *                 "value": 81.4,
+           *                 "unit": "kg",
+           *                 "effectiveAt": "2026-11-29T07:30:00+00:00"
+           *               },
+           *               {
+           *                 "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a41",
+           *                 "value": 83.5,
+           *                 "unit": "kg",
+           *                 "effectiveAt": "2026-12-01T07:30:00+00:00"
+           *               }
+           *             ],
+           *             "limit": 2,
+           *             "change": 2.1,
+           *             "windowStart": "2026-11-29T07:30:00+00:00",
+           *             "windowEnd": "2026-12-01T07:30:00+00:00"
+           *           },
+           *           "milestoneId": null,
+           *           "raisedAt": "2026-12-01T07:30:02.811034+00:00",
+           *           "lastOccurredAt": "2026-12-01T19:30:01.952210+00:00",
+           *           "repeatCount": 1,
+           *           "acknowledgedAt": "2026-12-01T09:12:40.118302+00:00",
+           *           "acknowledgedBy": "synthetic-persona-cora",
+           *           "resolvedAt": null,
+           *           "resolvedBy": null,
+           *           "resolutionNote": null,
+           *           "escalatedAt": null,
+           *           "etag": "\"4720\""
+           *         }
+           *       ],
+           *       "nextCursor": "CfDJ8Example-cursor",
+           *       "hasMore": true
+           *     }
+           */
+          "application/json": components["schemas"]["PagedResponseOfAlertResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+           *       "title": "One or more validation errors occurred.",
+           *       "status": 400,
+           *       "errors": {
+           *         "severity": [
+           *           "The severity must be one of: low, medium, high, critical."
+           *         ]
+           *       },
+           *       "instance": "/api/v1/alerts",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  GetAlert: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The alert id. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          /** @description The version of the resource, a strong entity tag. Send it back in If-Match to change the resource. */
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+           *       "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+           *       "type": "threshold",
+           *       "severity": "critical",
+           *       "status": "open",
+           *       "title": "Critical oxygen saturation",
+           *       "description": "Oxygen saturation of 86 % is below 90 %.",
+           *       "ruleId": "threshold.oxygen-saturation",
+           *       "ruleVersion": 1,
+           *       "observationCode": "59408-5",
+           *       "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *       "observationIds": [
+           *         "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30"
+           *       ],
+           *       "evidence": {
+           *         "readings": [
+           *           {
+           *             "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *             "value": 86,
+           *             "unit": "%",
+           *             "effectiveAt": "2026-12-01T08:00:00+00:00"
+           *           }
+           *         ],
+           *         "limit": 90,
+           *         "change": null,
+           *         "windowStart": null,
+           *         "windowEnd": null
+           *       },
+           *       "milestoneId": null,
+           *       "raisedAt": "2026-12-01T08:00:01.204518+00:00",
+           *       "lastOccurredAt": "2026-12-01T08:00:01.204518+00:00",
+           *       "repeatCount": 0,
+           *       "acknowledgedAt": null,
+           *       "acknowledgedBy": null,
+           *       "resolvedAt": null,
+           *       "resolvedBy": null,
+           *       "resolutionNote": null,
+           *       "escalatedAt": null,
+           *       "etag": "\"4711\""
+           *     }
+           */
+          "application/json": components["schemas"]["AlertResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+           *       "title": "Not Found",
+           *       "status": 404,
+           *       "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01 does not exist.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  AcknowledgeAlert: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The ETag of the resource as the client last read it. The change is made only if it is still the current version: a missing header returns 428, a stale one 412. */
+        "If-Match": string;
+      };
+      path: {
+        /** @description The alert id. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          /** @description The version of the resource, a strong entity tag. Send it back in If-Match to change the resource. */
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+           *       "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+           *       "type": "threshold",
+           *       "severity": "critical",
+           *       "status": "acknowledged",
+           *       "title": "Critical oxygen saturation",
+           *       "description": "Oxygen saturation of 86 % is below 90 %.",
+           *       "ruleId": "threshold.oxygen-saturation",
+           *       "ruleVersion": 1,
+           *       "observationCode": "59408-5",
+           *       "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *       "observationIds": [
+           *         "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30"
+           *       ],
+           *       "evidence": {
+           *         "readings": [
+           *           {
+           *             "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *             "value": 86,
+           *             "unit": "%",
+           *             "effectiveAt": "2026-12-01T08:00:00+00:00"
+           *           }
+           *         ],
+           *         "limit": 90,
+           *         "change": null,
+           *         "windowStart": null,
+           *         "windowEnd": null
+           *       },
+           *       "milestoneId": null,
+           *       "raisedAt": "2026-12-01T08:00:01.204518+00:00",
+           *       "lastOccurredAt": "2026-12-01T08:00:01.204518+00:00",
+           *       "repeatCount": 0,
+           *       "acknowledgedAt": "2026-12-01T08:06:12.450128+00:00",
+           *       "acknowledgedBy": "synthetic-persona-cora",
+           *       "resolvedAt": null,
+           *       "resolvedBy": null,
+           *       "resolutionNote": null,
+           *       "escalatedAt": null,
+           *       "etag": "\"4712\""
+           *     }
+           */
+          "application/json": components["schemas"]["AlertResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+           *       "title": "Not Found",
+           *       "status": 404,
+           *       "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01 does not exist.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:acknowledge",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+           *       "title": "Conflict",
+           *       "status": 409,
+           *       "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01 is Acknowledged; acknowledging it is not allowed in that status.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:acknowledge",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Precondition Failed */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.13",
+           *       "title": "Precondition Failed",
+           *       "status": 412,
+           *       "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01 changed since the If-Match version was read. Read it again and repeat the change if it still applies.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:acknowledge",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Precondition Required */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc6585#section-3",
+           *       "title": "Precondition Required",
+           *       "status": 428,
+           *       "detail": "Changing an alert needs an If-Match header with the alert's ETag.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:acknowledge",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  ResolveAlert: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The ETag of the resource as the client last read it. The change is made only if it is still the current version: a missing header returns 428, a stale one 412. */
+        "If-Match": string;
+      };
+      path: {
+        /** @description The alert id. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "note": "Called the patient; reading repeated at 95 %. Probe was loose."
+         *     }
+         */
+        "application/json": components["schemas"]["ResolveAlertRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          /** @description The version of the resource, a strong entity tag. Send it back in If-Match to change the resource. */
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+           *       "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+           *       "type": "threshold",
+           *       "severity": "critical",
+           *       "status": "resolved",
+           *       "title": "Critical oxygen saturation",
+           *       "description": "Oxygen saturation of 86 % is below 90 %.",
+           *       "ruleId": "threshold.oxygen-saturation",
+           *       "ruleVersion": 1,
+           *       "observationCode": "59408-5",
+           *       "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *       "observationIds": [
+           *         "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30"
+           *       ],
+           *       "evidence": {
+           *         "readings": [
+           *           {
+           *             "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *             "value": 86,
+           *             "unit": "%",
+           *             "effectiveAt": "2026-12-01T08:00:00+00:00"
+           *           }
+           *         ],
+           *         "limit": 90,
+           *         "change": null,
+           *         "windowStart": null,
+           *         "windowEnd": null
+           *       },
+           *       "milestoneId": null,
+           *       "raisedAt": "2026-12-01T08:00:01.204518+00:00",
+           *       "lastOccurredAt": "2026-12-01T08:00:01.204518+00:00",
+           *       "repeatCount": 0,
+           *       "acknowledgedAt": "2026-12-01T08:06:12.450128+00:00",
+           *       "acknowledgedBy": "synthetic-persona-cora",
+           *       "resolvedAt": "2026-12-01T08:21:47.003911+00:00",
+           *       "resolvedBy": "synthetic-persona-dr-lee",
+           *       "resolutionNote": "Called the patient; reading repeated at 95 %. Probe was loose.",
+           *       "escalatedAt": null,
+           *       "etag": "\"4713\""
+           *     }
+           */
+          "application/json": components["schemas"]["AlertResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+           *       "title": "One or more validation errors occurred.",
+           *       "status": 400,
+           *       "errors": {
+           *         "note": [
+           *           "A resolution note is required."
+           *         ]
+           *       },
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:resolve",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+           *       "title": "Not Found",
+           *       "status": 404,
+           *       "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01 does not exist.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:resolve",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+           *       "title": "Conflict",
+           *       "status": 409,
+           *       "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01 is Resolved; resolving it is not allowed in that status.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:resolve",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Precondition Failed */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.13",
+           *       "title": "Precondition Failed",
+           *       "status": 412,
+           *       "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01 changed since the If-Match version was read. Read it again and repeat the change if it still applies.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:resolve",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Precondition Required */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc6585#section-3",
+           *       "title": "Precondition Required",
+           *       "status": 428,
+           *       "detail": "Changing an alert needs an If-Match header with the alert's ETag.",
+           *       "instance": "/api/v1/alerts/019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01:resolve",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  BatchAcknowledgeAlerts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+         *           "etag": "\"4711\""
+         *         },
+         *         {
+         *           "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e02",
+         *           "etag": "\"4719\""
+         *         },
+         *         {
+         *           "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e03",
+         *           "etag": "\"4730\""
+         *         }
+         *       ]
+         *     }
+         */
+        "application/json": components["schemas"]["BatchAcknowledgeAlertsRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "results": [
+           *         {
+           *           "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+           *           "outcome": "acknowledged",
+           *           "etag": "\"4712\"",
+           *           "alert": {
+           *             "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e01",
+           *             "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+           *             "type": "threshold",
+           *             "severity": "critical",
+           *             "status": "acknowledged",
+           *             "title": "Critical oxygen saturation",
+           *             "description": "Oxygen saturation of 86 % is below 90 %.",
+           *             "ruleId": "threshold.oxygen-saturation",
+           *             "ruleVersion": 1,
+           *             "observationCode": "59408-5",
+           *             "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *             "observationIds": [
+           *               "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30"
+           *             ],
+           *             "evidence": {
+           *               "readings": [
+           *                 {
+           *                   "observationId": "019ad6f2-3c4d-7e5f-8a6b-7c8d9e0f1a30",
+           *                   "value": 86,
+           *                   "unit": "%",
+           *                   "effectiveAt": "2026-12-01T08:00:00+00:00"
+           *                 }
+           *               ],
+           *               "limit": 90,
+           *               "change": null,
+           *               "windowStart": null,
+           *               "windowEnd": null
+           *             },
+           *             "milestoneId": null,
+           *             "raisedAt": "2026-12-01T08:00:01.204518+00:00",
+           *             "lastOccurredAt": "2026-12-01T08:00:01.204518+00:00",
+           *             "repeatCount": 0,
+           *             "acknowledgedAt": "2026-12-01T08:06:12.450128+00:00",
+           *             "acknowledgedBy": "synthetic-persona-cora",
+           *             "resolvedAt": null,
+           *             "resolvedBy": null,
+           *             "resolutionNote": null,
+           *             "escalatedAt": null,
+           *             "etag": "\"4712\""
+           *           },
+           *           "detail": null
+           *         },
+           *         {
+           *           "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e02",
+           *           "outcome": "preconditionFailed",
+           *           "etag": "\"4720\"",
+           *           "alert": null,
+           *           "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e02 changed since it was read. Read it again and repeat the change if it still applies."
+           *         },
+           *         {
+           *           "id": "019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e03",
+           *           "outcome": "conflict",
+           *           "etag": "\"4730\"",
+           *           "alert": null,
+           *           "detail": "Alert 019ae1a0-7b2c-7d3e-8f40-5a6b7c8d9e03 is Resolved; acknowledging it is not allowed in that status."
+           *         }
+           *       ]
+           *     }
+           */
+          "application/json": components["schemas"]["BatchAcknowledgeAlertsResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+           *       "title": "One or more validation errors occurred.",
+           *       "status": 400,
+           *       "errors": {
+           *         "items[2].id": [
+           *           "The alert appears more than once in the batch."
+           *         ]
+           *       },
+           *       "instance": "/api/v1/alerts:batchAcknowledge",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  SummarizeAlerts: {
+    parameters: {
+      query?: {
+        /** @description Only the alerts of this case. */
+        caseId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "open": {
+           *         "low": 3,
+           *         "medium": 5,
+           *         "high": 2,
+           *         "critical": 1,
+           *         "total": 11
+           *       },
+           *       "acknowledged": {
+           *         "low": 0,
+           *         "medium": 2,
+           *         "high": 1,
+           *         "critical": 0,
+           *         "total": 3
+           *       },
+           *       "escalated": 1
+           *     }
+           */
+          "application/json": components["schemas"]["AlertSummaryResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+           *       "title": "One or more validation errors occurred.",
+           *       "status": 400,
+           *       "errors": {
+           *         "caseId": [
+           *           "The caseId must not be the empty GUID."
+           *         ]
+           *       },
+           *       "instance": "/api/v1/alerts:summarize",
+           *       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+           *     }
+           */
+          "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
         };
       };
       /** @description Internal Server Error */

@@ -54,7 +54,7 @@ public sealed class OpenApiSnapshotTests(MonitoringApiFactory factory)
         (ExportRequested && IsBuildServer).ShouldBeFalse($"{ExportVariable} is a local step. CI must only compare the snapshot, never write it.");
 
     [Fact]
-    public void BuildTimeDocument_IsOpenApi31WithTheObservationOperations()
+    public void BuildTimeDocument_IsOpenApi31WithTheObservationAndAlertOperations()
     {
         using var document = JsonDocument.Parse(File.ReadAllText(BuildTimePath));
         var root = document.RootElement;
@@ -72,6 +72,12 @@ public sealed class OpenApiSnapshotTests(MonitoringApiFactory factory)
                 "POST /api/v1/observations:batch RecordObservationBatch",
                 "GET /api/v1/cases/{caseId}/observations ListCaseObservations",
                 "GET /api/v1/observation-types ListObservationTypes",
+                "GET /api/v1/alerts ListAlerts",
+                "GET /api/v1/alerts/{id} GetAlert",
+                "POST /api/v1/alerts/{id}:acknowledge AcknowledgeAlert",
+                "POST /api/v1/alerts/{id}:resolve ResolveAlert",
+                "POST /api/v1/alerts:batchAcknowledge BatchAcknowledgeAlerts",
+                "GET /api/v1/alerts:summarize SummarizeAlerts",
             ],
             ignoreOrder: true);
     }
@@ -102,6 +108,29 @@ public sealed class OpenApiSnapshotTests(MonitoringApiFactory factory)
         root["paths"]!["/api/v1/cases/{caseId}/observations"]!["get"]!["responses"]!["200"]!["content"]!["application/json"]!
             ["example"]!["items"]![0]!["source"]!.GetValue<string>().ShouldBe("manual");
     }
+
+    [Theory]
+    [InlineData("/api/v1/alerts/{id}:acknowledge")]
+    [InlineData("/api/v1/alerts/{id}:resolve")]
+    public void BuildTimeDocument_AlertCommandsRequireIfMatch_AndDocumentEveryProblem(string path)
+    {
+        var command = JsonNode.Parse(File.ReadAllText(BuildTimePath))!["paths"]![path]!["post"]!;
+
+        command["tags"]!.AsArray().Select(tag => (string?)tag).ShouldBe(["Alerts"]);
+        command["parameters"]!.AsArray().ShouldContain(parameter =>
+            (string?)parameter!["name"] == "If-Match" && (string?)parameter["in"] == "header" && (bool?)parameter["required"] == true);
+        foreach (var status in new[] { "404", "409", "412", "428" })
+        {
+            command["responses"]![status]!["content"]!["application/problem+json"]!["example"].ShouldNotBeNull(status);
+        }
+
+        command["responses"]!["200"]!["content"]!["application/json"]!["example"]!["etag"].ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void BuildTimeDocument_GetAlert_DocumentsTheETagHeader() =>
+        JsonNode.Parse(File.ReadAllText(BuildTimePath))!["paths"]!["/api/v1/alerts/{id}"]!["get"]!["responses"]!["200"]!["headers"]!["ETag"]
+            .ShouldNotBeNull();
 
     [IntegrationFact]
     public async Task BuildTimeDocument_MatchesTheRuntimeDocument()

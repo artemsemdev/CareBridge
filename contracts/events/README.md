@@ -23,6 +23,10 @@ Events are added and exported as each context is built; the catalog with the eve
 | `carebridge.coordination.task-completed` | 1 | coordination (`Coordination.Contracts`, contracts-first, #65; published from #77) | care-management, audit |
 | `carebridge.coordination.appointment-completed` | 1 | coordination (published from #78) | care-management, audit |
 | `carebridge.monitoring.observation-recorded` | 1 | monitoring (`Monitoring.Contracts`, #69) | audit (placeholder subscription) |
+| `carebridge.monitoring.alert-raised` | 1 | monitoring (`Monitoring.Contracts`, #72) | audit |
+| `carebridge.monitoring.alert-acknowledged` | 1 | monitoring | audit |
+| `carebridge.monitoring.alert-resolved` | 1 | monitoring | audit |
+| `carebridge.monitoring.alert-escalated` | 1 | monitoring | audit |
 
 The consumers are the subscriptions the AppHost declares (`AddCareBridgeIntegrationEvent`); what each event carries and
 why is in the producer's README ([care-management](../../src/Contexts/CareManagement/README.md#integration-events),

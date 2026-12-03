@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Reflection;
+using Monitoring.Domain.Alerts;
 using Monitoring.Domain.Common;
 using Monitoring.Domain.Observations;
 using Monitoring.Domain.Rules;
@@ -17,7 +18,7 @@ public sealed class ModelShapeTests
 
     /// <summary>
     /// The aggregate, the value objects, and the rules and their hits: everything whose state the domain guards. Rules
-    /// are built only by the catalog's loader, hits only by the rules.
+    /// are built only by the catalog's loader, hits only by the rules, alerts only by their factories.
     /// </summary>
     public static TheoryData<Type> GuardedTypes =>
     [
@@ -33,6 +34,8 @@ public sealed class ModelShapeTests
         typeof(TrendCriterion),
         typeof(RuleHit),
         typeof(RuleEvidence),
+        typeof(Alert),
+        typeof(ResolutionNote),
     ];
 
     public static TheoryData<Type> DomainEventTypes =>
@@ -45,7 +48,7 @@ public sealed class ModelShapeTests
     {
         var aggregates = DomainAssembly.GetTypes().Where(type => type.IsSubclassOf(typeof(AggregateRoot)));
 
-        aggregates.ShouldBe([typeof(Observation)]);
+        aggregates.ShouldBe([typeof(Observation), typeof(Alert)], ignoreOrder: true);
     }
 
     [Theory]
