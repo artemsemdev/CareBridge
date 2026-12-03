@@ -10,6 +10,19 @@ minimumReleaseAgeExclude:
   # GHSA-ghv9-86vm-4v8m (critical, command injection on Windows), fixed in 7.1.0; transitive through ESLint.
   - cross-spawn@7.1.2
 
+# Forced versions of transitive dependencies, each scoped to the one parent that pulls in the vulnerable version.
+# Remove each entry once the parent depends on a fixed version itself (`pnpm why <package>` shows the parent).
+overrides:
+  # GHSA-qxr8-q827-836c (glob 13.0.5 to 14.0.5: `ignore` patterns lack the braceExpandMax limit), fixed in 14.0.6, and
+  # through glob 13's minimatch 10, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (fixed in minimatch 11.0.1 and 11.0.8;
+  # glob 14 depends on minimatch ^11.0.5). Storybook 10 (and 11) depends on @joshwooding/vite-plugin-react-docgen-
+  # typescript ^0.7.0, whose only 0.7 release requires glob ^13, and glob 13 has no fixed release. The plugin calls only
+  # `globSync(include, { absolute, cwd, ignore: exclude, nodir })`, which glob 14 keeps. Storybook loads the plugin only
+  # with `typescript.reactDocgen: "react-docgen-typescript"`; .storybook/main.ts uses the default, react-docgen. Remove
+  # this once @storybook/react-vite allows the plugin's 0.9.1+, which uses tinyglobby instead of glob. The other old
+  # minimatch, 5.1.9 (openapi-typescript > @redocly/openapi-core), is below both minimatch advisories (from 7.0.0).
+  "@joshwooding/vite-plugin-react-docgen-typescript>glob": ^14.0.6
+
 # Fail when a package's trust level drops compared with its earlier releases (for example, a version published
 # without the provenance or trusted publisher its predecessors had), a common sign of a compromised account.
 trustPolicy: no-downgrade
