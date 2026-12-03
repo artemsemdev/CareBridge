@@ -21,7 +21,8 @@ build provenance** attestation and a signed **SPDX SBOM** attestation.
 | `ghcr.io/artemsemdev/carebridge-bff-migrator` | `src/Bff/CareBridge.Bff.Migrator` | `mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled` | `1654` | 63.6 MB | 140.4 MB |
 | `ghcr.io/artemsemdev/carebridge-device-simulator` | `tools/DeviceSimulator` (#73) | `mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled` | `1654` | 56.6 MB (arm64, local build) | 138.9 MB (arm64) |
 
-The context images (`carebridge-care-management`, `carebridge-monitoring` and their migrators) follow the same pattern
+The context images (`carebridge-care-management`, `carebridge-monitoring`, `carebridge-coordination` and their
+migrators) follow the same pattern
 ([How a context gets its images](#how-a-context-gets-its-images)). The device simulator's image is a demo tool: it is
 built, scanned and pushed to GHCR like the others, but the AppHost does not publish it and nothing deploys it to Azure.
 
@@ -247,8 +248,9 @@ name:
 
 That is the only entry. `Directory.Build.targets` applies the base image, user and labels, `container-images.sh list`
 finds the projects, and `images.yml` builds, checks, scans, describes and publishes `carebridge-care-management` and
-`carebridge-care-management-migrator` with no workflow change, and `carebridge-monitoring` and
-`carebridge-monitoring-migrator` since #69. The `images` check keeps its name.
+`carebridge-care-management-migrator` with no workflow change, `carebridge-monitoring` and
+`carebridge-monitoring-migrator` since #69, and `carebridge-coordination` and `carebridge-coordination-migrator` since
+#77. The `images` check keeps its name.
 
 The smoke test of a migrator works for any context: it gets `ConnectionStrings__<context>-db` and an empty database.
 The smoke test of the BFF starts it with an unreachable database and probes `/health/live`. A context API cannot start
@@ -256,7 +258,7 @@ that way: Wolverine checks its message store at start-up, and only the migrator 
 a context API by its `<name>-migrator` sibling, builds that image when the job has not (one image per job), migrates a
 throwaway PostgreSQL database with it, and starts the API on that database with placeholder Service Bus and identity
 settings (`CareBridge__Security__*`), which `/health/live` never uses. Care Management (#63) is the first context
-this runs for, Monitoring (#69) the second.
+this runs for, Monitoring (#69) the second, Coordination (#77) the third.
 
 A tool gets an image the same way: the device simulator (#73) sets `<CareBridgeImageName>device-simulator</CareBridgeImageName>`
 in `tools/DeviceSimulator/CareBridge.DeviceSimulator.csproj`, and `images.yml` builds, smoke-tests, scans and publishes
