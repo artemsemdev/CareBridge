@@ -8,15 +8,15 @@ namespace CareBridge.AppHost.Tests;
 /// <summary>
 /// Starts the real AppHost (containers and services) and checks that every resource becomes healthy,
 /// or, for run-to-completion resources such as the database migrators, finishes with exit code 0; then checks the
-/// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm and that the device simulator's
-/// readings land in monitoring (#73).
+/// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm, and that the device simulator's
+/// readings land in monitoring and raise alerts there (#73).
 /// </summary>
 public sealed class AppHostSmokeTests(ITestOutputHelper output)
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(10);
 
-    // The demo promise of #73: the simulator's first readings are stored within two minutes of it starting.
-    private static readonly TimeSpan FirstReadingsTimeout = TimeSpan.FromMinutes(2);
+    // The demo promise of #73: starting the simulator produces alerts within two minutes on a fresh environment.
+    private static readonly TimeSpan FirstAlertTimeout = TimeSpan.FromMinutes(2);
 
     // Resources that run once and exit instead of staying up.
     private static readonly HashSet<string> RunToCompletionResources = new(StringComparer.OrdinalIgnoreCase)
@@ -28,7 +28,7 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_And_DeviceReadingsLand()
+    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_And_DeviceReadingsRaiseAlerts()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -112,10 +112,15 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
         // The device simulator (#73) got a client credentials token from the realm and monitoring stored its first batch
         // (POST /api/v1/observations:batch answered 2xx): it logs "Stored a batch" only then. A token without the
         // Observations.Ingest role, or a monitoring that does not trust the client, would be logged as refused instead.
-        using var readings = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        readings.CancelAfter(FirstReadingsTimeout);
-        var stored = await WaitForLogAsync(app, "device-simulator", "Stored a batch", readings.Token);
+        // The readings then raise alerts within the same two minutes: rule evaluation runs after the batch is stored, and
+        // the deteriorating heart-failure scenario crosses the SpO2 and weight-gain rules early in its cycle. Seeded
+        // readings bypass evaluation, so every "Raised alert" in a fresh environment comes from the simulator.
+        using var demo = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        demo.CancelAfter(FirstAlertTimeout);
+        var stored = await WaitForLogAsync(app, "device-simulator", "Stored a batch", demo.Token);
         output.WriteLine($"device-simulator: {stored}");
+        var raised = await WaitForLogAsync(app, "monitoring", "Raised alert", demo.Token);
+        output.WriteLine($"monitoring: {raised}");
     }
 
     private async Task<string> WaitForLogAsync(DistributedApplication app, string name, string text, CancellationToken cancellationToken)
