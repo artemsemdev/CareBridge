@@ -246,6 +246,32 @@ private static Ok<PagedResponse<CaseSummary>> Handle(string? cursor, int? pageSi
   (`scope`) or not a cursor at all is rejected with a `400` validation problem on `cursor`. Property-based tests
   (CsCheck) check this for every byte position.
 
+### Sorting
+
+A listing that offers more than one order takes a `sort` query parameter
+([#207](https://github.com/artemsemdev/CareBridge/issues/207); CareManagement's `GET /api/v1/cases` is the first):
+
+- **Values:** one field name in camelCase, as the response spells it, for ascending (`dischargeDate`), or with a
+  leading `-` for descending (`-dischargeDate`). One key per request, no comma lists, no `+`. The match is exact.
+  This is the JSON:API spelling: one short token that needs no escaping in a URL and reads well in the SPA's address
+  bar. It replaces the `?sort=field:asc|desc` form of the v0.6 conventions
+  ([API and event contracts](../architecture/api-and-event-contracts.md)), as `pageSize` replaced `limit`.
+- **A fixed set.** The listing accepts only the orders it documents and has an index for. The OpenAPI parameter lists
+  them as a string `enum` with the `default`, so the generated SPA client types `sort` as a union. Anything else is a
+  `400` validation problem on `sort` that lists the accepted values.
+- **Default:** the order without `sort`, documented as the `default`. Clients leave it out rather than send it.
+- **Total order:** the id breaks ties, in the same direction as the sort key, so keyset pagination never repeats or
+  skips an item across pages (the key alone is rarely unique: many cases share a discharge date).
+- **Cursors are per sort.** The cursor's key records the sort and the last item's sort value and id
+  (`{ "sort": "status", "statusRank": 1, "id": "..." }` inside the protected payload). A cursor used with another
+  `sort` is a `400` validation problem on `cursor`, never a silently wrong page; the client starts again from the
+  first page. Filters are not part of the cursor: changing them also means starting again.
+- **Domain orders, not alphabetical ones.** When a field's natural order is not its spelling (a status), the listing
+  documents the order it uses and sorts by a rank, not by the stored text. CareManagement keeps the rank in a stored
+  generated column (`cases.status_rank`) so the order is a plain indexed column.
+- **Indexes:** one B-tree index on `(sort column, id)` per sort key. PostgreSQL scans it in either direction, so one
+  index serves the ascending and the descending sort.
+
 **Keys, never in source code:**
 
 | `CareBridge:Api:Pagination:CursorSigningKey` | Protector | Notes |

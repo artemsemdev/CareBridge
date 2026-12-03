@@ -108,8 +108,98 @@ public sealed class ListCasesTests(CareManagementApiFactory factory)
         exact.Items[0].PatientRef.ShouldBe($"{prefix}20");
     }
 
+    public static TheoryData<string> Sorts => [.. CaseListSort.All.Select(sort => sort.Value)];
+
+    [IntegrationTheory]
+    [MemberData(nameof(Sorts))]
+    public async Task ListCases_EverySort_PagesThroughEveryCaseOnceInItsOrder(string sort)
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+        var prefix = CaseApi.NewPatientPrefix();
+
+        // Eleven cases with ties on every sort column, so the id has to break them across page boundaries: discharge
+        // dates repeat, statuses repeat (set directly, the API cannot reopen a case) and so do opening times.
+        int[] daysAgo = [3, 1, 3, 5, 1, 3, 2, 5, 1, 4, 3];
+        string[] statuses = ["Open", "Active", "OnHold", "Readmitted", "Closed"];
+        var openedAt = new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < daysAgo.Length; i++)
+        {
+            var (opened, _) = await CaseApi.OpenAsync(client, $"{prefix}{i:D2}", CaseApi.Today.AddDays(-daysAgo[i]));
+            var at = openedAt.AddMinutes(i % 4).ToString("yyyy-MM-dd HH:mm:sszzz", CultureInfo.InvariantCulture);
+            await CaseApi.ScalarAsync(
+                factory.Database,
+                $"UPDATE cases SET status = '{statuses[(i * 3) % statuses.Length]}', opened_at = '{at}' WHERE id = @id",
+                opened.Id);
+        }
+
+        var items = new List<CaseListItem>();
+        var pageCount = 0;
+        string? cursor = null;
+        do
+        {
+            var page = await ListAsync(client, $"patientRef={prefix}&sort={Uri.EscapeDataString(sort)}&pageSize=3" + CursorParam(cursor));
+            items.AddRange(page.Items);
+            pageCount++;
+            cursor = page.NextCursor;
+            page.HasMore.ShouldBe(cursor is not null);
+        }
+        while (cursor is not null);
+
+        pageCount.ShouldBe(4);
+        items.Count.ShouldBe(daysAgo.Length);
+        items.Select(item => item.Id).ShouldBeUnique();
+        items.Select(item => item.Id).ShouldBe(Expected(items, CaseListSort.All.Single(value => value.Value == sort)));
+        items.Select(item => item.Status).Distinct().Count().ShouldBe(statuses.Length);
+    }
+
+    [IntegrationFact]
+    public async Task ListCases_StatusSort_FollowsTheLifecycleNotTheAlphabet()
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+        var prefix = CaseApi.NewPatientPrefix();
+        string[] statuses = ["Closed", "Readmitted", "OnHold", "Active", "Open"];
+        for (var i = 0; i < statuses.Length; i++)
+        {
+            var (opened, _) = await CaseApi.OpenAsync(client, $"{prefix}{i}");
+            await CaseApi.ScalarAsync(factory.Database, $"UPDATE cases SET status = '{statuses[i]}' WHERE id = @id", opened.Id);
+        }
+
+        var ascending = await ListAsync(client, $"patientRef={prefix}&sort=status");
+        var descending = await ListAsync(client, $"patientRef={prefix}&sort=-status");
+
+        CaseStatus[] lifecycle = [CaseStatus.Open, CaseStatus.Active, CaseStatus.OnHold, CaseStatus.Readmitted, CaseStatus.Closed];
+        ascending.Items.Select(item => item.Status).ShouldBe(lifecycle);
+        descending.Items.Select(item => item.Status).ShouldBe(Enumerable.Reverse(lifecycle));
+    }
+
+    [IntegrationTheory]
+    [InlineData("status", "-openedAt")]
+    [InlineData("-dischargeDate", "dischargeDate")]
+    [InlineData("openedAt", null)]
+    public async Task ListCases_CursorOfAnotherSort_Returns400OnCursor(string issuedFor, string? usedWith)
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+        var prefix = CaseApi.NewPatientPrefix();
+        await CaseApi.OpenAsync(client, $"{prefix}1");
+        await CaseApi.OpenAsync(client, $"{prefix}2");
+        var first = await ListAsync(client, $"patientRef={prefix}&sort={Uri.EscapeDataString(issuedFor)}&pageSize=1");
+        var cursor = first.NextCursor.ShouldNotBeNull();
+
+        var sortParam = usedWith is null ? string.Empty : $"&sort={Uri.EscapeDataString(usedWith)}";
+        using var mismatched = await client.GetAsync($"/api/v1/cases?patientRef={prefix}&pageSize=1{sortParam}{CursorParam(cursor)}", CancellationToken);
+        using var matching = await client.GetAsync($"/api/v1/cases?patientRef={prefix}&pageSize=1&sort={Uri.EscapeDataString(issuedFor)}{CursorParam(cursor)}", CancellationToken);
+
+        (await CaseApi.ShouldBeValidationProblemAsync(mismatched)).ShouldBe(["cursor"]);
+        matching.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [IntegrationTheory]
     [InlineData("status=pending", "status")]
+    [InlineData("sort=name", "sort")]
+    [InlineData("sort=DischargeDate", "sort")]
+    [InlineData("sort=%2BdischargeDate", "sort")]
+    [InlineData("sort=-", "sort")]
+    [InlineData("sort=status&sort=-status", "sort")]
     [InlineData("status=active&status=Active", "status")]
     [InlineData("dischargedFrom=2026-03-02&dischargedTo=2026-03-01", "dischargedTo")]
     [InlineData("patientRef=Smith", "patientRef")]
@@ -125,6 +215,26 @@ public sealed class ListCasesTests(CareManagementApiFactory factory)
 
         (await CaseApi.ShouldBeValidationProblemAsync(response)).ShouldBe([parameter]);
     }
+
+    /// <summary>
+    /// The order a sort promises, computed here: the sort column, then the id (PostgreSQL's uuid order, which is the
+    /// order of the text form), both in the sort's direction.
+    /// </summary>
+    private static IEnumerable<Guid> Expected(IEnumerable<CaseListItem> items, CaseListSort sort)
+    {
+        Func<CaseListItem, IComparable> key = sort.Key switch
+        {
+            CaseSortKey.DischargeDate => item => item.DischargeDate,
+            CaseSortKey.OpenedAt => item => item.OpenedAt,
+            _ => item => CaseListSort.StatusRank(item.Status),
+        };
+        var ordered = sort.Descending
+            ? items.OrderByDescending(key).ThenByDescending(item => item.Id.ToString(), StringComparer.Ordinal)
+            : items.OrderBy(key).ThenBy(item => item.Id.ToString(), StringComparer.Ordinal);
+        return ordered.Select(item => item.Id);
+    }
+
+    private static string CursorParam(string? cursor) => cursor is null ? string.Empty : $"&cursor={Uri.EscapeDataString(cursor)}";
 
     private static string Date(int days) => CaseApi.Today.AddDays(days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
+using CareManagement.Api.Features.ListCases;
 using CareManagement.Api.Tests.Infrastructure;
 
 namespace CareManagement.Api.Tests.OpenApi;
@@ -95,6 +96,24 @@ public sealed class OpenApiSnapshotTests(CareManagementApiFactory factory)
         open["parameters"]!.AsArray().ShouldContain(parameter => (string?)parameter!["name"] == "Idempotency-Key");
         open["requestBody"]!["content"]!["application/json"]!["example"].ShouldNotBeNull();
         open["responses"]!["201"]!["content"]!["application/json"]!["example"]!["status"]!.GetValue<string>().ShouldBe("active");
+    }
+
+    [Fact]
+    public void BuildTimeDocument_DocumentsTheCaseListSortAsAnEnumWithItsDefault()
+    {
+        var list = JsonNode.Parse(File.ReadAllText(BuildTimePath))!["paths"]!["/api/v1/cases"]!["get"]!;
+
+        var sort = list["parameters"]!.AsArray().Single(parameter => (string?)parameter!["name"] == "sort")!;
+
+        sort["in"]!.GetValue<string>().ShouldBe("query");
+        ((bool?)sort["required"] ?? false).ShouldBeFalse();
+        sort["schema"]!["type"]!.GetValue<string>().ShouldBe("string");
+        sort["schema"]!["enum"]!.AsArray().Select(value => value!.GetValue<string>())
+            .ShouldBe(CaseListSort.All.Select(value => value.Value));
+        sort["schema"]!["default"]!.GetValue<string>().ShouldBe("-dischargeDate");
+        sort["example"]!.GetValue<string>().ShouldBeOneOf([.. CaseListSort.All.Select(value => value.Value)]);
+        sort["description"]!.GetValue<string>().ShouldContain("lifecycle");
+        list["responses"]!["200"]!["content"]!["application/json"]!["example"]!["items"]![0]!["openedAt"].ShouldNotBeNull();
     }
 
     [Theory]
