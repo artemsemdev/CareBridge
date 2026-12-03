@@ -5,7 +5,7 @@
   "description": "Absolute vital-sign thresholds that raise an alert, ported from the legacy CareGapEngine ThresholdEvaluator. Each case has one or more examples: an observation type and value, and the expected outcome. 'alert: false' means no alert. When an alert is expected, 'severity' is the alert severity (the highest matching threshold wins), 'descriptionContains' lists text the alert description must contain, and 'titleNotBlank' requires a non-empty title. Values use the legacy units: systolic blood pressure in mmHg, heart rate in bpm, SpO2 in %, glucose in mg/dL, temperature in degrees Celsius, weight in kg.",
   "legacySource": "tests/unit/CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs",
   "consumedBy": [
-    "#70 Monitoring rules: all active cases must pass in tests/Monitoring.Domain.Tests",
+    "#70 Monitoring rules: tests/Monitoring.Domain.Tests (ThresholdAcceptanceCasesTests) runs all 19 cases, superseded included, against the embedded rule catalog",
     "tests/AcceptanceCases.Tests runs every case against the legacy evaluator until the #76 cutover"
   ],
   "cases": [
@@ -149,7 +149,7 @@
       "legacyTest": "Weight_AlwaysReturnsNull_ChangeRuleDeferred",
       "description": "An absolute weight value never raises an alert; weight needs a change rule over time, which legacy deferred.",
       "status": "superseded",
-      "supersededReason": "Replaced in v2 by the weight trend rule (a gain of 3 kg or more within 3 days, evaluated over the 48-hour trend window with history) in #70. Kept so the legacy evaluator stays verified until the #76 cutover; v2 tests skip it.",
+      "supersededReason": "Legacy had no weight rule; v2 adds the weight trend rule trend.weight-gain (#70): a rise of more than 2 kg within 48 hours, or more than 2.5 kg within 7 days, over the case's history. An absolute weight still raises no alert on its own, so tests/Monitoring.Domain.Tests runs this case too (includeSuperseded: true), and the trend rule has its own tests there.",
       "examples": [
         { "observationType": "Weight", "value": 100, "expected": { "alert": false } },
         { "observationType": "Weight", "value": 200, "expected": { "alert": false } }
