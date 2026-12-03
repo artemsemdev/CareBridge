@@ -33,12 +33,16 @@ Rules:
 
 - the case list and the intake form (`cases/`, `intake/`, #66);
 - the case page (`case-detail/`, #67): the header and the tabs, the open tab in the address (`?tab=care-plan`). Each
-  tab is a module of its own: `overview/` (key dates, plan progress), `care-plan/` (milestones, complete and skip), and
-  one shared placeholder (`case-detail/PlaceholderTab.tsx`) for the tabs whose context has not been rewritten yet
-  (observations, alerts, tasks, appointments, timeline, audit).
+  tab is a module of its own: `overview/` (key dates, plan progress, and the status changes of #210), `care-plan/`
+  (milestones, complete and skip), and one shared placeholder (`case-detail/PlaceholderTab.tsx`) for the tabs whose
+  context has not been rewritten yet (observations, alerts, tasks, appointments, timeline, audit).
+- the status changes (`overview/CaseStatusActions.tsx`, #210), for `cases.write`: put on hold (with a reason), resume,
+  close (with an outcome) and mark readmitted (confirmed), each that needs input in its own dialog. The buttons follow
+  the case state machine, one table in `overview/case-actions.ts` that a test checks against the context's README.
 
 `cases/CaseListPage.tsx`, `intake/NewCaseSheet.tsx` and `api/cases.ts` are the worked examples of a list, a form and
-the API calls; `api/care-plan.ts` and `care-plan/CarePlanTab.tsx` of a change under optimistic concurrency.
+the API calls; `api/care-plan.ts` and `care-plan/CarePlanTab.tsx` of a change under optimistic concurrency, and
+`api/case-transitions.ts` of one that changes another resource too (closing a case cancels its plan).
 
 ## Search params
 

@@ -20,7 +20,9 @@ import {
 import type {
   CarePlanResponse,
   CaseListItem,
+  CaseOutcome,
   CaseResponse,
+  CaseStatus,
   MilestoneResponse,
   OpenCaseRequest,
   PagedResponseOfCaseListItem,
@@ -112,9 +114,10 @@ export function caseListHandler(
   });
 }
 
-/** `GET /v1/cases/{id}`: the case from `cases` with that id, or `404`. */
+/** `GET /v1/cases/{id}`: the case from `cases` with that id and an ETag, or `404`. */
 export function caseDetailHandler(
   cases: readonly CaseResponse[] = [buildCaseResponse()],
+  etag = '"1"',
 ): HttpHandler {
   return http.get(`${casesUrl}/:id`, ({ request, params }) => {
     const rejected = rejectWithoutCsrfHeader(request);
@@ -127,7 +130,7 @@ export function caseDetailHandler(
           title: "Not Found",
           detail: `Case ${String(params.id)} does not exist.`,
         })
-      : HttpResponse.json(found);
+      : HttpResponse.json(found, { headers: { ETag: etag } });
   });
 }
 
@@ -197,22 +200,83 @@ export interface MilestoneChangeCall {
   body: unknown;
 }
 
-/** When the fake resolves a milestone. */
+/** When the fake resolves a milestone or changes the case's status. */
 const resolvedAt = "2026-12-03T10:00:00+00:00";
+
+/** One status change the fake received: the request's body and the version it was made over. */
+export interface CaseTransitionCall {
+  ifMatch: string | null;
+  body: { action?: string; reason?: string | null; outcome?: string | null };
+}
+
+/**
+ * The case state machine as the API applies it (src/Contexts/CareManagement/README.md, "Case"): the status each action
+ * leads to from each status. Written out here rather than imported from the screen, so the tests check the screen's
+ * table against an independent one.
+ */
+const caseTransitions: Record<string, Partial<Record<string, CaseStatus>>> = {
+  open: { close: "closed" },
+  active: {
+    putOnHold: "onHold",
+    close: "closed",
+    markReadmitted: "readmitted",
+  },
+  onHold: { resume: "active", close: "closed", markReadmitted: "readmitted" },
+};
+
+const closingOutcomes = [
+  "goalsMet",
+  "patientDeclined",
+  "careTransferred",
+  "lostToFollowUp",
+  "administrativeClosure",
+];
+
+/** The `400` of a status change whose body does not fit its action, or `undefined` when it fits. */
+function invalidTransitionBody({
+  action,
+  reason,
+  outcome,
+}: CaseTransitionCall["body"]): Response | undefined {
+  const hasReason = (reason ?? "").trim() !== "";
+  const hasOutcome = outcome !== undefined && outcome !== null;
+  const errors: Record<string, string[]> = {};
+  if (action === "putOnHold" ? !hasReason : hasReason) {
+    errors.reason = ["A reason goes with putOnHold, and only with it."];
+  }
+  if (
+    action === "close" ? !closingOutcomes.includes(outcome ?? "") : hasOutcome
+  ) {
+    errors.outcome = ["An outcome goes with close, and only with it."];
+  }
+  return Object.keys(errors).length === 0
+    ? undefined
+    : problemResponse(400, {
+        title: "One or more validation errors occurred.",
+        errors,
+      });
+}
 
 /**
  * A stateful fake of one case and its care plan, behaving like the API: `GET` the case (whose plan summary follows the
- * plan) and the plan with its ETag, and complete and skip a milestone under `If-Match` (`428` without it, `412` for a
- * stale one, `409` for a milestone or plan that can no longer change, `400` for a skip without a reason). A change bumps
- * the version and completes the plan once every milestone is resolved. `calls` records each change; `respond` may
- * answer one instead (an error, for example); `changeElsewhere()` moves the version on, as another user would.
+ * plan) and the plan, each with its own ETag; complete and skip a milestone under the plan's `If-Match` and change the
+ * case's status under the case's (`428` without it, `412` for a stale one, `409` for a change the status no longer
+ * allows, `400` for a body that does not fit). A milestone change bumps the plan's version and completes the plan once
+ * every milestone is resolved; a status change bumps the case's version, and closing or readmitting cancels an active
+ * or draft plan, bumping its version too. `calls` and `transitionCalls` record the changes; `respond` and
+ * `respondToTransition` may answer one instead (an error, for example); `changeElsewhere()` and `changeCaseElsewhere()`
+ * move a version on, as another user would.
  */
 export class CarePlanApiFake {
   plan: CarePlanResponse;
+  caseItem: CaseResponse;
   version = 1;
+  caseVersion = 1;
   readonly calls: MilestoneChangeCall[] = [];
+  readonly transitionCalls: CaseTransitionCall[] = [];
   respond: ((call: MilestoneChangeCall) => Response | undefined) | undefined;
-  private readonly caseItem: CaseResponse;
+  respondToTransition:
+    ((call: CaseTransitionCall) => Response | undefined) | undefined;
 
   constructor(
     caseItem: CaseResponse = buildCaseResponse(),
@@ -226,21 +290,39 @@ export class CarePlanApiFake {
     return `"${String(this.version)}"`;
   }
 
+  get caseEtag(): string {
+    return `"case-${String(this.caseVersion)}"`;
+  }
+
   changeElsewhere(): void {
     this.version += 1;
+  }
+
+  changeCaseElsewhere(): void {
+    this.caseVersion += 1;
   }
 
   handlers(): HttpHandler[] {
     const caseUrl = `${casesUrl}/${this.caseItem.id}`;
     return [
       http.get(caseUrl, ({ request }) => {
-        return (
-          rejectWithoutCsrfHeader(request) ??
-          HttpResponse.json({
-            ...this.caseItem,
-            carePlan: carePlanSummaryOf(this.plan),
-          })
-        );
+        return rejectWithoutCsrfHeader(request) ?? this.caseResponse();
+      }),
+      // `{id}:transition` is one path segment, so the route takes the segment and checks it.
+      http.post(`${casesUrl}/:target`, async ({ request, params }) => {
+        if (params.target !== `${this.caseItem.id}:transition`) {
+          return undefined;
+        }
+        const rejected = rejectWithoutCsrfHeader(request);
+        if (rejected !== undefined) {
+          return rejected;
+        }
+        const call: CaseTransitionCall = {
+          ifMatch: request.headers.get("If-Match"),
+          body: (await request.json()) as CaseTransitionCall["body"],
+        };
+        this.transitionCalls.push(call);
+        return this.respondToTransition?.(call) ?? this.transition(call);
       }),
       http.get(`${caseUrl}/care-plan`, ({ request }) => {
         return rejectWithoutCsrfHeader(request) ?? this.planResponse();
@@ -272,6 +354,64 @@ export class CarePlanApiFake {
 
   private planResponse(): Response {
     return HttpResponse.json(this.plan, { headers: { ETag: this.etag } });
+  }
+
+  private caseResponse(): Response {
+    return HttpResponse.json(
+      { ...this.caseItem, carePlan: carePlanSummaryOf(this.plan) },
+      { headers: { ETag: this.caseEtag } },
+    );
+  }
+
+  private transition(call: CaseTransitionCall): Response {
+    if (call.ifMatch === null || call.ifMatch === "") {
+      return problemResponse(428, { title: "Precondition Required" });
+    }
+    const invalid = invalidTransitionBody(call.body);
+    if (invalid !== undefined) {
+      return invalid;
+    }
+    if (call.ifMatch !== this.caseEtag) {
+      return problemResponse(412, {
+        title: "Precondition Failed",
+        detail: `Case ${this.caseItem.id} changed since the If-Match version was read.`,
+      });
+    }
+    const { action = "", reason, outcome } = call.body;
+    const from = this.caseItem.status;
+    const to = caseTransitions[from]?.[action];
+    if (to === undefined) {
+      return problemResponse(409, {
+        title: "Conflict",
+        detail: `Case ${this.caseItem.id} is ${from}; ${action} is not allowed in that status.`,
+      });
+    }
+    const ends = to === "closed" || to === "readmitted";
+    this.caseItem = {
+      ...this.caseItem,
+      status: to,
+      statusChangedAt: resolvedAt,
+      holdReason: to === "onHold" ? (reason ?? null) : null,
+      outcome: to === "closed" ? (outcome as CaseOutcome) : null,
+      endedAt: ends ? resolvedAt : null,
+    };
+    if (
+      ends &&
+      (this.plan.status === "active" || this.plan.status === "draft")
+    ) {
+      this.plan = {
+        ...this.plan,
+        status: "canceled",
+        endedAt: resolvedAt,
+        cancellationReason:
+          to === "closed"
+            ? "The case was closed."
+            : "The patient was readmitted.",
+      };
+      this.version += 1;
+    }
+    this.caseVersion += 1;
+    return this.caseResponse();
   }
 
   private change(call: MilestoneChangeCall): Response {

@@ -41,7 +41,7 @@ export function NewCaseSheet() {
 
   async function submit(request: OpenCaseFormOutput) {
     submissionKey.current ??= new SubmissionKey();
-    const opened = await openCase.mutateAsync({
+    const { data: opened } = await openCase.mutateAsync({
       request,
       idempotencyKey: submissionKey.current.for(request),
     });

@@ -1,20 +1,10 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { caseStatusLabels } from "@/features/care-management/cases/case-list-search";
+import { caseOutcomeLabels } from "@/features/care-management/components/case-outcomes";
 import { formatCalendarDate } from "@/features/care-management/components/format";
-import type {
-  CaseOutcome,
-  CaseResponse,
-} from "@/shared/api/generated/care-management";
+import type { CaseResponse } from "@/shared/api/generated/care-management";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
-
-const outcomeLabels: Record<NonNullable<CaseOutcome>, string> = {
-  goalsMet: "Goals met",
-  patientDeclined: "Patient declined",
-  careTransferred: "Care transferred",
-  lostToFollowUp: "Lost to follow-up",
-  administrativeClosure: "Administrative closure",
-};
 
 function DateValue({ value }: { value: string }) {
   return <time dateTime={value}>{formatCalendarDate(value)}</time>;
@@ -51,7 +41,7 @@ export function KeyDates({ caseItem }: { caseItem: CaseResponse }) {
       : [{ term: "Hold reason", value: caseItem.holdReason }]),
     ...(caseItem.outcome === null
       ? []
-      : [{ term: "Outcome", value: outcomeLabels[caseItem.outcome] }]),
+      : [{ term: "Outcome", value: caseOutcomeLabels[caseItem.outcome] }]),
   ];
 
   return (

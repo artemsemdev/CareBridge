@@ -233,7 +233,7 @@ describe("the intake form", () => {
       dischargeDate: today,
     });
     expect(queryClient.getQueryData(caseKeys.detail(caseId(99)))).toMatchObject(
-      { patientRef: "PT-000777" },
+      { data: { patientRef: "PT-000777" }, etag: '"1"' },
     );
     expect(screen.getByText("heart-failure")).toBeVisible();
     const plan = screen.getByRole("region", { name: "Care plan progress" });

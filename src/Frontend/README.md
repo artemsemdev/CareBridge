@@ -162,7 +162,7 @@ token.
 | `/`                                                        | `routes/index.tsx`         | none                              | Home; signed out: a Sign in prompt                                             |
 | `/inbox`                                                   | `routes/inbox.tsx`         | `notifications.inbox`             | Placeholder (M5)                                                               |
 | `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=` | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write`                       |
-| `/cases/$caseId?tab=`                                      | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail, a tab per section (#67); milestone actions need `careplans.write` |
+| `/cases/$caseId?tab=`                                      | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail (#67); status changes: `cases.write`, milestones `careplans.write` |
 | `/alerts`                                                  | `routes/alerts.tsx`        | `alerts.read`                     | Placeholder (M4)                                                               |
 | `/tasks`                                                   | `routes/tasks.tsx`         | `coordination.read`               | Placeholder (M5)                                                               |
 | `/appointments`                                            | `routes/appointments.tsx`  | `coordination.read`               | Placeholder (M5)                                                               |
