@@ -2,19 +2,22 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CareBridge.BuildingBlocks.Api.Endpoints;
 using CareBridge.BuildingBlocks.Security;
+using Monitoring.Api.Features.EvaluateRules;
 using Monitoring.Api.Features.GetObservation;
 using Monitoring.Api.Features.ListCaseObservations;
 using Monitoring.Api.Features.RecordObservation;
 using Monitoring.Api.Features.RecordObservationBatch;
 using Monitoring.Api.Features.Shared;
+using Monitoring.Domain.Rules;
 
 namespace Monitoring.Api.Features;
 
 /// <summary>
 /// The single place where the context's vertical slices are registered. Each feature folder under Features/ holds its
-/// endpoint and handler; <c>Features/Shared</c> holds the observation representation, the ingestion path that both
-/// record slices share (<see cref="ObservationIngestion"/>), the domain-error mapping and the OpenAPI examples. Add a
-/// handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
+/// endpoint and handler (<c>EvaluateRules</c> holds a message handler and the rules' port instead);
+/// <c>Features/Shared</c> holds the observation representation, the ingestion path that both record slices share
+/// (<see cref="ObservationIngestion"/>), the domain-error mapping and the OpenAPI examples. Add a handler to
+/// <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
 /// </summary>
 internal static class FeatureRegistration
 {
@@ -24,6 +27,13 @@ internal static class FeatureRegistration
         // the SPA's generated types are string unions.
         services.ConfigureHttpJsonOptions(json =>
             json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
+
+        // The rules (#70), loaded once and validated at startup: a broken definition stops the host. Ingestion stages
+        // their evaluation on the durable local queue; the handler hands the hits to the port, which the alert lifecycle
+        // (#72) implements. Until then LoggingRuleHitHandler logs and counts them.
+        services.AddSingleton(RuleCatalog.LoadEmbedded());
+        services.AddScoped<RuleEvaluationQueue>();
+        services.AddScoped<IRuleHitHandler, LoggingRuleHitHandler>();
 
         services.AddScoped<ObservationIngestion>();
         services.AddScoped<RecordObservationHandler>();

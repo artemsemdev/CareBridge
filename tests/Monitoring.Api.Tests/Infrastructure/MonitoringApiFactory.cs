@@ -6,7 +6,10 @@ using CareBridge.BuildingBlocks.Testing.Containers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Monitoring.Api.Features.EvaluateRules;
 using Monitoring.Api.Infrastructure.Persistence;
 using Monitoring.Migrator;
 using Wolverine;
@@ -43,6 +46,9 @@ public sealed class MonitoringApiFactory(PostgresFixture postgres) : WebApplicat
     /// <summary>Gets the API's database, for the tests that check what was stored.</summary>
     public PostgresDatabase Database => _database ?? throw new InvalidOperationException(
         "The database is not ready. Use it only in [IntegrationFact] tests, which are skipped without Docker.");
+
+    /// <summary>Gets the rule hits the API's evaluation handed to its port (#70), by case.</summary>
+    public RecordedRuleHits RuleHits { get; } = new();
 
     /// <summary>Gets the issuer of the tokens the API trusts.</summary>
     public TestTokenIssuer Tokens { get; } = new();
@@ -112,7 +118,15 @@ public sealed class MonitoringApiFactory(PostgresFixture postgres) : WebApplicat
 
         // One node per database: no leader election, so the durability agents start at once.
         builder.UseSetting("Messaging:Durability", "Solo");
-        builder.ConfigureServices(services => services.DisableAllExternalWolverineTransports());
+        builder.ConfigureServices(services =>
+        {
+            services.DisableAllExternalWolverineTransports();
+
+            // The rule hits reach the production port (log and metric) and then RuleHits, for the tests to wait on.
+            services.AddSingleton(RuleHits);
+            services.AddScoped<LoggingRuleHitHandler>();
+            services.Replace(ServiceDescriptor.Scoped<IRuleHitHandler, RecordingRuleHitHandler>());
+        });
     }
 }
 
