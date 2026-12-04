@@ -86,10 +86,10 @@ test.describe("the legacy SPA", () => {
     const tasks = page
       .getByRole("navigation")
       .getByRole("link", { name: "Tasks", exact: true });
-    await expect(tasks).toHaveAttribute("href", "/work");
+    await expect(tasks).toHaveAttribute("href", "/tasks");
     await tasks.click();
 
-    await expect(page).toHaveURL((url) => url.pathname === "/work");
+    await expect(page).toHaveURL((url) => url.pathname === "/tasks");
   });
 
   test("no longer reaches the legacy task and appointment APIs through the BFF (#83)", async ({

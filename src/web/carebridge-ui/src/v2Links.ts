@@ -11,7 +11,7 @@ export const v2CasesUrl = '/cases';
 
 export const v2AlertsUrl = '/alerts';
 
-export const v2WorkUrl = '/work';
+export const v2WorkUrl = '/tasks';
 
 export function v2CaseUrl(caseId: string): string {
   return `${v2CasesUrl}/${encodeURIComponent(caseId)}`;
