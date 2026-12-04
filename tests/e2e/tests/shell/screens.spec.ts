@@ -12,6 +12,9 @@ for (const persona of allPersonas) {
       page,
       shell,
     }) => {
+      // Each screen is opened twice (link and reload) and scanned with axe each time; the walk grows with the
+      // navigation (the dashboard and the audit log added screens, #87 and #88), so the time does too.
+      test.setTimeout(20_000 * (persona.navigation.length + 1));
       await page.goto("/");
       await shell.expectScreen(persona.landing, persona);
       await shell.expectNavigation(persona.navigation);
