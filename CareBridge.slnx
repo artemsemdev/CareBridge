@@ -17,6 +17,7 @@
     <File Path="contracts/events/README.md" />
     <File Path="contracts/openapi/care-management.v1.json" />
     <File Path="contracts/openapi/coordination.v1.json" />
+    <File Path="contracts/openapi/insights.v1.json" />
     <File Path="contracts/openapi/monitoring.v1.json" />
     <File Path="contracts/openapi/notifications.v1.json" />
   </Folder>
@@ -50,6 +51,13 @@
     <Project Path="src/Contexts/Coordination/Coordination.Contracts/Coordination.Contracts.csproj" />
     <Project Path="src/Contexts/Coordination/Coordination.Domain/Coordination.Domain.csproj" />
     <Project Path="src/Contexts/Coordination/Coordination.Migrator/Coordination.Migrator.csproj" />
+  </Folder>
+  <Folder Name="/src/Contexts/Insights/">
+    <File Path="src/Contexts/Insights/README.md" />
+    <Project Path="src/Contexts/Insights/Insights.Api/Insights.Api.csproj" />
+    <Project Path="src/Contexts/Insights/Insights.Contracts/Insights.Contracts.csproj" />
+    <Project Path="src/Contexts/Insights/Insights.Domain/Insights.Domain.csproj" />
+    <Project Path="src/Contexts/Insights/Insights.Migrator/Insights.Migrator.csproj" />
   </Folder>
   <Folder Name="/src/Contexts/Monitoring/">
     <File Path="src/Contexts/Monitoring/README.md" />
@@ -107,6 +115,9 @@
     <Project Path="tests/Coordination.Integration.Tests/Coordination.Integration.Tests.csproj" />
     <Project Path="tests/DeviceSimulator.Tests/DeviceSimulator.Tests.csproj" />
     <Project Path="tests/Identity.Integration.Tests/Identity.Integration.Tests.csproj" />
+    <Project Path="tests/Insights.Api.Tests/Insights.Api.Tests.csproj" />
+    <Project Path="tests/Insights.Domain.Tests/Insights.Domain.Tests.csproj" />
+    <Project Path="tests/Insights.Integration.Tests/Insights.Integration.Tests.csproj" />
     <Project Path="tests/Monitoring.Api.Tests/Monitoring.Api.Tests.csproj" />
     <Project Path="tests/Monitoring.Domain.Tests/Monitoring.Domain.Tests.csproj" />
     <Project Path="tests/Monitoring.Integration.Tests/Monitoring.Integration.Tests.csproj" />

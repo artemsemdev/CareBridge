@@ -48,4 +48,9 @@ export const apiContexts: readonly ApiContextConfig[] = [
     name: "notifications",
     source: "../../contracts/openapi/notifications.v1.json",
   },
+  // The M6 contexts.
+  {
+    name: "insights",
+    source: "../../contracts/openapi/insights.v1.json",
+  },
 ];

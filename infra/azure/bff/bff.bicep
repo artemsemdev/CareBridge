@@ -189,6 +189,18 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
               value: 'carebridge-notifications'
             }
             {
+              name: 'INSIGHTS_HTTP'
+              value: 'https://insights.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'services__insights__http__0'
+              value: 'https://insights.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'Bff__Contexts__insights__Audience'
+              value: 'carebridge-insights'
+            }
+            {
               name: 'ConnectionStrings__messaging'
               value: messaging_outputs_servicebusendpoint
             }

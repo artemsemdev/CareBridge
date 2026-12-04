@@ -1708,6 +1708,42 @@
           "Coordination.Api": "[1.0.0, )"
         }
       },
+      "insights.api": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Messaging": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "CareManagement.Contracts": "[1.0.0, )",
+          "Coordination.Contracts": "[1.0.0, )",
+          "Insights.Contracts": "[1.0.0, )",
+          "Insights.Domain": "[1.0.0, )",
+          "Microsoft.CodeAnalysis": "[5.9.0, )",
+          "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",
+          "Monitoring.Contracts": "[1.0.0, )",
+          "Notifications.Contracts": "[1.0.0, )",
+          "WolverineFx.RuntimeCompilation": "[6.67.0, )"
+        }
+      },
+      "insights.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "insights.domain": {
+        "type": "Project"
+      },
+      "insights.migrator": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "Insights.Api": "[1.0.0, )"
+        }
+      },
       "monitoring.api": {
         "type": "Project",
         "dependencies": {

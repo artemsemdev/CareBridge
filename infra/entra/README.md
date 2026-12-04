@@ -99,6 +99,7 @@ named as the environment variables `scripts/azure/deploy.sh` reads:
   "CAREBRIDGE_MONITORING_API_CLIENT_ID": "...",
   "CAREBRIDGE_COORDINATION_API_CLIENT_ID": "...",
   "CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID": "...",
+  "CAREBRIDGE_INSIGHTS_API_CLIENT_ID": "...",
   "...": "one CAREBRIDGE_<CONTEXT>_API_CLIENT_ID per context audience",
   "KeyVaultSecrets": [ "bff-oidc-client-secret", "persona-cora-password", "..." ]
 }
@@ -109,8 +110,8 @@ The BFF signs in with the authority and its client ID. Each context API accepts 
 the AppHost parameter `<context>-api-client-id`) and whose `azp` is the BFF's client ID, and takes its permissions from
 the app roles in `roles` (#203, [what the context APIs validate](../../docs/architecture/identity.md#what-the-context-apis-validate)).
 `deploy.sh` requires the client IDs of the contexts the AppHost has (today `CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID`,
-`CAREBRIDGE_MONITORING_API_CLIENT_ID`, `CAREBRIDGE_COORDINATION_API_CLIENT_ID` and
-`CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID`); the others are printed already, for
+`CAREBRIDGE_MONITORING_API_CLIENT_ID`, `CAREBRIDGE_COORDINATION_API_CLIENT_ID`,
+`CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID` and `CAREBRIDGE_INSIGHTS_API_CLIENT_ID`); the others are printed already, for
 the contexts still to come.
 
 Then deploy with those values (`scripts/azure/deploy.sh dev`, see docs/deployment/azure.md), and **run the script again

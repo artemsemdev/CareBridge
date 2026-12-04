@@ -16,8 +16,8 @@ namespace CareBridge.AppHost.Tests;
 /// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm, that the device simulator's
 /// readings land in monitoring and raise alerts there (#73), that a milestone care-management's scheduler marks missed
 /// raises monitoring's alert through the Service Bus emulator (#71), that coordination turns that alert into a
-/// follow-up task (#77), and that completing the task as Cora completes the missed milestone in care-management, through
-/// events only (#79).
+/// follow-up task (#77), that completing the task as Cora completes the missed milestone in care-management, through
+/// events only (#79), and that insights puts that completion on the case's timeline from its own subscription (#86).
 /// </summary>
 public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
 {
@@ -44,6 +44,7 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
         "monitoring-migrator",
         "coordination-migrator",
         "notifications-migrator",
+        "insights-migrator",
     };
 
     [Fact]
@@ -195,6 +196,43 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
         Assert.Equal(taskId, milestone.GetProperty("completedBy").GetProperty("referenceId").GetGuid());
         output.WriteLine($"care-management: milestone {milestoneId} completed late by task {taskId}");
         output.WriteLine($"care-management: {await WaitForLogAsync(app, "care-management", $"completed milestone {milestoneId}", milestones.Token)}");
+
+        // #86: insights consumed the same task-completed from its own subscription, archived it and put it on the case's
+        // timeline, which Cora reads through the BFF. Insights never calls coordination: the entry can only come from the
+        // event.
+        using var insights = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        insights.CancelAfter(MilestoneCompletionTimeout);
+        await WaitForTimelineEntryAsync(cora, caseId, "task-completed", taskId, insights.Token);
+        output.WriteLine($"insights: task-completed of task {taskId} is on the timeline of case {caseId}");
+    }
+
+    /// <summary>Polls insights' timeline of a case through the BFF until it has an entry of the event type for the task.</summary>
+    private async Task WaitForTimelineEntryAsync(HttpClient bff, Guid caseId, string eventType, Guid taskId, CancellationToken cancellationToken)
+    {
+        var seen = 0;
+        try
+        {
+            while (true)
+            {
+                using var response = await SendAsync(bff, HttpMethod.Get, $"/api/insights/v1/insights/cases/{caseId}/timeline?category=task&pageSize=100", null, cancellationToken);
+                var items = (await ReadJsonAsync(response, HttpStatusCode.OK, cancellationToken)).GetProperty("items");
+                seen = items.GetArrayLength();
+                if (items.EnumerateArray().Any(entry =>
+                    entry.GetProperty("eventType").GetString() == eventType
+                    && entry.GetProperty("taskId").ValueKind == JsonValueKind.String
+                    && entry.GetProperty("taskId").GetGuid() == taskId))
+                {
+                    return;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            output.WriteLine($"insights: the timeline of case {caseId} has {seen} task entries, none {eventType} of task {taskId}");
+            throw;
+        }
     }
 
     /// <summary>

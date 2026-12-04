@@ -9,6 +9,7 @@ import { careManagementHandlers } from "@/shared/api/generated/testing/care-mana
 import { monitoringHandlers } from "@/shared/api/generated/testing/monitoring.handlers";
 import { coordinationHandlers } from "@/shared/api/generated/testing/coordination.handlers";
 import { notificationsHandlers } from "@/shared/api/generated/testing/notifications.handlers";
+import { insightsHandlers } from "@/shared/api/generated/testing/insights.handlers";
 
 export const generatedHandlers: AnyHandler[] = [
   ...sampleContextHandlers,
@@ -16,4 +17,5 @@ export const generatedHandlers: AnyHandler[] = [
   ...monitoringHandlers,
   ...coordinationHandlers,
   ...notificationsHandlers,
+  ...insightsHandlers,
 ];

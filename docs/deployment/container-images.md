@@ -22,7 +22,7 @@ build provenance** attestation and a signed **SPDX SBOM** attestation.
 | `ghcr.io/artemsemdev/carebridge-device-simulator` | `tools/DeviceSimulator` (#73) | `mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled` | `1654` | 56.6 MB (arm64, local build) | 138.9 MB (arm64) |
 
 The context images (`carebridge-care-management`, `carebridge-monitoring`, `carebridge-coordination`,
-`carebridge-notifications` and their migrators) follow the same pattern
+`carebridge-notifications`, `carebridge-insights` and their migrators) follow the same pattern
 ([How a context gets its images](#how-a-context-gets-its-images)). The device simulator's image is a demo tool: it is
 built, scanned and pushed to GHCR like the others, but the AppHost does not publish it and nothing deploys it to Azure.
 
@@ -250,7 +250,8 @@ That is the only entry. `Directory.Build.targets` applies the base image, user a
 finds the projects, and `images.yml` builds, checks, scans, describes and publishes `carebridge-care-management` and
 `carebridge-care-management-migrator` with no workflow change, `carebridge-monitoring` and
 `carebridge-monitoring-migrator` since #69, `carebridge-coordination` and `carebridge-coordination-migrator` since
-#77, and `carebridge-notifications` and `carebridge-notifications-migrator` since #80. The `images` check keeps its name.
+#77, `carebridge-notifications` and `carebridge-notifications-migrator` since #80, and `carebridge-insights` and
+`carebridge-insights-migrator` since #86. The `images` check keeps its name.
 
 The smoke test of a migrator works for any context: it gets `ConnectionStrings__<context>-db` and an empty database.
 The smoke test of the BFF starts it with an unreachable database and probes `/health/live`. A context API cannot start

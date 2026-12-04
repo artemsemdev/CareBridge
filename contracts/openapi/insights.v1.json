@@ -1,0 +1,1090 @@
+{
+  "openapi": "3.1.2",
+  "info": {
+    "title": "Insights",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/insights/dashboard": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "summary": "Get the dashboard",
+        "description": "Returns the dashboard's key figures as of now (asOf): active cases (open, active or on hold), open alerts by severity, open, overdue and unassigned tasks, missed milestones, booked appointments in the next 7 days, and the 30-day readmission risk proxy. Overdue is decided at request time: an open task whose due time has passed. The risk proxy counts the active cases discharged in the last 30 days, those of them with an open high or critical alert, a missed milestone or an appointment missed in the last 30 days (at risk), and the cases readmitted in the last 30 days within 30 days of their discharge. Insights is eventually consistent: an event is counted once insights has consumed it.",
+        "operationId": "GetInsightsDashboard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                },
+                "example": {
+                  "asOf": "2026-12-04T09:30:00.000000+00:00",
+                  "activeCases": 7,
+                  "openAlerts": {
+                    "total": 4,
+                    "critical": 1,
+                    "high": 1,
+                    "medium": 2,
+                    "low": 0,
+                    "escalated": 1
+                  },
+                  "tasks": {
+                    "open": 9,
+                    "overdue": 2,
+                    "unassigned": 3
+                  },
+                  "missedMilestones": 1,
+                  "upcomingAppointments": 3,
+                  "readmissionRisk": {
+                    "windowDays": 30,
+                    "casesInWindow": 6,
+                    "atRiskCases": 2,
+                    "readmittedCases": 1
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/cases/{caseId}/timeline": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "summary": "Get a case's timeline",
+        "description": "Returns a case's events one page at a time, the newest first; the event id breaks ties. category can be repeated and matches any of its values. Pass nextCursor as cursor for the next page; a client that changes the categories starts again from the first page. A case insights has no events for has an empty timeline. Summaries carry codes, statuses and dates only, never clinical values or personal data.",
+        "operationId": "GetCaseTimeline",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "description": "The case.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Only entries of these categories: case, carePlan, observation, alert, task, appointment, notification. Repeat the parameter for several: category=alert&category=task.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page. Omit it for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Items per page, 1 to 100. Default 25.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfTimelineEntry"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "eventId": "019a8f3e-7a01-7c3e-9d2f-1b3c5d7e9f02",
+                      "caseId": "0190d000-0000-7000-8000-000000900001",
+                      "category": "task",
+                      "eventType": "task-created",
+                      "occurredAt": "2026-12-01T08:01:06.004512+00:00",
+                      "summary": "Task alert-follow-up created, Urgent priority, due 2026-12-01 09:01 UTC",
+                      "severity": null,
+                      "carePlanId": null,
+                      "milestoneId": null,
+                      "observationId": null,
+                      "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+                      "taskId": "019a8f3e-6f44-7a18-8c90-4d2e6f8a0c35",
+                      "appointmentId": null,
+                      "notificationId": null
+                    },
+                    {
+                      "eventId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b14",
+                      "caseId": "0190d000-0000-7000-8000-000000900001",
+                      "category": "alert",
+                      "eventType": "alert-raised",
+                      "occurredAt": "2026-12-01T08:01:05.120318+00:00",
+                      "summary": "Critical threshold alert raised (rule threshold.oxygen-saturation)",
+                      "severity": "critical",
+                      "carePlanId": null,
+                      "milestoneId": null,
+                      "observationId": "019a8f3e-5e01-7b10-8a00-1f2e3d4c5b6a",
+                      "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+                      "taskId": null,
+                      "appointmentId": null,
+                      "notificationId": null
+                    }
+                  ],
+                  "nextCursor": "CfDJ8Example-cursor",
+                  "hasMore": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "category": [
+                      "The category must be one of: case, carePlan, observation, alert, task, appointment, notification."
+                    ]
+                  },
+                  "instance": "/api/v1/insights/cases/0190d000-0000-7000-8000-000000900001/timeline",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/alert-stats": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "summary": "Get alerts per day",
+        "description": "Returns, for each UTC day of the range and each severity, how many alerts were raised, acknowledged, escalated and resolved that day. Days without alerts are included with zeros. The range defaults to the 30 days ending today; it may not be longer than 366 days.",
+        "operationId": "GetAlertStats",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first day (UTC), for example 2026-11-05. Default: 29 days before to.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last day (UTC), included. Default: today.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertStatsResponse"
+                },
+                "example": {
+                  "from": "2026-12-03",
+                  "to": "2026-12-03",
+                  "days": [
+                    {
+                      "day": "2026-12-03",
+                      "severity": "low",
+                      "raised": 0,
+                      "acknowledged": 0,
+                      "escalated": 0,
+                      "resolved": 0
+                    },
+                    {
+                      "day": "2026-12-03",
+                      "severity": "medium",
+                      "raised": 2,
+                      "acknowledged": 1,
+                      "escalated": 0,
+                      "resolved": 1
+                    },
+                    {
+                      "day": "2026-12-03",
+                      "severity": "high",
+                      "raised": 1,
+                      "acknowledged": 1,
+                      "escalated": 0,
+                      "resolved": 0
+                    },
+                    {
+                      "day": "2026-12-03",
+                      "severity": "critical",
+                      "raised": 1,
+                      "acknowledged": 1,
+                      "escalated": 1,
+                      "resolved": 1
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "from": [
+                      "The from day must not be after the to day."
+                    ]
+                  },
+                  "instance": "/api/v1/insights/alert-stats",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/task-sla": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "summary": "Get task SLA compliance",
+        "description": "Returns, for each UTC day of the range, how many tasks were completed that day by their due time (on time) and after it (late), with the totals and the compliance rate of the range. A task's due time is its SLA; the latest due time it was given counts. The range defaults to the 30 days ending today; it may not be longer than 366 days.",
+        "operationId": "GetTaskSla",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first day (UTC), for example 2026-11-05. Default: 29 days before to.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last day (UTC), included. Default: today.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSlaResponse"
+                },
+                "example": {
+                  "from": "2026-12-02",
+                  "to": "2026-12-03",
+                  "completedOnTime": 5,
+                  "completedLate": 1,
+                  "complianceRate": 0.8333333333333334,
+                  "days": [
+                    {
+                      "day": "2026-12-02",
+                      "completedOnTime": 2,
+                      "completedLate": 0
+                    },
+                    {
+                      "day": "2026-12-03",
+                      "completedOnTime": 3,
+                      "completedLate": 1
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "to": [
+                      "The range must not be longer than 366 days."
+                    ]
+                  },
+                  "instance": "/api/v1/insights/task-sla",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/workload": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "summary": "Get the workload by coordinator",
+        "description": "Returns the open tasks (open, in progress or deferred) of each assignee, the busiest first, and how many of them are overdue as of asOf. The unassigned tasks come last, in a row without an assignee. Assignees are user ids; the client resolves their names.",
+        "operationId": "GetWorkload",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkloadResponse"
+                },
+                "example": {
+                  "asOf": "2026-12-04T09:30:00.000000+00:00",
+                  "items": [
+                    {
+                      "assigneeUserId": "6a1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                      "openTasks": 5,
+                      "overdueTasks": 1
+                    },
+                    {
+                      "assigneeUserId": "7b2a3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e",
+                      "openTasks": 2,
+                      "overdueTasks": 0
+                    },
+                    {
+                      "assigneeUserId": null,
+                      "openTasks": 3,
+                      "overdueTasks": 1
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AlertDayStats": {
+        "required": [
+          "day",
+          "severity",
+          "raised",
+          "acknowledged",
+          "escalated",
+          "resolved"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/AlertSeverity"
+          },
+          "raised": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "acknowledged": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "escalated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "resolved": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AlertSeverity": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "critical",
+          null
+        ]
+      },
+      "AlertStatsResponse": {
+        "required": [
+          "from",
+          "to",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertDayStats"
+            }
+          }
+        }
+      },
+      "CoordinatorWorkload": {
+        "required": [
+          "assigneeUserId",
+          "openTasks",
+          "overdueTasks"
+        ],
+        "type": "object",
+        "properties": {
+          "assigneeUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "openTasks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "overdueTasks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DashboardSummary": {
+        "required": [
+          "asOf",
+          "activeCases",
+          "openAlerts",
+          "tasks",
+          "missedMilestones",
+          "upcomingAppointments",
+          "readmissionRisk"
+        ],
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activeCases": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openAlerts": {
+            "$ref": "#/components/schemas/OpenAlertCounts"
+          },
+          "tasks": {
+            "$ref": "#/components/schemas/TaskCounts"
+          },
+          "missedMilestones": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "upcomingAppointments": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "readmissionRisk": {
+            "$ref": "#/components/schemas/ReadmissionRisk"
+          }
+        }
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "OpenAlertCounts": {
+        "required": [
+          "total",
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "escalated"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "critical": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "high": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "medium": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "low": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "escalated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PagedResponseOfTimelineEntry": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReadmissionRisk": {
+        "required": [
+          "windowDays",
+          "casesInWindow",
+          "atRiskCases",
+          "readmittedCases"
+        ],
+        "type": "object",
+        "properties": {
+          "windowDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "casesInWindow": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "atRiskCases": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "readmittedCases": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "TaskCounts": {
+        "required": [
+          "open",
+          "overdue",
+          "unassigned"
+        ],
+        "type": "object",
+        "properties": {
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "overdue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unassigned": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "TaskSlaDay": {
+        "required": [
+          "day",
+          "completedOnTime",
+          "completedLate"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "completedOnTime": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completedLate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "TaskSlaResponse": {
+        "required": [
+          "from",
+          "to",
+          "completedOnTime",
+          "completedLate",
+          "complianceRate",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "completedOnTime": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completedLate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "complianceRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskSlaDay"
+            }
+          }
+        }
+      },
+      "TimelineCategory": {
+        "enum": [
+          "case",
+          "carePlan",
+          "observation",
+          "alert",
+          "task",
+          "appointment",
+          "notification"
+        ]
+      },
+      "TimelineEntry": {
+        "required": [
+          "eventId",
+          "caseId",
+          "category",
+          "eventType",
+          "occurredAt",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/TimelineCategory"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "severity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AlertSeverity"
+              }
+            ]
+          },
+          "carePlanId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "milestoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "observationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "alertId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "taskId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "appointmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "notificationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "WorkloadResponse": {
+        "required": [
+          "asOf",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoordinatorWorkload"
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Insights"
+    }
+  ]
+}

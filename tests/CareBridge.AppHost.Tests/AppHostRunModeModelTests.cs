@@ -36,6 +36,7 @@ public sealed class AppHostRunModeModelTests
             "bff-dataprotection-key", "bff-oidc-authority", "bff-oidc-client-id", "entra-tenant-id", "care-management-api-client-id",
             "monitoring-api-client-id", "coordination-api-client-id", "notifications-api-client-id", "notifications-identity",
             "notifications-email", "postgres-admin-group-object-id", "postgres-admin-group-name",
+            "insights-api-client-id",
         ];
         Assert.DoesNotContain(appHost.Resources, resource => publishOnly.Contains(resource.Name));
     }
