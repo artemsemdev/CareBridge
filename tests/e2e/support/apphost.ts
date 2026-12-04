@@ -118,19 +118,24 @@ function describeContainers(ids: readonly string[]): string {
   ).trim();
 }
 
+/** ANSI escape sequences (colours, bold), which the Aspire CLI writes even when its output is a file. */
+// eslint-disable-next-line no-control-regex
+const ansiEscape = /\u001b\[[0-9;]*[A-Za-z]/g;
+
 /**
  * `dotnet run` hands an Aspire 17 AppHost to the Aspire CLI, which writes the resources' output to its own log under
- * ~/.aspire/logs and prints that path. The copy goes next to the AppHost log, where CI uploads it, with the run's
- * generated secrets replaced by "***".
+ * ~/.aspire/logs and prints that path: "Logs: <path>" once the AppHost is up, "See logs at <path>" when it fails to
+ * start. The copy goes next to the AppHost log, where CI uploads it, with the run's generated secrets replaced by "***".
  */
 function copyAspireLog(
   appHostLog: string,
   destination: string,
   secrets: readonly string[],
 ): void {
-  const source = /Logs:\s+(\S+\.log)/.exec(
-    existsSync(appHostLog) ? readFileSync(appHostLog, "utf8") : "",
-  )?.[1];
+  const output = (
+    existsSync(appHostLog) ? readFileSync(appHostLog, "utf8") : ""
+  ).replace(ansiEscape, "");
+  const source = /(?:Logs:|See logs at)\s+(\S+\.log)/.exec(output)?.[1];
   if (source === undefined || !existsSync(source)) {
     return;
   }
@@ -185,8 +190,20 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
     parameters[name] = generateSecret();
   }
 
+  // `dotnet run` hands an Aspire 17 AppHost to the Aspire CLI as `aspire run --project <csproj> --no-build -- <args>`
+  // (the run hook in Aspire.Hosting.AppHost.targets): `--configuration` does not cross it. The CLI evaluates the project
+  // to find the built AppHost and, when that file is missing, falls back to its own `dotnet run --no-build`, both in
+  // the default configuration, Debug: a Release-only build then fails with "bin/Debug/net11.0/CareBridge.AppHost ...
+  // No such file or directory". MSBuild reads environment variables as properties, so `Configuration` reaches both.
+  // Any other spelling of the variable is dropped first (ci.yml sets CONFIGURATION), so the value is unambiguous.
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => name.toLowerCase() !== "configuration",
+    ),
+  );
   const environment: NodeJS.ProcessEnv = {
-    ...process.env,
+    ...inherited,
+    Configuration: options.configuration,
     // Aspire stores generated parameters and the dashboard keys in a secrets file per AppHost
     // (~/.aspire/secrets/carebridge-apphost). This run gets its own, deleted afterwards.
     ASPIRE_SECRETS_FILE: secretsFile,

@@ -82,7 +82,7 @@ export const environment = {
   /** How long the global setup waits for the AppHost to answer, in seconds. Image pulls on a cold machine take longest. */
   startupTimeoutSeconds: positiveInteger("E2E_STARTUP_TIMEOUT_SECONDS", 600),
 
-  /** The build configuration of the AppHost to run (`dotnet run --no-build -c <configuration>`). */
+  /** The build configuration of the AppHost to run (`Configuration` for `dotnet run --no-build`, support/apphost.ts). */
   buildConfiguration: text("E2E_BUILD_CONFIGURATION", "Debug"),
 
   /** True on CI (GitHub Actions sets CI=true). */

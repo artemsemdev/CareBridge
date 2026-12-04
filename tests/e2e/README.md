@@ -38,7 +38,9 @@ Without `E2E_BASE_URL`, `global-setup.ts` brings the system up and down for the 
 1. It generates a random password for each persona, the BFF client secret and every other Aspire parameter of the
    AppHost, and runs `dotnet run --project src/AppHost/CareBridge.AppHost --no-build --launch-profile http` with
    `--AppHost:PersistData=false` (no Docker volumes), `--AppHost:IncludeLegacy=<E2E_LEGACY>` and the parameters as
-   `Parameters__<name>` environment variables. `ASPIRE_SECRETS_FILE` points Aspire at a throwaway secrets file in
+   `Parameters__<name>` environment variables. `dotnet run` hands the AppHost to the Aspire CLI, which does not pass
+   `--configuration` on, so the build configuration (`E2E_BUILD_CONFIGURATION`) also goes in the `Configuration`
+   environment variable, which MSBuild reads. `ASPIRE_SECRETS_FILE` points Aspire at a throwaway secrets file in
    `results/`, so the run never reads or writes your own Aspire secrets (`~/.aspire/secrets/carebridge-apphost`).
    It also raises the BFF's rate limit per user from 300 to 1200 requests a minute
    (`Bff__RateLimiting__PermitLimit`): four browsers at once, nearly all signed in as Cora, plus the seeding through
