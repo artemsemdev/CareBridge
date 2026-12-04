@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    DELIBERATE VIOLATIONS: an Api project that reaches into another context's Api, depends on its own Migrator and
-    creates an authenticated principal itself (no mock authentication).
+    DELIBERATE VIOLATIONS: an Api project that reaches into another context's Api, depends on its own Migrator,
+    creates an authenticated principal itself (no mock authentication) and calls another context over HTTP.
     It also consumes another context's Contracts, which is allowed and must not be reported.
   -->
 

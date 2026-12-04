@@ -23,6 +23,7 @@ public sealed class RuleSelfTests
         [nameof(ArchitectureRules.ContextDoesNotReachIntoOtherContexts)] = ArchitectureRules.ContextDoesNotReachIntoOtherContexts,
         [nameof(ArchitectureRules.ContractsArePure)] = ArchitectureRules.ContractsArePure,
         [nameof(ArchitectureRules.MigratorIsNotUsedByOtherProjects)] = ArchitectureRules.MigratorIsNotUsedByOtherProjects,
+        [nameof(ArchitectureRules.ContextMakesNoSynchronousCalls)] = ArchitectureRules.ContextMakesNoSynchronousCalls,
     };
 
     private static readonly Lazy<V2Catalog> LazyFixtures = new(() => new V2Catalog(
@@ -63,6 +64,7 @@ public sealed class RuleSelfTests
     [InlineData(nameof(ArchitectureRules.ContextDoesNotReachIntoOtherContexts), "ArchFixture.Beta.Migrator.BetaGadgetSeeder", "ArchFixture.Alpha.Api.AlphaWidgetEndpoint")]
     [InlineData(nameof(ArchitectureRules.ContractsArePure), "ArchFixture.Beta.Contracts.BetaGadgetLeaked", "ArchFixture.Beta.Domain.BetaGadget")]
     [InlineData(nameof(ArchitectureRules.MigratorIsNotUsedByOtherProjects), "ArchFixture.Beta.Api.BetaGadgetEndpoint", "ArchFixture.Beta.Migrator.BetaGadgetSeeder")]
+    [InlineData(nameof(ArchitectureRules.ContextMakesNoSynchronousCalls), "ArchFixture.Beta.Api.BetaAlphaLookup", "System.Net.Http.HttpClient")]
     public void ContextRule_DeliberateViolation_IsReported(string ruleName, string offendingType, string forbiddenDependency)
     {
         var rule = ContextRules[ruleName](Fixtures, ViolatingContext);

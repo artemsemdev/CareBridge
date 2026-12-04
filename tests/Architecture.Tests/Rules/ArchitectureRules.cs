@@ -256,6 +256,44 @@ internal static class ArchitectureRules
     }
 
     /// <summary>
+    /// The types a context would need to call another service synchronously: an HTTP client, its factory, its message
+    /// handlers and the <c>AddHttpClient</c> registrations, and a gRPC client.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> OutboundCallTypes =
+    [
+        "System.Net.Http.HttpClient",
+        "System.Net.Http.HttpMessageInvoker",
+        "System.Net.Http.HttpMessageHandler",
+        "System.Net.Http.DelegatingHandler",
+        "System.Net.Http.HttpClientHandler",
+        "System.Net.Http.SocketsHttpHandler",
+        "System.Net.Http.IHttpClientFactory",
+        "Microsoft.Extensions.DependencyInjection.HttpClientFactoryServiceCollectionExtensions",
+        "Microsoft.Extensions.DependencyInjection.IHttpClientBuilder",
+        "Grpc.Net.Client.GrpcChannel",
+        "Grpc.Core.ClientBase",
+    ];
+
+    /// <summary>
+    /// Rule 10: no project of a context calls another service synchronously (#79, ADR-014, ADR-016). Contexts learn
+    /// about each other only from integration events, so a context never holds an HTTP or gRPC client: the v0.6 Care Plan
+    /// Service looked alerts up over HTTP inside an event handler (F9), which tied its availability to the other
+    /// service's. The BFF calls the contexts over HTTP and is not a context; tools such as the device simulator are not
+    /// either.
+    /// </summary>
+    public static IArchRule? ContextMakesNoSynchronousCalls(V2Catalog catalog, string context)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        var own = AssembliesOf(catalog.ModulesOf(context));
+        return own.Length == 0
+            ? null
+            : TypesIn(own[0], own[1..])
+                .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(TypeNamePattern(OutboundCallTypes))
+                .Because($"{context} learns about other contexts only from their integration events, never from a synchronous call (ADR-014, ADR-016)");
+    }
+
+    /// <summary>
     /// Namespaces of types that a source generator emits, under the same full name, into every assembly that references
     /// it: JasperFx's generator adds <c>JasperFx.Generated.DiscoveredEventModels</c> to every assembly that references
     /// Wolverine, such as the messaging building block and each context's Api. ArchUnitNET resolves a type by its full
