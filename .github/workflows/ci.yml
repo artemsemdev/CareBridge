@@ -757,7 +757,7 @@ jobs:
     timeout-minutes: 30
     env:
       CAREBRIDGE_REQUIRE_DOCKER: true
-      # The build below is Release; the global setup runs `dotnet run --no-build -c Release`.
+      # The build below is Release; the global setup runs that AppHost (`dotnet run --no-build`, Configuration=Release).
       E2E_BUILD_CONFIGURATION: Release
     steps:
       - name: Check out the repository

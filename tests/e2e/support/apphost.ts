@@ -186,8 +186,20 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
     parameters[name] = generateSecret();
   }
 
+  // `dotnet run` hands an Aspire 17 AppHost to the Aspire CLI as `aspire run --project <csproj> --no-build -- <args>`
+  // (the run hook in Aspire.Hosting.AppHost.targets): `--configuration` does not cross it. The CLI evaluates the project
+  // to find the built AppHost and, when that file is missing, falls back to its own `dotnet run --no-build`, both in
+  // the default configuration, Debug: a Release-only build then fails with "bin/Debug/net11.0/CareBridge.AppHost ...
+  // No such file or directory". MSBuild reads environment variables as properties, so `Configuration` reaches both.
+  // Any other spelling of the variable is dropped first (ci.yml sets CONFIGURATION), so the value is unambiguous.
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => name.toLowerCase() !== "configuration",
+    ),
+  );
   const environment: NodeJS.ProcessEnv = {
-    ...process.env,
+    ...inherited,
+    Configuration: options.configuration,
     // Aspire stores generated parameters and the dashboard keys in a secrets file per AppHost
     // (~/.aspire/secrets/carebridge-apphost). This run gets its own, deleted afterwards.
     ASPIRE_SECRETS_FILE: secretsFile,
