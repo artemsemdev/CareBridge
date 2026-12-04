@@ -31,6 +31,8 @@ param notifications_email_outputs_endpoint string
 
 param notifications_email_outputs_senderaddress string
 
+param appinsights_outputs_appinsightsconnectionstring string
+
 param notifications_identity_outputs_clientid string
 
 param aca_outputs_azure_container_registry_endpoint string
@@ -154,6 +156,10 @@ resource notifications 'Microsoft.App/containerApps@2025-10-02-preview' = {
             {
               name: 'Notifications__Links__SpaBaseUrl'
               value: 'https://bff.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
+              value: appinsights_outputs_appinsightsconnectionstring
             }
             {
               name: 'AZURE_CLIENT_ID'

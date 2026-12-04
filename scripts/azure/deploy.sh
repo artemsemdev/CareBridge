@@ -42,6 +42,9 @@
 #   AZURE_LOCATION                 region (default in the AppHost: eastus)
 #   AZURE_RESOURCE_GROUP           resource group (default in the AppHost: cb-<env>-rg)
 #   CAREBRIDGE_BUDGET_MONTHLY_USD  monthly budget in whole US dollars (default in the AppHost: 50)
+#   CAREBRIDGE_ALERT_EMAIL         address that receives the SLO burn-rate alerts through the environment's action group
+#                                  (parameter alert-email, #96); unset: the action group has no receiver and the alerts
+#                                  show in the portal only
 #
 # No secret is passed to this script or to Aspire (#60): the apps reach PostgreSQL and Service Bus with their managed
 # identities, and the BFF's client secret is a Key Vault reference that the container app resolves with the BFF's own
@@ -107,6 +110,7 @@ optional=(
   "AZURE_LOCATION:Azure__Location"
   "AZURE_RESOURCE_GROUP:Azure__ResourceGroup"
   "CAREBRIDGE_BUDGET_MONTHLY_USD:Parameters__budget-monthly-usd"
+  "CAREBRIDGE_ALERT_EMAIL:Parameters__alert-email"
 )
 
 if [ -z "${AZURE_SUBSCRIPTION_ID:-}" ]; then

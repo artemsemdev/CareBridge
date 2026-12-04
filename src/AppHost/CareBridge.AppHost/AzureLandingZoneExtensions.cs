@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text.Json;
 using Aspire.Hosting.Azure;
+using Aspire.Hosting.Azure.AppContainers;
 using Azure.Provisioning;
 using Azure.Provisioning.Expressions;
 using Azure.Provisioning.KeyVault;
@@ -22,6 +25,31 @@ internal static class AzureLandingZoneExtensions
 
     /// <summary>The Aspire parameter with the e-mail address that receives the budget alerts.</summary>
     public const string BudgetEmailParameterName = "budget-alert-email";
+
+    /// <summary>
+    /// The Aspire parameter with the e-mail address that receives the environment's alerts (#96): the action group of
+    /// azure/alert-routing.bicep. Optional: its default, <see cref="NoAlertEmail"/>, leaves the action group without a
+    /// receiver.
+    /// </summary>
+    public const string AlertEmailParameterName = "alert-email";
+
+    /// <summary>
+    /// The default of <see cref="AlertEmailParameterName"/>: no e-mail receiver. Aspire publishes no parameter with an empty
+    /// value, so "none" stands for it; the module adds a receiver only for a value with an <c>@</c>.
+    /// </summary>
+    public const string NoAlertEmail = "none";
+
+    /// <summary>The resource name of the module with the action group (azure/alert-routing.bicep).</summary>
+    public const string AlertRoutingResourceName = "alert-routing";
+
+    /// <summary>The resource name of the module with the availability test and the SLO burn-rate alerts.</summary>
+    public const string SloAlertsResourceName = "slo-alerts";
+
+    /// <summary>The resource name of the module with the operations workbook (azure/workbook.bicep).</summary>
+    public const string WorkbookResourceName = "workbook";
+
+    /// <summary>The resource name of the workspace-based Application Insights component.</summary>
+    public const string ApplicationInsightsResourceName = "appinsights";
 
     /// <summary>The default monthly budget of an environment, in US dollars (ADR-017, "Cost guardrails").</summary>
     public const string DefaultMonthlyBudgetUsd = "50";
@@ -130,11 +158,11 @@ internal static class AzureLandingZoneExtensions
                 workspace.RetentionInDays = 30;
                 workspace.WorkspaceCapping = new OperationalInsightsWorkspaceCapping { DailyQuotaInGB = options.LogDailyCapGb };
             });
-        builder.AddAzureApplicationInsights("appinsights", logs);
+        var appInsights = builder.AddAzureApplicationInsights(ApplicationInsightsResourceName, logs);
 
         // Compute: Consumption-only Container Apps environment. It brings the Basic container registry and the
         // user-assigned identity that pulls images; every app and job deployed later gets its own identity.
-        builder.AddAzureContainerAppEnvironment("aca")
+        var containerApps = builder.AddAzureContainerAppEnvironment("aca")
             .WithAzureLogAnalyticsWorkspace(logs);
 
         // The Key Vault (AddCareBridgeKeyVault) is added by the AppHost before the BFF, which references it.
@@ -175,8 +203,83 @@ internal static class AzureLandingZoneExtensions
 
         AddBudget(builder, options);
 
+        // Observability in Azure (#96): every app exports to Application Insights, alerts go to one action group, and the
+        // SLOs, the availability test and the operations workbook read the workspace.
+        AddAzureMonitorExport(builder, appInsights);
+        var actionGroupId = AddAlertRouting(builder, options);
+        AddServiceLevelObjectives(builder, options, logs, appInsights, containerApps, actionGroupId);
+        AddWorkbook(builder, options, logs);
+
         return builder;
     }
+
+    /// <summary>
+    /// Gives every container app (the BFF and the context APIs, the apps customized with <c>PublishAsAzureContainerApp</c>)
+    /// the Application Insights connection string, <c>APPLICATIONINSIGHTS_CONNECTION_STRING</c>, which turns on the Azure
+    /// Monitor exporter in ServiceDefaults (#96). The migration jobs run for seconds and are left out; their console logs
+    /// reach the workspace through the Container Apps environment.
+    /// </summary>
+    private static void AddAzureMonitorExport(IDistributedApplicationBuilder builder, IResourceBuilder<AzureApplicationInsightsResource> appInsights)
+    {
+        var apps = builder.Resources.OfType<IResourceWithEnvironment>()
+            .Where(project => project.HasAnnotationOfType<AzureContainerAppCustomizationAnnotation>())
+            .ToList();
+        foreach (var app in apps)
+        {
+            builder.CreateResourceBuilder(app).WithReference(appInsights);
+        }
+    }
+
+    /// <summary>The action group that every alert of the environment notifies (azure/alert-routing.bicep, #96).</summary>
+    private static BicepOutputReference AddAlertRouting(IDistributedApplicationBuilder builder, AzureLandingZoneOptions options)
+    {
+        // Optional and not a secret: the default publishes an action group without a receiver.
+        var alertEmail = builder.AddParameter(AlertEmailParameterName, NoAlertEmail, publishValueAsDefault: true);
+
+        var routing = builder.AddBicepTemplate(AlertRoutingResourceName, "azure/alert-routing.bicep")
+            .WithParameter("namePrefix", options.ResourceNamePrefix)
+            .WithParameter("alertEmail", alertEmail)
+            .WithParameter("tagsJson", JsonSerializer.Serialize(options.Tags));
+        return routing.GetOutput("id");
+    }
+
+    /// <summary>
+    /// The SLOs (#96, docs/architecture/05-quality-attributes.md): the standard availability test on the BFF's public URL
+    /// and the multi-window burn-rate alerts of the availability and latency objectives (azure/slo-alerts.bicep).
+    /// </summary>
+    private static void AddServiceLevelObjectives(
+        IDistributedApplicationBuilder builder,
+        AzureLandingZoneOptions options,
+        IResourceBuilder<AzureLogAnalyticsWorkspaceResource> logs,
+        IResourceBuilder<AzureApplicationInsightsResource> appInsights,
+        IResourceBuilder<AzureContainerAppEnvironmentResource> containerApps,
+        BicepOutputReference actionGroupId)
+    {
+        builder.AddBicepTemplate(SloAlertsResourceName, "azure/slo-alerts.bicep")
+            .WithParameter("namePrefix", options.ResourceNamePrefix)
+            .WithParameter("appInsightsId", new BicepOutputReference("id", appInsights.Resource))
+            .WithParameter("workspaceId", new BicepOutputReference("logAnalyticsWorkspaceId", logs.Resource))
+            .WithParameter("actionGroupId", actionGroupId)
+            .WithParameter("containerAppsDefaultDomain", new BicepOutputReference("AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN", containerApps.Resource))
+            .WithDemoHours(options)
+            .WithParameter("tagsJson", JsonSerializer.Serialize(options.Tags));
+    }
+
+    /// <summary>The operations workbook: RED metrics per service, the SLOs and the domain metrics (azure/workbook.bicep, #96).</summary>
+    private static void AddWorkbook(IDistributedApplicationBuilder builder, AzureLandingZoneOptions options, IResourceBuilder<AzureLogAnalyticsWorkspaceResource> logs)
+    {
+        builder.AddBicepTemplate(WorkbookResourceName, "azure/workbook.bicep")
+            .WithParameter("namePrefix", options.ResourceNamePrefix)
+            .WithParameter("workspaceId", new BicepOutputReference("logAnalyticsWorkspaceId", logs.Resource))
+            .WithDemoHours(options)
+            .WithParameter("tagsJson", JsonSerializer.Serialize(options.Tags));
+    }
+
+    /// <summary>Passes the demo hours (AzureLandingZone:DemoHours*) to a module as strings, which Bicep converts.</summary>
+    private static IResourceBuilder<AzureBicepResource> WithDemoHours(this IResourceBuilder<AzureBicepResource> module, AzureLandingZoneOptions options) =>
+        module.WithParameter("demoHoursStartUtc", options.DemoHoursStartUtc.ToString(CultureInfo.InvariantCulture))
+            .WithParameter("demoHoursEndUtc", options.DemoHoursEndUtc.ToString(CultureInfo.InvariantCulture))
+            .WithParameter("demoWeekdaysOnly", options.DemoWeekdaysOnly ? "true" : "false");
 
     /// <summary>
     /// A monthly cost budget on the environment's resource group with alerts at 50, 80 and 100 % of actual spend and
