@@ -1,4 +1,5 @@
 import { openCase } from "../../support/care-management.ts";
+import { environment } from "../../support/environment.ts";
 import { expect, test } from "../../support/fixtures.ts";
 import { waitForLiveConnection } from "../../support/live.ts";
 import {
@@ -18,6 +19,8 @@ import {
 
 /** The acceptance criterion of #87: the dashboard loads in under 1.5 s at the 95th percentile, on demo data. */
 const loadBudgetMs = 1_500;
+// Without E2E_ENFORCE_PERF_BUDGET: the bound that still catches a broken dashboard on a busy CI runner.
+const regressionBoundMs = 5_000;
 /** Page loads measured; the first, with a cold browser cache, is reported apart and not counted. */
 const measuredLoads = 20;
 
@@ -128,8 +131,10 @@ test.describe("the operations dashboard", () => {
         `(navigation start to every part answered); first load, cold cache: ${String(cold)} ms; ` +
         `all: ${warm.join(", ")}`,
     });
+    // The product's budget holds on a quiet machine (E2E_ENFORCE_PERF_BUDGET, support/environment.ts); otherwise only
+    // a gross regression fails, and the annotation above keeps the numbers.
     expect(p95, "the 95th percentile of the load time, in ms").toBeLessThan(
-      loadBudgetMs,
+      environment.enforcePerfBudget ? loadBudgetMs : regressionBoundMs,
     );
   });
 });

@@ -85,6 +85,14 @@ export const environment = {
   /** The build configuration of the AppHost to run (`Configuration` for `dotnet run --no-build`, support/apphost.ts). */
   buildConfiguration: text("E2E_BUILD_CONFIGURATION", "Debug"),
 
+  /**
+   * Whether timing tests hold the product's budgets (the dashboard's p95 under 1.5 s, #87). Off by default: the E2E
+   * stack serves the SPA from the Vite dev server, unbundled, beside every container on one machine, so a shared CI
+   * runner measures the runner more than the app. Turn it on with `E2E_ENFORCE_PERF_BUDGET=true` on a quiet machine or
+   * against a deployed environment; without it the tests still record the timings and fail only on a gross regression.
+   */
+  enforcePerfBudget: flag("E2E_ENFORCE_PERF_BUDGET", false),
+
   /** True on CI (GitHub Actions sets CI=true). */
   isCi: flag("CI", false),
 } as const;

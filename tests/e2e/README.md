@@ -133,7 +133,8 @@ tests/e2e
 │   ├── notifications/         full suite: an alert's notification under the bell and in the inbox, marked read (#82)
 │   ├── audit/                 full suite: Dr. Lee opens a case and Ava finds the access record in the audit log (#85)
 │   ├── insights/              full suite: the dashboard's open-alert figure grows after a reading, without a reload,
-│   │                          and its load time, p50 and p95 over 20 loads, p95 under 1.5 s (#87)
+│   │                          and its load time, p50 and p95 over 20 loads: p95 under 1.5 s with
+│   │                          E2E_ENFORCE_PERF_BUDGET=true, else under 5 s (a shared CI runner) (#87)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
 │   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)
