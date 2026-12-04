@@ -21,14 +21,3 @@ export const Alerts: Story = {
     ).toBeVisible();
   },
 };
-
-export const Timeline: Story = {
-  args: { tab: "timeline" },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole("heading", {
-        name: "The timeline arrives with Insights",
-      }),
-    ).toBeVisible();
-  },
-};

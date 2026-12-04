@@ -25,6 +25,13 @@ import { ObservationsTab } from "@/features/monitoring/observations/Observations
 // The same for coordination's tabs (#82): they stay in this page's chunk.
 import { CaseAppointmentsTab } from "@/features/coordination/appointments/CaseAppointmentsTab";
 import { CaseTasksTab } from "@/features/coordination/tasks/CaseTasksTab";
+// The same for insights' Timeline tab and audit's Audit tab (#88).
+import { CaseAuditTab } from "@/features/audit/case/CaseAuditTab";
+import {
+  formatTimelineCategories,
+  parseTimelineCategories,
+} from "@/features/insights";
+import { TimelineTab } from "@/features/insights/timeline/TimelineTab";
 import { hasPermission } from "@/shared/auth/permissions";
 import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
@@ -44,7 +51,9 @@ const route = getRouteApi("/cases/$caseId");
  *   column starts with the case's alerts (`CaseAlertsPanel`, #75), which show a new alert without a reload. Only the open tab is
  *   mounted, so the care plan and the readings load when their tab opens. Tasks and Appointments are coordination's
  *   (`CaseTasksTab`, `CaseAppointmentsTab`, #82), listed with `coordination.read`; proposing and changing
- *   appointments needs `coordination.write`.
+ *   appointments needs `coordination.write`. Timeline is insights' (`TimelineTab`, #88), listed with `insights.read`,
+ *   its category filter in the address (`?tab=timeline&category=alert,task`); Audit is audit's (`CaseAuditTab`), a link
+ *   to the audit log filtered to the case, listed with `audit.read`.
  * - The tabs follow the WAI-ARIA tabs pattern (Radix UI): arrow keys, Home and End move between them.
  */
 export function CaseDetailPage() {
@@ -52,6 +61,7 @@ export function CaseDetailPage() {
   const {
     tab: requestedTab = defaultCaseTab,
     range = defaultObservationRange,
+    category,
   } = route.useSearch();
   const navigate = route.useNavigate();
   const canChangeStatus = route.useRouteContext({
@@ -164,6 +174,28 @@ export function CaseDetailPage() {
               milestones={caseItem.carePlan?.milestones ?? []}
               canWrite={canWriteCoordination}
             />
+          </TabsContent>
+        )}
+        {visibleTabs.includes("timeline") && (
+          <TabsContent value="timeline">
+            <TimelineTab
+              caseId={caseId}
+              categories={parseTimelineCategories(category)}
+              onCategoriesChange={(next) => {
+                void navigate({
+                  search: (previous) => ({
+                    ...previous,
+                    category: formatTimelineCategories(next),
+                  }),
+                  replace: true,
+                });
+              }}
+            />
+          </TabsContent>
+        )}
+        {visibleTabs.includes("audit") && (
+          <TabsContent value="audit">
+            <CaseAuditTab caseId={caseId} />
           </TabsContent>
         )}
         {placeholderCaseTabs.map((value) => (

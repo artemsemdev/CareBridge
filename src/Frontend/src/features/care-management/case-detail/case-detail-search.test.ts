@@ -30,6 +30,22 @@ describe("caseDetailSearchSchema", () => {
       expect(caseDetailSearchSchema.parse(search).range).toBeUndefined();
     },
   );
+
+  it("keeps the timeline's known categories, in the filter's order", () => {
+    expect(
+      caseDetailSearchSchema.parse({
+        tab: "timeline",
+        category: "task,billing,alert",
+      }),
+    ).toEqual({ tab: "timeline", category: "alert,task" });
+  });
+
+  it.each([{ category: "billing" }, { category: 3 }, { category: "" }])(
+    "falls back to no category (every one) for %j",
+    (search) => {
+      expect(caseDetailSearchSchema.parse(search).category).toBeUndefined();
+    },
+  );
 });
 
 describe("toTabParam", () => {

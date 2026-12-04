@@ -17,6 +17,7 @@ import { renderRoute } from "@/test/router";
 // The case page at /cases/$caseId (#67), through the app's router: the header, the tabs and their address, and the
 // Overview. The Care plan tab has its own tests (care-plan/CarePlanTab.test.tsx).
 
+/** The tabs a care coordinator sees: every one but Audit, which needs audit.read. */
 const tabNames = [
   "Overview",
   "Care plan",
@@ -25,7 +26,6 @@ const tabNames = [
   "Tasks",
   "Appointments",
   "Timeline",
-  "Audit",
 ];
 
 async function renderCase(path: string, caseItem = buildCaseResponse()) {
@@ -155,11 +155,9 @@ describe("CaseDetailPage", () => {
     expect(router.state.location.search).toEqual({ tab: "care-plan" });
 
     await user.keyboard("{End}");
-    expect(tab("Audit")).toHaveFocus();
+    expect(tab("Timeline")).toHaveFocus();
     expect(
-      screen.getByRole("heading", {
-        name: "The audit trail arrives with Audit",
-      }),
+      await screen.findByRole("heading", { level: 2, name: "Timeline" }),
     ).toBeVisible();
 
     await user.keyboard("{Home}");
@@ -218,6 +216,28 @@ describe("CaseDetailPage", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Not Found");
     expect(alert).toHaveTextContent(`Case ${caseId(404)} does not exist.`);
+  });
+
+  it("links the operations manager's Audit tab to the case's records in the audit log", async () => {
+    server.use(caseDetailHandler([buildCaseResponse()]));
+    const { router, user } = renderRoute(`/cases/${caseId(1)}?tab=audit`, {
+      user: demoPersonas.omar,
+    });
+
+    const link = await screen.findByRole(
+      "link",
+      { name: "Open the case's audit trail" },
+      { timeout: 5_000 },
+    );
+    expect(tab("Audit")).toHaveAttribute("aria-selected", "true");
+    expect(link).toHaveAttribute("href", `/audit?caseId=${caseId(1)}`);
+
+    await user.click(link);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Audit log" }),
+    ).toBeVisible();
+    expect(router.state.location.search).toEqual({ caseId: caseId(1) });
   });
 
   it("is guarded like the case list", async () => {

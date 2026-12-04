@@ -19,6 +19,9 @@ export const insightsKeys = {
     ["insights", "alert-stats", range] as const,
   taskSla: (range: DashboardRange) => ["insights", "task-sla", range] as const,
   workload: () => ["insights", "workload"] as const,
+  /** A case's timeline (#88), keyed by the categories chosen (none: every category), in the filter's order. */
+  timeline: (caseId: string, categories: readonly string[]) =>
+    ["insights", "timeline", caseId, { categories }] as const,
 };
 
 /**

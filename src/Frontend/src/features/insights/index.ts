@@ -9,6 +9,11 @@ export {
   dashboardRangeOf,
   dashboardSearchSchema,
 } from "@/features/insights/dashboard/dashboard-range";
+export {
+  formatTimelineCategories,
+  parseTimelineCategories,
+  timelineCategories,
+} from "@/features/insights/timeline/timeline-categories";
 export type {
   DashboardRange,
   DashboardSearch,
