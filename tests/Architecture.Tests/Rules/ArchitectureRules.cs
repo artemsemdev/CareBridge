@@ -135,7 +135,7 @@ internal static class ArchitectureRules
         ArgumentNullException.ThrowIfNull(catalog);
 
         var contracts = catalog.Find(context, ContextLayer.Contracts);
-        if (contracts is null)
+        if (contracts is null || HasNoCheckedTypes(catalog, contracts.Assembly))
         {
             return null;
         }
@@ -156,7 +156,7 @@ internal static class ArchitectureRules
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(assembly);
 
-        return catalog.LegacyNamespaces.Count == 0
+        return catalog.LegacyNamespaces.Count == 0 || HasNoCheckedTypes(catalog, assembly)
             ? null
             : TypesIn(assembly)
                 .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(NamespacePattern(catalog.LegacyNamespaces))
@@ -212,7 +212,7 @@ internal static class ArchitectureRules
         ArgumentNullException.ThrowIfNull(assembly);
 
         var name = assembly.GetName().Name;
-        if (name == TestingBuildingBlock)
+        if (name == TestingBuildingBlock || HasNoCheckedTypes(catalog, assembly))
         {
             return null;
         }
@@ -313,6 +313,19 @@ internal static class ArchitectureRules
     private static GivenTypesConjunction TypesIn(Assembly assembly, params Assembly[] moreAssemblies) =>
         Types().That().ResideInAssembly(assembly, moreAssemblies)
             .And().DoNotResideInNamespaceMatching(NamespacePattern(GeneratedNamespaces));
+
+    /// <summary>
+    /// Tells whether an assembly has no types for the rules to check. A context that publishes no integration events
+    /// keeps an empty Contracts project (Audit.Contracts: the audit log only consumes, #84); ArchUnitNET refuses a
+    /// rule that selects nothing, so the rules that would only look at such an assembly are not built for it.
+    /// </summary>
+    private static bool HasNoCheckedTypes(V2Catalog catalog, Assembly assembly)
+    {
+        var name = assembly.GetName().FullName;
+        var generated = new Regex(NamespacePattern(GeneratedNamespaces));
+        return !catalog.Architecture.Types.Any(type =>
+            type.Assembly.FullName == name && !generated.IsMatch(type.Namespace.FullName));
+    }
 
     private static Assembly[] AssembliesOf(IEnumerable<ContextModule> modules) =>
         [.. modules.Select(module => module.Assembly)];

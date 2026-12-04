@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The Audit host: vertical-slice features (Features/<Feature>/ with endpoint, handler and validator)
+    plus the context's infrastructure: its DbContext and EF Core migrations, messaging through the transactional
+    outbox, and its telemetry (Infrastructure/). Every endpoint requires a token and a permission (Security building
+    block, ADR-018).
+    It may reference its own Domain and Contracts, other contexts' *.Contracts, CareBridge.BuildingBlocks.* and
+    CareBridge.ServiceDefaults, but never another context's Domain, Api or Migrator (tests/Architecture.Tests).
+    It consumes every integration event of every context (#84), so it references every other context's Contracts: a
+    new context's Contracts project is added here, and AuditedEventsTests fails until it is.
+  -->
+
+  <!--
+    Build-time OpenAPI (Microsoft.Extensions.ApiDescription.Server): every build writes the service's documents to
+    artifacts/openapi/Audit.json (v1) and Audit_<name>.json (other versions), so CI can publish
+    them (the file name may only use letters, digits, '_', '-' and spaces). OpenAPI 3.1 matches the runtime
+    document (CareBridge.BuildingBlocks.Api).
+  -->
+  <PropertyGroup>
+    <!-- Container image carebridge-audit (#58, Directory.Build.targets): the AppHost resource name. -->
+    <CareBridgeImageName>audit</CareBridgeImageName>
+    <OpenApiDocumentsDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', '..', 'artifacts', 'openapi'))</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name Audit --openapi-version OpenApi3_1</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Audit.Api.Tests" />
+    <InternalsVisibleTo Include="Audit.Integration.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <!-- dotnet ef migrations and migration bundles (docs/developer/data-access.md, section 4). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <!--
+      Wolverine generates its handler code at start-up (Messaging:CodeGeneration = Dynamic) and refuses to start
+      without a runtime compiler, even in a context that only publishes. The two Roslyn packages lift
+      RuntimeCompilation's Roslyn to the version EF Core Design uses (docs/developer/messaging.md, section 10).
+    -->
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
+    <PackageReference Include="Microsoft.CodeAnalysis" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Audit.Domain\Audit.Domain.csproj" />
+    <ProjectReference Include="..\Audit.Contracts\Audit.Contracts.csproj" />
+    <ProjectReference Include="..\..\CareManagement\CareManagement.Contracts\CareManagement.Contracts.csproj" />
+    <ProjectReference Include="..\..\Coordination\Coordination.Contracts\Coordination.Contracts.csproj" />
+    <ProjectReference Include="..\..\Monitoring\Monitoring.Contracts\Monitoring.Contracts.csproj" />
+    <ProjectReference Include="..\..\Notifications\Notifications.Contracts\Notifications.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Api\CareBridge.BuildingBlocks.Api.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Data\CareBridge.BuildingBlocks.Data.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Messaging\CareBridge.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Observability\CareBridge.BuildingBlocks.Observability.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Security\CareBridge.BuildingBlocks.Security.csproj" />
+    <ProjectReference Include="..\..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

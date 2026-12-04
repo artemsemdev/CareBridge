@@ -1,0 +1,771 @@
+{
+  "openapi": "3.1.2",
+  "info": {
+    "title": "Audit",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/audit-records": {
+      "get": {
+        "tags": [
+          "AuditRecords"
+        ],
+        "summary": "List audit records",
+        "description": "Returns audit records one page at a time, the most recent event first (occurredAt descending, then the sequence number descending). Pass nextCursor as cursor for the next page. Filter by case, by actor, by event type, by subject (subjectType, subjectId) and by a range of occurrence times (from and to both included); the filters combine with AND, and a client that changes them starts again from the first page. The list leaves out the payload and the hashes; get one record for them.",
+        "operationId": "ListAuditRecords",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "query",
+            "description": "Only the records of this case.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "actorId",
+            "in": "query",
+            "description": "Only the records of events this user caused (the user's subject id).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventType",
+            "in": "query",
+            "description": "Only records of this event type, for example carebridge.monitoring.alert-raised.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectType",
+            "in": "query",
+            "description": "Only records about this kind of aggregate, for example alert or care-plan.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "query",
+            "description": "Only records about this aggregate.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Only events that occurred at or after this instant (RFC 3339, for example 2026-12-01T00:00:00Z).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Only events that occurred at or before this instant (RFC 3339). Must not be before from.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page. Omit it for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Items per page, 1 to 100. Default 25.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfAuditRecordSummary"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "019a8f3e-7c40-7e52-8f1b-4d6e8a0c2e35",
+                      "sequence": 17,
+                      "eventId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b14",
+                      "eventType": "carebridge.monitoring.alert-raised",
+                      "eventVersion": 1,
+                      "source": "monitoring",
+                      "occurredAt": "2026-12-01T08:01:05.104211+00:00",
+                      "recordedAt": "2026-12-01T08:01:05.233907+00:00",
+                      "subjectType": "alert",
+                      "subjectId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+                      "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                      "actorId": null,
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  ],
+                  "nextCursor": "CfDJ8Example-cursor",
+                  "hasMore": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "eventType": [
+                      "The eventType must be a contract type name: carebridge.<context>.<event>."
+                    ]
+                  },
+                  "instance": "/api/v1/audit-records",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit-records/{id}": {
+      "get": {
+        "tags": [
+          "AuditRecords"
+        ],
+        "summary": "Get an audit record",
+        "description": "Returns one audit record with the event's payload, its sequence number, the previous record's hash and its own hash, so a reader can check a link of the chain by hand.",
+        "operationId": "GetAuditRecord",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The audit record id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditRecordResponse"
+                },
+                "example": {
+                  "id": "019a8f3e-7c40-7e52-8f1b-4d6e8a0c2e35",
+                  "sequence": 17,
+                  "eventId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b14",
+                  "eventType": "carebridge.monitoring.alert-raised",
+                  "eventVersion": 1,
+                  "source": "monitoring",
+                  "occurredAt": "2026-12-01T08:01:05.104211+00:00",
+                  "recordedAt": "2026-12-01T08:01:05.233907+00:00",
+                  "subjectType": "alert",
+                  "subjectId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+                  "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                  "actorId": null,
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+                  "payload": {
+                    "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+                    "alertType": "threshold",
+                    "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+                    "raisedAt": "2026-12-01T08:01:05.104211+00:00",
+                    "ruleCode": "threshold.oxygen-saturation",
+                    "severity": "critical"
+                  },
+                  "hashVersion": 1,
+                  "previousHash": "5f2b1c0e9d8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c",
+                  "hash": "a3c9e0f1b2d34c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Audit record 019a8f3e-7c40-7e52-8f1b-4d6e8a0c2e35 was not found.",
+                  "instance": "/api/v1/audit-records/019a8f3e-7c40-7e52-8f1b-4d6e8a0c2e35",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit-records:verify": {
+      "get": {
+        "tags": [
+          "AuditRecords"
+        ],
+        "summary": "Verify the audit chain",
+        "description": "Recomputes the SHA-256 hash chain of the audit log in sequence order. Intact: every record links to the record before it and hashes to its stored hash; the response gives the record count and the last hash. Broken: the response names the first record that fails and why (a missing sequence number, a link to another hash, or fields that no longer match the record's hash). Removing records from the end of the log leaves no broken link; compare lastSequence and lastHash with an earlier verification to detect it.",
+        "operationId": "VerifyAuditChain",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyAuditChainResponse"
+                },
+                "example": {
+                  "status": "intact",
+                  "recordCount": 42,
+                  "lastSequence": 42,
+                  "lastHash": "a3c9e0f1b2d34c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e",
+                  "brokenAt": null,
+                  "verifiedAt": "2026-12-01T09:00:00.512044+00:00"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit-records:export": {
+      "get": {
+        "tags": [
+          "AuditRecords"
+        ],
+        "summary": "Export the audit trail of a case",
+        "description": "Returns every audit record of one case as CSV (RFC 4180, UTF-8, a header row), in sequence order, with the payload as JSON and each record's previous hash and hash. A case without records gives the header row only.",
+        "operationId": "ExportAuditRecords",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "query",
+            "description": "The case whose audit trail to export.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "sequence,recordId,eventId,eventType,eventVersion,source,occurredAt,recordedAt,subjectType,subjectId,caseId,actorId,traceId,payload,hashVersion,previousHash,hash\r\n17,019a8f3e-7c40-7e52-8f1b-4d6e8a0c2e35,019a8f3e-5f10-7c22-8b11-2a4c6e8f0b14,carebridge.monitoring.alert-raised,1,monitoring,2026-12-01T08:01:05.104211Z,2026-12-01T08:01:05.233907Z,alert,019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13,019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d,,4bf92f3577b34da6a3ce929d0e0e4736,\"{\"\"alertId\"\":\"\"019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13\"\",\"\"severity\"\":\"\"critical\"\"}\",1,5f2b1c0e9d8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c,a3c9e0f1b2d34c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e\r\n"
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "caseId": [
+                      "The caseId must not be empty."
+                    ]
+                  },
+                  "instance": "/api/v1/audit-records:export",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuditRecordResponse": {
+        "required": [
+          "id",
+          "sequence",
+          "eventId",
+          "eventType",
+          "eventVersion",
+          "source",
+          "occurredAt",
+          "recordedAt",
+          "subjectType",
+          "subjectId",
+          "caseId",
+          "actorId",
+          "traceId",
+          "payload",
+          "hashVersion",
+          "previousHash",
+          "hash"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "eventVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "subjectType": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "hashVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "previousHash": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          }
+        }
+      },
+      "AuditRecordSummary": {
+        "required": [
+          "id",
+          "sequence",
+          "eventId",
+          "eventType",
+          "eventVersion",
+          "source",
+          "occurredAt",
+          "recordedAt",
+          "subjectType",
+          "subjectId",
+          "caseId",
+          "actorId",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "eventVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "subjectType": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ChainBreak": {
+        "enum": [
+          "sequenceGap",
+          "previousHashMismatch",
+          "hashMismatch",
+          "unknownHashVersion"
+        ]
+      },
+      "ChainBreakResponse": {
+        "required": [
+          "sequence",
+          "reason",
+          "explanation"
+        ],
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ChainBreak"
+          },
+          "explanation": {
+            "type": "string"
+          }
+        }
+      },
+      "ChainVerificationStatus": {
+        "enum": [
+          "intact",
+          "broken"
+        ]
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "JsonElement": { },
+      "PagedResponseOfAuditRecordSummary": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditRecordSummary"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "VerifyAuditChainResponse": {
+        "required": [
+          "status",
+          "recordCount",
+          "lastSequence",
+          "lastHash",
+          "brokenAt",
+          "verifiedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ChainVerificationStatus"
+          },
+          "recordCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "lastSequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "lastHash": {
+            "type": "string"
+          },
+          "brokenAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChainBreakResponse"
+              }
+            ]
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "AuditRecords"
+    }
+  ]
+}

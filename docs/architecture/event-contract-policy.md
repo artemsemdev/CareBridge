@@ -307,8 +307,17 @@ coordination.
 
 ### audit and insights (M6)
 
-Both publish nothing and consume every event above (ADR-014). Audit stores the envelope metadata and payload as an
-append-only record; insights builds rebuildable projections.
+Both publish nothing and consume every event above (ADR-014). Insights builds rebuildable projections.
+
+Audit (built, #84) reads every topic from its `audit` subscription: the AppHost names `audit` in every
+`AddCareBridgeIntegrationEvent<T>`, and the audit API listens on the topic of every event type in the `*.Contracts`
+assemblies it references (`AuditedEvents`, which a test keeps equal to the committed schemas in `contracts/events`). A
+new event type therefore needs no change in the audit context beyond referencing a new context's Contracts project. It
+stores one append-only record per event id: the CloudEvents type, version, source and `time`, the subject (the
+`<subject>Id` field), the `caseId`, the acting user when the event names one (a `*ByUserId` field), the producer's
+trace id and the event's JSON as the payload, linked by a SHA-256 hash chain
+([audit-log.md](audit-log.md)). An event without an id or a subject is dead-lettered. The audit record of an event is
+therefore exactly as PHI-free as the event's contract.
 
 Insights (#86) consumes all twenty events above through its subscription `insights`. It keeps each one once, keyed by
 the event id, in its own append-only event archive (the payload as published, with its type and version), and rebuilds

@@ -61,7 +61,11 @@
         "examples": { "description": "Input and expected outcome pairs (threshold catalog).", "type": "array", "minItems": 1 },
         "given": { "description": "The starting state and inputs.", "type": "object" },
         "when": { "description": "The action, when it is not implied by the catalog.", "type": "object" },
-        "then": { "description": "The expected outcome.", "type": "object" }
+        "then": { "description": "The expected outcome.", "type": "object" },
+        "v2": {
+          "description": "The case restated for v2, where the legacy given/when/then still runs against legacy code and cannot run against v2 as written (the audit catalogs, #84). Its shape is described in the catalog's description.",
+          "type": "object"
+        }
       },
       "additionalProperties": false,
       "if": { "properties": { "status": { "const": "superseded" } }, "required": [ "status" ] },

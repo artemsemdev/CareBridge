@@ -2,10 +2,10 @@
   "$schema": "../acceptance-catalog.schema.json",
   "catalog": "audit/in-memory-audit-store",
   "title": "Audit log store behavior",
-  "description": "Append, lookup and query behavior of the legacy audit store, ported from the InMemoryAuditStore tests. 'given.records' are records appended before the action; each has a symbolic 'ref' and only the fields that matter to the case (every other field is any valid value, and every record has a distinct ID and event ID unless stated). Symbolic values such as 'caseA', 'e1' or 'entityX' stand for generated GUIDs: equal names mean equal GUIDs. 'when.operation' is the action: append, getById, getByEventId, query, queryPages (follow nextCursor until it is absent), concurrentAppends or concurrentAppendsAndQueries. 'then' lists the expected outcome: 'returns' (a ref, or null for nothing), 'items' (refs, with 'order' exact or any), 'itemCount', 'totalCount', 'hasMore', 'nextCursor' (\"present\" or null), 'pages' and 'error'. Data only: these cases are not executed against the legacy store.",
+  "description": "Append, lookup and query behavior of the legacy audit store, ported from the InMemoryAuditStore tests. 'given.records' are records appended before the action; each has a symbolic 'ref' and only the fields that matter to the case (every other field is any valid value, and every record has a distinct ID and event ID unless stated). Symbolic values such as 'caseA', 'e1' or 'entityX' stand for generated GUIDs: equal names mean equal GUIDs. 'when.operation' is the action: append, getById, getByEventId, query, queryPages (follow nextCursor until it is absent), concurrentAppends or concurrentAppendsAndQueries. 'then' lists the expected outcome: 'returns' (a ref, or null for nothing), 'items' (refs, with 'order' exact or any), 'itemCount', 'totalCount', 'hasMore', 'nextCursor' (\"present\" or null), 'pages' and 'error'. v2 (#84) runs the cases as written against the append-only PostgreSQL store, each on a database of its own: a record is an audited v2 event (eventType CaseCreated is carebridge.care-management.case-opened, AlertRaised is carebridge.monitoring.alert-raised; entityType is the subject type and entityId the subject ID; the 'system' actor is no actor), 'timestamp' is when the event occurred, 'limit' is the page size, and 'totalCount' is the number of records the filter matches (a v2 page carries no total). A concurrent append also extends the hash chain, so the v2 runner checks that the chain stays intact.",
   "legacySource": "tests/unit/CareBridge.AuditService.UnitTests/InMemoryAuditStoreTests.cs",
   "consumedBy": [
-    "#84 Audit context: the cases become behaviors of the append-only PostgreSQL audit store (ordering, filtering, idempotency, immutability) in tests/Audit.Domain.Tests and tests/Audit.Integration.Tests"
+    "#84 Audit context: tests/Audit.Integration.Tests (AuditStoreAcceptanceCasesTests) runs every case against the append-only PostgreSQL store (the audit consumer's appender and the list endpoint's query)"
   ],
   "cases": [
     {
@@ -444,6 +444,8 @@
       "id": "AS-15",
       "legacyTest": "QueryAsync_LimitClampedTo200",
       "description": "A limit above 200 is clamped to 200, so a small result set is returned whole.",
+      "status": "superseded",
+      "supersededReason": "v2 rejects a page size outside 1 to 100 with a validation problem (the API building block's cursor pagination, #41) instead of clamping it; the v2 runner checks the rejection.",
       "given": {
         "records": [
           {
@@ -477,6 +479,8 @@
       "id": "AS-16",
       "legacyTest": "QueryAsync_LimitClampedToMin1",
       "description": "A limit below 1 is clamped to 1.",
+      "status": "superseded",
+      "supersededReason": "v2 rejects a page size below 1 with a validation problem (the API building block's cursor pagination, #41) instead of clamping it; the v2 runner checks the rejection.",
       "notes": "v2: the API building block (#41) rejects an out-of-range limit with a validation problem instead of clamping; the store-level clamp may stay as a guard.",
       "given": {
         "records": [
