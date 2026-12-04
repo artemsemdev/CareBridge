@@ -11,7 +11,7 @@ This document describes the core operational workflows in CareBridge. Each workf
 
 These workflows map directly to the functional requirements in the [PRD](prd.md) (Sections FR-1 through FR-9) and the domain concepts defined in the [Domain Overview](domain-overview.md).
 
-The diagrams and tables name the v0.6 services. Since the care-management cutover (#68) the care-management context does what the Case Service and the Care Plan Service did; both services were deleted. Since the monitoring cutover (#76) the monitoring context does what the Observation Service and the Care-Gap Engine did; both services were deleted too. The monitoring context publishes its alert events to the v2 broker, so the legacy Task, Notification, Reporting and Audit services no longer react to them; the steps that create a task or a notification from an alert return with coordination and notifications (M5).
+The diagrams and tables name the v0.6 services. Since the care-management cutover (#68) the care-management context does what the Case Service and the Care Plan Service did; both services were deleted. Since the monitoring cutover (#76) the monitoring context does what the Observation Service and the Care-Gap Engine did; both services were deleted too. The monitoring context publishes its alert events to the v2 broker, so the legacy Task, Notification, Reporting and Audit services no longer react to them; the coordination context creates the task from an alert again (#77), and the notification steps return with the notifications context (M5). [Section 3](#v2-missed-milestone-follow-up-event-driven) shows the v2 loop from a missed milestone to its late completion.
 
 ---
 
@@ -245,6 +245,36 @@ flowchart TD
 - **Sarah (Coordinator):** New tasks appear in her queue flagged as care gaps. The alert panel shows missed-outreach or missed-appointment alerts with the specific SLA window that was exceeded.
 - **Maria (Ops Manager):** SLA compliance metrics update. Cases that fell out of compliance are visible in the SLA report. Rising care-gap volumes indicate a potential staffing or process issue.
 
+### v2: missed-milestone follow-up, event-driven
+
+In v2 no scan queries another service. Care-management's milestone scheduler decides that a milestone is missed (#64), and every later step reacts to an integration event; no context calls another (#71, #77, #79). The v0.6 Care Plan Service looked the alert up over HTTP inside its event handler to find the milestone; in v2 the milestone id travels with the events instead, and an architecture test (`Context_MakesNoSynchronousCalls`) keeps HTTP clients out of the contexts.
+
+```mermaid
+sequenceDiagram
+    participant CM as care-management
+    participant SB as Service Bus
+    participant MON as monitoring
+    participant CO as coordination
+    actor Cora as Cora (coordinator)
+
+    CM->>CM: Scheduler: Due -> Missed (past the grace period)
+    CM->>SB: milestone-missed (milestoneId)
+    SB->>MON: milestone-missed
+    MON->>MON: Raise High missedMilestone alert
+    MON->>SB: alert-raised (milestoneId)
+    SB->>CO: alert-raised
+    CO->>CO: Create missed-milestone-follow-up task (milestoneId)
+    Cora->>CO: Start and complete the task
+    CO->>SB: task-completed (milestoneId)
+    SB->>CM: task-completed
+    CM->>CM: Late completion: Missed -> Completed (source: the task)
+    CM->>SB: milestone-completed
+```
+
+- **Late completion.** A missed milestone is completed late only by its follow-up task or an appointment, never directly by a coordinator, and also when its miss completed the care plan; the plan then stays completed. A skipped milestone is never completed ([care-management README](../../src/Contexts/CareManagement/README.md#late-completion)).
+- **The alert stays for the coordinator.** Monitoring does not resolve the missed-milestone alert on `milestone-completed`; the coordinator resolves it with a note ([monitoring README](../../src/Contexts/Monitoring/README.md#missed-milestones)).
+- The AppHost smoke test (`tests/CareBridge.AppHost.Tests`) runs the whole loop on the demo caseload: it signs in as Cora through the BFF, completes the follow-up task and waits for care-management to report the milestone completed.
+
 ---
 
 ## 4. Task Lifecycle
@@ -298,7 +328,7 @@ flowchart TD
 |---|---|
 | Task Service | Owns task lifecycle: creation, assignment, status changes, closure |
 | Case Service (since #68: care-management context) | Receives task completion events to update case status |
-| Care Plan Service (since #68: care-management context) | Evaluates whether a completed task satisfies a milestone |
+| Care Plan Service (since #68: care-management context) | Evaluates whether a completed task satisfies a milestone. In v2 the task carries the milestone id in `task-completed`, so care-management completes it without a lookup, a missed one too (#79) |
 | Reporting Service | Updates case timeline and dashboard task counts |
 | Audit Service | Records every task state transition |
 

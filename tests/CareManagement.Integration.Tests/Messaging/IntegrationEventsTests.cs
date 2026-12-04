@@ -156,7 +156,7 @@ public sealed class IntegrationEventsTests(CareManagementIntegrationFixture fixt
         missed.ShouldBe(new MilestoneMissed(call.MilestoneId, activated.CarePlanId, caseId, Call, call.DueOn, missedAt));
         message.Subject.ShouldBe("carebridge.care-management.milestone-missed.v1");
         (await fixture.ReadAllAsync<MilestoneMissed>(e => e.MilestoneId == call.MilestoneId, TimeSpan.FromSeconds(3)))
-            .Count.ShouldBe(1, "a missed milestone is terminal: a later run publishes nothing for it");
+            .Count.ShouldBe(1, "the scheduler never moves a missed milestone: a later run publishes nothing for it");
     }
 
     private static async Task<Guid> OpenCaseAsync(HttpClient client, string patientRef)

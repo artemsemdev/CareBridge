@@ -144,6 +144,9 @@ public enum MilestoneCompletionOutcome
     /// <summary>The milestone was completed.</summary>
     Completed,
 
+    /// <summary>The milestone had been missed and was completed late by its follow-up task or appointment (#79).</summary>
+    CompletedLate,
+
     /// <summary>The milestone was already completed: nothing changed (a redelivery, or a second task for it).</summary>
     AlreadyCompleted,
 
@@ -156,6 +159,6 @@ public enum MilestoneCompletionOutcome
     /// <summary>The milestone belongs to another case than the event names: logged and dropped.</summary>
     CaseMismatch,
 
-    /// <summary>The plan is no longer active, or the milestone was missed or skipped: logged and dropped.</summary>
+    /// <summary>The plan was canceled (or is still a draft), or the milestone was skipped: logged and dropped.</summary>
     NotCompletable,
 }

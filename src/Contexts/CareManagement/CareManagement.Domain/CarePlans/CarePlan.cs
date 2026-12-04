@@ -14,7 +14,9 @@ namespace CareManagement.Domain.CarePlans;
 /// </para>
 /// <para>
 /// Milestones change only through the plan and only while it is Active, so a plan is Completed if and only if it was
-/// activated and all its milestones are terminal.
+/// activated and all its milestones are terminal. The one exception is a late completion (#79): a coordination task or
+/// appointment completes a Missed milestone of an Active or Completed plan. It moves a resolved milestone to another
+/// resolved status, so the plan's status does not change.
 /// </para>
 /// </remarks>
 public sealed class CarePlan : AggregateRoot
@@ -176,12 +178,22 @@ public sealed class CarePlan : AggregateRoot
     /// Completed. Idempotent: completing an already completed milestone returns <see cref="AlreadyCompleted"/> and
     /// changes nothing, whatever the plan's status, so a redelivered completion event is harmless.
     /// </summary>
+    /// <remarks>
+    /// <b>Late completion (#79).</b> A task or appointment (not <see cref="MilestoneSource.Manual"/>) also completes a
+    /// <b>Missed</b> milestone: Missed → Completed, with <see cref="MilestoneCompleted.From"/> Missed. Coordination
+    /// creates a follow-up task for every missed milestone, and completing that task is the evidence that the follow-up
+    /// happened after all. It applies while the plan is Active, and also once the plan is Completed, which it is when the
+    /// missed milestone was its last open one: every milestone stays resolved, so the plan stays Completed and raises no
+    /// second <see cref="CarePlanCompleted"/>. A canceled plan's milestones are not changed. A coordinator cannot complete a
+    /// missed milestone directly; a skipped milestone is never completed.
+    /// </remarks>
     /// <param name="milestoneId">The milestone.</param>
     /// <param name="source">What completed it: <see cref="MilestoneSource.Manual"/>, a task or an appointment.</param>
     /// <param name="now">The current time.</param>
     /// <returns>
     /// <see cref="CompletionRecorded"/>, <see cref="AlreadyCompleted"/>, or <see cref="DomainError.NotFound"/> or
-    /// <see cref="DomainError.InvalidTransition"/> (plan not active, or the milestone was missed or skipped).
+    /// <see cref="DomainError.InvalidTransition"/> (plan not active, the milestone was skipped, or it was missed and the
+    /// completion is manual).
     /// </returns>
     public CompleteMilestoneResult CompleteMilestone(Guid milestoneId, MilestoneSource source, DateTimeOffset now)
     {
@@ -192,7 +204,7 @@ public sealed class CarePlan : AggregateRoot
             return new AlreadyCompleted(done.Id, done.CompletedBy!, done.ResolvedAt!.Value);
         }
 
-        var lookup = FindForChange(milestoneId, nameof(CompleteMilestone));
+        var lookup = FindForCompletion(milestoneId, source);
         if (lookup.Value is not Milestone milestone)
         {
             return lookup.Error!;
@@ -281,6 +293,15 @@ public sealed class CarePlan : AggregateRoot
     }
 
     private Milestone? Find(Guid milestoneId) => _milestones.Find(milestone => milestone.Id == milestoneId);
+
+    /// <summary>
+    /// Finds a milestone that <see cref="CompleteMilestone"/> may change: as <see cref="FindForChange"/>, and also a missed
+    /// milestone of a Completed plan for a late completion.
+    /// </summary>
+    private Result<Milestone> FindForCompletion(Guid milestoneId, MilestoneSource source) =>
+        Status == CarePlanStatus.Completed && Find(milestoneId) is { } milestone && milestone.IsLateCompletionBy(source)
+            ? milestone
+            : FindForChange(milestoneId, nameof(CompleteMilestone));
 
     /// <summary>Finds a milestone that a command may change: it must exist, and the plan must be active.</summary>
     private Result<Milestone> FindForChange(Guid milestoneId, string action)

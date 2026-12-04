@@ -9,10 +9,13 @@ public enum MilestoneStatus
     /// <summary>The due date has been reached and the milestone is not done.</summary>
     Due,
 
-    /// <summary>Done, by a coordinator or by a completed task or appointment. Terminal.</summary>
+    /// <summary>Done, by a coordinator or by a completed task or appointment, possibly after it was missed. Terminal.</summary>
     Completed,
 
-    /// <summary>The due milestone was not done in time. Terminal.</summary>
+    /// <summary>
+    /// The due milestone was not done in time. Resolved (terminal for the plan's completion); a coordination task or
+    /// appointment that did the follow-up still completes it late (#79).
+    /// </summary>
     Missed,
 
     /// <summary>A coordinator decided the milestone does not apply, with a reason. Terminal.</summary>

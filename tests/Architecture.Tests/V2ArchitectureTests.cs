@@ -48,6 +48,11 @@ public sealed class V2ArchitectureTests
         Check(ArchitectureRules.MigratorIsNotUsedByOtherProjects(Catalog, context));
 
     [Theory(SkipTestWithoutData = true)]
+    [MemberData(nameof(Contexts))]
+    public void Context_MakesNoSynchronousCalls(string context) =>
+        Check(ArchitectureRules.ContextMakesNoSynchronousCalls(Catalog, context));
+
+    [Theory(SkipTestWithoutData = true)]
     [MemberData(nameof(V2Assemblies))]
     public void V2Code_DoesNotDependOnLegacyCode(string assembly) =>
         Check(ArchitectureRules.NoLegacyDependencies(Catalog, Catalog.Assembly(assembly)));

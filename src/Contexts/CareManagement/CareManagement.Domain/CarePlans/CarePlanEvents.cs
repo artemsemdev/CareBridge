@@ -40,12 +40,12 @@ public sealed record CarePlanCanceled(Guid CarePlanId, Guid CaseId, CarePlanStat
 public sealed record MilestoneBecameDue(Guid CarePlanId, Guid CaseId, Guid MilestoneId, string MilestoneCode, DateOnly DueOn, DateTimeOffset OccurredAt)
     : IDomainEvent;
 
-/// <summary>A pending or due milestone was completed.</summary>
+/// <summary>A pending or due milestone was completed, or a missed one was completed late (#79).</summary>
 /// <param name="CarePlanId">The care plan.</param>
 /// <param name="CaseId">The case it belongs to.</param>
 /// <param name="MilestoneId">The milestone.</param>
 /// <param name="MilestoneCode">The milestone code.</param>
-/// <param name="From">The status before completion, Pending or Due.</param>
+/// <param name="From">The status before completion: Pending, Due, or Missed for a late completion.</param>
 /// <param name="Source">What completed it.</param>
 /// <param name="OccurredAt">When it was completed.</param>
 public sealed record MilestoneCompleted(

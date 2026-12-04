@@ -140,7 +140,9 @@ Invariants:
 - **Auto-completion.** An Active plan is Completed if and only if all its milestones are terminal. The plan checks it
   after every milestone change and raises `CarePlanCompleted` in the same command. A plan that was never activated
   is never Completed.
-- Milestones change only while the plan is Active. In a Draft every milestone is Pending.
+- Milestones change only while the plan is Active. In a Draft every milestone is Pending. The one exception is the
+  [late completion](#late-completion) of a missed milestone, which also applies to a Completed plan and leaves the plan
+  Completed (a resolved milestone becomes another resolved milestone).
 - Canceling leaves the milestones as they are.
 - `ActivatedAt` is set on activation, `EndedAt` exactly when the plan is terminal, and `CancellationReason` exactly
   when it is Canceled.
@@ -156,9 +158,9 @@ stateDiagram-v2
     Pending --> Skipped: SkipMilestone (reason)
     Due --> Skipped: SkipMilestone (reason)
     Due --> Missed: MarkMilestoneMissed
+    Missed --> Completed: CompleteMilestone (task or appointment, late)
     Completed --> [*]
     Skipped --> [*]
-    Missed --> [*]
 ```
 
 | From \ action | `MarkMilestoneDue` | `CompleteMilestone` | `SkipMilestone` | `MarkMilestoneMissed` |
@@ -166,8 +168,11 @@ stateDiagram-v2
 | **Pending** | Due, or `RuleViolated` `milestone.not-yet-due` before the due date | Completed | Skipped | 409 |
 | **Due** | 409 | Completed | Skipped | Missed |
 | **Completed** (terminal) | 409 | `AlreadyCompleted` (no change) | 409 | 409 |
-| **Missed** (terminal) | 409 | 409 | 409 | 409 |
+| **Missed** (resolved) | 409 | Completed from a task or appointment (late completion); 409 from a coordinator | 409 | 409 |
 | **Skipped** (terminal) | 409 | 409 | 409 | 409 |
+
+Completed, Missed and Skipped are **resolved**: `Milestone.IsTerminal` is true for them, and the plan completes when
+every milestone is resolved. Completed and Skipped never change again; Missed changes only by a late completion.
 
 Every milestone command goes through the plan, which checks in this order: the milestone exists (`NotFound`), then
 the plan is Active (`InvalidTransition` with `Entity = "CarePlan"`), then the milestone's own transition
@@ -176,8 +181,27 @@ the plan is Active (`InvalidTransition` with `Entity = "CarePlan"`), then the mi
 **Idempotent completion.** Completing a milestone that is already Completed returns `AlreadyCompleted` with the
 first completion's source and time, changes nothing and raises no event. This check comes before the plan-status
 check, so it also holds after the plan has completed or been canceled. #65 relies on it: a redelivered
-`task-completed` or `appointment-completed` event is harmless. Completing a Missed or Skipped milestone is still an
-`InvalidTransition`.
+`task-completed` or `appointment-completed` event is harmless. Completing a Skipped milestone is an `InvalidTransition`.
+
+### Late completion
+
+A missed milestone is not the end of the follow-up ([#79](https://github.com/artemsemdev/CareBridge/issues/79)).
+When the scheduler marks a milestone Missed, monitoring raises a High `missedMilestone` alert, coordination turns it into
+a `missed-milestone-follow-up` task that carries the `milestoneId`, and the coordinator who completes that task reports
+the follow-up done through `task-completed`. `CompleteMilestone` with a **task or appointment** source then moves the
+milestone **Missed → Completed**:
+
+- `MilestoneCompleted.From` is `Missed`, so the domain event says it was a late completion; `CompletedBy` is the task or
+  appointment and `ResolvedAt` the completion time. `BecameDueAt` stays. The integration event is the ordinary
+  `milestone-completed`, which follows the milestone's `milestone-missed`: the event history keeps both facts.
+- It applies while the plan is **Active**, and also when the plan is **Completed**, which it is when the missed
+  milestone was the last open one. The plan stays Completed (`EndedAt` unchanged, no second `CarePlanCompleted`).
+  A **Canceled** plan refuses it (`InvalidTransition` for the plan): its case was closed or readmitted.
+- A **coordinator** cannot complete a missed milestone (`409` from the API, as before): the follow-up task is the
+  record of what was done, so a late completion always names it. Skipped stays final.
+- It is idempotent like any completion: a second `task-completed` for the milestone is `AlreadyCompleted`.
+- The open `missedMilestone` alert is not resolved by it: monitoring does not consume `milestone-completed`, and the
+  coordinator resolves the alert with a note (see the [monitoring README](../Monitoring/README.md#missed-milestones)).
 
 The [milestone scheduler](#milestone-scheduler) decides when to mark milestones due and when a due milestone counts as
 missed; the domain only refuses to mark one due before its due date.
@@ -306,7 +330,7 @@ reflection.
 | `CarePlanCompleted` | Active → Completed (automatic) | `CarePlanId`, `CaseId` |
 | `CarePlanCanceled` | Draft/Active → Canceled | `CarePlanId`, `CaseId`, `From` |
 | `MilestoneBecameDue` | Pending → Due | `CarePlanId`, `CaseId`, `MilestoneId`, `MilestoneCode`, `DueOn` |
-| `MilestoneCompleted` | Pending/Due → Completed | `CarePlanId`, `CaseId`, `MilestoneId`, `MilestoneCode`, `From`, `Source` |
+| `MilestoneCompleted` | Pending/Due → Completed, or Missed → Completed ([late completion](#late-completion)) | `CarePlanId`, `CaseId`, `MilestoneId`, `MilestoneCode`, `From`, `Source` |
 | `MilestoneSkipped` | Pending/Due → Skipped | `CarePlanId`, `CaseId`, `MilestoneId`, `MilestoneCode`, `From` |
 | `MilestoneMissed` | Due → Missed | `CarePlanId`, `CaseId`, `MilestoneId`, `MilestoneCode`, `DueOn` |
 
@@ -464,7 +488,7 @@ coordinators) and `carebridge.care_plans.completed` counts plans that completed,
 | `case-opened` | Intake | `caseId`, `dischargedOn`, `openedAt` |
 | `case-status-changed` | Every case transition, intake's Open → Active included | `caseId`, `status`, `previousStatus`, `changedAt` |
 | `care-plan-activated` | Intake activates the plan | `carePlanId`, `caseId`, `templateCode`, `templateVersion`, `milestones` (`milestoneId`, `milestoneCode`, `kind`, `dueOn`), `activatedAt` |
-| `milestone-completed` | A coordinator, a task or an appointment completes a milestone | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `source` (`Manual`, `Task`, `Appointment`), `completedAt`, `taskId`?, `appointmentId`? |
+| `milestone-completed` | A coordinator, a task or an appointment completes a milestone; a task or appointment also completes a missed one ([late completion](#late-completion)) | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `source` (`Manual`, `Task`, `Appointment`), `completedAt`, `taskId`?, `appointmentId`? |
 | `milestone-skipped` | A coordinator skips a milestone | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `skippedAt` |
 | `milestone-missed` | The [milestone scheduler](#milestone-scheduler) marks a milestone missed | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `dueOn`, `missedAt` |
 
@@ -498,17 +522,19 @@ Wolverine's transactional middleware commits the inbox row, the plan and the out
 | The event | What happens |
 |---|---|
 | Completes an open milestone | The milestone is completed with the task or appointment as its source; `milestone-completed` is published. |
+| Completes a missed milestone (its follow-up task, #79) | [Late completion](#late-completion): Missed → Completed, also in a plan that completed when the milestone was missed; `milestone-completed` is published. |
 | Is delivered again (same message id) | The durable inbox drops it before the handler runs. |
 | Is a copy with a new id, or a second task for a completed milestone | `AlreadyCompleted`: nothing is saved or published. |
 | Has no `milestoneId` | Dropped (most tasks are not about a milestone). |
 | Names a milestone the context does not know, or one of another case | Logged as a warning and dropped: a retry cannot fix it, and dead-lettering a well-formed event from a healthy producer would only page someone. The ids are in the log for investigation. |
-| Names a milestone of a canceled or completed plan, or a skipped or missed milestone | The domain refuses it; logged and dropped, nothing changes. A task finished after its case was closed is normal. |
+| Names a skipped milestone, or a milestone of a canceled plan | The domain refuses it; logged and dropped, nothing changes. A task finished after its case was closed is normal. |
 | Carries an empty task or appointment id | A malformed event: `NonTransientMessageException`, dead-lettered at once. |
 | Conflicts with a concurrent change to the plan | The `xmin` check fails the save; the messaging retry policy runs the handler again on the current plan. |
 
 `carebridge.milestone_completions.received` on the `CareBridge.CareManagement` meter counts these events by
 `carebridge.completion.source` (`Task`, `Appointment`) and `carebridge.completion.outcome` (`Completed`,
-`AlreadyCompleted`, `NotLinked`, `UnknownMilestone`, `CaseMismatch`, `NotCompletable`).
+`CompletedLate`, `AlreadyCompleted`, `NotLinked`, `UnknownMilestone`, `CaseMismatch`, `NotCompletable`). A completion
+logs `{Source} {id} completed milestone {id} of case {id} (it was {From}).` at Information.
 
 **Tracing.** The outbox keeps the trace: Wolverine stores the current activity's W3C `traceparent` on each envelope
 (the `parent-id` property on the Service Bus message), and its send spans and the consumer's handler span continue that
@@ -541,11 +567,13 @@ dotnet test tests/CareManagement.Integration.Tests    # Docker: PostgreSQL and t
 ```
 
 - **Unit tests** run every allowed and every forbidden transition of the three state machines from a full
-  status × action matrix that is written out independently of the code, plus the value objects, the policy and the
-  events.
+  status × action matrix that is written out independently of the code (completion by a coordinator and by a task are
+  separate actions, so the late completion is in the matrix), plus the value objects, the policy and the events.
 - **Property-based tests** (CsCheck, 1,000 random command sequences each): no sequence reaches an invalid state or
-  leaves a terminal state, the case follows the matrix, an Active plan is Completed if and only if all its
-  milestones are terminal, and replaying the events gives the aggregate's current state. A failure prints a seed;
+  leaves a resolved state except by a task's late completion of a missed milestone, the case follows the matrix, an
+  Active plan is Completed if and only if all its milestones are terminal, replaying the events gives the aggregate's
+  current state, and after any sequence every missed milestone is completed late by a task (never by a coordinator)
+  unless the plan was canceled, without changing the plan's status. A failure prints a seed;
   add it as `seed:` to replay it.
 - **Template tests**: the selection rules (longest prefix, highest version, fallback, resolving an older version),
   load-time validation against synthetic broken templates supplied by the tests, the schema kept in step with the
@@ -563,7 +591,9 @@ dotnet test tests/CareManagement.Integration.Tests    # Docker: PostgreSQL and t
   persona, and the OpenAPI snapshot. With Wolverine's transports stubbed and its message tracking: the integration
   events each command stages (none for a refused command or an idempotent re-completion), and the
   `task-completed`/`appointment-completed` handlers invoked in the host (completion, a duplicate, an event without a
-  milestone, an unknown milestone, another case's milestone, a canceled plan). `IntegrationEventMapperTests` unit-test
+  milestone, an unknown milestone, another case's milestone, a canceled plan; the late completion of a missed
+  milestone by a task or an appointment, delivered twice, in a plan its miss completed, and refused for a skipped
+  milestone, another case and a canceled plan). `IntegrationEventMapperTests` unit-test
   the mapping and that the wire JSON carries no patient reference, diagnosis, title or reason.
 - **Integration tests** (`CareManagement.Integration.Tests`): the migrator on an empty database (migrations, message
   store, demo caseload) and again on a migrated one, and the API connected to the Service Bus emulator, with the

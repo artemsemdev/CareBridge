@@ -331,13 +331,22 @@ monitoring:      subscription "monitoring" --> durable inbox --> MilestoneMissed
 - **No projection.** The event carries the case, the milestone, its code, its due date and when it was missed: all the
   alert needs. Monitoring keeps no `milestone_watch` or case projection and makes no call to care-management.
 
-**No automatic resolution on `milestone-completed` or `milestone-skipped`.** In care-management, Missed is terminal:
-completing or skipping a missed milestone is refused (`409`, and a task or appointment for it is dropped), so a milestone
-publishes exactly one of `milestone-completed`, `milestone-skipped` and `milestone-missed`. A completion or skip can
-therefore never follow the missed event of the same milestone, and a handler that resolved alerts on them would be code
-that never runs. The coordinator resolves the alert with a note saying what was done instead. If care-management ever
-allows late completion (Missed to Completed), monitoring subscribes to `milestone-completed` then and resolves the
-milestone's open alert as a system action.
+**No automatic resolution on `milestone-completed` or `milestone-skipped`.** Care-management never skips a missed
+milestone, so `milestone-skipped` never follows `milestone-missed`. Since [#79](https://github.com/artemsemdev/CareBridge/issues/79)
+`milestone-completed` can: a missed milestone is **completed late** when its follow-up task (coordination's
+`missed-milestone-follow-up`, created from this alert) or an appointment is completed, and care-management publishes
+`milestone-completed` for it ([late completion](../CareManagement/README.md#late-completion)). Monitoring still does
+not consume it, on purpose:
+
+- The alert is triaged by a person. The coordinator who worked the follow-up task resolves the alert with a note saying
+  what was done, through the triage API; the late completion is the same coordinator's work seen from care-management.
+- An automatic resolution would need a system actor and a generated note, which the triage API does not have, and
+  would publish `alert-resolved` for a decision nobody made.
+- A missed milestone stays missed in the alert's history either way: the alert records that the milestone was not
+  done on time, which a late completion does not undo. A resolved missed-milestone alert is still never raised again.
+
+If coordinators find missed-milestone alerts left open after their follow-ups, monitoring can subscribe to
+`milestone-completed` and resolve the milestone's open alert as a system action (`ux_alerts_milestone_id` finds it).
 
 **No automatic resolution on `case-status-changed` (Closed, Readmitted).** Closing a case says that follow-up ended, not
 that its open alerts were looked at: an unacknowledged critical reading on a case closed the same afternoon still needs a

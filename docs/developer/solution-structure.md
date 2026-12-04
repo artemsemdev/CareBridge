@@ -177,7 +177,8 @@ Two consequences of these rules are worth calling out:
 
 - **Contexts talk through events only.** A context that needs another context's data keeps a local projection fed
   by that context's integration events ([ADR-014](../decisions/014-right-sized-service-decomposition.md),
-  communication rules 1 and 2). It never calls another context's code or HTTP API.
+  communication rules 1 and 2). It never calls another context's code or HTTP API; `Context_MakesNoSynchronousCalls`
+  checks that no context project holds an HTTP or gRPC client (#79).
 - **Contracts carry identifiers, statuses and dates, not aggregates.** Putting a domain type in an event would make
   every consumer depend on the publisher's domain model.
 
@@ -314,6 +315,7 @@ installed from, as listed by `dotnet new uninstall`).
 | `Domain_DoesNotDependOnApi` | A Domain project does not use types from any `*.Api` project, its own included. | Each context |
 | `Context_DoesNotReachIntoOtherContexts` | No project of a context, its Migrator included, uses types from another context's `*.Domain` or `*.Api`. Other contexts' `*.Contracts` are allowed. | Each context |
 | `Migrator_IsNotUsedByOtherProjects` | No v2 assembly other than the Migrator itself uses types from a context's `*.Migrator`. | Each context that has a Migrator |
+| `Context_MakesNoSynchronousCalls` | No project of a context uses an outbound client: `HttpClient`, `HttpMessageInvoker`, `HttpMessageHandler`, `DelegatingHandler`, `HttpClientHandler`, `SocketsHttpHandler`, `IHttpClientFactory`, the `AddHttpClient` registrations (`HttpClientFactoryServiceCollectionExtensions`, `IHttpClientBuilder`) or a gRPC client (`GrpcChannel`, `ClientBase`). Contexts learn about each other from integration events only (#79); the v0.6 Care Plan Service looked alerts up over HTTP inside an event handler. | Each context |
 | `Contracts_HoldIntegrationEventsOnly` | A Contracts project does not use types from any `*.Domain` or `*.Api` project, or from infrastructure. | Each context |
 | `V2Code_DoesNotDependOnLegacyCode` | No v2 assembly uses types from a legacy project (`src/services`, `src/gateway`, `src/shared`, `tools`). | Each context project and building block |
 | `BuildingBlock_DoesNotDependOnContexts` | A building block does not use types from any context project. | Each building block |
