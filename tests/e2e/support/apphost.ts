@@ -119,19 +119,24 @@ function describeContainers(ids: readonly string[]): string {
   ).trim();
 }
 
+/** ANSI escape sequences (colours, bold), which the Aspire CLI writes even when its output is a file. */
+// eslint-disable-next-line no-control-regex
+const ansiEscape = /\u001b\[[0-9;]*[A-Za-z]/g;
+
 /**
  * `dotnet run` hands an Aspire 17 AppHost to the Aspire CLI, which writes the resources' output to its own log under
- * ~/.aspire/logs and prints that path. The copy goes next to the AppHost log, where CI uploads it, with the run's
- * generated secrets replaced by "***".
+ * ~/.aspire/logs and prints that path: "Logs: <path>" once the AppHost is up, "See logs at <path>" when it fails to
+ * start. The copy goes next to the AppHost log, where CI uploads it, with the run's generated secrets replaced by "***".
  */
 function copyAspireLog(
   appHostLog: string,
   destination: string,
   secrets: readonly string[],
 ): void {
-  const source = /Logs:\s+(\S+\.log)/.exec(
-    existsSync(appHostLog) ? readFileSync(appHostLog, "utf8") : "",
-  )?.[1];
+  const output = (
+    existsSync(appHostLog) ? readFileSync(appHostLog, "utf8") : ""
+  ).replace(ansiEscape, "");
+  const source = /(?:Logs:|See logs at)\s+(\S+\.log)/.exec(output)?.[1];
   if (source === undefined || !existsSync(source)) {
     return;
   }
