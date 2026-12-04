@@ -6,7 +6,7 @@
 
 ---
 
-> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
+> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106. Monitoring in v2 is Application Insights and Log Analytics only, without Managed Prometheus or Grafana: the SLOs, burn-rate alerts and operations workbook of #96 are in [quality attributes](05-quality-attributes.md#service-level-objectives) and [observability](observability.md#azure-monitor-in-the-deployed-demo-96).
 
 ## Overview
 
@@ -437,6 +437,8 @@ Pod-managed identity (AAD Pod Identity v1) used a DaemonSet (NMI) to intercept I
 ---
 
 ## 10. Azure Monitor / Application Insights / OpenTelemetry
+
+> **v2:** every container app exports OpenTelemetry with the Azure Monitor exporter (ServiceDefaults, enabled by `APPLICATIONINSIGHTS_CONNECTION_STRING`) to a workspace-based Application Insights per environment; see [observability](observability.md#azure-monitor-in-the-deployed-demo-96). The design below is v0.6.
 
 Observability is detailed in [ADR-008](../decisions/008-opentelemetry-azure-monitor.md) and the [Observability architecture document](observability.md). This section covers the Azure platform components.
 
