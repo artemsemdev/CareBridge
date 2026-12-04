@@ -95,19 +95,20 @@ else
 
 // Care Management (M3): cases and care plans. "care-management-db", "care-management-migrator", "care-management".
 // Its integration events (#65): one topic per event version, one subscription per consuming context (messaging.md §5).
-// Audit subscribes to every event, which also gives each topic the subscription the emulator requires; the planned
-// consumers (event-contract-policy.md §7) add theirs as they are built. Care Management consumes coordination's task and
+// Audit subscribes to every event, which also gives each topic the subscription the emulator requires, and so does
+// insights (#86), which projects every event into its dashboards and timelines; the other planned consumers
+// (event-contract-policy.md §7) add theirs as they are built. Care Management consumes coordination's task and
 // appointment completions, whose topics exist before coordination publishes to them (contracts-first, #77 and #78).
 // Monitoring raises a missed-milestone alert from milestone-missed (#71): care-management's scheduler decides when a
 // milestone is missed, and monitoring runs no scheduler of its own.
-messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseOpened>("audit");
-messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseStatusChanged>("audit");
-messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CarePlanActivated>("audit");
-messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneCompleted>("audit");
-messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneSkipped>("audit");
-messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneMissed>("monitoring", "audit");
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCompleted>("care-management", "audit");
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentCompleted>("care-management", "audit");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseOpened>("audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CaseStatusChanged>("audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.CarePlanActivated>("audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneCompleted>("audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneSkipped>("audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneMissed>("monitoring", "audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCompleted>("care-management", "audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentCompleted>("care-management", "audit", "insights");
 
 var careManagement = builder.AddCareBridgeContext(
         "care-management",
@@ -121,16 +122,16 @@ bff.WithContextRoute(careManagement.Api);
 
 // Monitoring (M4): observation ingestion (#69), the rules engine (#70), alerts (#72) and missed-milestone alerts from
 // care-management's milestone-missed (#71, subscribed above). "monitoring-db", "monitoring-migrator", "monitoring".
-// observation-recorded carries no reading, so only audit subscribes for now.
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
+// observation-recorded carries no reading, so only audit and insights (the case timeline) subscribe for now.
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit", "insights");
 
 // The alert lifecycle (#72). Coordination turns every raised alert into a follow-up task (#77); notifications (#80)
-// subscribes to raised and escalated alerts; the BFF pushes every change to the SPA (#81, below); insights (M7) adds
-// its subscriptions when it is built.
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit", "coordination", "notifications", "bff");
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertAcknowledged>("audit", "bff");
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertResolved>("audit", "bff");
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("notifications", "audit", "bff");
+// subscribes to raised and escalated alerts; the BFF pushes every change to the SPA (#81, below); insights (#86) counts
+// and charts them.
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit", "coordination", "notifications", "bff", "insights");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertAcknowledged>("audit", "bff", "insights");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertResolved>("audit", "bff", "insights");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("notifications", "audit", "bff", "insights");
 
 var monitoring = builder.AddCareBridgeContext(
         "monitoring",
@@ -146,15 +147,15 @@ bff.WithContextRoute(monitoring.Api);
 // SLA due dates and assignment. "coordination-db", "coordination-migrator", "coordination". task-completed is declared
 // with care-management's subscription above; audit subscribes to the rest, and the BFF to created, assigned and
 // status-changed for real-time push (#81).
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCreated>("audit", "bff");
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskAssigned>("audit", "bff");
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskStatusChanged>("audit", "bff");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCreated>("audit", "bff", "insights");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskAssigned>("audit", "bff", "insights");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskStatusChanged>("audit", "bff", "insights");
 
 // Appointments (#78): appointment-completed is declared with care-management's subscription above; audit subscribes to
 // the booking, the lifecycle moves and the missed appointments, which notifications (M6) will also consume.
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentBooked>("audit");
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentStatusChanged>("audit");
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentMissed>("audit");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentBooked>("audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentStatusChanged>("audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentMissed>("audit", "insights");
 
 var coordination = builder.AddCareBridgeContext(
         "coordination",
@@ -170,7 +171,7 @@ bff.WithContextRoute(coordination.Api);
 // alert-escalated (subscribed above). "notifications-db", "notifications-migrator", "notifications". E-mail goes to
 // Mailpit in run mode and through Azure Communication Services with the API's managed identity when published. Its
 // links point to the SPA, which the BFF serves. The BFF pushes notification-sent (in-app) to its recipient (#81).
-messaging.AddCareBridgeIntegrationEvent<Notifications.Contracts.NotificationSent>("audit", "bff");
+messaging.AddCareBridgeIntegrationEvent<Notifications.Contracts.NotificationSent>("audit", "bff", "insights");
 
 var notifications = builder.AddCareBridgeContext(
         "notifications",
@@ -182,6 +183,21 @@ var notifications = builder.AddCareBridgeContext(
 
 notifications.Api.WithNotificationsEmail(mailpit, bff, options.BffUrl);
 bff.WithContextRoute(notifications.Api);
+
+// Insights (M6, #86): the read side. It consumes every event above through its own subscription "insights", keeps each
+// one in an append-only event archive and projects it, in the same transaction, into PostgreSQL read models: the
+// dashboard, the case timeline, alerts per day, task SLA and workload. "insights-db", "insights-migrator", "insights".
+// It never reads another context's database and calls no other service. The migrator rebuilds the projections from the
+// archive when the projection version changes, or when started with --rebuild-projections (src/Contexts/Insights).
+var insights = builder.AddCareBridgeContext(
+        "insights",
+        apiProjectPath: "../../Contexts/Insights/Insights.Api/Insights.Api.csproj",
+        migratorProjectPath: "../../Contexts/Insights/Insights.Migrator/Insights.Migrator.csproj",
+        postgres)
+    .WithCareBridgeMessaging(messaging)
+    .WithCareBridgeIdentity(identity);   // audience carebridge-insights; in Azure, parameter insights-api-client-id
+
+bff.WithContextRoute(insights.Api);
 
 // Real-time push (#81, ADR-020): the BFF reads its own subscription "bff" on the alert, task and notification topics
 // above (Data Receiver only) and pushes PHI-free ids to the SPA over its SignalR hub, /bff/hubs/live. Self-hosted, so

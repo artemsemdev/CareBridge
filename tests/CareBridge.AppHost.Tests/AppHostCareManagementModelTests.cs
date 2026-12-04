@@ -44,14 +44,14 @@ public sealed class AppHostCareManagementModelTests
     }
 
     [Theory]
-    [InlineData("carebridge.care-management.case-opened.v1", "audit")]
-    [InlineData("carebridge.care-management.case-status-changed.v1", "audit")]
-    [InlineData("carebridge.care-management.care-plan-activated.v1", "audit")]
-    [InlineData("carebridge.care-management.milestone-completed.v1", "audit")]
-    [InlineData("carebridge.care-management.milestone-skipped.v1", "audit")]
-    [InlineData("carebridge.care-management.milestone-missed.v1", "audit,monitoring")]
-    [InlineData("carebridge.coordination.task-completed.v1", "audit,care-management")]
-    [InlineData("carebridge.coordination.appointment-completed.v1", "audit,care-management")]
+    [InlineData("carebridge.care-management.case-opened.v1", "audit,insights")]
+    [InlineData("carebridge.care-management.case-status-changed.v1", "audit,insights")]
+    [InlineData("carebridge.care-management.care-plan-activated.v1", "audit,insights")]
+    [InlineData("carebridge.care-management.milestone-completed.v1", "audit,insights")]
+    [InlineData("carebridge.care-management.milestone-skipped.v1", "audit,insights")]
+    [InlineData("carebridge.care-management.milestone-missed.v1", "audit,insights,monitoring")]
+    [InlineData("carebridge.coordination.task-completed.v1", "audit,care-management,insights")]
+    [InlineData("carebridge.coordination.appointment-completed.v1", "audit,care-management,insights")]
     public async Task Messaging_HasATopicPerCareManagementEvent_WithItsSubscriptions(string topicName, string subscriptions)
     {
         var appHost = await CreateRunModelAsync();

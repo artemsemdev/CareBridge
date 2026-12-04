@@ -45,11 +45,11 @@ public sealed class AppHostMonitoringModelTests
     }
 
     [Theory]
-    [InlineData("carebridge.monitoring.observation-recorded.v1", "audit")]
-    [InlineData("carebridge.monitoring.alert-raised.v1", "audit,bff,coordination,notifications")]
-    [InlineData("carebridge.monitoring.alert-acknowledged.v1", "audit,bff")]
-    [InlineData("carebridge.monitoring.alert-resolved.v1", "audit,bff")]
-    [InlineData("carebridge.monitoring.alert-escalated.v1", "audit,bff,notifications")]
+    [InlineData("carebridge.monitoring.observation-recorded.v1", "audit,insights")]
+    [InlineData("carebridge.monitoring.alert-raised.v1", "audit,bff,coordination,insights,notifications")]
+    [InlineData("carebridge.monitoring.alert-acknowledged.v1", "audit,bff,insights")]
+    [InlineData("carebridge.monitoring.alert-resolved.v1", "audit,bff,insights")]
+    [InlineData("carebridge.monitoring.alert-escalated.v1", "audit,bff,insights,notifications")]
     public async Task Messaging_HasATopicPerMonitoringEvent_WithItsSubscriptions(string topicName, string subscriptions)
     {
         var appHost = await CreateRunModelAsync();

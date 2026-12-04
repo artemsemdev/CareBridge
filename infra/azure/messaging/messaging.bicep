@@ -32,6 +32,11 @@ resource care_management_case_opened_v1_audit 'Microsoft.ServiceBus/namespaces/t
   parent: care_management_case_opened_v1
 }
 
+resource care_management_case_opened_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: care_management_case_opened_v1
+}
+
 resource care_management_case_status_changed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.care-management.case-status-changed.v1'
   parent: messaging
@@ -39,6 +44,11 @@ resource care_management_case_status_changed_v1 'Microsoft.ServiceBus/namespaces
 
 resource care_management_case_status_changed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
+  parent: care_management_case_status_changed_v1
+}
+
+resource care_management_case_status_changed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: care_management_case_status_changed_v1
 }
 
@@ -52,6 +62,11 @@ resource care_management_care_plan_activated_v1_audit 'Microsoft.ServiceBus/name
   parent: care_management_care_plan_activated_v1
 }
 
+resource care_management_care_plan_activated_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: care_management_care_plan_activated_v1
+}
+
 resource care_management_milestone_completed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.care-management.milestone-completed.v1'
   parent: messaging
@@ -62,6 +77,11 @@ resource care_management_milestone_completed_v1_audit 'Microsoft.ServiceBus/name
   parent: care_management_milestone_completed_v1
 }
 
+resource care_management_milestone_completed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: care_management_milestone_completed_v1
+}
+
 resource care_management_milestone_skipped_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.care-management.milestone-skipped.v1'
   parent: messaging
@@ -69,6 +89,11 @@ resource care_management_milestone_skipped_v1 'Microsoft.ServiceBus/namespaces/t
 
 resource care_management_milestone_skipped_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
+  parent: care_management_milestone_skipped_v1
+}
+
+resource care_management_milestone_skipped_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: care_management_milestone_skipped_v1
 }
 
@@ -87,6 +112,11 @@ resource care_management_milestone_missed_v1_audit 'Microsoft.ServiceBus/namespa
   parent: care_management_milestone_missed_v1
 }
 
+resource care_management_milestone_missed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: care_management_milestone_missed_v1
+}
+
 resource coordination_task_completed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.coordination.task-completed.v1'
   parent: messaging
@@ -99,6 +129,11 @@ resource coordination_task_completed_v1_care_management 'Microsoft.ServiceBus/na
 
 resource coordination_task_completed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
+  parent: coordination_task_completed_v1
+}
+
+resource coordination_task_completed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: coordination_task_completed_v1
 }
 
@@ -117,6 +152,11 @@ resource coordination_appointment_completed_v1_audit 'Microsoft.ServiceBus/names
   parent: coordination_appointment_completed_v1
 }
 
+resource coordination_appointment_completed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: coordination_appointment_completed_v1
+}
+
 resource monitoring_observation_recorded_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.monitoring.observation-recorded.v1'
   parent: messaging
@@ -124,6 +164,11 @@ resource monitoring_observation_recorded_v1 'Microsoft.ServiceBus/namespaces/top
 
 resource monitoring_observation_recorded_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
+  parent: monitoring_observation_recorded_v1
+}
+
+resource monitoring_observation_recorded_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: monitoring_observation_recorded_v1
 }
 
@@ -152,6 +197,11 @@ resource monitoring_alert_raised_v1_bff 'Microsoft.ServiceBus/namespaces/topics/
   parent: monitoring_alert_raised_v1
 }
 
+resource monitoring_alert_raised_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: monitoring_alert_raised_v1
+}
+
 resource monitoring_alert_acknowledged_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.monitoring.alert-acknowledged.v1'
   parent: messaging
@@ -167,6 +217,11 @@ resource monitoring_alert_acknowledged_v1_bff 'Microsoft.ServiceBus/namespaces/t
   parent: monitoring_alert_acknowledged_v1
 }
 
+resource monitoring_alert_acknowledged_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: monitoring_alert_acknowledged_v1
+}
+
 resource monitoring_alert_resolved_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.monitoring.alert-resolved.v1'
   parent: messaging
@@ -179,6 +234,11 @@ resource monitoring_alert_resolved_v1_audit 'Microsoft.ServiceBus/namespaces/top
 
 resource monitoring_alert_resolved_v1_bff 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'bff'
+  parent: monitoring_alert_resolved_v1
+}
+
+resource monitoring_alert_resolved_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: monitoring_alert_resolved_v1
 }
 
@@ -202,6 +262,11 @@ resource monitoring_alert_escalated_v1_bff 'Microsoft.ServiceBus/namespaces/topi
   parent: monitoring_alert_escalated_v1
 }
 
+resource monitoring_alert_escalated_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: monitoring_alert_escalated_v1
+}
+
 resource coordination_task_created_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.coordination.task-created.v1'
   parent: messaging
@@ -214,6 +279,11 @@ resource coordination_task_created_v1_audit 'Microsoft.ServiceBus/namespaces/top
 
 resource coordination_task_created_v1_bff 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'bff'
+  parent: coordination_task_created_v1
+}
+
+resource coordination_task_created_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: coordination_task_created_v1
 }
 
@@ -232,6 +302,11 @@ resource coordination_task_assigned_v1_bff 'Microsoft.ServiceBus/namespaces/topi
   parent: coordination_task_assigned_v1
 }
 
+resource coordination_task_assigned_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: coordination_task_assigned_v1
+}
+
 resource coordination_task_status_changed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.coordination.task-status-changed.v1'
   parent: messaging
@@ -247,6 +322,11 @@ resource coordination_task_status_changed_v1_bff 'Microsoft.ServiceBus/namespace
   parent: coordination_task_status_changed_v1
 }
 
+resource coordination_task_status_changed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: coordination_task_status_changed_v1
+}
+
 resource coordination_appointment_booked_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.coordination.appointment-booked.v1'
   parent: messaging
@@ -254,6 +334,11 @@ resource coordination_appointment_booked_v1 'Microsoft.ServiceBus/namespaces/top
 
 resource coordination_appointment_booked_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
+  parent: coordination_appointment_booked_v1
+}
+
+resource coordination_appointment_booked_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: coordination_appointment_booked_v1
 }
 
@@ -267,6 +352,11 @@ resource coordination_appointment_status_changed_v1_audit 'Microsoft.ServiceBus/
   parent: coordination_appointment_status_changed_v1
 }
 
+resource coordination_appointment_status_changed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
+  parent: coordination_appointment_status_changed_v1
+}
+
 resource coordination_appointment_missed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.coordination.appointment-missed.v1'
   parent: messaging
@@ -274,6 +364,11 @@ resource coordination_appointment_missed_v1 'Microsoft.ServiceBus/namespaces/top
 
 resource coordination_appointment_missed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
+  parent: coordination_appointment_missed_v1
+}
+
+resource coordination_appointment_missed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: coordination_appointment_missed_v1
 }
 
@@ -289,6 +384,11 @@ resource notifications_notification_sent_v1_audit 'Microsoft.ServiceBus/namespac
 
 resource notifications_notification_sent_v1_bff 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'bff'
+  parent: notifications_notification_sent_v1
+}
+
+resource notifications_notification_sent_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'insights'
   parent: notifications_notification_sent_v1
 }
 

@@ -45,15 +45,15 @@ public sealed class AppHostCoordinationModelTests
     }
 
     [Theory]
-    [InlineData("carebridge.coordination.task-created.v1", "audit,bff")]
-    [InlineData("carebridge.coordination.task-assigned.v1", "audit,bff")]
-    [InlineData("carebridge.coordination.task-status-changed.v1", "audit,bff")]
-    [InlineData("carebridge.coordination.task-completed.v1", "audit,care-management")]
-    [InlineData("carebridge.coordination.appointment-booked.v1", "audit")]
-    [InlineData("carebridge.coordination.appointment-status-changed.v1", "audit")]
-    [InlineData("carebridge.coordination.appointment-completed.v1", "audit,care-management")]
-    [InlineData("carebridge.coordination.appointment-missed.v1", "audit")]
-    [InlineData("carebridge.monitoring.alert-raised.v1", "audit,bff,coordination,notifications")]
+    [InlineData("carebridge.coordination.task-created.v1", "audit,bff,insights")]
+    [InlineData("carebridge.coordination.task-assigned.v1", "audit,bff,insights")]
+    [InlineData("carebridge.coordination.task-status-changed.v1", "audit,bff,insights")]
+    [InlineData("carebridge.coordination.task-completed.v1", "audit,care-management,insights")]
+    [InlineData("carebridge.coordination.appointment-booked.v1", "audit,insights")]
+    [InlineData("carebridge.coordination.appointment-status-changed.v1", "audit,insights")]
+    [InlineData("carebridge.coordination.appointment-completed.v1", "audit,care-management,insights")]
+    [InlineData("carebridge.coordination.appointment-missed.v1", "audit,insights")]
+    [InlineData("carebridge.monitoring.alert-raised.v1", "audit,bff,coordination,insights,notifications")]
     public async Task Messaging_HasATopicPerCoordinationEvent_WithItsSubscriptions(string topicName, string subscriptions)
     {
         var appHost = await CreateRunModelAsync();
