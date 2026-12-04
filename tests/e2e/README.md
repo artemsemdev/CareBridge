@@ -117,10 +117,11 @@ tests/e2e
 │   ├── monitoring.ts          abnormal readings, recordReading(seed, ...), waitForAlerts(seed, ...)
 │   ├── coordination.ts        waitForTasks(seed, ...): the tasks the alert-to-task policy creates
 │   ├── live.ts                the SPA's live connection (#81) and the time an element first appears
-│   ├── audit.ts               userIdOf(sub): a user's id in events and audit records; waitForAccessRecord(seed, ...)
+│   ├── audit.ts               userIdOf(sub): a user's id in events and audit records; waitForAccessRecord(seed, ...),
+│   │                          waitForCaseRecords(seed, ...): a case's records of these event types
 │   └── pages/                 page objects: the app shell, the case list and case page, the Observations tab,
 │                              the work queue, the Appointments tab, the notification center, the dashboard,
-│                              the sign-in pages
+│                              the Timeline tab, the audit explorer, the sign-in pages
 ├── tests/
 │   ├── auth.setup.ts          the setup project: signs each persona in once, saves .auth/<persona>.json
 │   ├── smoke/                 @smoke: personas (sign-in, navigation, 403, sign-out) and the deep link
@@ -131,10 +132,12 @@ tests/e2e
 │   ├── coordination/          full suite: an abnormal reading's task worked from unassigned to done in the work
 │   │                          queue, and the case's Tasks tab; an appointment proposed, booked and completed (#82)
 │   ├── notifications/         full suite: an alert's notification under the bell and in the inbox, marked read (#82)
-│   ├── audit/                 full suite: Dr. Lee opens a case and Ava finds the access record in the audit log (#85)
+│   ├── audit/                 full suite: Dr. Lee opens a case and Ava finds the access record in the audit log (#85);
+│   │                          Ava sees the chain verified, reads a case's records and exports its trail as CSV (#88)
 │   ├── insights/              full suite: the dashboard's open-alert figure grows after a reading, without a reload,
 │   │                          and its load time, p50 and p95 over 20 loads: p95 under 1.5 s with
-│   │                          E2E_ENFORCE_PERF_BUDGET=true, else under 5 s (a shared CI runner) (#87)
+│   │                          E2E_ENFORCE_PERF_BUDGET=true, else under 5 s (a shared CI runner) (#87); a case's
+│   │                          timeline shows its alert and task, filtered by category in the address (#88)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
 │   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)

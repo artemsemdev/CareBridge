@@ -53,4 +53,8 @@ export const apiContexts: readonly ApiContextConfig[] = [
     name: "insights",
     source: "../../contracts/openapi/insights.v1.json",
   },
+  {
+    name: "audit",
+    source: "../../contracts/openapi/audit.v1.json",
+  },
 ];

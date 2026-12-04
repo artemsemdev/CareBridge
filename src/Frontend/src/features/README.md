@@ -40,8 +40,8 @@ Rules:
 - the case page (`case-detail/`, #67): the header and the tabs, the open tab in the address (`?tab=care-plan`). Each
   tab is a module of its own: `overview/` (key dates, plan progress, and the status changes of #210), `care-plan/`
   (milestones, complete and skip), and one shared placeholder (`case-detail/PlaceholderTab.tsx`) for the tabs whose
-  context has not been rewritten yet (alerts, tasks, appointments, timeline, audit). The Observations tab is
-  monitoring's (below).
+  context has not been rewritten yet (alerts). The Observations tab is monitoring's, the Tasks and Appointments tabs
+  coordination's, the Timeline tab insights' and the Audit tab audit's (below).
 - the status changes (`overview/CaseStatusActions.tsx`, #210), for `cases.write`: put on hold (with a reason), resume,
   close (with an outcome) and mark readmitted (confirmed), each that needs input in its own dialog. The buttons follow
   the case state machine, one table in `overview/case-actions.ts` that a test checks against the context's README.
@@ -147,6 +147,41 @@ session"](../../README.md#routing-and-session)):
   the figures were computed (`asOf`) and whether they are live. `data-dashboard-ready` marks the page once every part
   has answered (the E2E load timing).
 - `testing/`: the MSW fake (`InsightsApiFake`, with the API's range rules) and the synthetic fixtures.
+
+It also holds the case page's Timeline tab (`timeline/TimelineTab.tsx`, #88), for `insights.read`:
+
+- `api/timeline.ts`: the case's timeline (`GET cases/{caseId}/timeline`) as an infinite query on the API's cursor, 25
+  entries a page, keyed under `["insights", "timeline", caseId, {categories}]`, so the live updates' `invalidateInsights`
+  refreshes it with the dashboard.
+- the category filter (`timeline/TimelineFilters.tsx`, toggle buttons with `aria-pressed`) in the address
+  (`?tab=timeline&category=alert,task`, `timeline/timeline-categories.ts`; none means every category).
+- the entries grouped by UTC day (`timeline/timeline-days.ts`; "Today", "Yesterday", then the date), each day a heading
+  and an ordered list. An entry says its category in words beside its icon and its severity in words ("Severity:
+  Critical" for a screen reader), not by colour alone. The next page loads when the end of the list scrolls into view
+  (`timeline/use-infinite-scroll.ts`) or from "Load more", for the keyboard; a status line says how many are shown.
+- the loading, error ("Try again"), empty and filtered-empty ("Show every category") states, and "Refresh":
+  insights projects the contexts' events a few seconds after they happen.
+- `testing/timeline-fixtures.ts` and `timeline-handlers.ts`: synthetic entries written like the projector's summaries,
+  and the MSW fake (`TimelineApiFake`, with the API's cursor and category rules).
+
+`audit` holds, on the Audit API (#84), the audit explorer (`explorer/AuditLogPage.tsx`, `/audit`, #88) for
+`audit.read` (Omar and Ava), and the case page's Audit tab (`case/CaseAuditTab.tsx`), a link to the explorer filtered
+to the case:
+
+- `api/audit-records.ts`: the records, newest first, as an infinite query on the API's cursor; one record with its
+  payload and hashes; the chain's verification (`:verify`); and the export of a case's trail (`:export`), fetched with
+  the API client (the BFF requires `X-CSRF: 1`) as a `Blob` and saved through an object URL (`api/file-saver.ts`) under
+  the name the API gives (`audit-trail-<caseId>.csv`).
+- the filters (`explorer/AuditFilters.tsx`, `explorer/audit-search.ts`): case, actor (whole UUIDs), event type (the
+  contracts' event types by source, `explorer/audit-event-types.ts`, checked against `contracts/events`) and a range of
+  UTC days, all in the address with the open record (`?record=`).
+- the records' table and a record's detail sheet (`explorer/AuditRecordSheet.tsx`): every field, the payload as
+  recorded and the record's link in the hash chain (sequence, previous hash, hash).
+- the chain's status (`explorer/ChainStatusCard.tsx`), only for `audit.verify`: "Chain verified" or "Chain broken" in
+  words, the first broken link and why, how many records verified, when it was checked, and "Verify again".
+- the export (`explorer/ExportTrail.tsx`), only for `audit.export`, once the log is filtered to a case.
+- `testing/`: the MSW fake (`AuditApiFake`: filters, cursor, verification, CSV export, the CSRF check) and the
+  synthetic fixtures (an intact and a broken chain).
 
 ## Search params
 

@@ -146,7 +146,8 @@ mutations, errors) in [src/features/README.md](src/features/README.md).
 4. When the context's API changes, update its snapshot, run `pnpm api:generate` again and fix what `pnpm typecheck`
    reports.
 
-The first context, care-management, is registered (#66), and monitoring with it (#74). The `carebridge-context`
+The first context, care-management, is registered (#66), and monitoring with it (#74); coordination, notifications,
+insights and audit (#88) followed. The `carebridge-context`
 template's sample API (`src/shared/api/__fixtures__/sample-context.v1.json`, marked as an example everywhere it
 appears) stays as the pipeline's own test fixture.
 
@@ -162,12 +163,12 @@ token.
 | `/`                                                          | `routes/index.tsx`         | none                              | Home; signed out: a Sign in prompt                                              |
 | `/inbox?unread=`                                             | `routes/inbox.tsx`         | `notifications.inbox`             | Inbox (#82): mark read, mark all read; the header's bell for the same users     |
 | `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=`   | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write`                        |
-| `/cases/$caseId?tab=&range=`                                 | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail (#67); status changes: `cases.write`, milestones `careplans.write`  |
+| `/cases/$caseId?tab=&range=&category=`                       | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail (#67); status changes: `cases.write`, milestones `careplans.write`  |
 | `/alerts?status=&severity=&type=&escalated=&caseId=`         | `routes/alerts.tsx`        | `alerts.read`                     | Alert queue (#75); acknowledge and resolve need `alerts.triage`                 |
 | `/tasks?view=&layout=&status=&priority=&type=&caseId=&task=` | `routes/tasks.tsx`         | `coordination.read`               | Work queue (#82); actions `coordination.write`, assigning `coordination.assign` |
 | `/appointments`                                              | `routes/appointments.tsx`  | `coordination.read`               | Placeholder: a case's appointments are on its Appointments tab (#82)            |
 | `/insights?range=`                                           | `routes/insights.tsx`      | `insights.read`                   | Operations dashboard (#87): key figures, trends over 7, 30 or 90 days, workload |
-| `/audit`                                                     | `routes/audit.tsx`         | `audit.read`                      | Placeholder (M6)                                                                |
+| `/audit?caseId=&actorId=&eventType=&from=&to=&record=`       | `routes/audit.tsx`         | `audit.read`                      | Audit explorer (#88); chain status `audit.verify`, CSV export `audit.export`    |
 | `/admin`                                                     | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                                        |
 | anything else                                                | (none)                     | none                              | The 404 page, in the shell                                                      |
 
@@ -181,7 +182,15 @@ lists the landing screen of each persona.
 The case page's Observations tab (#74, `?tab=observations&range=48h`) is listed only for `observations.read`, and its
 record form shown only for `observations.record` (coordinators and clinicians, ADR-018 §4). Its Tasks and
 Appointments tabs (#82, `?tab=tasks`, `?tab=appointments`) are listed only for `coordination.read`
-(`caseTabPermissions`); proposing and changing an appointment needs `coordination.write`.
+(`caseTabPermissions`); proposing and changing an appointment needs `coordination.write`. Its Timeline tab (#88,
+`?tab=timeline&category=alert,task`) is listed only for `insights.read`, and its Audit tab, a link to the audit explorer
+filtered to the case (`/audit?caseId=`), only for `audit.read` (the operations manager: the auditor reads no case).
+
+The audit explorer (#88, `/audit`) is for `audit.read` (Omar and Ava). Its filters and the record open in its detail
+sheet are search params. The hash chain's status ("Chain verified" or "Chain broken", with the first broken link and
+when it was checked) is shown and requested only with `audit.verify`, and the CSV export of a case's trail only with
+`audit.export`: the auditor, Ava. The export is a `fetch` through the API client (the BFF requires `X-CSRF: 1` on
+`/api`, which a plain link cannot send), saved from a `Blob` through an object URL as `audit-trail-<caseId>.csv`.
 
 ### How it fits together
 
@@ -261,7 +270,7 @@ in an open queue without a reload.
   | `alertChanged`                | `invalidateAlerts` (monitoring)                         | `["monitoring", "alerts"]`: the queue, the counters, a case's alerts |
   | `notificationReceived`        | `invalidateNotifications` (notifications)               | `["notifications", "notifications"]`: the inbox, the unread count    |
   | `taskChanged`                 | `invalidateTasks` (coordination)                        | `["coordination", "tasks"]`                                          |
-  | `alertChanged`, `taskChanged` | `invalidateInsights` (insights), 2 and 10 seconds later | `["insights"]`: the dashboard's figures and charts                   |
+  | `alertChanged`, `taskChanged` | `invalidateInsights` (insights), 2 and 10 seconds later | `["insights"]`: the dashboard's figures and charts, a case timeline  |
 
   Insights counts a change from the same events, on its own subscription, so it may not have counted it yet when the
   push arrives: the dashboard reads its figures again 2 and 10 seconds after an alert or task push
