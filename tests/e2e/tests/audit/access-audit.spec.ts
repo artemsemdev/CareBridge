@@ -36,9 +36,9 @@ test.describe("access auditing", () => {
     await page.reload();
     await detail.expectStatus("Active");
 
-    const me = await page.request.get("/bff/user", {
-      headers: { "X-CSRF": "1" },
-    });
+    // Dr. Lee's user id, from the same saved session through an API client that accepts the loopback development
+    // certificate (page.request does not unless E2E_IGNORE_HTTPS_ERRORS is set).
+    const me = await (await seedAs("drLee")).api.get("/bff/user");
     expect(me.status()).toBe(200);
     const drLee = userIdOf(((await me.json()) as { sub: string }).sub);
 
