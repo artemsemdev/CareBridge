@@ -1,5 +1,10 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using CareBridge.BuildingBlocks.Testing.Identity;
+using CareBridge.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -10,10 +15,11 @@ namespace CareBridge.AppHost.Tests;
 /// or, for run-to-completion resources such as the database migrators, finishes with exit code 0; then checks the
 /// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm, that the device simulator's
 /// readings land in monitoring and raise alerts there (#73), that a milestone care-management's scheduler marks missed
-/// raises monitoring's alert through the Service Bus emulator (#71), and that coordination turns that alert into a
-/// follow-up task (#77).
+/// raises monitoring's alert through the Service Bus emulator (#71), that coordination turns that alert into a
+/// follow-up task (#77), and that completing the task as Cora completes the missed milestone in care-management, through
+/// events only (#79).
 /// </summary>
-public sealed class AppHostSmokeTests(ITestOutputHelper output)
+public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(10);
 
@@ -22,6 +28,13 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
 
     // Care-management's scheduler runs when its API starts; monitoring handles milestone-missed once it listens.
     private static readonly TimeSpan MissedMilestoneAlertTimeout = TimeSpan.FromMinutes(2);
+
+    // #79: signing Cora in through the BFF and Keycloak, starting and completing the task, and the milestone's completion.
+    private static readonly TimeSpan TaskCompletionTimeout = TimeSpan.FromMinutes(2);
+
+    // Of that, the hop coordination -> outbox -> Service Bus emulator -> care-management's inbox -> the plan: seconds when
+    // warm; the bound leaves room for the emulator on a loaded CI runner.
+    private static readonly TimeSpan MilestoneCompletionTimeout = TimeSpan.FromMinutes(1);
 
     // Resources that run once and exit instead of staying up.
     private static readonly HashSet<string> RunToCompletionResources = new(StringComparer.OrdinalIgnoreCase)
@@ -35,7 +48,7 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_AMissedMilestoneRaisesAnAlert_And_TheAlertBecomesATask()
+    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_AMissedMilestoneRaisesAnAlert_TheAlertBecomesATask_And_CompletingItCompletesTheMilestone()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -148,7 +161,138 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
         // has saved it). Coordination.Integration.Tests covers the consumer on the emulator in isolation.
         var task = await WaitForLogAsync(app, "coordination", "(MissedMilestone, ", missedMilestone.Token);
         output.WriteLine($"coordination: {task}");
+
+        // #79, the last hop, closing the loop through events only: Cora signs in through the BFF (Keycloak's real login
+        // form, as a browser does), starts and completes the follow-up task through coordination's API, and coordination
+        // publishes task-completed with the milestone's id. Care-management consumes it from its own subscription and
+        // completes the missed milestone late. No context calls another: the test only watches care-management's API.
+        using var loop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        loop.CancelAfter(TaskCompletionTimeout);
+        var taskId = Guid.Parse(CreatedTaskId().Match(task).Groups["id"].Value, CultureInfo.InvariantCulture);
+        using var cora = await SignInThroughTheBffAsync(app, appHost, "cora", loop.Token);
+
+        using var read = await SendAsync(cora, HttpMethod.Get, $"/api/coordination/v1/tasks/{taskId}", null, loop.Token);
+        var followUp = await ReadJsonAsync(read, HttpStatusCode.OK, loop.Token);
+        var milestoneId = followUp.GetProperty("milestoneId").GetGuid();
+        var caseId = followUp.GetProperty("caseId").GetGuid();
+        Assert.Equal("missedMilestoneFollowUp", followUp.GetProperty("type").GetString());
+
+        using var started = await SendAsync(cora, HttpMethod.Post, $"/api/coordination/v1/tasks/{taskId}:start", read.Headers.ETag, loop.Token);
+        _ = await ReadJsonAsync(started, HttpStatusCode.OK, loop.Token);
+        using var completed = await SendAsync(cora, HttpMethod.Post, $"/api/coordination/v1/tasks/{taskId}:complete", started.Headers.ETag, loop.Token);
+        Assert.Equal("completed", (await ReadJsonAsync(completed, HttpStatusCode.OK, loop.Token)).GetProperty("status").GetString());
+        output.WriteLine($"coordination: Cora completed task {taskId} for milestone {milestoneId} of case {caseId}");
+
+        // The milestone was Missed when the alert was raised; its completion can only come from task-completed, the one
+        // way a task becomes a milestone's source. The outbox, the emulator and the inbox take a few seconds.
+        using var milestones = CancellationTokenSource.CreateLinkedTokenSource(loop.Token);
+        milestones.CancelAfter(MilestoneCompletionTimeout);
+        var milestone = await WaitForMilestoneCompletedAsync(cora, caseId, milestoneId, milestones.Token);
+        Assert.Equal("task", milestone.GetProperty("completedBy").GetProperty("kind").GetString());
+        Assert.Equal(taskId, milestone.GetProperty("completedBy").GetProperty("referenceId").GetGuid());
+        output.WriteLine($"care-management: milestone {milestoneId} completed late by task {taskId}");
+        output.WriteLine($"care-management: {await WaitForLogAsync(app, "care-management", $"completed milestone {milestoneId}", milestones.Token)}");
     }
+
+    /// <summary>
+    /// Signs a demo persona in as a browser does: <c>/bff/login</c>, Keycloak's login form with the persona's generated
+    /// password (the AppHost's secret parameter, never a literal), then the BFF's <c>/signin-oidc</c>. Returns a client
+    /// with the BFF's session cookie.
+    /// </summary>
+    private async Task<HttpClient> SignInThroughTheBffAsync(
+        DistributedApplication app, IDistributedApplicationTestingBuilder appHost, string userName, CancellationToken cancellationToken)
+    {
+        var persona = CareBridgeIdentityHostingExtensions.Personas.Single(account => account.UserName == userName);
+        var password = await appHost.Resources.OfType<ParameterResource>()
+            .Single(parameter => parameter.Name == persona.PasswordParameterName)
+            .GetValueAsync(cancellationToken)
+            ?? throw new InvalidOperationException($"The password parameter of '{userName}' has no value.");
+
+#pragma warning disable CA2000 // The HttpClient owns and disposes the handler.
+        var bff = new HttpClient(
+            new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                CookieContainer = new CookieContainer(),
+                // The ASP.NET Core development certificate; the test accepts it on loopback only, trusted or not.
+                ServerCertificateCustomValidationCallback = (request, _, _, _) => request.RequestUri is { IsLoopback: true },
+            },
+            disposeHandler: true)
+        {
+            BaseAddress = app.GetEndpoint("bff", "https"),
+        };
+#pragma warning restore CA2000
+
+        using var login = await bff.GetAsync(new Uri("/bff/login", UriKind.Relative), cancellationToken);
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        var authorizationUrl = login.Headers.Location ?? throw new InvalidOperationException("/bff/login did not redirect.");
+
+        // The Keycloak side of the browser. The BFF redeems the code itself, so no client secret is needed here.
+        using var keycloak = new OidcLoginClient(
+            new Uri(authorizationUrl, $"/realms/{CareBridgeIdentityHostingExtensions.RealmName}"),
+            CareBridgeIdentityHostingExtensions.BffClientId,
+            clientSecret: string.Empty,
+            new Uri(bff.BaseAddress!, "/signin-oidc"));
+        using var submitted = await keycloak.SubmitCredentialsAsync(authorizationUrl, userName, password, cancellationToken);
+        Assert.Equal(HttpStatusCode.Found, submitted.StatusCode);
+        var callback = submitted.Headers.Location ?? throw new InvalidOperationException("The login form did not redirect.");
+
+        using var signedIn = await bff.GetAsync(new Uri(callback.PathAndQuery, UriKind.Relative), cancellationToken);
+        output.WriteLine($"bff: {userName} signed in -> {(int)signedIn.StatusCode}");
+        Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+        return bff;
+    }
+
+    /// <summary>Polls care-management's care plan through the BFF until the milestone is Completed.</summary>
+    private async Task<JsonElement> WaitForMilestoneCompletedAsync(HttpClient bff, Guid caseId, Guid milestoneId, CancellationToken cancellationToken)
+    {
+        string? last = null;
+        try
+        {
+            while (true)
+            {
+                using var response = await SendAsync(bff, HttpMethod.Get, $"/api/care-management/v1/cases/{caseId}/care-plan", null, cancellationToken);
+                var plan = await ReadJsonAsync(response, HttpStatusCode.OK, cancellationToken);
+                var milestone = plan.GetProperty("milestones").EnumerateArray().Single(candidate => candidate.GetProperty("id").GetGuid() == milestoneId);
+                last = milestone.GetProperty("status").GetString();
+                if (last == "completed")
+                {
+                    return milestone.Clone();
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            output.WriteLine($"care-management: milestone {milestoneId} is still {last ?? "unread"}");
+            throw;
+        }
+    }
+
+    /// <summary>Sends an API request through the BFF, with the <c>X-CSRF</c> header it requires and an optional <c>If-Match</c>.</summary>
+    private static async Task<HttpResponseMessage> SendAsync(
+        HttpClient bff, HttpMethod method, string path, EntityTagHeaderValue? ifMatch, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+        request.Headers.Add("X-CSRF", "1");
+        if (ifMatch is not null)
+        {
+            request.Headers.IfMatch.Add(ifMatch);
+        }
+
+        return await bff.SendAsync(request, cancellationToken);
+    }
+
+    private static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response, HttpStatusCode expected, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(response.StatusCode == expected, $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri?.AbsolutePath} answered {(int)response.StatusCode}: {body}");
+        return JsonElement.Parse(body);
+    }
+
+    [GeneratedRegex("Created task (?<id>[0-9a-fA-F-]{36})")]
+    private static partial Regex CreatedTaskId();
 
     private async Task<string> WaitForLogAsync(DistributedApplication app, string name, string text, CancellationToken cancellationToken)
     {
