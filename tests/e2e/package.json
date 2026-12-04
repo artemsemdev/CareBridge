@@ -13,6 +13,7 @@
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",
     "summary": "node scripts/summary.ts",
+    "flake-rate": "node scripts/flake-rate.ts",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",

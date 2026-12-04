@@ -1,40 +1,13 @@
 /**
  * Writes the Markdown summary of an E2E run for the GitHub job summary, from Playwright's JSON results
- * (results/results.json, written on CI): the counts, the flaky tests (failed, then passed on the retry) and the failed
- * ones, with where to find their traces. Usage: `node scripts/summary.ts "<title>" >> "$GITHUB_STEP_SUMMARY"`.
+ * (results/results.json, written on CI): the counts, the run's flake rate, the flaky tests (failed, then passed on the
+ * retry) and the failed ones, with where to find their traces.
+ * Usage: `node scripts/summary.ts "<title>" >> "$GITHUB_STEP_SUMMARY"`.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-
-interface JsonTest {
-  projectName: string;
-  status: "expected" | "unexpected" | "flaky" | "skipped";
-}
-
-interface JsonSpec {
-  title: string;
-  file: string;
-  line: number;
-  tests: JsonTest[];
-}
-
-interface JsonSuite {
-  title: string;
-  specs?: JsonSpec[];
-  suites?: JsonSuite[];
-}
-
-interface JsonReport {
-  suites: JsonSuite[];
-  errors: { message?: string }[];
-  stats: {
-    duration: number;
-    expected: number;
-    unexpected: number;
-    flaky: number;
-    skipped: number;
-  };
-}
+import { flakeRate, flakeRateTarget, formatRate } from "./results.ts";
+import type { JsonReport, JsonSpec, JsonSuite, JsonTest } from "./results.ts";
 
 const title = process.argv[2] ?? "End-to-end tests";
 const resultsFile = path.join(
@@ -79,6 +52,10 @@ if (!existsSync(resultsFile)) {
     "| Passed | Failed | Flaky | Skipped |",
     "| ---: | ---: | ---: | ---: |",
     `| ${String(stats.expected)} | ${String(failed)} | ${String(stats.flaky)} | ${String(stats.skipped)} |`,
+    "",
+    `**Flake rate:** ${formatRate(flakeRate([stats]))}: the tests that passed only on the retry, out of the tests that ` +
+      `ran. The target is under ${String(flakeRateTarget * 100)} % over two weeks of full runs ` +
+      "(`node scripts/flake-rate.ts`, test strategy §6).",
     "",
   );
 
