@@ -1,5 +1,4 @@
 import { expect, test } from "../../support/fixtures.ts";
-import { screen } from "../../support/personas.ts";
 
 test.describe("an address no route matches", () => {
   test.use({ persona: "cora" });
@@ -18,6 +17,6 @@ test.describe("an address no route matches", () => {
     await shell.expectNavigation(signedInAs.navigation);
 
     await shell.main.getByRole("link", { name: "Go to Home" }).click();
-    await shell.expectScreen(screen("Home"), signedInAs);
+    await shell.expectScreen(signedInAs.landing, signedInAs);
   });
 });
