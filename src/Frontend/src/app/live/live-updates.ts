@@ -39,6 +39,14 @@ export function alertToastId(alertId: string): string {
   return `alert:${alertId}`;
 }
 
+/**
+ * Pushes of one feature within this window share their refetches: the first refetches at once, the others together at
+ * the end of the window. A burst of alerts (several rules on one reading, a busy ward) then costs every open tab two
+ * refetches of the alerts, the inbox count and the tasks counter rather than one per push, which keeps a user with
+ * several tabs within the BFF's rate limit (300 requests a minute).
+ */
+export const liveRefetchWindowMs = 1_000;
+
 /** The severities whose new alerts are toasted; the others only update the lists and counters. */
 const toastedSeverities: ReadonlySet<AlertChangedEvent["severity"]> = new Set([
   "critical",
@@ -50,7 +58,8 @@ const toastedSeverities: ReadonlySet<AlertChangedEvent["severity"]> = new Set([
  *
  * - Every push invalidates its feature's queries through the feature's own helper (`alertChanged` the alerts,
  *   `notificationReceived` the notifications, `taskChanged` the tasks), and the screens refetch what they show. The
- *   pushes carry ids only; the data always comes from the APIs.
+ *   pushes carry ids only; the data always comes from the APIs. A burst of one feature's pushes refetches twice, not
+ *   once per push (`liveRefetchWindowMs`).
  * - After a reconnect, or a start that follows a failure, everything is invalidated: pushes sent while the
  *   connection was down are lost.
  * - The first start, and a restart after the server closed the connection, are retried with the same back-off as
@@ -71,6 +80,38 @@ export function startLiveUpdates({
   let retries = 0;
   let cancelRetry: (() => void) | undefined;
   const ownAlerts = new Set<string>();
+  const cancelTrailing = new Set<() => void>();
+
+  /** `invalidate`, at most once per `liveRefetchWindowMs`: a push within the window joins one trailing refetch. */
+  function coalesced(invalidate: (client: QueryClient) => Promise<void>) {
+    let lastRun = Number.NEGATIVE_INFINITY;
+    let trailing: (() => void) | undefined;
+    const run = () => {
+      lastRun = Date.now();
+      void invalidate(queryClient);
+    };
+    return () => {
+      if (trailing !== undefined) {
+        return;
+      }
+      const wait = lastRun + liveRefetchWindowMs - Date.now();
+      if (wait <= 0) {
+        run();
+        return;
+      }
+      const cancel = schedule(() => {
+        cancelTrailing.delete(cancel);
+        trailing = undefined;
+        run();
+      }, wait);
+      trailing = cancel;
+      cancelTrailing.add(cancel);
+    };
+  }
+
+  const refetchAlerts = coalesced(invalidateAlerts);
+  const refetchNotifications = coalesced(invalidateNotifications);
+  const refetchTasks = coalesced(invalidateTasks);
 
   const refreshAll = () =>
     Promise.all([
@@ -84,7 +125,7 @@ export function startLiveUpdates({
     if (event === undefined) {
       return;
     }
-    void invalidateAlerts(queryClient);
+    refetchAlerts();
     if (event.change !== "raised") {
       return;
     }
@@ -120,7 +161,7 @@ export function startLiveUpdates({
     if (event === undefined) {
       return;
     }
-    void invalidateNotifications(queryClient);
+    refetchNotifications();
     if (event.alertId !== undefined && ownAlerts.has(event.alertId)) {
       return;
     }
@@ -156,7 +197,7 @@ export function startLiveUpdates({
 
   function onTaskChanged(payload: unknown) {
     if (parseTaskChanged(payload) !== undefined) {
-      void invalidateTasks(queryClient);
+      refetchTasks();
     }
   }
 
@@ -231,6 +272,9 @@ export function startLiveUpdates({
   return () => {
     stopped = true;
     cancelRetry?.();
+    for (const cancel of cancelTrailing) {
+      cancel();
+    }
     setLiveConnectionState("disconnected");
     connection.stop().catch(() => undefined);
   };

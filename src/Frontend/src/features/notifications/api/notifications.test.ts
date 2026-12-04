@@ -32,6 +32,7 @@ describe("the notifications' queries", () => {
   });
 
   it("reads one notification and the unread count through the BFF", async () => {
+    // The default inbox is empty (testing/notification-handlers.ts); one notification is the OpenAPI example.
     const queryClient = createTestQueryClient();
 
     const notification = await queryClient.query(
@@ -44,6 +45,6 @@ describe("the notifications' queries", () => {
     expect(notification.subject).toBe(
       notificationsExamples.GetNotification.subject,
     );
-    expect(unread).toEqual(notificationsExamples.CountUnreadNotifications);
+    expect(unread).toEqual({ unreadCount: 0 });
   });
 });

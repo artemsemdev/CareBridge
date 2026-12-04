@@ -2,7 +2,11 @@ import { waitFor } from "@testing-library/react";
 import { http } from "msw";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { alertToastId, startLiveUpdates } from "@/app/live/live-updates";
+import {
+  alertToastId,
+  liveRefetchWindowMs,
+  startLiveUpdates,
+} from "@/app/live/live-updates";
 import { markOwnObservation } from "@/features/monitoring";
 import { notificationsExamples } from "@/shared/api/generated/testing/notifications.handlers";
 import { problemResponse } from "@/shared/api/testing/bff";
@@ -96,6 +100,43 @@ describe("pushes invalidate their feature's queries", () => {
       expect(live.invalidated()).toContainEqual(key);
     });
     expect(live.invalidated()).toHaveLength(1);
+  });
+
+  it("refetches a burst of one feature's pushes twice: at once, then once at the end of the window", () => {
+    const live = started();
+    live.connection.connect();
+    const created = (taskId: string) => ({
+      change: "created",
+      taskId,
+      caseId: "case-1",
+    });
+
+    live.connection.emit("taskChanged", created("t-1"));
+    live.connection.emit("taskChanged", created("t-2"));
+    live.connection.emit("taskChanged", created("t-3"));
+    // Another feature's push is not held back by the tasks' window.
+    live.connection.emit("alertChanged", raised("low"));
+
+    expect(live.invalidated()).toEqual([taskKeys, alertKeys]);
+    expect(live.scheduled).toHaveLength(1);
+    expect(live.scheduled[0]?.delay).toBeGreaterThan(0);
+    expect(live.scheduled[0]?.delay).toBeLessThanOrEqual(liveRefetchWindowMs);
+
+    live.scheduled[0]?.callback();
+
+    expect(live.invalidated()).toEqual([taskKeys, alertKeys, taskKeys]);
+  });
+
+  it("cancels a pending trailing refetch when it stops", () => {
+    const live = started();
+    live.connection.connect();
+    live.connection.emit("alertChanged", raised("low"));
+    live.connection.emit("alertChanged", raised("medium"));
+    expect(live.scheduled).toHaveLength(1);
+
+    live.stop();
+
+    expect(live.cancel).toHaveBeenCalled();
   });
 
   it.each([
