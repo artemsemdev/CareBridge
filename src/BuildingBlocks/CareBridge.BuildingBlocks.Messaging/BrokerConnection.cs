@@ -77,11 +77,6 @@ internal sealed class BrokerConnection
         return new BrokerConnection(null, host, credential);
     }
 
-    public ServiceBusClient CreateClient(CareBridgeMessagingOptions options) =>
-        UsesCredential
-            ? new ServiceBusClient(FullyQualifiedNamespace, Credential, CreateClientOptions(options))
-            : new ServiceBusClient(ConnectionString, CreateClientOptions(options));
-
     public static void Configure(ServiceBusClientOptions client, CareBridgeMessagingOptions options)
     {
         client.TransportType = ServiceBusTransportType.AmqpTcp;
@@ -91,11 +86,4 @@ internal sealed class BrokerConnection
 
     public override string ToString() =>
         UsesCredential ? $"Service Bus namespace {FullyQualifiedNamespace} (Microsoft Entra ID)" : "Service Bus connection (redacted)";
-
-    private static ServiceBusClientOptions CreateClientOptions(CareBridgeMessagingOptions options)
-    {
-        var client = new ServiceBusClientOptions();
-        Configure(client, options);
-        return client;
-    }
 }

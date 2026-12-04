@@ -3,7 +3,9 @@ using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Wolverine.AzureServiceBus;
 using Wolverine.Persistence.Durability;
+using Wolverine.Runtime;
 
 namespace CareBridge.BuildingBlocks.Messaging.DeadLetters;
 
@@ -18,6 +20,11 @@ namespace CareBridge.BuildingBlocks.Messaging.DeadLetters;
 /// <c>messaging-dead-letters</c> health check (<c>Degraded</c> while any dead letter exists), and logged as a warning
 /// whenever the total grows. All three show up in the Aspire dashboard. A failed count is logged and retried at the
 /// next interval; it never stops the host.
+/// <para>
+/// It peeks through the <see cref="ServiceBusClient"/> of the host's Wolverine transport, not a client of its own: each
+/// client is an AMQP connection, and the Service Bus emulator refuses an eleventh one (<c>ConnectionsQuotaExceeded</c>),
+/// which the whole local stack, every context and the BFF, would otherwise exceed.
+/// </para>
 /// </remarks>
 internal sealed partial class DeadLetterMonitor : BackgroundService
 {
@@ -29,18 +36,15 @@ internal sealed partial class DeadLetterMonitor : BackgroundService
     private readonly IServiceProvider _services;
     private readonly CareBridgeMessagingRegistration _registration;
     private readonly CareBridgeMessagingOptions _options;
-    private readonly BrokerConnection _broker;
     private readonly DeadLetterState _state;
     private readonly TimeProvider _clock;
     private readonly ILogger<DeadLetterMonitor> _logger;
-    private ServiceBusClient? _client;
     private int _lastTotal;
 
     public DeadLetterMonitor(
         IServiceProvider services,
         CareBridgeMessagingRegistration registration,
         CareBridgeMessagingOptions options,
-        BrokerConnection broker,
         DeadLetterState state,
         TimeProvider clock,
         IMeterFactory meterFactory,
@@ -49,7 +53,6 @@ internal sealed partial class DeadLetterMonitor : BackgroundService
         _services = services;
         _registration = registration;
         _options = options;
-        _broker = broker;
         _state = state;
         _clock = clock;
         _logger = logger;
@@ -60,15 +63,6 @@ internal sealed partial class DeadLetterMonitor : BackgroundService
             Observe,
             unit: "{message}",
             description: "Dead-lettered messages that are not yet replayed or discarded, by store.");
-    }
-
-    public override async Task StopAsync(CancellationToken cancellationToken)
-    {
-        await base.StopAsync(cancellationToken).ConfigureAwait(false);
-        if (_client is not null)
-        {
-            await _client.DisposeAsync().ConfigureAwait(false);
-        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -118,8 +112,10 @@ internal sealed partial class DeadLetterMonitor : BackgroundService
 
     private async Task<int> CountNativeAsync(string topic, string subscription, CancellationToken cancellationToken)
     {
-        _client ??= _broker.CreateClient(_options);
-        var receiver = _client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
+        // Wolverine's transport owns the client and disposes it when the host stops.
+        var client = _services.GetRequiredService<IWolverineRuntime>().Options.Transports
+            .GetOrCreate<AzureServiceBusTransport>().BusClient;
+        var receiver = client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
         await using (receiver.ConfigureAwait(false))
         {
             var count = 0;
