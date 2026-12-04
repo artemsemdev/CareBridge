@@ -71,7 +71,9 @@ public sealed class AlertConsumerTests(NotificationsApiFactory factory)
         (await InboxApi.OfCaseAsync(cora, raised.CaseId)).ShouldHaveSingleItem();
         (await CountAsync(raised.AlertId, "Email")).ShouldBe(0);
         factory.Email.SentFor(raised.CaseId).ShouldBeEmpty();
-        session.SentEvents<NotificationSent>().ShouldHaveSingleItem().Channel.ShouldBe(SentChannel.InApp);
+        // Only this case's events: the tracked session also sees what the host sends meanwhile for other tests.
+        session.SentEvents<NotificationSent>().Where(@event => @event.CaseId == raised.CaseId)
+            .ShouldHaveSingleItem().Channel.ShouldBe(SentChannel.InApp);
     }
 
     [IntegrationFact]
