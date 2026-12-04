@@ -29,7 +29,10 @@ public sealed class EmailDeliveryTests(NotificationsApiFactory factory)
         var (_, session) = await factory.TrackAsync(() => InboxApi.InvokeAsync(factory, raised));
 
         (await InboxApi.OfCaseAsync(cora, raised.CaseId)).ShouldHaveSingleItem();
-        session.SentEvents<NotificationSent>().ShouldHaveSingleItem().Channel.ShouldBe(NotificationChannel.InApp);
+        // Only this case's events: the tracked session also sees what the host sends meanwhile for other tests, such
+        // as a scheduled e-mail retry or an escalation's e-mail.
+        session.SentEvents<NotificationSent>().Where(@event => @event.CaseId == raised.CaseId)
+            .ShouldHaveSingleItem().Channel.ShouldBe(NotificationChannel.InApp);
         var emailId = await EmailIdAsync(raised.AlertId);
         await Eventually.UntilAsync(
             async _ => await InboxApi.ScalarAsync(factory.Database, "select failed_attempts from notifications where id = @id", emailId) == 1,
