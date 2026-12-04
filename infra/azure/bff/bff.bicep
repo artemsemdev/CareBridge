@@ -25,6 +25,10 @@ param entra_tenant_id_value string
 
 param bff_dataprotection_key_outputs_keyuri string
 
+param messaging_outputs_servicebusendpoint string
+
+param messaging_outputs_servicebushostname string
+
 param bff_identity_outputs_clientid string
 
 param aca_outputs_azure_container_registry_endpoint string
@@ -185,6 +189,18 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
               value: 'carebridge-notifications'
             }
             {
+              name: 'ConnectionStrings__messaging'
+              value: messaging_outputs_servicebusendpoint
+            }
+            {
+              name: 'MESSAGING_HOST'
+              value: messaging_outputs_servicebushostname
+            }
+            {
+              name: 'MESSAGING_URI'
+              value: messaging_outputs_servicebusendpoint
+            }
+            {
               name: 'AZURE_CLIENT_ID'
               value: bff_identity_outputs_clientid
             }
@@ -197,6 +213,7 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
       ]
       scale: {
         minReplicas: 1
+        maxReplicas: 1
       }
     }
   }

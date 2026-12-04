@@ -46,6 +46,10 @@ export default defineConfig({
     navigationTimeout: 30_000,
     locale: "en-US",
     timezoneId: "UTC",
+    // Live updates (#81) toast an alert in every coordinator's browser, so a test sees toasts that other workers'
+    // alerts raise, at any moment. With reduced motion a toast is never partly transparent (Sonner drops its fade),
+    // which keeps an axe check that meets one from failing the colour-contrast rule on a toast caught mid-fade.
+    reducedMotion: "reduce",
   },
   projects: [
     {

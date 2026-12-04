@@ -6,6 +6,7 @@ using Azure.Provisioning;
 using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.KeyVault;
 using Azure.Provisioning.Primitives;
+using Azure.Provisioning.ServiceBus;
 
 namespace CareBridge.Hosting;
 
@@ -240,6 +241,47 @@ public static class CareBridgeBffHostingExtensions
             .WithReference(api)
             .WaitFor(api)
             .WithEnvironment($"Bff__Contexts__{name}__Audience", audience ?? CareBridgeIdentityHostingExtensions.AudienceFor(name));
+    }
+
+    /// <summary>
+    /// Feeds the BFF's live hub (#81, ADR-020): the BFF gets <c>ConnectionStrings:messaging</c>, starts once the namespace
+    /// is ready and reads its own subscription <c>bff</c>, which the AppHost declares on each
+    /// topic it pushes (<c>AddCareBridgeIntegrationEvent&lt;T&gt;(..., "bff")</c>).
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item><description>
+    /// In Azure its managed identity gets Azure Service Bus Data Receiver on the namespace, and nothing else: the BFF never
+    /// publishes (the contexts get Sender and Receiver through <c>WithCareBridgeMessaging</c>).
+    /// </description></item>
+    /// <item><description>
+    /// The BFF hosts SignalR itself, so its container app is capped at one replica (<c>maxReplicas: 1</c>): with two, a
+    /// browser's negotiate and connect requests could reach different replicas, and each event, read once from the
+    /// competing-consumer subscription, would reach only the clients of the replica that read it. Azure SignalR Service
+    /// removes the cap (ADR-020).
+    /// </description></item>
+    /// </list>
+    /// </remarks>
+    /// <param name="bff">The BFF.</param>
+    /// <param name="serviceBus">The Service Bus namespace.</param>
+    /// <returns>The BFF.</returns>
+    public static IResourceBuilder<DotnetProjectResource> WithLiveUpdates(
+        this IResourceBuilder<DotnetProjectResource> bff,
+        IResourceBuilder<AzureServiceBusResource> serviceBus)
+    {
+        ArgumentNullException.ThrowIfNull(bff);
+        ArgumentNullException.ThrowIfNull(serviceBus);
+
+        bff.WithReference(serviceBus)
+            .WaitFor(serviceBus)
+            .WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataReceiver);
+
+        if (bff.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        {
+            bff.PublishAsAzureContainerApp((_, app) => app.Template.Scale.MaxReplicas = 1);
+        }
+
+        return bff;
     }
 
     /// <summary>

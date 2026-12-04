@@ -9,7 +9,12 @@ export {
   alertQueueQueryOptions,
   alertSummaryQueryOptions,
   caseAlertsQueryOptions,
+  invalidateAlerts,
 } from "@/features/monitoring/api/alerts";
+export {
+  isOwnObservation,
+  markOwnObservation,
+} from "@/features/monitoring/api/own-observations";
 export type { AlertListParams } from "@/features/monitoring/api/alerts";
 export { alertQueueSearchSchema } from "@/features/monitoring/alerts/alert-queue-search";
 export type { AlertQueueSearch } from "@/features/monitoring/alerts/alert-queue-search";

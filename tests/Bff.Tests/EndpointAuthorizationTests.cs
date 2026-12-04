@@ -24,6 +24,8 @@ public sealed class EndpointAuthorizationTests(SpaBffHost host) : IClassFixture<
     private static readonly string[] SessionOnly =
     [
         "/bff/user",
+        "/bff/hubs/live",            // the live hub (#81): its connect request
+        "/bff/hubs/live/negotiate",  // and its negotiate request
         "/api/{**rest}",             // 404 for an unknown context
         "/bff/{**rest}",             // 404 for an unknown BFF endpoint
     ];

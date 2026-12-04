@@ -18,6 +18,7 @@
     <PackageReference Include="Aspire.Hosting.Testing" />
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.runner.visualstudio" />
@@ -28,6 +29,10 @@
     <ProjectReference Include="..\..\src\AppHost\CareBridge.Hosting\CareBridge.Hosting.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\src\Bff\CareBridge.Bff\CareBridge.Bff.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" IsAspireProjectResource="false" />
+    <!-- The events the live hub consumes (#81), for Infrastructure/LiveEvents.cs. -->
+    <ProjectReference Include="..\..\src\Contexts\Coordination\Coordination.Contracts\Coordination.Contracts.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\src\Contexts\Monitoring\Monitoring.Contracts\Monitoring.Contracts.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\src\Contexts\Notifications\Notifications.Contracts\Notifications.Contracts.csproj" IsAspireProjectResource="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,6 +42,9 @@
     <Compile Include="..\Bff.Tests\Infrastructure\EchoApi.cs" Link="Infrastructure\EchoApi.cs" />
     <Compile Include="..\Bff.Tests\Infrastructure\BrowserRequests.cs" Link="Infrastructure\BrowserRequests.cs" />
     <Compile Include="..\Bff.Tests\Infrastructure\JwtShape.cs" Link="Infrastructure\JwtShape.cs" />
+    <!-- The live hub's client and events (#81). -->
+    <Compile Include="..\Bff.Tests\Infrastructure\LiveHubClient.cs" Link="Infrastructure\LiveHubClient.cs" />
+    <Compile Include="..\Bff.Tests\Infrastructure\LiveEvents.cs" Link="Infrastructure\LiveEvents.cs" />
   </ItemGroup>
 
   <ItemGroup>

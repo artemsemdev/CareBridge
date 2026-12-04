@@ -78,13 +78,26 @@ the API calls; `api/care-plan.ts` and `care-plan/CarePlanTab.tsx` of a change un
   `timer` whose changes are never announced, and one polite announcement on the page when an alert on screen crosses
   into escalation.
 - the sidebar's Alerts counter (`components/alert-nav-count.ts`, from `GET /v1/alerts:summarize`): the open alerts,
-  the critical ones shown first; it refreshes every 30 seconds, on window focus, and after triage or a recorded
+  the critical ones shown first; it refreshes on each live push (#81), every 30 seconds without a live connection, on window focus, and after triage or a recorded
   reading.
 - the case's alerts (`alerts/CaseAlertsPanel.tsx`, #74), for `alerts.read`, at the top of the Observations tab's side
   column (`ObservationsTab`'s `alertsPanel`), linking to the queue filtered to the case. After a reading is recorded
   in the tab it polls every 2 seconds for 30 seconds, so an alert the rules raise shows without a reload.
 - `api/alerts.ts`: the queue (infinite), a case's alerts, the counters and the triage mutations; every mutation, and
-  recording a reading, invalidates `alertKeys.all`.
+  recording a reading, invalidates `alertKeys.all`. `invalidateAlerts(queryClient)` does the same for code outside
+  the feature (the live updates, #81). The queue and the counters poll every 30 seconds without a live connection and
+  every 5 minutes with one (`liveRefetchInterval`, [README, "Live updates"](../../README.md#live-updates)).
+- `api/own-observations.ts`: the readings this tab recorded (`markOwnObservation`, `isOwnObservation`), so that the
+  alert a user's own reading raises gets no live toast.
+
+`notifications` holds, on the Notifications API (#80): `api/notifications.ts` with the keys
+(`["notifications", "notifications", ...]`, plus `unreadCount()`), one notification (`notificationQueryOptions`), the
+unread count (`unreadNotificationCountQueryOptions`) and `invalidateNotifications`, which the live updates call when a
+notification arrives. The notification center (bell, inbox, mark read) comes with #82 and keys its queries here.
+
+`coordination` holds, on the Coordination API (#77): `api/tasks.ts` with the task keys (`["coordination", "tasks",
+...]`, `TaskListParams` from the API's list filters) and `invalidateTasks`, which the live updates call on every
+`taskChanged` push. The work queue and the task screens come with #82 and key their queries here.
 
 ## Search params
 

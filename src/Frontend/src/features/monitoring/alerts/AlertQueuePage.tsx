@@ -53,7 +53,7 @@ function focusActiveRow() {
  * - **Keyboard**: the shortcuts of `queue-shortcuts.ts`, listed by `?` (`ShortcutsDialog`); see `AlertTable`.
  * - **SLA**: an Open Critical alert counts down to its escalation (`EscalationStatus`); when one crosses into it on
  *   screen, a polite announcement says so once and the queue is read again.
- * - **Freshness**: the queue refreshes itself every 30 seconds; "Load more" appends the next page of the cursor.
+ * - **Freshness**: the queue refreshes on each live push (#81), and every 30 seconds without the live connection; "Load more" appends the next page of the cursor.
  */
 export function AlertQueuePage() {
   const search = route.useSearch();

@@ -1,6 +1,7 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { alertKeys } from "@/features/monitoring/api/alerts";
+import { markOwnObservation } from "@/features/monitoring/api/own-observations";
 import { observationRangeHours } from "@/features/monitoring/observations/observation-range";
 import type { ObservationRange } from "@/features/monitoring/observations/observation-range";
 import { createQueryKeys, unwrap } from "@/shared/api";
@@ -132,6 +133,8 @@ export function recordObservationMutationOptions(queryClient: QueryClient) {
         }),
       ),
     onSuccess: (recorded) => {
+      // An alert the reading raises is this user's doing: the live updates hook does not toast it (#81).
+      markOwnObservation(recorded.id);
       void queryClient.invalidateQueries({ queryKey: alertKeys.all });
       return queryClient.invalidateQueries({
         queryKey: observationKeys.list({ caseId: recorded.caseId }),

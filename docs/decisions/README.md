@@ -25,6 +25,7 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 | [017](017-azure-container-apps-hosting.md) | Azure Container Apps Hosting | Accepted |
 | [018](018-identity-oidc-bff.md) | Identity: OIDC BFF, Keycloak Locally, Entra External ID in Azure, Zero-Trust Services | Accepted |
 | [019](019-test-strategy-and-quality-gates.md) | Test Strategy and Quality Gates | Accepted |
+| [020](020-live-updates-signalr-in-the-bff.md) | Live Updates with SignalR Self-Hosted in the BFF, Fed by a Non-Durable Service Bus Subscription | Accepted |
 
 ## Adding an ADR
 

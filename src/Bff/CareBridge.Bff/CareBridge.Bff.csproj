@@ -33,6 +33,8 @@
   <ItemGroup>
     <!-- Wraps the Data Protection key ring with a Key Vault key in Azure (#60). -->
     <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" />
+    <!-- Reads the BFF's subscriptions for the live hub (#81); a plain processor, no Wolverine (Live/LiveEventListener.cs). -->
+    <PackageReference Include="Azure.Messaging.ServiceBus" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />

@@ -11,6 +11,7 @@ import {
   unwrapVersioned,
 } from "@/shared/api";
 import { monitoringApi } from "@/shared/api/generated/monitoring";
+import { liveRefetchInterval } from "@/shared/live";
 import type {
   AlertStatus,
   AlertType,
@@ -43,7 +44,11 @@ export const alertKeys = {
 /** Rows per page of the queue. The API allows 1 to 100 and defaults to 25. */
 export const alertPageSize = 25;
 
-/** How often the queue and the counters refresh themselves: new alerts arrive without a user action. */
+/**
+ * How often the queue and the counters refresh themselves without a live connection: new alerts arrive without a user
+ * action. With the live connection up (#81), pushes refresh them and they poll every 5 minutes as a safety net
+ * (`liveRefetchInterval`).
+ */
 export const alertRefreshInterval = 30_000;
 
 /** The unresolved statuses: the queue's default view and the alerts a case shows. */
@@ -55,7 +60,7 @@ export const unresolvedStatuses = [
 /**
  * The triage queue, one page per API call (`GET /v1/alerts`): the API sorts it in triage order (severity descending,
  * then the oldest first) and pages it with a keyset cursor, so "Load more" appends the next page. The list refreshes
- * every 30 seconds while it is shown, all loaded pages at once.
+ * every 30 seconds while it is shown, all loaded pages at once, or on each push when the live connection is up.
  */
 export function alertQueueQueryOptions(params: AlertListParams) {
   return infiniteQueryOptions({
@@ -78,7 +83,7 @@ export function alertQueueQueryOptions(params: AlertListParams) {
       lastPage.hasMore && lastPage.nextCursor !== null
         ? lastPage.nextCursor
         : undefined,
-    refetchInterval: alertRefreshInterval,
+    refetchInterval: liveRefetchInterval(alertRefreshInterval),
   });
 }
 
@@ -115,9 +120,17 @@ export function alertSummaryQueryOptions() {
     queryFn: ({ signal }) =>
       unwrap(monitoringApi.GET("/v1/alerts:summarize", { signal })),
     staleTime: 10_000,
-    refetchInterval: alertRefreshInterval,
+    refetchInterval: liveRefetchInterval(alertRefreshInterval),
     refetchOnWindowFocus: true,
   });
+}
+
+/**
+ * Marks every alert query stale and refetches the ones on screen: the queue, the counters and the case panels. For
+ * other features and the live updates hook (#81), which must not reach into `alertKeys`.
+ */
+export function invalidateAlerts(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: alertKeys.all });
 }
 
 /** `true` for the API's `412`: the alert changed since it was read, so the action was not taken. */
