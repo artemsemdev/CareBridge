@@ -121,6 +121,7 @@ public sealed class AppHostBffModelTests
             "monitoring-db", "monitoring-migrator", "monitoring",
             "coordination-db", "coordination-migrator", "coordination",
             "notifications-db", "notifications-migrator", "notifications",
+            "audit-db", "audit-migrator", "audit",
             "insights-db", "insights-migrator", "insights",
         ];
         Assert.All(v2, name => Assert.Contains(appHost.Resources, resource => resource.Name == name));

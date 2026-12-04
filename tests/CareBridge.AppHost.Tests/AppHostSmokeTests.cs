@@ -17,7 +17,8 @@ namespace CareBridge.AppHost.Tests;
 /// readings land in monitoring and raise alerts there (#73), that a milestone care-management's scheduler marks missed
 /// raises monitoring's alert through the Service Bus emulator (#71), that coordination turns that alert into a
 /// follow-up task (#77), that completing the task as Cora completes the missed milestone in care-management, through
-/// events only (#79), and that insights puts that completion on the case's timeline from its own subscription (#86).
+/// events only (#79), that insights puts that completion on the case's timeline from its own subscription (#86), and that
+/// the audit context audited that completion and its hash chain verifies for Ava (#84).
 /// </summary>
 public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
 {
@@ -36,6 +37,9 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
     // warm; the bound leaves room for the emulator on a loaded CI runner.
     private static readonly TimeSpan MilestoneCompletionTimeout = TimeSpan.FromMinutes(1);
 
+    // #84: the same hop to the audit context's own subscription, then Ava's sign-in and the chain's verification.
+    private static readonly TimeSpan AuditTimeout = TimeSpan.FromMinutes(2);
+
     // Resources that run once and exit instead of staying up.
     private static readonly HashSet<string> RunToCompletionResources = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -45,10 +49,11 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
         "coordination-migrator",
         "notifications-migrator",
         "insights-migrator",
+        "audit-migrator",
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_AMissedMilestoneRaisesAnAlert_TheAlertBecomesATask_And_CompletingItCompletesTheMilestone()
+    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_AMissedMilestoneRaisesAnAlert_TheAlertBecomesATask_CompletingItCompletesTheMilestone_And_TheAuditLogVerifies()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -204,6 +209,22 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
         insights.CancelAfter(MilestoneCompletionTimeout);
         await WaitForTimelineEntryAsync(cora, caseId, "task-completed", taskId, insights.Token);
         output.WriteLine($"insights: task-completed of task {taskId} is on the timeline of case {caseId}");
+
+        // #84: the audit context reads every topic from its own "audit" subscription, connected to its database as the
+        // append-only login the migrator created. Ava (Compliance Auditor, audit.read and audit.verify) finds the task's
+        // completion in the case's audit trail through the BFF, and the hash chain of the whole log verifies.
+        using var auditing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        auditing.CancelAfter(AuditTimeout);
+        using var ava = await SignInThroughTheBffAsync(app, appHost, "ava", auditing.Token);
+        var completion = await WaitForAuditRecordAsync(ava, caseId, "carebridge.coordination.task-completed", auditing.Token);
+        Assert.Equal(taskId, completion.GetProperty("subjectId").GetGuid());
+        output.WriteLine($"audit: record {completion.GetProperty("sequence").GetInt64()} is the completion of task {taskId}");
+
+        using var verify = await SendAsync(ava, HttpMethod.Get, "/api/audit/v1/audit-records:verify", null, auditing.Token);
+        var chain = await ReadJsonAsync(verify, HttpStatusCode.OK, auditing.Token);
+        Assert.Equal("intact", chain.GetProperty("status").GetString());
+        Assert.True(chain.GetProperty("recordCount").GetInt64() > 0);
+        output.WriteLine($"audit: chain intact, {chain.GetProperty("recordCount").GetInt64()} records, last {chain.GetProperty("lastSequence").GetInt64()}");
     }
 
     /// <summary>Polls insights' timeline of a case through the BFF until it has an entry of the event type for the task.</summary>
@@ -231,6 +252,33 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
         catch (OperationCanceledException)
         {
             output.WriteLine($"insights: the timeline of case {caseId} has {seen} task entries, none {eventType} of task {taskId}");
+            throw;
+        }
+    }
+
+    /// <summary>Polls the audit trail of a case through the BFF until it has a record of the event type.</summary>
+    private async Task<JsonElement> WaitForAuditRecordAsync(HttpClient bff, Guid caseId, string eventType, CancellationToken cancellationToken)
+    {
+        var seen = 0;
+        try
+        {
+            while (true)
+            {
+                using var response = await SendAsync(
+                    bff, HttpMethod.Get, $"/api/audit/v1/audit-records?caseId={caseId}&eventType={eventType}", null, cancellationToken);
+                var items = (await ReadJsonAsync(response, HttpStatusCode.OK, cancellationToken)).GetProperty("items");
+                seen = items.GetArrayLength();
+                if (seen > 0)
+                {
+                    return items[0].Clone();
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            output.WriteLine($"audit: no {eventType} record of case {caseId} yet ({seen} found)");
             throw;
         }
     }
