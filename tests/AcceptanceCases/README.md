@@ -11,9 +11,9 @@ rule that the legacy code enforced cannot be lost in the rewrite.
 | [`audit/audit-event-mapper`](audit/audit-event-mapper.json) | 19 (`AM-01`…`AM-19`) | `CareBridge.AuditService.UnitTests/AuditEventMapperTests.cs` | Yes, all 19 | #84 (`tests/Audit.Domain.Tests`) |
 | [`audit/in-memory-audit-store`](audit/in-memory-audit-store.json) | 18 (`AS-01`…`AS-18`) | `CareBridge.AuditService.UnitTests/InMemoryAuditStoreTests.cs` | No, data only | #84 (append-only store) |
 | [`audit/audit-event-handler`](audit/audit-event-handler.json) | 7 (`AH-01`…`AH-07`) | `CareBridge.AuditService.UnitTests/AuditEventHandlerTests.cs` | No, data only | #84 (audit consumer) |
-| [`task/alert-to-task-mapping`](task/alert-to-task-mapping.json) | 6 (`AT-01`…`AT-06`) | `CareBridge.TaskService.UnitTests/AlertToTaskMappingTests.cs` | No, data only; `CatalogIntegrityTests` matches one case per legacy test run | #77: `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` runs every case through `CareTask.CreateFromAlert` |
-| [`task/task-state-transitions`](task/task-state-transitions.json) | 12 (`TT-01`…`TT-12`) | `CareBridge.TaskService.UnitTests/TaskStateTransitionTests.cs` | No, data only; `CatalogIntegrityTests` matches one case per legacy test run | #77: `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` runs every case against `CareTask.TargetStatus` and the aggregate |
-| [`appointment/appointment-state-transitions`](appointment/appointment-state-transitions.json) | 11 (`AP-01`…`AP-11`) | `CareBridge.AppointmentService.UnitTests/AppointmentStateTransitionTests.cs` | No, data only; `CatalogIntegrityTests` matches one case per legacy test run | #78: `Coordination.Domain.Tests` `AppointmentAcceptanceCasesTests` runs every case against `Appointment.TargetStatus` and the aggregate |
+| [`task/alert-to-task-mapping`](task/alert-to-task-mapping.json) | 6 (`AT-01`…`AT-06`) | `CareBridge.TaskService.UnitTests/AlertToTaskMappingTests.cs` (deleted at #83) | No, data only; until #83 `CatalogIntegrityTests` matched one case per legacy test run | #77: `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` runs every case through `CareTask.CreateFromAlert`, the only runner |
+| [`task/task-state-transitions`](task/task-state-transitions.json) | 12 (`TT-01`…`TT-12`) | `CareBridge.TaskService.UnitTests/TaskStateTransitionTests.cs` (deleted at #83) | No, data only; until #83 `CatalogIntegrityTests` matched one case per legacy test run | #77: `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` runs every case against `CareTask.TargetStatus` and the aggregate, the only runner |
+| [`appointment/appointment-state-transitions`](appointment/appointment-state-transitions.json) | 11 (`AP-01`…`AP-11`) | `CareBridge.AppointmentService.UnitTests/AppointmentStateTransitionTests.cs` (deleted at #83) | No, data only; until #83 `CatalogIntegrityTests` matched one case per legacy test run | #78: `Coordination.Domain.Tests` `AppointmentAcceptanceCasesTests` runs every case against `Appointment.TargetStatus` and the aggregate, the only runner |
 
 92 cases in total: the 19 threshold cases and the 44 audit cases (19 + 18 + 7) named in the test strategy, the 18
 task cases (6 + 12) ported at #77, and the 11 appointment cases ported at #78.
@@ -91,7 +91,8 @@ The loader finds this folder by walking up from the test binaries to `CareBridge
 - `AuditEventMapperCatalogTests`: runs all 19 mapper cases against the legacy `AuditEventMapper`.
 
 The legacy-bound tests are deleted with the legacy code at the cutovers (#76 for CareGapEngine, #89 for
-AuditService). The catalogs stay: from then on the v2 domain tests (#70, #84) are what run them.
+AuditService). The catalogs stay: from then on the v2 domain tests (#70, #84) are what run them. The task and
+appointment catalogs had no legacy-bound runner; their legacy trace ended at #83.
 
 ### The threshold catalog after the monitoring cutover (#76)
 
@@ -113,6 +114,23 @@ The JSON file is the single source of the 19 threshold cases, and one test runs 
 A change to a threshold rule that breaks a case fails `ThresholdAcceptanceCasesTests`. To change what a case expects,
 edit the JSON (and say why in `notes`, or mark the case `superseded`); never renumber or reuse an ID.
 
+### The task and appointment catalogs after the coordination cutover (#83)
+
+The three JSON files are the single source of their 29 cases (6 + 12 + 11). They never had a legacy runner: the
+legacy tests were checked only against the catalogs' `legacyTest` names.
+
+- **Run the cases:** `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` (#77) runs the 18 task cases and
+  `AppointmentAcceptanceCasesTests` (#78) the 11 appointment cases, as before the cutover.
+- **Check the files:** `CatalogIntegrityTests` keeps checking the case counts (6, 12, 11), the IDs and the superseded
+  reasons. Its legacy trace (`Load_Catalog_PortsEveryLegacyTestExactlyOnce`) is skipped for these three catalogs,
+  because their `legacySource` files (`AlertToTaskMappingTests.cs`, `TaskStateTransitionTests.cs`,
+  `AppointmentStateTransitionTests.cs`) were deleted with the services. As for the threshold catalog, the field stays
+  as the record of where each case came from.
+- **Deleted:** nothing in `tests/AcceptanceCases.Tests`, which never referenced the Task or Appointment Service.
+
+That makes four expected skips of the legacy trace (the threshold catalog and these three); the audit catalogs still
+trace back to `CareBridge.AuditService.UnitTests` until #89.
+
 ## Cut-over legacy tests
 
 Legacy tests deleted at a cutover, and the v2 tests that cover their rules since then (with or without a catalog):
@@ -127,9 +145,16 @@ Legacy tests deleted at a cutover, and the v2 tests that cover their rules since
 | #76 monitoring | `ThresholdEvaluatorTests` (19 tests in `CareBridge.CareGapEngine.UnitTests`) | The [`caregap/threshold-evaluator`](caregap/threshold-evaluator.json) catalog, run by `Monitoring.Domain.Tests`: `ThresholdAcceptanceCasesTests`; the rules themselves: `ThresholdRuleTests`, `TrendRuleTests`, `ThresholdRuleProperties`, `TrendRuleProperties`; through the API: `RuleEvaluationTests`, `AlertRaisingTests` |
 | #76 monitoring | none: the Observation Service had no tests (recording with an `Idempotency-Key`, listing a case's readings) | `Monitoring.Domain.Tests`: `ObservationTests`, `MeasurementTests`, `ObservationTypeTests`; `Monitoring.Api.Tests`: `RecordObservationTests`, `RecordObservationBatchTests`, `ListCaseObservationsTests`, `GetObservationTests` |
 | #76 monitoring | none: the care-gap engine's alert API had no tests (list, acknowledge, resolve, 409 for an invalid transition) | `Monitoring.Domain.Tests`: `AlertLifecycleTests`, `AlertDeduplicationTests`, `ResolutionNoteTests`; `Monitoring.Api.Tests`: `AlertQueryTests`, `AlertTriageTests` |
+| #83 coordination | `AlertToTaskMappingTests` (6 test runs in `CareBridge.TaskService.UnitTests`) | The [`task/alert-to-task-mapping`](task/alert-to-task-mapping.json) catalog, run by `Coordination.Domain.Tests`: `TaskAcceptanceCasesTests`; the mapping itself: `CareTaskCreationTests`, `PolicyTests`, `CareTaskProperties`; through the API and the broker: `Coordination.Api.Tests` `AlertRaisedConsumerTests`, `Coordination.Integration.Tests` `AlertRaisedConsumerTests` |
+| #83 coordination | `TaskStateTransitionTests` (12 test runs in `CareBridge.TaskService.UnitTests`) | The [`task/task-state-transitions`](task/task-state-transitions.json) catalog, run by `Coordination.Domain.Tests`: `TaskAcceptanceCasesTests`; the lifecycle itself: `CareTaskLifecycleTests`, `AssignmentTests`, `CareTaskProperties`; through the API: `TaskCommandTests` (an invalid transition is a 409) |
+| #83 coordination | `AppointmentStateTransitionTests` (11 test runs in `CareBridge.AppointmentService.UnitTests`) | The [`appointment/appointment-state-transitions`](appointment/appointment-state-transitions.json) catalog, run by `Coordination.Domain.Tests`: `AppointmentAcceptanceCasesTests`; the lifecycle itself: `AppointmentLifecycleTests`, `AppointmentProposalTests`, `MissedDetectionTests`, `AppointmentProperties`; through the API: `AppointmentCommandTests`, `MissedAppointmentDetectionTests` |
+| #83 coordination | none: the Task and Appointment services' APIs had no tests (create, list, update) | `Coordination.Api.Tests`: `CreateTaskTests`, `TaskQueryTests`, `CreateAppointmentTests`, `AppointmentQueryTests`; `Coordination.Integration.Tests`: `TaskEventsTests`, `AppointmentEventsTests` |
+| #83 notifications | none: the Notification Service had no tests (e-mail and in-app records for raised alerts, booked and missed appointments and completed milestones; listing them) | `Notifications.Domain.Tests`: `NotificationTests`, `NotificationContentAndScheduleTests`, `RoutingPolicyTests`, `RoutingProperties`; `Notifications.Api.Tests`: `AlertConsumerTests`, `EmailDeliveryTests`, `InboxTests`, `EmailChannelTests`, `NotificationTemplatesTests`; `Notifications.Integration.Tests`: `AlertNotificationTests` |
 
 No catalog targeted the case or care plan services, so none was removed or retargeted at #68. At #76 the threshold
-catalog lost its legacy runner and kept its v2 one (see above); no catalog was removed or retargeted.
+catalog lost its legacy runner and kept its v2 one (see above); no catalog was removed or retargeted. At #83 the task
+and appointment catalogs lost their legacy trace and kept their v2 runners (see above); no catalog was removed or
+retargeted.
 
 ## Adding a catalog
 

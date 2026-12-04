@@ -39,7 +39,6 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
     // Resources that run once and exit instead of staying up.
     private static readonly HashSet<string> RunToCompletionResources = new(StringComparer.OrdinalIgnoreCase)
     {
-        "legacy-db-migrator",
         "bff-migrator",
         "care-management-migrator",
         "monitoring-migrator",
@@ -90,18 +89,22 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
             output.WriteLine($"{name,-28} state={snapshot.State?.Text,-10} health={snapshot.HealthStatus?.ToString() ?? "-",-9} exit={snapshot.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "-"}{(snapshot.IsHidden ? " (hidden)" : string.Empty)}");
         }
 
-        // Legacy UI flows go through the legacy gateway; the list endpoints prove gateway -> service -> SQL works. Cases
-        // and care plans are no longer there: the care-management context serves them (#68). Neither are observations
-        // and alerts: the monitoring context serves them (#76).
+        // Legacy UI flows go through the legacy gateway; the list endpoints prove gateway -> service works. Cases and care
+        // plans are no longer there: the care-management context serves them (#68). Neither are observations and alerts:
+        // the monitoring context serves them (#76). Nor tasks and appointments: the coordination context serves them (#83).
         using var gateway = app.CreateHttpClient("legacy-gateway", "http");
-        foreach (var path in new[] { "/api/tasks", "/api/dashboard/summary", "/api/audit" })
+        foreach (var path in new[] { "/api/dashboard/summary", "/api/audit" })
         {
             using var response = await gateway.GetAsync(new Uri(path, UriKind.Relative), startup.Token);
             output.WriteLine($"GET {path} -> {(int)response.StatusCode}");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        foreach (var path in new[] { "/api/cases", "/api/alerts", $"/api/cases/{Guid.NewGuid()}/observations" })
+        foreach (var path in new[]
+        {
+            "/api/cases", "/api/alerts", $"/api/cases/{Guid.NewGuid()}/observations",
+            "/api/tasks", $"/api/cases/{Guid.NewGuid()}/tasks", $"/api/cases/{Guid.NewGuid()}/appointments",
+        })
         {
             using var retired = await gateway.GetAsync(new Uri(path, UriKind.Relative), startup.Token);
             output.WriteLine($"GET {path} -> {(int)retired.StatusCode}");

@@ -6,7 +6,7 @@
   "legacySource": "tests/unit/CareBridge.TaskService.UnitTests/TaskStateTransitionTests.cs",
   "consumedBy": [
     "#77 Coordination tasks: tests/Coordination.Domain.Tests (TaskAcceptanceCasesTests) runs every case against CareTask.TargetStatus and the aggregate",
-    "tests/AcceptanceCases.Tests checks the catalog against the legacy test file (one case per legacy test run) until the #83 cutover deletes it"
+    "tests/AcceptanceCases.Tests checks the catalog (case count, IDs, superseded reasons); it checked the catalog against the legacy test file (one case per legacy test run) until the #83 cutover deleted the Task Service and its tests"
   ],
   "cases": [
     {

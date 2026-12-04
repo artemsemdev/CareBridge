@@ -2,7 +2,7 @@
 
   <!--
     Aspire 17 AppHost (ADR-015, ADR-017): orchestrates the v2 infrastructure and SPA and, until the legacy cutover,
-    the v0.6 services, SQL Server, RabbitMQ and SPA. Start it with `aspire run` from the repository root.
+    the v0.6 services, RabbitMQ and SPA. Start it with `aspire run` from the repository root.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

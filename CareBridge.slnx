@@ -80,11 +80,8 @@
     <Project Path="src/ServiceDefaults/CareBridge.ServiceDefaults/CareBridge.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/src/services/">
-    <Project Path="src/services/appointment-service/CareBridge.AppointmentService/CareBridge.AppointmentService.csproj" />
     <Project Path="src/services/audit-service/CareBridge.AuditService/CareBridge.AuditService.csproj" />
-    <Project Path="src/services/notification-service/CareBridge.NotificationService/CareBridge.NotificationService.csproj" />
     <Project Path="src/services/reporting-service/CareBridge.ReportingService/CareBridge.ReportingService.csproj" />
-    <Project Path="src/services/task-service/CareBridge.TaskService/CareBridge.TaskService.csproj" />
   </Folder>
   <Folder Name="/src/shared/">
     <Project Path="src/shared/CareBridge.Shared.Contracts/CareBridge.Shared.Contracts.csproj" />
@@ -171,11 +168,9 @@
     <Project Path="tests/BuildingBlocks.Testing.Tests/BuildingBlocks.Testing.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/unit/">
-    <Project Path="tests/unit/CareBridge.AppointmentService.UnitTests/CareBridge.AppointmentService.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.AuditService.UnitTests/CareBridge.AuditService.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.Contracts.UnitTests/CareBridge.Contracts.UnitTests.csproj" />
     <Project Path="tests/unit/CareBridge.ReportingService.UnitTests/CareBridge.ReportingService.UnitTests.csproj" />
-    <Project Path="tests/unit/CareBridge.TaskService.UnitTests/CareBridge.TaskService.UnitTests.csproj" />
   </Folder>
   <Folder Name="/scripts/">
     <File Path="scripts/build-migration-bundles.sh" />
@@ -183,6 +178,5 @@
   <Folder Name="/tools/">
     <File Path="tools/DeviceSimulator/README.md" />
     <Project Path="tools/DeviceSimulator/CareBridge.DeviceSimulator.csproj" />
-    <Project Path="tools/db-migrator/CareBridge.DbMigrator/CareBridge.DbMigrator.csproj" />
   </Folder>
 </Solution>
