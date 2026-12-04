@@ -1,0 +1,97 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CareBridge.BuildingBlocks.Api.Endpoints;
+using CareBridge.BuildingBlocks.Security;
+using Coordination.Api.Features.AssignTask;
+using Coordination.Api.Features.CreateAlertTasks;
+using Coordination.Api.Features.CreateTask;
+using Coordination.Api.Features.GetTask;
+using Coordination.Api.Features.ListTasks;
+using Coordination.Api.Features.Shared;
+using Coordination.Api.Features.SummarizeTasks;
+using Coordination.Api.Features.TaskSettings;
+using Coordination.Api.Features.TransitionTask;
+
+namespace Coordination.Api.Features;
+
+/// <summary>
+/// The single place where the context's vertical slices are registered. Each feature folder under Features/ holds its
+/// endpoint and handler (<c>CreateAlertTasks</c> holds the handler of monitoring's <c>alert-raised</c>, which Wolverine
+/// discovers, <c>TransitionTask</c> the five lifecycle commands); <c>Features/Shared</c> holds the task representation, the
+/// task command runner (<see cref="TaskCommandRunner"/>), the event mapping, the domain-error mapping, the settings and the
+/// OpenAPI examples. Add a handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
+/// </summary>
+internal static class FeatureRegistration
+{
+    public static IServiceCollection AddFeatures(this IServiceCollection services)
+    {
+        // Enums travel as camelCase names (status "inProgress"), never as numbers: the OpenAPI document lists the names,
+        // and the SPA's generated types are string unions.
+        services.ConfigureHttpJsonOptions(json =>
+            json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
+
+        // The SLAs, the minimum alert severity and the due-soon window, validated at startup.
+        services.AddOptions<TaskOptions>()
+            .BindConfiguration(TaskOptions.SectionName)
+            .Validate(options => options.IsValid(), TaskOptions.ValidationMessage)
+            .ValidateOnStart();
+
+        // Tasks from alerts (#77): the entry point AlertRaisedHandler calls.
+        services.AddScoped<AlertTaskCreation>();
+
+        services.AddScoped<TaskCommandRunner>();
+        services.AddScoped<CreateTaskHandler>();
+        services.AddScoped<GetTaskHandler>();
+        services.AddScoped<ListTasksHandler>();
+        services.AddScoped<SummarizeTasksHandler>();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapFeatures(this IEndpointRouteBuilder app)
+    {
+        // /api/v1, OpenAPI document "v1". A breaking change gets a new MapApiVersion(2) group and
+        // AddCareBridgeOpenApiDocument("v2"); v1 keeps working until its clients have moved.
+        var v1 = app.MapApiVersion(1);
+        v1.MapEndpointGroup<TasksEndpointGroup>();
+        v1.MapEndpointGroup<TaskSummaryEndpointGroup>();
+        return app;
+    }
+}
+
+/// <summary>
+/// The <c>/api/v1/tasks</c> resource: the work queue. Every endpoint requires exactly one permission (ADR-018 §3 and §4),
+/// declared here, next to its route, with a row in tests/Coordination.Api.Tests/Security/AuthorizationMatrixTests.cs:
+/// reading needs <c>coordination.read</c> (coordinators, clinicians, the operations manager); creating a task and moving
+/// it through its lifecycle <c>coordination.write</c> (coordinators); assigning it <c>coordination.assign</c>
+/// (coordinators and the operations manager).
+/// </summary>
+internal sealed class TasksEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/tasks";
+
+    public static string Tag => "Tasks";
+
+    public static void MapEndpoints(RouteGroupBuilder group)
+    {
+        group.MapEndpoint<ListTasksEndpoint>().RequirePermission(Permissions.Coordination.Read);
+        group.MapEndpoint<GetTaskEndpoint>().RequirePermission(Permissions.Coordination.Read);
+        group.MapEndpoint<CreateTaskEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<StartTaskEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<CompleteTaskEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<DeferTaskEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<ReopenTaskEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<CancelTaskEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<AssignTaskEndpoint>().RequirePermission(Permissions.Coordination.Assign);
+    }
+}
+
+/// <summary>The <c>/api/v1/tasks:summarize</c> action (AIP-136): the counters of the work queue.</summary>
+internal sealed class TaskSummaryEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/tasks:summarize";
+
+    public static string Tag => "Tasks";
+
+    public static void MapEndpoints(RouteGroupBuilder group) =>
+        group.MapEndpoint<SummarizeTasksEndpoint>().RequirePermission(Permissions.Coordination.Read);
+}

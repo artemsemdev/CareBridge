@@ -362,9 +362,8 @@ the context also removes the entry. `ContextsUnderConstruction_AreExistingContex
 context. Every other rule runs against the projects the context has; a rule that needs a missing project (for example
 the Domain rules of a contracts-first context) has nothing to check and passes.
 
-| Context | Started with | Missing projects | Completed by |
-|---|---|---|---|
-| Coordination | Contracts (#65) | Domain, Api | #77 (tasks), #78 (appointments) |
+No context is under construction today. Coordination was the first contracts-first context: listed from #65 (its
+Contracts) until #77 added its Domain and Api projects.
 
 ### Proving the rules fail on a violation
 

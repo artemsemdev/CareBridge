@@ -16,6 +16,7 @@
   <Folder Name="/contracts/">
     <File Path="contracts/events/README.md" />
     <File Path="contracts/openapi/care-management.v1.json" />
+    <File Path="contracts/openapi/coordination.v1.json" />
     <File Path="contracts/openapi/monitoring.v1.json" />
   </Folder>
   <Folder Name="/infra/keycloak/">
@@ -44,7 +45,10 @@
   </Folder>
   <Folder Name="/src/Contexts/Coordination/">
     <File Path="src/Contexts/Coordination/README.md" />
+    <Project Path="src/Contexts/Coordination/Coordination.Api/Coordination.Api.csproj" />
     <Project Path="src/Contexts/Coordination/Coordination.Contracts/Coordination.Contracts.csproj" />
+    <Project Path="src/Contexts/Coordination/Coordination.Domain/Coordination.Domain.csproj" />
+    <Project Path="src/Contexts/Coordination/Coordination.Migrator/Coordination.Migrator.csproj" />
   </Folder>
   <Folder Name="/src/Contexts/Monitoring/">
     <File Path="src/Contexts/Monitoring/README.md" />
@@ -93,6 +97,9 @@
     <Project Path="tests/CareManagement.Api.Tests/CareManagement.Api.Tests.csproj" />
     <Project Path="tests/CareManagement.Domain.Tests/CareManagement.Domain.Tests.csproj" />
     <Project Path="tests/CareManagement.Integration.Tests/CareManagement.Integration.Tests.csproj" />
+    <Project Path="tests/Coordination.Api.Tests/Coordination.Api.Tests.csproj" />
+    <Project Path="tests/Coordination.Domain.Tests/Coordination.Domain.Tests.csproj" />
+    <Project Path="tests/Coordination.Integration.Tests/Coordination.Integration.Tests.csproj" />
     <Project Path="tests/DeviceSimulator.Tests/DeviceSimulator.Tests.csproj" />
     <Project Path="tests/Identity.Integration.Tests/Identity.Integration.Tests.csproj" />
     <Project Path="tests/Monitoring.Api.Tests/Monitoring.Api.Tests.csproj" />

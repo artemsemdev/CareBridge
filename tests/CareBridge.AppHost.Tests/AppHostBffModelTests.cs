@@ -64,6 +64,7 @@ public sealed class AppHostBffModelTests
     [Theory]
     [InlineData("care-management")]
     [InlineData("monitoring")]
+    [InlineData("coordination")]
     public async Task Bff_WaitsForTheContextApisItRoutesTo(string context)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -118,6 +119,7 @@ public sealed class AppHostBffModelTests
             "postgres", "bff-db", "bff-migrator", "messaging", "keycloak", "mailpit", "web",
             "care-management-db", "care-management-migrator", "care-management",
             "monitoring-db", "monitoring-migrator", "monitoring",
+            "coordination-db", "coordination-migrator", "coordination",
         ];
         Assert.All(v2, name => Assert.Contains(appHost.Resources, resource => resource.Name == name));
     }

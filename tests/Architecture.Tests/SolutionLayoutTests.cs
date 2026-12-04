@@ -21,10 +21,7 @@ public sealed class SolutionLayoutTests
     /// the projects the context has. The layout test fails as soon as the context is complete, so the entry is removed by
     /// the issue that completes it (docs/developer/solution-structure.md, section 5).
     /// </summary>
-    private static readonly Dictionary<string, (ContextLayer StartedWith, string CompletedBy)> ContextsUnderConstruction = new(StringComparer.Ordinal)
-    {
-        ["Coordination"] = (ContextLayer.Contracts, "#77 and #78 add Coordination.Domain and Coordination.Api; #65 added the Contracts that care-management consumes"),
-    };
+    private static readonly Dictionary<string, (ContextLayer StartedWith, string CompletedBy)> ContextsUnderConstruction = new(StringComparer.Ordinal);
 
     public static TheoryData<string> ContextProjects => [.. RepositoryLayout.ContextProjects().Select(project => project.Path)];
 

@@ -1,0 +1,181 @@
+{
+  "$schema": "../acceptance-catalog.schema.json",
+  "catalog": "task/task-state-transitions",
+  "title": "Task state transitions",
+  "description": "The task lifecycle, ported from the legacy TaskService TaskStateTransitionTests (v0.6 ValidateTransition). 'given.from' is the task's status and 'when.to' the status asked for (Open, InProgress, Completed or Deferred); 'then.allowed' says whether the move is allowed. v2 asks for a move by its action: InProgress is start, Completed complete, Deferred defer and Open reopen. An allowed move changes the status; a rejected one is an InvalidTransition (409) and changes nothing. v2 adds Canceled, whose moves the domain's own tests cover.",
+  "legacySource": "tests/unit/CareBridge.TaskService.UnitTests/TaskStateTransitionTests.cs",
+  "consumedBy": [
+    "#77 Coordination tasks: tests/Coordination.Domain.Tests (TaskAcceptanceCasesTests) runs every case against CareTask.TargetStatus and the aggregate",
+    "tests/AcceptanceCases.Tests checks the catalog against the legacy test file (one case per legacy test run) until the #83 cutover deletes it"
+  ],
+  "cases": [
+    {
+      "id": "TT-01",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "An open task can be started.",
+      "given": {
+        "from": "Open"
+      },
+      "when": {
+        "to": "InProgress"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "TT-02",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "An open task can be deferred.",
+      "given": {
+        "from": "Open"
+      },
+      "when": {
+        "to": "Deferred"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "TT-03",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A task in progress can be completed.",
+      "given": {
+        "from": "InProgress"
+      },
+      "when": {
+        "to": "Completed"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "TT-04",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A task in progress can be deferred.",
+      "given": {
+        "from": "InProgress"
+      },
+      "when": {
+        "to": "Deferred"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "TT-05",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A task in progress can be put back in the queue (reopened).",
+      "given": {
+        "from": "InProgress"
+      },
+      "when": {
+        "to": "Open"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "TT-06",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A deferred task can be reopened.",
+      "given": {
+        "from": "Deferred"
+      },
+      "when": {
+        "to": "Open"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "TT-07",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "An open task cannot be completed without being started.",
+      "given": {
+        "from": "Open"
+      },
+      "when": {
+        "to": "Completed"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "TT-08",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A completed task cannot be reopened.",
+      "given": {
+        "from": "Completed"
+      },
+      "when": {
+        "to": "Open"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "TT-09",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A completed task cannot be started again.",
+      "given": {
+        "from": "Completed"
+      },
+      "when": {
+        "to": "InProgress"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "TT-10",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A completed task cannot be deferred.",
+      "given": {
+        "from": "Completed"
+      },
+      "when": {
+        "to": "Deferred"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "TT-11",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A deferred task cannot be started without being reopened.",
+      "given": {
+        "from": "Deferred"
+      },
+      "when": {
+        "to": "InProgress"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "TT-12",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A deferred task cannot be completed.",
+      "given": {
+        "from": "Deferred"
+      },
+      "when": {
+        "to": "Completed"
+      },
+      "then": {
+        "allowed": false
+      }
+    }
+  ]
+}

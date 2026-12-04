@@ -137,6 +137,11 @@ resource monitoring_alert_raised_v1_audit 'Microsoft.ServiceBus/namespaces/topic
   parent: monitoring_alert_raised_v1
 }
 
+resource monitoring_alert_raised_v1_coordination 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'coordination'
+  parent: monitoring_alert_raised_v1
+}
+
 resource monitoring_alert_acknowledged_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.monitoring.alert-acknowledged.v1'
   parent: messaging
@@ -165,6 +170,36 @@ resource monitoring_alert_escalated_v1 'Microsoft.ServiceBus/namespaces/topics@2
 resource monitoring_alert_escalated_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
   parent: monitoring_alert_escalated_v1
+}
+
+resource coordination_task_created_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.coordination.task-created.v1'
+  parent: messaging
+}
+
+resource coordination_task_created_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: coordination_task_created_v1
+}
+
+resource coordination_task_assigned_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.coordination.task-assigned.v1'
+  parent: messaging
+}
+
+resource coordination_task_assigned_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: coordination_task_assigned_v1
+}
+
+resource coordination_task_status_changed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.coordination.task-status-changed.v1'
+  parent: messaging
+}
+
+resource coordination_task_status_changed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: coordination_task_status_changed_v1
 }
 
 output serviceBusEndpoint string = messaging.properties.serviceBusEndpoint

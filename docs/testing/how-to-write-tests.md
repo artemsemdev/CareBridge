@@ -313,6 +313,8 @@ Behaviors from the v0.6 tests that v2 must keep are stored as data in [`tests/Ac
 | `audit/audit-event-mapper` | 19 | Yes (`AuditEventMapperCatalogTests`) |
 | `audit/in-memory-audit-store` | 18 | No, data only (consumed by #84) |
 | `audit/audit-event-handler` | 7 | No, data only (consumed by #84) |
+| `task/alert-to-task-mapping` | 6 | No, data only; `Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`) runs it (#77) |
+| `task/task-state-transitions` | 12 | No, data only; `Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`) runs it (#77) |
 
 A v2 test loads a catalog with `AcceptanceCaseCatalog.TheoryData<TCase>("caregap/threshold-evaluator")`. Each case
 becomes its own test, named after its ID and legacy test. Superseded cases (for example `TE-17`, the legacy weight

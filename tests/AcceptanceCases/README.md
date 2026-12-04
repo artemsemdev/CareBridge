@@ -11,8 +11,11 @@ rule that the legacy code enforced cannot be lost in the rewrite.
 | [`audit/audit-event-mapper`](audit/audit-event-mapper.json) | 19 (`AM-01`…`AM-19`) | `CareBridge.AuditService.UnitTests/AuditEventMapperTests.cs` | Yes, all 19 | #84 (`tests/Audit.Domain.Tests`) |
 | [`audit/in-memory-audit-store`](audit/in-memory-audit-store.json) | 18 (`AS-01`…`AS-18`) | `CareBridge.AuditService.UnitTests/InMemoryAuditStoreTests.cs` | No, data only | #84 (append-only store) |
 | [`audit/audit-event-handler`](audit/audit-event-handler.json) | 7 (`AH-01`…`AH-07`) | `CareBridge.AuditService.UnitTests/AuditEventHandlerTests.cs` | No, data only | #84 (audit consumer) |
+| [`task/alert-to-task-mapping`](task/alert-to-task-mapping.json) | 6 (`AT-01`…`AT-06`) | `CareBridge.TaskService.UnitTests/AlertToTaskMappingTests.cs` | No, data only; `CatalogIntegrityTests` matches one case per legacy test run | #77: `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` runs every case through `CareTask.CreateFromAlert` |
+| [`task/task-state-transitions`](task/task-state-transitions.json) | 12 (`TT-01`…`TT-12`) | `CareBridge.TaskService.UnitTests/TaskStateTransitionTests.cs` | No, data only; `CatalogIntegrityTests` matches one case per legacy test run | #77: `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` runs every case against `CareTask.TargetStatus` and the aggregate |
 
-63 cases in total: the 19 threshold cases and the 44 audit cases (19 + 18 + 7) named in the test strategy.
+81 cases in total: the 19 threshold cases and the 44 audit cases (19 + 18 + 7) named in the test strategy, and the 18
+task cases (6 + 12) ported at #77.
 
 ## File format
 

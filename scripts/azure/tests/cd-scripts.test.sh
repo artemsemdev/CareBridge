@@ -385,6 +385,7 @@ deploy_env=(
   CAREBRIDGE_ENTRA_TENANT_ID=00000000-0000-0000-0000-000000000000
   CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID=00000000-0000-0000-0000-000000000003
   CAREBRIDGE_MONITORING_API_CLIENT_ID=00000000-0000-0000-0000-000000000004
+  CAREBRIDGE_COORDINATION_API_CLIENT_ID=00000000-0000-0000-0000-000000000005
   CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID=00000000-0000-0000-0000-000000000002
   CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME=carebridge-operators
 )
@@ -403,7 +404,7 @@ expect_call "aspire deploy --apphost src/AppHost/CareBridge.AppHost/CareBridge.A
 end
 
 begin "deploy.sh refuses a full deployment without a context API's client ID (#203)"
-for variable in CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID CAREBRIDGE_MONITORING_API_CLIENT_ID; do
+for variable in CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID CAREBRIDGE_MONITORING_API_CLIENT_ID CAREBRIDGE_COORDINATION_API_CLIENT_ID; do
   run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$variable=" "$scripts/deploy.sh" dev
   expect_status 2
   expect_no_call "^aspire deploy"
@@ -415,7 +416,8 @@ run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev --dry-ru
 expect_status 0
 expect_output "Parameters__care-management-api-client-id=..."
 expect_output "Parameters__monitoring-api-client-id=..."
-for value in 00000000-0000-0000-0000-000000000003 00000000-0000-0000-0000-000000000004; do
+expect_output "Parameters__coordination-api-client-id=..."
+for value in 00000000-0000-0000-0000-000000000003 00000000-0000-0000-0000-000000000004 00000000-0000-0000-0000-000000000005; do
   if grep -q -F -- "$value" <<<"$output"; then
     fail "the dry run printed a client ID's value. Output:"$'\n'"$output"
   fi

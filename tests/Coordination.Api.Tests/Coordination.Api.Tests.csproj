@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Component and API tests for Coordination.Api through WebApplicationFactory (ADR-019, layer 3): the real host,
+    the real DbContext on PostgreSQL 18 (migrated by the real migrator), Wolverine with its external transports
+    stubbed. Docker-dependent tests are [IntegrationFact] (Category=Integration): skipped without Docker, unless
+    CAREBRIDGE_REQUIRE_DOCKER=true. The rest need no Docker.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- Lift EF Core Design and Roslyn as Coordination.Api does (docs/developer/messaging.md, section 10). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Contexts\Coordination\Coordination.Api\Coordination.Api.csproj" />
+    <!-- Test projects may reference the Migrator (production projects may not): the fixture migrates with it. -->
+    <ProjectReference Include="..\..\src\Contexts\Coordination\Coordination.Migrator\Coordination.Migrator.csproj" />
+  </ItemGroup>
+
+  <!--
+    The OpenAPI v1 document Coordination.Api writes on every build (OpenApiDocumentsDirectory in its project) and the
+    snapshot of it that is committed for the SPA (docs/developer/api-conventions.md, section 6).
+  -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>OpenApiBuildTimeDocument</_Parameter1>
+      <_Parameter2>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'artifacts', 'openapi', 'Coordination.json'))</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>OpenApiSnapshot</_Parameter1>
+      <_Parameter2>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'contracts', 'openapi', 'coordination.v1.json'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

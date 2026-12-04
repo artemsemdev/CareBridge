@@ -27,6 +27,8 @@
 #                                               tokens carry (care-management-api-client-id); one such variable per
 #                                               context API in the AppHost, CAREBRIDGE_<CONTEXT>_API_CLIENT_ID
 #   CAREBRIDGE_MONITORING_API_CLIENT_ID         the monitoring API app registration's client ID (monitoring-api-client-id)
+#   CAREBRIDGE_COORDINATION_API_CLIENT_ID       the coordination API app registration's client ID
+#                                               (coordination-api-client-id)
 #   CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID   object ID of the operators' group in the subscription's tenant that
 #                                               becomes a PostgreSQL Entra administrator (postgres-admin-group-object-id)
 #   CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME        that group's display name (postgres-admin-group-name)
@@ -90,6 +92,7 @@ required=(
   # One per context API in the AppHost (WithCareBridgeIdentity adds the parameter <context>-api-client-id, #203).
   "CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID:Parameters__care-management-api-client-id"
   "CAREBRIDGE_MONITORING_API_CLIENT_ID:Parameters__monitoring-api-client-id"
+  "CAREBRIDGE_COORDINATION_API_CLIENT_ID:Parameters__coordination-api-client-id"
   "CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID:Parameters__postgres-admin-group-object-id"
   "CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME:Parameters__postgres-admin-group-name"
 )
