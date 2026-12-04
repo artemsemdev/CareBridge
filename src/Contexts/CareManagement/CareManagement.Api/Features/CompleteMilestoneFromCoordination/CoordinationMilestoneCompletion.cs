@@ -30,11 +30,16 @@ namespace CareManagement.Api.Features.CompleteMilestoneFromCoordination;
 /// policy retries with back-off on a fresh DbContext (<c>Messaging:RetryDelays</c>); the retry sees the new state.
 /// </para>
 /// <para>
+/// <b>Late completion (#79).</b> A milestone the scheduler marked Missed is completed late: monitoring raised an alert
+/// for it, coordination created a follow-up task carrying its id, and that task's completion arrives here. The domain
+/// moves it from Missed to Completed (also on a plan that completed when the milestone was missed) and the handler
+/// publishes <c>milestone-completed</c> as for any completion. The whole chain is events: no context calls another.
+/// </para>
+/// <para>
 /// <b>Nothing to complete.</b> An event without a milestone is not for care-management. A milestone no plan has, a
-/// milestone of another case, a plan that is no longer active or a milestone that was missed or skipped is logged and
-/// dropped: the event is a fact from another context that no retry and no replay can make applicable, so dead-lettering
-/// it would only raise an alert nobody can act on. The counter <c>carebridge.milestone_completions.received</c> records
-/// every outcome.
+/// milestone of another case, a canceled plan or a skipped milestone is logged and dropped: the event is a fact from
+/// another context that no retry and no replay can make applicable, so dead-lettering it would only raise an alert nobody
+/// can act on. The counter <c>carebridge.milestone_completions.received</c> records every outcome.
 /// </para>
 /// </remarks>
 internal static partial class CoordinationMilestoneCompletion
@@ -100,7 +105,7 @@ internal static partial class CoordinationMilestoneCompletion
 
         switch (plan.CompleteMilestone(milestoneId, milestoneSource, now))
         {
-            case CompletionRecorded:
+            case CompletionRecorded recorded:
                 var domainEvents = plan.DequeueDomainEvents();
                 foreach (var integrationEvent in IntegrationEventMapper.Map(domainEvents, plan))
                 {
@@ -110,8 +115,12 @@ internal static partial class CoordinationMilestoneCompletion
                 // Saved here rather than by the transactional middleware alone, so a concurrent change fails before the
                 // metrics count it; the middleware commits the transaction with the outbox and inbox rows.
                 await db.SaveChangesAsync(cancellationToken);
+                var late = recorded.Transition.From == MilestoneStatus.Missed;
+                LogCompleted(logger, completion.SourceKind, completion.ReferenceId, milestoneId, plan.CaseId, recorded.Transition.From);
                 metrics.CarePlanChanged(domainEvents);
-                metrics.MilestoneCompletionReceived(completion.SourceKind, MilestoneCompletionOutcome.Completed);
+                metrics.MilestoneCompletionReceived(
+                    completion.SourceKind,
+                    late ? MilestoneCompletionOutcome.CompletedLate : MilestoneCompletionOutcome.Completed);
                 return outgoing;
 
             case AlreadyCompleted already:
@@ -127,6 +136,9 @@ internal static partial class CoordinationMilestoneCompletion
 
         throw new System.Diagnostics.UnreachableException("CompleteMilestoneResult has three cases.");
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Source} {ReferenceId} completed milestone {MilestoneId} of case {CaseId} (it was {From}).")]
+    private static partial void LogCompleted(ILogger logger, MilestoneSourceKind source, Guid referenceId, Guid milestoneId, Guid caseId, MilestoneStatus from);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Source} {ReferenceId} names milestone {MilestoneId}, which no care plan has; the event is dropped.")]
     private static partial void LogUnknownMilestone(ILogger logger, MilestoneSourceKind source, Guid referenceId, Guid milestoneId);
