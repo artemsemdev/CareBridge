@@ -1547,6 +1547,7 @@
           "CareBridge.ServiceDefaults": "[1.0.0, )",
           "CareManagement.Contracts": "[1.0.0, )",
           "Coordination.Contracts": "[1.0.0, )",
+          "Insights.Contracts": "[1.0.0, )",
           "Microsoft.CodeAnalysis": "[5.9.0, )",
           "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",
           "Monitoring.Contracts": "[1.0.0, )",

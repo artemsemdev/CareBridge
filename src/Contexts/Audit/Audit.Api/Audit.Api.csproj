@@ -51,6 +51,7 @@
     <ProjectReference Include="..\Audit.Contracts\Audit.Contracts.csproj" />
     <ProjectReference Include="..\..\CareManagement\CareManagement.Contracts\CareManagement.Contracts.csproj" />
     <ProjectReference Include="..\..\Coordination\Coordination.Contracts\Coordination.Contracts.csproj" />
+    <ProjectReference Include="..\..\Insights\Insights.Contracts\Insights.Contracts.csproj" />
     <ProjectReference Include="..\..\Monitoring\Monitoring.Contracts\Monitoring.Contracts.csproj" />
     <ProjectReference Include="..\..\Notifications\Notifications.Contracts\Notifications.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Api\CareBridge.BuildingBlocks.Api.csproj" />

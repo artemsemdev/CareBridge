@@ -18,6 +18,7 @@ internal static class AuditedEvents
     [
         typeof(CareManagement.Contracts.CaseOpened).Assembly,
         typeof(Coordination.Contracts.TaskCreated).Assembly,
+        typeof(Insights.Contracts.InsightsSubscription).Assembly,
         typeof(Monitoring.Contracts.AlertRaised).Assembly,
         typeof(Notifications.Contracts.NotificationSent).Assembly,
     ];
