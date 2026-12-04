@@ -244,7 +244,8 @@ The fixtures live outside `src/`, so the repository scan never mistakes them for
 
 ## 7. Planned v2 event catalog
 
-The catalog below is derived from the v0.6 events (`src/shared/CareBridge.Shared.Contracts/Events`) and the context
+The catalog below is derived from the v0.6 events (`src/shared/CareBridge.Shared.Contracts/Events`, deleted at #89; see
+the tag `v0.6-legacy`) and the context
 map in ADR-014. It is a plan: each context finalizes its events, exports their schemas and updates its rows when it
 is scaffolded (M3 to M6). All events are version 1. Field types use the kinds in section 4; `?` marks an optional
 property. Audit and insights subscribe to every event, and the BFF may subscribe to any of them only to push updates

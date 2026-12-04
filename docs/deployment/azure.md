@@ -39,7 +39,7 @@ The AppHost has two execution modes, and the landing zone exists in only one of 
 | Service Bus | Service Bus emulator (`RunAsEmulator`) | Service Bus namespace, Standard, same topics and subscriptions |
 | Compute | Processes and containers started by Aspire | One container app per v2 project, in a Container Apps environment |
 | Key Vault, Log Analytics, Application Insights, budget | Not added | Added |
-| Legacy v0.6 stack, Keycloak, Mailpit | Started as before | Excluded from the deployment |
+| Keycloak, Mailpit | Started as before | Excluded from the deployment |
 
 `AddCareBridgeAzureLandingZone` and `ExcludeFromAzure` (in `AzureLandingZoneExtensions.cs`) return immediately in run
 mode, and `RunAsContainer`/`RunAsEmulator` replace the Azure resources with their local stand-ins, so a local run
@@ -48,11 +48,10 @@ starts the same containers as before and never contacts Azure. `AppHostRunModeMo
 
 ### What is deployed, and what is not
 
-Only v2 workloads go to Azure. During the strangler phase the legacy v0.6 services keep running **locally only**,
-on RabbitMQ (and SQL Server until the coordination cutover, #83), until each is deleted at its context's cutover (rewrite plan §4, ADR-013). The landing
-zone models the v2 walking skeleton of M2 (BFF, identity, SPA shell), not the legacy stack: porting SQL Server and
-RabbitMQ to Azure would add cost for code that is being deleted. `ExcludeFromAzure` therefore
-excludes every resource whose name starts with `legacy-`, plus:
+Only v2 workloads go to Azure. During the strangler phase the legacy v0.6 services ran **locally only**, on RabbitMQ
+(and SQL Server until the coordination cutover, #83), and were never part of the landing zone: porting SQL Server and
+RabbitMQ to Azure would have added cost for code that was being deleted. They are all gone since the last cutover (#89,
+rewrite plan §4, ADR-013). `ExcludeFromAzure` excludes the local-only resources:
 
 - `keycloak`: in Azure, Microsoft Entra External ID is the identity provider (ADR-018, #60);
 - `mailpit`: a local SMTP inbox only. In Azure the notifications context (#80) sends e-mail through Azure Communication
@@ -74,7 +73,7 @@ in the pull request. The v2 SPA (`web`) is not deployed on its own: the BFF cons
 
 The BFF's identity provider in Azure is Microsoft Entra External ID (ADR-018 §2), configured by
 [`infra/entra/setup-entra.ps1`](../../infra/entra/README.md) and three non-secret parameters (below); the client secret
-never goes through the deployment ([Identity and Access](../architecture/identity.md)). The legacy routes and the Vite dev-server proxy exist in run mode only, so the published BFF routes to the v2
+never goes through the deployment ([Identity and Access](../architecture/identity.md)). The Vite dev-server proxy exists in run mode only, so the published BFF routes to the v2
 contexts and serves the SPA build, nothing else.
 
 ### The contexts in Azure (M3)

@@ -266,7 +266,7 @@ never early.
 **Tracing.** Wolverine writes the publishing span's W3C `traceparent` into the `parent-id` property, and the consumer's
 handler span continues that trace. ServiceDefaults registers Wolverine's `ActivitySource` and meter, so a trace runs
 from the HTTP request through the outbox and Service Bus into the handler in the Aspire dashboard. The span tree, and
-how it differs from the messaging conventions, is in [observability.md](observability.md#v2-wolverine-over-azure-service-bus).
+how it differs from the messaging conventions, is in [observability.md](observability.md#wolverine-over-azure-service-bus).
 `CareManagement.Integration.Tests` checks it end to end: an intake's send spans are in the request's trace and its
 messages carry that trace in `parent-id`, and a consumed event's cascaded `milestone-completed` carries the producer's.
 

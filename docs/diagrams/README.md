@@ -53,7 +53,7 @@ node $A check docs/diagrams/legacy/v0.6-architecture.architecture.html --require
 node .claude/skills/archify/bin/export-svg.mjs docs/diagrams/legacy/v0.6-architecture.architecture.html .archify/v0.6-architecture.light.svg light
 node .claude/skills/archify/bin/export-svg.mjs docs/diagrams/legacy/v0.6-architecture.architecture.html .archify/v0.6-architecture.dark.svg dark
 
-# Architecture Diagnosis (Code Analysis) of the SPA
+# Architecture Diagnosis (Code Analysis) of the v0.6 SPA, deleted at #89: run it in a checkout of the v0.6-legacy tag
 node $A code-analysis prepare src/web/carebridge-ui --out .archify/spa-analysis --language ts --locale en
 # -> .archify/spa-analysis/analysis/repo.analysis.html, copied to docs/diagrams/legacy/v0.6-spa-diagnosis.html
 ```
@@ -82,6 +82,10 @@ The v2 diagrams planned in [`docs/v2/rewrite-plan.md` section 7](../v2/rewrite-p
 
 ## Legacy baseline (v0.6)
 
+These diagrams are historical: they record the v0.6 code as the rewrite found it. That code was deleted context by
+context at the strangler-fig cutovers, the last of it at [#89](https://github.com/artemsemdev/CareBridge/issues/89);
+the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy) keeps it.
+
 ![CareBridge v0.6 as-is architecture](../images/legacy/v0.6-architecture.png)
 
 The v0.6 diagram shows the React SPA, the mock-auth middleware, the hand-rolled Gateway/BFF, the nine
@@ -94,7 +98,7 @@ with the finding IDs from [`docs/v2/rewrite-plan.md` section 2.3](../v2/rewrite-
 | **F9**: synchronous HTTP inside event flows | The two red dashed arrows between Care-Gap Engine and Care Plan Service. Care Plan's `TaskCompletedHandler` called `GET /api/v1/alerts/{id}` while it handled a `TaskCompleted` event, and Care-Gap's `MilestoneScanBackgroundService` polled `GET /api/v1/care-plans?status=Active` every 15 minutes. Both were deleted with the Care Plan Service at the care-management cutover ([#68](https://github.com/artemsemdev/CareBridge/issues/68)), and the care-management context that replaced it consumes coordination's completion events instead; the diagram keeps the v0.6 baseline. |
 | **F2**: mock authentication | The red "Mock auth middleware" node between the SPA and the gateway. `Auth:UseMockAuth` defaults to `true`, and no service authenticates. |
 | **F4**: best-effort publish, no outbox | RabbitMQ subtitle. Every service commits to SQL, then publishes in a `try/catch` that swallows failures. |
-| **F3**: no dead-letter queue | RabbitMQ subtitle. `x-retry-count` is read but never written, so failing messages requeue forever. Since [#168](https://github.com/artemsemdev/CareBridge/issues/168) the legacy consumer retries a failing message 3 times and then moves it to `<queue>.dlq` ([observability guide](../developer/observability.md#failures-retries-and-dead-letters-v06)); the diagram keeps the v0.6 baseline. |
+| **F3**: no dead-letter queue | RabbitMQ subtitle. `x-retry-count` is read but never written, so failing messages requeue forever. From [#168](https://github.com/artemsemdev/CareBridge/issues/168) until the legacy bus was deleted at #89, the legacy consumer retried a failing message 3 times and then moved it to `<queue>.dlq`; the diagram keeps the v0.6 baseline. v2 dead-letters through Wolverine ([ADR-016](../decisions/016-messaging-wolverine-outbox.md)). |
 | **F5**: in-memory audit and read models | The "Audit store" and "Read models" nodes (F5, in-memory, lost on restart). |
 | **F13**: hand-rolled proxy | Gateway subtitle (forces `application/json`, drops `Location`/`ETag`). |
 

@@ -2,7 +2,7 @@
 
 Playwright tests in Chromium against the whole system ([#56](https://github.com/artemsemdev/CareBridge/issues/56),
 [test strategy](../../docs/testing/test-strategy.md) layers 11 and 12, [ADR-019](../../docs/decisions/019-test-strategy-and-quality-gates.md)):
-the BFF, the real Keycloak login page, the v2 SPA and, optionally, the legacy v0.6 stack under `/legacy/`. Each
+the BFF, the real Keycloak login page, the v2 SPA and the contexts behind it. Each
 persona signs in as a person does, every visited page gets an axe scan, and nothing is mocked.
 
 | Command             | What it runs                                                                                    |
@@ -37,7 +37,7 @@ Without `E2E_BASE_URL`, `global-setup.ts` brings the system up and down for the 
 
 1. It generates a random password for each persona, the BFF client secret and every other Aspire parameter of the
    AppHost, and runs `dotnet run --project src/AppHost/CareBridge.AppHost --no-build --launch-profile http` with
-   `--AppHost:PersistData=false` (no Docker volumes), `--AppHost:IncludeLegacy=<E2E_LEGACY>` and the parameters as
+   `--AppHost:PersistData=false` (no Docker volumes) and the parameters as
    `Parameters__<name>` environment variables. `dotnet run` hands the AppHost to the Aspire CLI, which does not pass
    `--configuration` on, so the build configuration (`E2E_BUILD_CONFIGURATION`) also goes in the `Configuration`
    environment variable, which MSBuild reads. `ASPIRE_SECRETS_FILE` points Aspire at a throwaway secrets file in
@@ -47,8 +47,7 @@ Without `E2E_BASE_URL`, `global-setup.ts` brings the system up and down for the 
    the BFF as her, make several people's requests under one user. `tests/Bff.Tests` tests the limit itself. Against
    `E2E_BASE_URL` the environment's own limit applies.
 2. It waits until a sign-in can work (`support/readiness.ts`): `/health/live` and `/health/ready` of the BFF, the SPA's
-   `index.html` at `/`, `/bff/login` redirecting to Keycloak and Keycloak's login page loading, and `/legacy/` with
-   the legacy stack.
+   `index.html` at `/`, `/bff/login` redirecting to Keycloak and Keycloak's login page loading.
 3. It hands the persona passwords to the test workers as environment variables (`E2E_PASSWORD_CORA`, ...).
 4. After the run it stops the AppHost as Ctrl+C would (SIGINT to its process group; SIGTERM and SIGKILL if it hangs),
    copies the Aspire log of the run to `results/aspire.log` with the generated secrets masked, and waits until every
@@ -57,11 +56,6 @@ Without `E2E_BASE_URL`, `global-setup.ts` brings the system up and down for the 
 
 On a warm machine the AppHost is ready in about 35 seconds. The first run on a machine pulls the container images,
 which takes longer: `E2E_STARTUP_TIMEOUT_SECONDS` (default 600) bounds the wait.
-
-By default the global setup starts the **v2 stack only** (`AppHost:IncludeLegacy=false`): the smoke tests do not need
-the legacy RabbitMQ, services and gateway, and a failing legacy service cannot block them. Set
-`E2E_LEGACY=true` to start the whole AppHost and run the `/legacy/` tests. On macOS, port 5000 (the legacy gateway's) is
-taken by AirPlay Receiver; move the gateway with `E2E_APPHOST_ARGS="--AppHost:LegacyGatewayPort=5100"`.
 
 ### Against a running environment
 
@@ -73,7 +67,6 @@ tests sign in with that environment's persona passwords, which you provide:
 # Read the generated passwords of your `aspire run` from the dashboard (the keycloak-*-password parameters).
 export E2E_BASE_URL=https://localhost:7100
 export E2E_PASSWORD_CORA=... E2E_PASSWORD_DR_LEE=... E2E_PASSWORD_OMAR=... E2E_PASSWORD_AVA=...
-export E2E_LEGACY=true   # if the legacy stack runs there
 pnpm test
 ```
 
@@ -89,9 +82,8 @@ The Entra page object has not run against a real tenant yet.
 | ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
 | `E2E_BASE_URL`                | (none)                  | Test a running environment at this URL instead of starting the AppHost                       |
 | `E2E_PASSWORD_<PERSONA>`      | set by the global setup | `CORA`, `DR_LEE`, `OMAR`, `AVA`; required with `E2E_BASE_URL`                                |
-| `E2E_LEGACY`                  | `false`                 | Start (or expect) the legacy stack and run the `/legacy/` tests                              |
 | `E2E_IDENTITY_PROVIDER`       | `keycloak`              | `entra` against a deployed environment: sign in through Entra External ID with e-mail        |
-| `E2E_APPHOST_ARGS`            | (none)                  | Extra AppHost arguments, for example `--AppHost:LegacyGatewayPort=5100`                      |
+| `E2E_APPHOST_ARGS`            | (none)                  | Extra AppHost arguments, for example `--AppHost:StartDeviceSimulator=true`                   |
 | `E2E_BUILD_CONFIGURATION`     | `Debug`                 | The configuration of the built AppHost (`Release` in CI)                                     |
 | `E2E_STARTUP_TIMEOUT_SECONDS` | `600`                   | How long the global setup waits for the AppHost                                              |
 | `E2E_IGNORE_HTTPS_ERRORS`     | `false`                 | Let the browser accept an untrusted certificate. Prefer trusting the development certificate |
@@ -140,7 +132,6 @@ tests/e2e
 │   │                          timeline shows its alert and task, filtered by category in the address (#88)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
-│   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)
 │   └── harness/               the seed fixture's contract
 └── scripts/summary.ts         the CI job summary, from results/results.json
 ```
@@ -200,7 +191,7 @@ test.describe("the inbox", () => {
 - **Accessibility:** every page object method that waits for a page (`expectScreen`, `expectForbidden`,
   `expectNotFound`, `expectSignedOut`) runs `axe.check(page)`: WCAG 2.2 A and AA rules, every violation attached to the
   report, and a serious or critical one fails the test. A new page object must do the same. The identity provider's
-  pages are not scanned (not CareBridge's markup); the legacy SPA's violations are reported, not enforced.
+  pages are not scanned (not CareBridge's markup).
 - **Live updates:** the SPA receives pushes (#81), so a test also sees what other workers' tests do to the shared
   environment: an alert another test raises is toasted in every coordinator's browser. Assert on your own data, never
   on the absence of toasts. The browsers run with `prefers-reduced-motion: reduce` (`playwright.config.ts`): a toast
@@ -238,7 +229,7 @@ login form. In CI and locally that password is generated for the run and dies wi
   prepares the tests (`.github/actions/prepare-e2e`: pnpm, Node.js, `pnpm install --frozen-lockfile`, Chromium with its
   system dependencies, the development certificate), lints, type-checks and format-checks this project, and runs
   `pnpm test:smoke`.
-- **`e2e-full.yml`**, on demand only (Actions → Run workflow): the whole suite with the legacy stack (`E2E_LEGACY=true`).
+- **`e2e-full.yml`**, on demand only (Actions → Run workflow): the whole suite.
 
 Both run with `CI=true`: one retry (a test that passes on it is reported as flaky, never as passed), `forbidOnly`, and
 the JUnit and JSON results in `results/`. The certificate: `dotnet dev-certs https --trust` puts the development

@@ -24,7 +24,7 @@ Even as a mostly solo project, every change follows the same visible workflow: *
 
 Prerequisites: .NET 11 SDK, Docker Desktop, Node.js LTS (24 or 26) with pnpm (`npm install --global corepack && corepack enable pnpm`), the Aspire CLI (`curl -sSL https://aspire.dev/install.sh | bash`), gitleaks and lefthook. The [dev container](.devcontainer/devcontainer.json) (local or GitHub Codespaces) has all of them installed.
 
-Run the whole stack (containers, migrations, v0.6 services, the v2 SPA and the legacy UI) with one command from the repository root:
+Run the whole stack (containers, migrations, the v2 contexts, the BFF and the v2 SPA) with one command from the repository root:
 
 ```bash
 aspire run
@@ -50,15 +50,6 @@ pnpm format:check     # Prettier; `pnpm format` fixes
 pnpm test             # Vitest, every test once; `pnpm test:watch` re-runs on change
 pnpm test:coverage    # the tests with coverage and the coverage gates, as in CI
 pnpm build            # type-check + production build
-```
-
-The legacy v0.6 SPA, until the frontend cutover:
-
-```bash
-cd src/web/carebridge-ui
-npm install
-npm run lint
-npm run build
 ```
 
 For additional setup details, see [docs/developer/local-development.md](docs/developer/local-development.md).
@@ -93,8 +84,8 @@ Dependabot's NuGet updates change `Directory.Packages.props` and the lock files 
 ## Secret hygiene
 
 - After cloning, install [gitleaks](https://github.com/gitleaks/gitleaks#installing) and [lefthook](https://lefthook.dev), then run `lefthook install` once (see [Git hooks](#git-hooks)). The `pre-commit` hook runs `gitleaks git --pre-commit --staged --redact` and blocks commits that contain secrets. The `gitleaks` [CI check](#continuous-integration) runs the same rules on every pull request's commits, and Trivy's secret scanner runs on the whole tree.
-- Never commit real values: no passwords, keys, tokens, or connection strings with real credentials, not even local-only development ones. Tracked files (`.env.example`, `appsettings*.json`, Docker Compose files, docs, tests) use placeholders such as `<generate-a-strong-local-password>` or `Password=PLACEHOLDER`.
-- Local credentials are Aspire parameters: the AppHost generates them on first run and stores them outside the repository (`aspire secret list`), then injects them into the services as environment variables over the `Password=PLACEHOLDER` values in `appsettings.Development.json`. The deprecated Docker Compose path still reads a gitignored `.env` (`cp .env.example .env`).
+- Never commit real values: no passwords, keys, tokens, or connection strings with real credentials, not even local-only development ones. Tracked files (`appsettings*.json`, docs, tests) use placeholders such as `<generate-a-strong-local-password>` or `Password=PLACEHOLDER`.
+- Local credentials are Aspire parameters: the AppHost generates them on first run and stores them outside the repository (`aspire secret list`), then injects them into the services as environment variables over the `Password=PLACEHOLDER` values in `appsettings.Development.json`.
 - Do not bypass the hook with `--no-verify`. If gitleaks reports a false positive or a genuinely public value, add a narrowly scoped entry to `.gitleaks.toml` or `.gitleaksignore` with a comment explaining why, and record it in the latest report under `docs/security/`.
 - If a real secret is committed, treat it as compromised: rotate it first, then follow [SECURITY.md](SECURITY.md).
 
@@ -108,7 +99,6 @@ Dependabot's NuGet updates change `Directory.Packages.props` and the lock files 
 | `pre-commit` | `dotnet-format` | Staged `*.cs` files match `.editorconfig` whitespace and formatting rules (`dotnet format whitespace --folder`, about two seconds, no restore). |
 | `pre-commit` | `lint-web` | Staged files under `src/Frontend` pass Prettier and ESLint (zero warnings). Skipped with a message when `node_modules` is missing. |
 | `pre-commit` | `test-web` | The Vitest unit tests related to the staged TypeScript files under `src/Frontend` pass (`vitest related --run --project unit`, a few seconds, no coverage). Skipped with a message when `node_modules` is missing. |
-| `pre-commit` | `eslint-legacy-ui` | Staged files under `src/web/carebridge-ui` pass ESLint. Skipped with a message when `node_modules` is missing. |
 | `commit-msg` | `conventional-commits` | The message follows [Conventional Commits](#3-conventional-commits), checked by [`scripts/check-commit-msg.sh`](scripts/check-commit-msg.sh). Merge, `git revert` and `fixup!`/`squash!`/`amend!` commits pass unchecked. |
 
 The hooks only check; they never rewrite your files. The pre-commit format check is deliberately limited to whitespace so that it stays fast. The full check also covers code style and import order, and the required `format` [CI check](#continuous-integration) runs it on every pull request; run it before opening one:
@@ -208,17 +198,16 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 | `build` | The solution restores in locked mode (the committed `packages.lock.json` files, see [Adding or updating a NuGet package](#adding-or-updating-a-nuget-package)) and builds in Release with zero warnings (`-warnaserror`). Uploads `artifacts/openapi/*.json` once contexts exist. | `CI=true dotnet restore CareBridge.slnx && dotnet build CareBridge.slnx -c Release -warnaserror` |
 | `format` | The code follows `.editorconfig`. On failure it uploads a `format-report` artifact. | `dotnet format CareBridge.slnx --verify-no-changes` (drop `--verify-no-changes` to fix) |
 | `migration-bundles` | The EF Core migration bundles build: one per context with migrations, plus the data building block's sample. | `BUNDLE_RUNTIME=linux-x64 scripts/build-migration-bundles.sh` and `scripts/build-migration-bundles.sh tests/Data.Sample/Data.Sample.Persistence` |
-| `unit-tests` | Legacy unit tests, acceptance-case catalogs, building-block tests and context domain and API tests: everything with `Category!=Integration`. | `scripts/ci/run-tests.sh unit` |
+| `unit-tests` | Acceptance-case catalogs, building-block tests and context domain and API tests: everything with `Category!=Integration`. | `scripts/ci/run-tests.sh unit` |
 | `architecture-tests` | The ArchUnitNET rules and their self-tests, plus the [architecture skip policy](docs/testing/test-strategy.md#44-the-pr-gate-today-and-skipped-tests). | `scripts/ci/run-tests.sh architecture && scripts/ci/check-architecture-skips.sh` |
 | `contract-tests` | Event schema snapshots, schema compatibility and the PHI guard. | `scripts/ci/run-tests.sh contract` |
 | `context-template` | The `carebridge-context` template generates a context that builds with zero warnings, is formatted, and passes its own tests, the architecture tests (no skips) and the contract tests. It works in a throwaway copy, never in `src/Contexts`. Needs Docker. | `scripts/ci/verify-context-template.sh` |
 | `azure-infra` | `infra/azure` is exactly the Bicep that `aspire publish --environment dev` generates from the AppHost, it passes `bicep build` and `bicep lint`, and Trivy's Azure checks find nothing beyond `.trivyignore.yaml`. No Azure account needed (the templates are a reference; this project does not deploy them). After an AppHost change that alters the Azure model, regenerate with `scripts/ci/verify-azure-infra.sh --update` and commit `infra/azure`. The deploy and teardown scripts in `scripts/azure` pass ShellCheck and their tests against a fake Azure CLI; `infra/entra/setup-entra.ps1` passes PSScriptAnalyzer, `-PlanOnly` checks and its test against a fake Microsoft Graph. | `scripts/ci/verify-azure-infra.sh` (the security scan runs when Trivy at the version pinned in `.github/actions/install-trivy` is installed), then `shellcheck scripts/azure/*.sh scripts/azure/tests/*`, `scripts/azure/tests/cd-scripts.test.sh` and `pwsh -NoProfile -File scripts/ci/verify-entra-setup.ps1` (or in Docker, see `infra/entra/README.md`) |
 | `integration-tests` | `Category=Integration` tests and `*.Integration.Tests` projects against real containers, with `CAREBRIDGE_REQUIRE_DOCKER=true`. Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh integration` |
 | `apphost-smoke` | The whole AppHost starts and every resource becomes healthy (`tests/CareBridge.AppHost.Tests`). Needs Docker and the Aspire CLI. | `CAREBRIDGE_REQUIRE_DOCKER=true scripts/ci/run-tests.sh apphost` |
-| `e2e-smoke` | The Playwright `@smoke` tests of [`tests/e2e`](tests/e2e/README.md) pass against the AppHost (v2 stack), which their global setup starts and stops: each persona signs in through the real Keycloak login page, sees exactly its navigation, gets the 403 page for a screen its role lacks and signs out, and a deep link survives the sign-in; every page passes an axe scan. Also lints, type-checks and format-checks `tests/e2e`. Always uploads the `e2e-smoke` artifact (HTML report, traces, videos, screenshots, AppHost logs). Needs Docker, the Aspire CLI, pnpm and a trusted development certificate. | `dotnet build CareBridge.slnx && cd tests/e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm lint && pnpm typecheck && pnpm format:check && pnpm test:smoke` |
+| `e2e-smoke` | The Playwright `@smoke` tests of [`tests/e2e`](tests/e2e/README.md) pass against the AppHost, which their global setup starts and stops: each persona signs in through the real Keycloak login page, sees exactly its navigation, gets the 403 page for a screen its role lacks and signs out, and a deep link survives the sign-in; every page passes an axe scan. Also lints, type-checks and format-checks `tests/e2e`. Always uploads the `e2e-smoke` artifact (HTML report, traces, videos, screenshots, AppHost logs). Needs Docker, the Aspire CLI, pnpm and a trusted development certificate. | `dotnet build CareBridge.slnx && cd tests/e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm lint && pnpm typecheck && pnpm format:check && pnpm test:smoke` |
 | `web` | The v2 SPA installs from its lockfile under pnpm's supply-chain settings, passes ESLint with zero warnings, type-checks with TypeScript 7, is formatted (Prettier), passes its Vitest tests with the coverage gates (70 % of the lines in `src/features`, 60 % in all of `src`), passes every Storybook story as an interaction and axe test in Chromium in both themes, and builds. Writes the coverage summary to the job summary and uploads `web-coverage`. | `cd src/Frontend && pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm test:coverage && pnpm exec playwright install chromium && pnpm test:storybook && pnpm build` |
 | `web-visual` | The screenshots of the stories tagged `visual`, light and dark, match the committed baselines, in the Playwright container on an arm64 runner. Uploads `storybook-static`; on failure the report and new baselines. | `cd src/Frontend && pnpm build-storybook && pnpm test:visual` (Docker; arm64, see `src/Frontend/README.md`) |
-| `legacy-web` | The v0.6 SPA installs cleanly, passes ESLint and builds (`tsc -b && vite build`). Deleted at the frontend cutover. | `cd src/web/carebridge-ui && npm ci && npm run lint && npm run build` |
 | `release-config` | The release-please configuration matches its schemas and a release-please dry run succeeds; the job summary previews the next version and changelog entry ([releasing](docs/developer/releasing.md#ci-checks)). | `scripts/release.sh release-pr --dry-run --preview-ref HEAD` (needs `gh auth login`) |
 | `coverage` | Merges the coverage of all test jobs into one report and fails when a `*.Domain` project is below 80 % line coverage. | `scripts/test-coverage.sh`, then `python3 scripts/ci/domain-coverage-gate.py artifacts/coverage/report/Cobertura.xml` |
 | `web-coverage-comment` (not required) | Posts the `web` coverage summary as a pull request comment and updates it on later pushes. Skipped for pull requests from forks and Dependabot, whose token is read-only. | `cd src/Frontend && pnpm test:coverage && node scripts/coverage-summary.ts` |
@@ -231,7 +220,7 @@ Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`
 |---|---|---|
 | `images` | Every project with `<CareBridgeImageName>` (today `bff` and `bff-migrator`) builds as a chiseled linux/amd64 image with SDK container publishing, under 120 MB compressed, running as UID 1654, with the source and revision labels; it starts on a read-only root filesystem (the BFF answers `/health/live` and serves the SPA with its CSP, a migrator migrates an empty PostgreSQL database); Trivy finds no fixable CRITICAL vulnerability and no secret (HIGH is reported); Syft writes its SPDX SBOM (`sbom-<name>` artifact). On `master` only, the `publish (<name>)` jobs push to `ghcr.io/artemsemdev/carebridge-<name>` and attest the provenance and the SBOM. | `cd src/Frontend && pnpm install --frozen-lockfile && pnpm build && cd -`, then for each image `scripts/ci/container-images.sh build <name> && scripts/ci/container-images.sh smoke <name>` (Docker; `CAREBRIDGE_IMAGE_RID=linux-arm64` on Apple silicon), `trivy image --scanners vuln,secret --ignore-unfixed --severity CRITICAL --exit-code 1 carebridge-<name>:sha-<commit>` and `scripts/ci/container-images.sh sbom <name>` (needs `syft`) |
 
-The whole E2E suite, legacy stack included, runs on demand in [`.github/workflows/e2e-full.yml`](.github/workflows/e2e-full.yml) (`e2e-full`, Actions → Run workflow; there are no scheduled runs); reproduce it with `E2E_LEGACY=true pnpm test` in `tests/e2e` (on macOS add `E2E_APPHOST_ARGS=--AppHost:LegacyGatewayPort=5100`, because AirPlay Receiver holds port 5000). A red full run is triaged as [test strategy §7](docs/testing/test-strategy.md#7-test-failure-triage) describes.
+The whole E2E suite runs on demand in [`.github/workflows/e2e-full.yml`](.github/workflows/e2e-full.yml) (`e2e-full`, Actions → Run workflow; there are no scheduled runs); reproduce it with `pnpm test` in `tests/e2e`. A red full run is triaged as [test strategy §7](docs/testing/test-strategy.md#7-test-failure-triage) describes.
 
 A further workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`, weekly and on demand, and is not a required check.
 
@@ -239,8 +228,8 @@ Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/d
 
 | Check (job) | Workflow | What it proves | Reproduce locally |
 |---|---|---|---|
-| `codeql (csharp)`, `codeql (javascript-typescript)`, `codeql (actions)` | [`codeql.yml`](.github/workflows/codeql.yml) | CodeQL (`security-extended`) finds no new alerts in C#, the two SPAs or the workflows. GitHub's `CodeQL` check run reports new alerts on the pull request. | [CodeQL CLI](https://docs.github.com/code-security/codeql-cli) (optional) |
-| `dependency-review` | [`dependency-review.yml`](.github/workflows/dependency-review.yml) | The pull request adds no dependency with a high or critical vulnerability and none under GPL, AGPL or SSPL. Does not see NuGet versions (central package management); Trivy covers those. | `cd src/web/carebridge-ui && npm audit --audit-level=high` (npm only) |
+| `codeql (csharp)`, `codeql (javascript-typescript)`, `codeql (actions)` | [`codeql.yml`](.github/workflows/codeql.yml) | CodeQL (`security-extended`) finds no new alerts in C#, the SPA or the workflows. GitHub's `CodeQL` check run reports new alerts on the pull request. | [CodeQL CLI](https://docs.github.com/code-security/codeql-cli) (optional) |
+| `dependency-review` | [`dependency-review.yml`](.github/workflows/dependency-review.yml) | The pull request adds no dependency with a high or critical vulnerability and none under GPL, AGPL or SSPL. Does not see NuGet versions (central package management); Trivy covers those. | `cd src/Frontend && pnpm audit --audit-level high` (npm packages only) |
 | `gitleaks` | [`gitleaks.yml`](.github/workflows/gitleaks.yml) | The pull request's commits contain no secrets (full history on `master`). Same rules as the pre-commit hook. | `gitleaks git --redact --log-opts="origin/master..HEAD" .` |
 | `trivy-fs` | [`trivy.yml`](.github/workflows/trivy.yml) | No fixable HIGH or CRITICAL vulnerability in the pinned NuGet and npm packages (unfixed ones are reported, not gated), no secret, no misconfiguration, except the reviewed entries in `.trivyignore.yaml`. | `trivy fs .` from the repository root (reads `trivy.yaml`) |
 | `scorecard` (push to `master` and weekly only) | [`scorecard.yml`](.github/workflows/scorecard.yml) | OpenSSF Scorecard rating, published to the README badge. Not a gate. | — |
@@ -273,7 +262,7 @@ A change is done when all of the following are true. Tick what applies in the pu
 
 ## Coding Expectations
 
-- Preserve clear service boundaries. Shared code belongs in `src/shared/` only when the dependency is truly cross-cutting.
+- Preserve clear service boundaries. Shared code belongs in a building block (`src/BuildingBlocks/`) only when the dependency is truly cross-cutting; contexts share nothing but their `*.Contracts`.
 - Keep public contracts explicit and versionable. If an API or event contract changes, document it.
 - Match the existing style of the area you touch instead of reformatting unrelated code.
 - Do not introduce placeholder integrations, fake compliance claims, or misleading production-readiness statements.

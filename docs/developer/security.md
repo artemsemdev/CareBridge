@@ -226,8 +226,6 @@ through Service Bus: the simulator then exercises the same batch API, validation
 
 ## 8. Scope and known gaps
 
-- **Legacy v0.6 services are out of scope.** `src/services/*` and `src/gateway` keep their current middleware until
-  the M2 BFF cutover deletes it (ADR-018 §3). Only v2 contexts use this building block.
 - **Building-block sample hosts are not secured.** `tests/BuildingBlocks.Api.SampleApi`, `tests/Data.Sample` and
   `tests/Messaging.Sample` are test fixtures of the Api, Data and Messaging blocks, not v2 endpoints, and they test
   those blocks in isolation.

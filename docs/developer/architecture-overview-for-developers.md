@@ -7,20 +7,14 @@ This is a practical guide for developers working in the CareBridge codebase. For
 
 ---
 
-> **v2 note (#49, ADR-018):** this page describes the legacy v0.6 stack, whose `src/gateway` played the BFF role. The
-> v2 BFF is `src/Bff/CareBridge.Bff` ([README](../../src/Bff/CareBridge.Bff/README.md)): the browser holds a session
-> cookie, never a JWT; the BFF exchanges the session's token for one per context and every context validates it; no
-> user headers and no mock authentication. The legacy gateway now runs behind the v2 BFF, with its mock user switched
-> off, until the cutovers delete it. The care-management cutover (#68) deleted the Case Service and the Care Plan
-> Service: cases and care plans belong to the v2 care-management context
-> ([src/Contexts/CareManagement](../../src/Contexts/CareManagement/README.md)), which the diagram below does not show.
-> The monitoring cutover (#76) deleted the Observation Service and the Care-Gap Engine: observations, care-gap rules and
-> alerts belong to the v2 monitoring context ([src/Contexts/Monitoring](../../src/Contexts/Monitoring/README.md)),
-> which the diagram does not show either. The coordination cutover (#83) deleted the Task, Appointment and Notification
-> services: care tasks and appointments belong to the v2 coordination context
-> ([src/Contexts/Coordination](../../src/Contexts/Coordination/README.md)) and notifications to the v2 notifications
-> context ([src/Contexts/Notifications](../../src/Contexts/Notifications/README.md)). Only the Audit and Reporting
-> services remain behind the gateway; no legacy service publishes to RabbitMQ any more, so they receive no events.
+> **Historical (v0.6).** This page describes the v0.6 stack, whose `src/gateway` played the BFF role and whose services
+> lived in `src/services`. All of that code was deleted context by context at the strangler-fig cutovers, the last of it
+> at [#89](https://github.com/artemsemdev/CareBridge/issues/89); the tag
+> [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy) keeps it. For the code as it is
+> now, read [Solution Structure](solution-structure.md) (the six bounded contexts in `src/Contexts`, their dependency
+> rules and the architecture tests), the [BFF README](../../src/Bff/CareBridge.Bff/README.md) (the browser holds a
+> session cookie, never a JWT; the BFF exchanges the session's token for one per context and every context validates
+> it; no user headers and no mock authentication) and [Local Development](local-development.md).
 
 ## How the System Fits Together
 

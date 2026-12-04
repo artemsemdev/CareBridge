@@ -314,8 +314,9 @@ cutover (#76). The monitoring context publishes `ObservationRecorded` (no readin
 The Task, Appointment and Notification Service rows are v0.6 events as well. The three services were deleted at the
 coordination cutover (#83). The coordination context publishes `TaskCreated`, `TaskAssigned`, `TaskStatusChanged`,
 `TaskCompleted`, `AppointmentBooked`, `AppointmentStatusChanged`, `AppointmentCompleted` and `AppointmentMissed`, and
-the notifications context publishes `NotificationSent`, under the same policy. No legacy service publishes v0.6 events
-any more, so the remaining legacy consumers (the Reporting and Audit services) receive none.
+the notifications context publishes `NotificationSent`, under the same policy. The last legacy consumers, the
+Reporting and Audit services, were deleted at the audit and insights cutover (#89); the audit and insights contexts
+consume the v2 events instead. Every row of this table is therefore a v0.6 record.
 
 ---
 

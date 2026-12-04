@@ -7,7 +7,6 @@ The v2 Backend-for-Frontend ([#49](https://github.com/artemsemdev/CareBridge/iss
   a token;
 - it routes `/api/{context}/...` to the v2 context APIs with YARP, each request carrying an access token for that
   context's audience;
-- until each cutover, it routes the legacy API paths to the legacy gateway;
 - it serves the v2 SPA (`src/Frontend`): the Vite dev server behind it in Aspire, the `pnpm build` output from
   `wwwroot` when published;
 - it pushes live updates to the SPA over SignalR (#81, [ADR-020](../../../docs/decisions/020-live-updates-signalr-in-the-bff.md)),
@@ -28,11 +27,12 @@ ServiceDefaults, never a context (`tests/Architecture.Tests`).
 | `GET /bff/logout/end-session?handle=...` | Anonymous, browser navigation | Redeems the single-use handle (valid 2 minutes) that `POST /bff/logout` returned and redirects to the identity provider's end-session endpoint with the `id_token_hint` (RP-initiated logout), which returns to `/signout-callback-oidc` and then `/`. The ID token never reaches the browser. |
 | `/bff/hubs/live` (SignalR: `POST .../negotiate`, then the WebSocket or long polling) | Session; `X-CSRF: 1` on negotiate and long polling, the BFF's own `Origin` on the WebSocket upgrade | Server-to-client pushes of PHI-free ids; see [Live updates](#live-updates). |
 | `/api/{context}/{**rest}` | Session, `X-CSRF: 1` | Proxied to the context's `/api/{rest}` with `Authorization: Bearer <token for carebridge-{context}>`. |
-| Legacy API paths (`/api/dashboard`, `/api/audit`, and per case `/api/cases/{caseId}/timeline`, `audit`; `BffLegacyOptions.DefaultApiPaths`) | Session, `X-CSRF: 1` | Proxied unchanged to the legacy gateway, with no token and no user header. Aspire run mode only. Cases and care plans left at the care-management cutover (#68): `/api/cases`, `/api/cases/{id}` and `/api/cases/{id}/care-plan` are `404`; the SPA uses `/api/care-management/...`. Observations and alerts left at the monitoring cutover (#76): `/api/alerts`, `/api/cases/{id}/observations` and `/api/cases/{id}/alerts` are `404`; the SPA uses `/api/monitoring/...`. Tasks and appointments left at the coordination cutover (#83): `/api/tasks`, `/api/appointments`, `/api/cases/{id}/tasks` and `/api/cases/{id}/appointments` are `404`; the SPA uses `/api/coordination/...`, and `/api/notifications/...` for notifications. |
 | `/health/live`, `/health/ready` | Anonymous | ServiceDefaults probes. |
-| Anything else | Anonymous | The SPA: a file from `wwwroot`, `index.html` for a client-side route, or `404` for a missing file. In Aspire run mode, the Vite dev server (`/legacy/...` goes to the legacy SPA's). |
+| Anything else | Anonymous | The SPA: a file from `wwwroot`, `index.html` for a client-side route, or `404` for a missing file. In Aspire run mode, the Vite dev server. |
 
-Any other path under `/api` or `/bff` is a `404` ProblemDetails, never `index.html`.
+Any other path under `/api` or `/bff` is a `404` ProblemDetails, never `index.html`. That includes the v0.6 API paths the
+legacy gateway served (`/api/cases`, `/api/dashboard`, `/api/cases/{caseId}/timeline`, ...): the BFF's legacy routes
+were removed with the legacy stack at the last cutover (#89).
 
 ## Session
 
@@ -105,7 +105,7 @@ cache is the same.
   `Location: /api/v1/cases/42`), but the browser reaches it as `/api/<context>/...`. The `ContextLocationPrefix`
   response transform (`Proxy/ContextLocationTransform.cs`, added to every v2 context route by `ProxyRoutes`) rewrites
   a relative `Location` that starts with `/api/` to the route's prefix: `/api/care-management/v1/cases/42`. Absolute
-  URLs, other paths and a `Location` that already has the prefix pass unchanged; legacy routes are not touched.
+  URLs, other paths and a `Location` that already has the prefix pass unchanged.
 - **Security headers** on every response (`Security/SecurityHeadersMiddleware`):
 
   | Header | Value |
@@ -130,8 +130,8 @@ cache is the same.
   `/assets/*` (hashed names) is `Cache-Control: public, max-age=31536000, immutable`; `index.html` and other files are
   `no-cache`. Paths without an extension fall back to `index.html` (TanStack Router); a missing file is `404`.
 - **Aspire run mode:** `Bff:Spa:DevServerAddress` points at the `web` resource. Every path that is not `/api`, `/bff`,
-  a health endpoint or `/legacy` is proxied to it, the HMR WebSocket included, so the app and hot reload run on
-  https://localhost:7100. `Bff:Legacy:UiAddress` does the same for the legacy SPA under `/legacy/`.
+  or a health endpoint is proxied to it, the HMR WebSocket included, so the app and hot reload run on
+  https://localhost:7100.
 - The SPA shell is anonymous on purpose: after the sign-in, the identity provider's redirect is a cross-site
   navigation, on which the browser does not send a `SameSite=Strict` cookie. The SPA then calls `/bff/user`, a
   same-site request that carries it.
@@ -153,7 +153,6 @@ everything as environment variables; there is no secret in `appsettings.json`.
 | `SessionIdleTimeout`, `SessionAbsoluteLifetime` | `00:30:00`, `08:00:00` | |
 | `TokenRefreshThreshold` | `00:01:00` | |
 | `Contexts:{name}:Address`, `:Audience` | `https+http://{name}`, `carebridge-{name}` | AppHost: `bff.WithContextRoute(api)` per context (M3) |
-| `Legacy:GatewayAddress`, `Legacy:UiAddress`, `Legacy:ApiPaths` | none (no legacy routes); `ApiPaths` defaults to `BffLegacyOptions.DefaultApiPaths`, prefixes of literal segments with at most a `{parameter}` between two of them | AppHost, run mode only |
 | `Spa:DevServerAddress` | none (serve `RootPath`) | AppHost, run mode only |
 | `Spa:RootPath` | `wwwroot` | |
 | `RateLimiting:PermitLimit`, `:Window` | `300`, `00:01:00` | |
@@ -175,7 +174,7 @@ one of the case-scoped routes in `AccessAudit/AuditedReads.cs` and the API answe
 
 - **One per user and case per window** (`AccessWindow`, `Bff:AccessAudit:Window`, 5 minutes): a case page's many reads
   are one record. In memory, per replica.
-- **Not audited:** lists without a case, reads of one item by its own id, the audit API, writes, the legacy routes.
+- **Not audited:** lists without a case, reads of one item by its own id, the audit API, writes.
 - **Delivery** (`AccessEventPublisher.cs`): the request only queues the event in a bounded channel
   (`Bff:AccessAudit:QueueCapacity`); a background service sends batches to the topic
   `carebridge.audit.patient-record-accessed.v1` in the wire format of the contexts' outboxes, retries with back-off and
@@ -231,7 +230,7 @@ accept the exchanged tokens (#50).
 
 ## Running and testing
 
-`aspire run` starts the BFF on https://localhost:7100 (`AppHost:BffUrl`) with the realm, the SPA and the legacy stack;
+`aspire run` starts the BFF on https://localhost:7100 (`AppHost:BffUrl`) with the realm, the SPA and the contexts;
 see [local development](../../../docs/developer/local-development.md#signing-in-through-the-bff).
 
 - `tests/Bff.Tests` (no Docker): the BFF in memory against a fake OIDC provider (`FakeOidcProvider`, a real Kestrel

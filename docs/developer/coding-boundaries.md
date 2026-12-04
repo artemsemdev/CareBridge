@@ -18,7 +18,7 @@ Each service's domain entities, DbContext, and repositories are private to that 
 ### 3. Cross-service data needs MUST be satisfied via events or API calls
 If the coordination context (which replaced the Task Service, #83) needs the patient name for a task title, it gets it from the `AlertRaised` event payload (which includes case context), not by querying the care-management context's database (which replaced the Case Service, #68).
 
-### 4. Shared code MUST live in src/shared/ and be limited to infrastructure concerns
+### 4. Shared code MUST live in a building block (src/BuildingBlocks/) and be limited to infrastructure concerns
 Shared code is for cross-cutting infrastructure only — not business logic.
 
 ### 5. Each service MUST own its own EF Core DbContext and migrations
@@ -26,7 +26,7 @@ No shared DbContext. No shared migration history. Each service's database schema
 
 ---
 
-## What Goes in src/shared/
+## What Goes in a Building Block (src/BuildingBlocks/)
 
 **Allowed:**
 - Event envelope base types (message ID, correlation ID, timestamp)
@@ -73,7 +73,7 @@ No shared DbContext. No shared migration history. Each service's database schema
 | Copying entity classes between services | Creates hidden schema coupling | Define separate DTOs per service. Map at the boundary. |
 | Using the same database connection string for multiple services | Shared DB = shared schema evolution = deployment coupling | Each service gets its own database and credentials |
 | Publishing internal domain events on the public event bus | Exposes implementation details to all consumers | Define explicit public event contracts. Internal events stay internal. |
-| Importing shared business logic from src/shared/ | Creates a "distributed monolith" — all services coupled to shared logic | Duplicate simple logic rather than sharing it. Only share infrastructure. |
+| Importing shared business logic from a building block | Creates a "distributed monolith" — all services coupled to shared logic | Duplicate simple logic rather than sharing it. Only share infrastructure. |
 | Cross-service database migration dependencies | Service A can't deploy until Service B migrates | Each service's migrations are independent. Never depend on another service's schema. |
 
 ---
@@ -85,7 +85,7 @@ When reviewing a PR, verify:
 - [ ] No new project references to another service's Domain or Infrastructure
 - [ ] No new database connection strings pointing to another service's database
 - [ ] No direct HTTP calls to undocumented internal endpoints
-- [ ] Shared code additions in `src/shared/` are infrastructure-only, not business logic
+- [ ] Shared code additions in `src/BuildingBlocks/` are infrastructure-only, not business logic
 - [ ] New events are defined in the publishing service's `Contracts/` directory
 - [ ] Event consumers handle unknown fields gracefully (don't fail on new optional fields)
 - [ ] Database migrations are independent (no cross-service schema dependencies)

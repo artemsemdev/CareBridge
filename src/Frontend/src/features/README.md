@@ -205,7 +205,7 @@ every convention below to the template's sample API, with its tests next to it.
 **Types come only from the OpenAPI document.** Import them from `@/shared/api/generated/<context>`, where every
 schema is exported under its own name. ESLint rejects an interface, type or class named `*Dto`, `*Request` or
 `*Response` anywhere in `src`, an import of `openapi-fetch` outside `src/shared/api`, a relative import of generated
-code, and imports of OpenAPI fixtures or the legacy SPA (`apiContractRules` in `eslint.config.js`). A type that
+code, and imports of OpenAPI fixtures (`apiContractRules` in `eslint.config.js`). A type that
 exists only in the UI (filters, a view model) takes another name, such as `CaseFilters` or `CaseRow`.
 
 **One key factory per resource** (`api/<resource>-keys.ts` or next to the queries):

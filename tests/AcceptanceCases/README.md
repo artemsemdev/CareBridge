@@ -8,9 +8,9 @@ rule that the legacy code enforced cannot be lost in the rewrite.
 | Catalog | Cases | Legacy source | Executed against legacy | Consumed by |
 |---|---|---|---|---|
 | [`caregap/threshold-evaluator`](caregap/threshold-evaluator.json) | 19 (`TE-01`…`TE-19`), 1 superseded | `CareBridge.CareGapEngine.UnitTests/ThresholdEvaluatorTests.cs` (deleted at #76) | Until #76, all 19; the legacy engine is deleted | #70: `Monitoring.Domain.Tests` `ThresholdAcceptanceCasesTests` runs all 19 (TE-17 included), the only runner since #76 |
-| [`audit/audit-event-mapper`](audit/audit-event-mapper.json) | 19 (`AM-01`…`AM-19`) | `CareBridge.AuditService.UnitTests/AuditEventMapperTests.cs` | Yes, all 19 (`given`/`then`) | #84: `Audit.Domain.Tests` `AuditEventMapperAcceptanceCasesTests` runs every case's `v2` block through `AuditEntry.FromEvent` |
-| [`audit/in-memory-audit-store`](audit/in-memory-audit-store.json) | 18 (`AS-01`…`AS-18`), 2 superseded | `CareBridge.AuditService.UnitTests/InMemoryAuditStoreTests.cs` | No, data only | #84: `Audit.Integration.Tests` `AuditStoreAcceptanceCasesTests` runs all 18 as written on the append-only PostgreSQL store (AS-15 and AS-16 check the validation that replaced the clamp) |
-| [`audit/audit-event-handler`](audit/audit-event-handler.json) | 7 (`AH-01`…`AH-07`) | `CareBridge.AuditService.UnitTests/AuditEventHandlerTests.cs` | No, data only | #84: `Audit.Integration.Tests` `AuditEventHandlerAcceptanceCasesTests` runs every case's `v2` block through the Service Bus emulator |
+| [`audit/audit-event-mapper`](audit/audit-event-mapper.json) | 19 (`AM-01`…`AM-19`) | `CareBridge.AuditService.UnitTests/AuditEventMapperTests.cs` (deleted at #89) | Until #89, all 19 (`given`/`then`); the legacy service is deleted | #84: `Audit.Domain.Tests` `AuditEventMapperAcceptanceCasesTests` runs every case's `v2` block through `AuditEntry.FromEvent` |
+| [`audit/in-memory-audit-store`](audit/in-memory-audit-store.json) | 18 (`AS-01`…`AS-18`), 2 superseded | `CareBridge.AuditService.UnitTests/InMemoryAuditStoreTests.cs` (deleted at #89) | No, data only | #84: `Audit.Integration.Tests` `AuditStoreAcceptanceCasesTests` runs all 18 as written on the append-only PostgreSQL store (AS-15 and AS-16 check the validation that replaced the clamp) |
+| [`audit/audit-event-handler`](audit/audit-event-handler.json) | 7 (`AH-01`…`AH-07`) | `CareBridge.AuditService.UnitTests/AuditEventHandlerTests.cs` (deleted at #89) | No, data only | #84: `Audit.Integration.Tests` `AuditEventHandlerAcceptanceCasesTests` runs every case's `v2` block through the Service Bus emulator |
 | [`task/alert-to-task-mapping`](task/alert-to-task-mapping.json) | 6 (`AT-01`…`AT-06`) | `CareBridge.TaskService.UnitTests/AlertToTaskMappingTests.cs` (deleted at #83) | No, data only; until #83 `CatalogIntegrityTests` matched one case per legacy test run | #77: `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` runs every case through `CareTask.CreateFromAlert`, the only runner |
 | [`task/task-state-transitions`](task/task-state-transitions.json) | 12 (`TT-01`…`TT-12`) | `CareBridge.TaskService.UnitTests/TaskStateTransitionTests.cs` (deleted at #83) | No, data only; until #83 `CatalogIntegrityTests` matched one case per legacy test run | #77: `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` runs every case against `CareTask.TargetStatus` and the aggregate, the only runner |
 | [`appointment/appointment-state-transitions`](appointment/appointment-state-transitions.json) | 11 (`AP-01`…`AP-11`) | `CareBridge.AppointmentService.UnitTests/AppointmentStateTransitionTests.cs` (deleted at #83) | No, data only; until #83 `CatalogIntegrityTests` matched one case per legacy test run | #78: `Coordination.Domain.Tests` `AppointmentAcceptanceCasesTests` runs every case against `Appointment.TargetStatus` and the aggregate, the only runner |
@@ -50,8 +50,8 @@ Every catalog follows [`acceptance-catalog.schema.json`](acceptance-catalog.sche
   `00000000-0000-4000-8000-000000000101`, MRNs such as `SYN-000017`, names with a `Test-` family name, e-mail on
   `example.com`. Where a legacy test used a realistic name (`Jane Doe`, `dr-smith`, `nurse-jane`), the case uses a
   synthetic value and says so in `notes`.
-- **`status: superseded`** marks a legacy behavior that v2 deliberately replaces. It still holds for the legacy
-  code, so it runs against legacy, and v2 theories skip it (`includeSuperseded: false`, the default).
+- **`status: superseded`** marks a legacy behavior that v2 deliberately replaces. v2 theories skip it
+  (`includeSuperseded: false`, the default) unless their runner checks what replaced it.
 - **`notes`** record known v2 differences, for example that the actor comes from the token `sub` (ADR-018) or that
   audit payloads are PHI-minimized.
 
@@ -86,13 +86,14 @@ The loader finds this folder by walking up from the test binaries to `CareBridge
 [`tests/AcceptanceCases.Tests`](../AcceptanceCases.Tests) checks the catalogs on every `dotnet test`:
 
 - `CatalogIntegrityTests`: every catalog loads, has the expected case count, unique IDs, a superseded reason where
-  needed, and a `legacyTest` that still exists in `legacySource`. Once a cutover deletes the `legacySource`, that last
-  check is skipped and says so: the catalog stands alone.
-- `AuditEventMapperCatalogTests`: runs all 19 mapper cases against the legacy `AuditEventMapper`.
+  needed, and a `legacyTest` and `legacySource` that record where each case came from. Until the cutovers it also
+  checked that each `legacyTest` still existed in its `legacySource` (`Load_Catalog_PortsEveryLegacyTestExactlyOnce`),
+  and skipped that check once a cutover had deleted the file. The last cutover (#89) deleted every `legacySource`, and
+  the check with them: the catalogs stand alone.
 
-The legacy-bound tests are deleted with the legacy code at the cutovers (#76 for CareGapEngine, #89 for
-AuditService). The catalogs stay: from then on the v2 domain tests (#70, #84) are what run them. The task and
-appointment catalogs had no legacy-bound runner; their legacy trace ended at #83.
+The legacy-bound runners were deleted with the legacy code at the cutovers: `ThresholdEvaluatorCatalogTests` at #76
+(CareGapEngine) and `AuditEventMapperCatalogTests` at #89 (AuditService). The catalogs stay: the v2 tests (#70, #77,
+#78, #84) run them. The task and appointment catalogs had no legacy-bound runner; their legacy trace ended at #83.
 
 ### The threshold catalog after the monitoring cutover (#76)
 
@@ -104,11 +105,11 @@ The JSON file is the single source of the 19 threshold cases, and one test runs 
   raises nothing in v2; the weight trend that replaces legacy's deferral has its own tests (`TrendRuleTests`,
   `TrendRuleProperties`).
 - **Checks the file:** `CatalogIntegrityTests` keeps checking the case count (19), the IDs and the superseded reason.
-  Its legacy trace (`Load_Catalog_PortsEveryLegacyTestExactlyOnce`) is skipped for this catalog, because
+  Its legacy trace (`Load_Catalog_PortsEveryLegacyTestExactlyOnce`) was skipped for this catalog from then on, because
   `legacySource` (`ThresholdEvaluatorTests.cs`) was deleted with the engine. The field stays as the record of where
   each case came from; `legacyTest` names the legacy test of each case.
 - **Deleted:** `ThresholdEvaluatorCatalogTests`, which ran the cases against the legacy `ThresholdEvaluator`, and the
-  project's reference to `CareBridge.CareGapEngine`. `tests/AcceptanceCases.Tests` now references only the
+  project's reference to `CareBridge.CareGapEngine`. `tests/AcceptanceCases.Tests` then referenced only the
   `AuditService`, until #89.
 
 A change to a threshold rule that breaks a case fails `ThresholdAcceptanceCasesTests`. To change what a case expects,
@@ -122,23 +123,22 @@ legacy tests were checked only against the catalogs' `legacyTest` names.
 - **Run the cases:** `Coordination.Domain.Tests` `TaskAcceptanceCasesTests` (#77) runs the 18 task cases and
   `AppointmentAcceptanceCasesTests` (#78) the 11 appointment cases, as before the cutover.
 - **Check the files:** `CatalogIntegrityTests` keeps checking the case counts (6, 12, 11), the IDs and the superseded
-  reasons. Its legacy trace (`Load_Catalog_PortsEveryLegacyTestExactlyOnce`) is skipped for these three catalogs,
+  reasons. Its legacy trace (`Load_Catalog_PortsEveryLegacyTestExactlyOnce`) was skipped for these three catalogs,
   because their `legacySource` files (`AlertToTaskMappingTests.cs`, `TaskStateTransitionTests.cs`,
   `AppointmentStateTransitionTests.cs`) were deleted with the services. As for the threshold catalog, the field stays
   as the record of where each case came from.
 - **Deleted:** nothing in `tests/AcceptanceCases.Tests`, which never referenced the Task or Appointment Service.
 
-That makes four expected skips of the legacy trace (the threshold catalog and these three); the audit catalogs still
-trace back to `CareBridge.AuditService.UnitTests` until #89.
+That made four expected skips of the legacy trace (the threshold catalog and these three); the audit catalogs traced
+back to `CareBridge.AuditService.UnitTests` until #89.
 
-### The audit catalogs and the v2 audit context (#84)
+### The audit catalogs after the audit cutover (#89)
 
-The legacy audit service still runs until #89, so the audit catalogs keep their legacy `given`/`when`/`then`, and two
-of them carry the case restated for v2 in a `v2` block (`acceptance-catalog.schema.json`), whose shape each catalog's
-`description` documents:
+The three JSON files are the single source of their 44 cases (19 + 18 + 7). Two of them carry each case restated for
+v2 in a `v2` block (`acceptance-catalog.schema.json`), whose shape each catalog's `description` documents; the legacy
+`given`/`when`/`then` stay as the record of what the v0.6 service did.
 
-- **`audit/audit-event-mapper`**: the legacy cases keep running against the legacy `AuditEventMapper`
-  (`AuditEventMapperCatalogTests`); `Audit.Domain.Tests` `AuditEventMapperAcceptanceCasesTests` runs each `v2` block
+- **`audit/audit-event-mapper`**: `Audit.Domain.Tests` `AuditEventMapperAcceptanceCasesTests` runs each `v2` block
   (the v2 event types, PHI-minimized payloads, no action or actor role) through `AuditEntry.FromEvent`. AM-19 has one
   event of each of the 21 v2 event types.
 - **`audit/in-memory-audit-store`**: no `v2` block. `Audit.Integration.Tests` `AuditStoreAcceptanceCasesTests` reads
@@ -149,8 +149,10 @@ of them carry the case restated for v2 in a `v2` block (`acceptance-catalog.sche
 - **`audit/audit-event-handler`**: `Audit.Integration.Tests` `AuditEventHandlerAcceptanceCasesTests` puts each `v2`
   block's events on their topics in the Service Bus emulator (AH-02 twice with the same message id, AH-03 one of each
   type) and checks the records the running API stores and serves.
-
-At #89 the legacy runner and `legacySource` files go; the v2 runners stay.
+- **Check the files:** `CatalogIntegrityTests` keeps checking the case counts (19, 18, 7), the IDs and the superseded
+  reasons. The legacy trace was deleted: their `legacySource` files went with the service, the last ones left.
+- **Deleted:** `AuditEventMapperCatalogTests`, which ran the 19 mapper cases against the legacy `AuditEventMapper`, and
+  the project's reference to `CareBridge.AuditService`.
 
 ## Cut-over legacy tests
 
@@ -171,11 +173,17 @@ Legacy tests deleted at a cutover, and the v2 tests that cover their rules since
 | #83 coordination | `AppointmentStateTransitionTests` (11 test runs in `CareBridge.AppointmentService.UnitTests`) | The [`appointment/appointment-state-transitions`](appointment/appointment-state-transitions.json) catalog, run by `Coordination.Domain.Tests`: `AppointmentAcceptanceCasesTests`; the lifecycle itself: `AppointmentLifecycleTests`, `AppointmentProposalTests`, `MissedDetectionTests`, `AppointmentProperties`; through the API: `AppointmentCommandTests`, `MissedAppointmentDetectionTests` |
 | #83 coordination | none: the Task and Appointment services' APIs had no tests (create, list, update) | `Coordination.Api.Tests`: `CreateTaskTests`, `TaskQueryTests`, `CreateAppointmentTests`, `AppointmentQueryTests`; `Coordination.Integration.Tests`: `TaskEventsTests`, `AppointmentEventsTests` |
 | #83 notifications | none: the Notification Service had no tests (e-mail and in-app records for raised alerts, booked and missed appointments and completed milestones; listing them) | `Notifications.Domain.Tests`: `NotificationTests`, `NotificationContentAndScheduleTests`, `RoutingPolicyTests`, `RoutingProperties`; `Notifications.Api.Tests`: `AlertConsumerTests`, `EmailDeliveryTests`, `InboxTests`, `EmailChannelTests`, `NotificationTemplatesTests`; `Notifications.Integration.Tests`: `AlertNotificationTests` |
+| #89 audit | `AuditEventMapperTests` (19 tests in `CareBridge.AuditService.UnitTests`) | The [`audit/audit-event-mapper`](audit/audit-event-mapper.json) catalog, run by `Audit.Domain.Tests`: `AuditEventMapperAcceptanceCasesTests` |
+| #89 audit | `InMemoryAuditStoreTests` (18 tests) | The [`audit/in-memory-audit-store`](audit/in-memory-audit-store.json) catalog, run by `Audit.Integration.Tests`: `AuditStoreAcceptanceCasesTests` |
+| #89 audit | `AuditEventHandlerTests` (7 tests) | The [`audit/audit-event-handler`](audit/audit-event-handler.json) catalog, run by `Audit.Integration.Tests`: `AuditEventHandlerAcceptanceCasesTests` |
+| #89 insights | `CareBridge.ReportingService.UnitTests` (27 tests: `DashboardEventHandlerTests`, `TimelineEventHandlerTests`, `InMemoryReadModelStoreTests`) | The Insights tests listed per legacy test in the [insights README](../../src/Contexts/Insights/README.md#legacy-reporting-tests) |
+| #89 shared contracts | `CareBridge.Contracts.UnitTests` (JSON round trips of the v0.6 events) | None needed: the v0.6 events are deleted. The v2 events' wire format is pinned by the schema snapshots in `Contracts.Tests` |
 
 No catalog targeted the case or care plan services, so none was removed or retargeted at #68. At #76 the threshold
 catalog lost its legacy runner and kept its v2 one (see above); no catalog was removed or retargeted. At #83 the task
 and appointment catalogs lost their legacy trace and kept their v2 runners (see above); no catalog was removed or
-retargeted.
+retargeted. At #89 the audit catalogs lost their legacy runner and trace and kept their v2 runners (see above); no
+catalog was removed or retargeted.
 
 ## Adding a catalog
 

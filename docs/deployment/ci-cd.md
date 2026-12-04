@@ -20,7 +20,7 @@ is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 | [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; the Playwright E2E smoke tests; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#56](https://github.com/artemsemdev/CareBridge/issues/56), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
 | [`images.yml`](../../.github/workflows/images.yml) | Every pull request, every push to `master`, manual dispatch | Container images with SDK container publishing (chiseled, non-root, linux/amd64): size, user and label gates, a smoke test on a read-only root filesystem, Trivy image scan, SPDX SBOM. On `master`: push to GHCR with build provenance and SBOM attestations ([container images](container-images.md)) | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
 | [`deploy.yml`](../../.github/workflows/deploy.yml) | Every push to `master` (→ `dev`), manual dispatch (`dev` or `demo`); no scheduled runs | Continuous deployment to Azure Container Apps: GitHub OIDC sign-in, migration jobs, `aspire deploy`, health probes, Playwright `@smoke` against the environment, automatic rollback. Skipped (green) until the Azure repository variables exist ([Deploy workflow](#deploy-workflow)) | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
-| [`e2e-full.yml`](../../.github/workflows/e2e-full.yml) | Manual dispatch only (no scheduled runs) | `e2e-full`: the whole Playwright suite in `tests/e2e` against the whole AppHost, legacy stack included; flaky tests in the job summary; report and failure artifacts as `e2e-full` ([E2E tests](#end-to-end-tests)) | [#56](https://github.com/artemsemdev/CareBridge/issues/56) |
+| [`e2e-full.yml`](../../.github/workflows/e2e-full.yml) | Manual dispatch only (no scheduled runs) | `e2e-full`: the whole Playwright suite in `tests/e2e` against the whole AppHost; flaky tests in the job summary; report and failure artifacts as `e2e-full` ([E2E tests](#end-to-end-tests)) | [#56](https://github.com/artemsemdev/CareBridge/issues/56) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -55,7 +55,6 @@ graph LR
     T --> E2E[e2e-smoke]
     T --> WEB[web]
     T --> WV[web-visual]
-    T --> W[legacy-web]
     T --> R[release-config]
     T --> Z[azure-infra]
     U --> V[coverage]
@@ -91,10 +90,9 @@ the test jobs, and `web-coverage-comment` for `web`. The workflow targets **unde
 | `azure-infra` | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI and scans every module, compiled to ARM, with the pinned Trivy's Azure checks (exceptions in `.trivyignore.yaml`); then ShellCheck and the tests of the deploy and teardown scripts against a fake Azure CLI (`scripts/azure/tests/cd-scripts.test.sh`, [testing the deployment scripts](#testing-the-deployment-scripts)); then `scripts/ci/verify-entra-setup.ps1`: PSScriptAnalyzer, `-PlanOnly` and input validation, and the fake Microsoft Graph test of `infra/entra/setup-entra.ps1`. No Azure credentials; the templates and scripts are a reference that this project does not deploy ([how it is verified locally](azure.md#how-it-is-verified-locally)) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
-| `e2e-smoke` | The Playwright `@smoke` tests of `tests/e2e` (#56): the Release build, the shared [`prepare-e2e`](../../.github/actions/prepare-e2e/action.yml) composite action (pnpm and Node.js, a check that `@playwright/test` matches `src/Frontend`, `pnpm install --frozen-lockfile`, `playwright install --with-deps chromium`, and the development certificate trusted by .NET and by Chromium's NSS database), `pnpm lint`, `pnpm typecheck` and `pnpm format:check`, then `pnpm test:smoke`: the global setup starts the AppHost with the v2 stack only, every persona signs in through Keycloak, and every visited page gets an axe scan. Writes the summary (`tests/e2e/scripts/summary.ts`) and always uploads the `e2e-smoke` artifact ([E2E tests](#end-to-end-tests)). Not in the ruleset yet | 30 min |
+| `e2e-smoke` | The Playwright `@smoke` tests of `tests/e2e` (#56): the Release build, the shared [`prepare-e2e`](../../.github/actions/prepare-e2e/action.yml) composite action (pnpm and Node.js, a check that `@playwright/test` matches `src/Frontend`, `pnpm install --frozen-lockfile`, `playwright install --with-deps chromium`, and the development certificate trusted by .NET and by Chromium's NSS database), `pnpm lint`, `pnpm typecheck` and `pnpm format:check`, then `pnpm test:smoke`: the global setup starts the AppHost, every persona signs in through Keycloak, and every visited page gets an axe scan. Writes the summary (`tests/e2e/scripts/summary.ts`) and always uploads the `e2e-smoke` artifact ([E2E tests](#end-to-end-tests)). Not in the ruleset yet | 30 min |
 | `web` | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check`, `pnpm test:coverage` (Vitest with the coverage gates, #55; writes the coverage summary and uploads `web-coverage`), `playwright install --with-deps chromium` and `pnpm test:storybook` (every story as an interaction and axe test in Chromium, light and dark, #52), `pnpm build`, and a check that the build left the committed TanStack Router route tree (`src/routeTree.gen.ts`, #54) unchanged | 10 min |
 | `web-visual` | On an arm64 runner (`ubuntu-24.04-arm`), in `src/Frontend`: the same setup and install as `web`, `pnpm build-storybook` (uploaded as `storybook-static`), then `pnpm test:visual`: Playwright screenshots of the stories tagged `visual`, light and dark, compared with the committed baselines in the official Playwright container (`linux/arm64`, the platform of the baselines, #52). On failure it uploads `visual-test-report` (HTML report, expected, actual and diff images) and `visual-baselines` (the screenshots of the run, written as baselines, for an intended change; [src/Frontend/README.md](../../src/Frontend/README.md#visual-regression-tests)) | 10 min |
-| `legacy-web` | `npm ci`, `npm run lint` and `npm run build` in `src/web/carebridge-ui` (the v0.6 SPA, until the frontend cutover) | 10 min |
 | `release-config` | Validates `release-please-config.json` and `.release-please-manifest.json` against the schemas of the pinned release-please, then runs `scripts/release.sh release-pr --dry-run --preview-ref HEAD` and writes the next version and changelog entry to the job summary ([releasing](../developer/releasing.md#ci-checks)) | 10 min |
 | `coverage` | Downloads the test results, merges coverage with ReportGenerator, writes the summary, uploads `coverage-report` and fails when a `*.Domain` project is below 80 % line coverage (`scripts/ci/domain-coverage-gate.py`, [test strategy §4.2](../testing/test-strategy.md#42-coverage-and-mutation-targets)) | 10 min |
 | `web-coverage-comment` (not required) | On pull requests from branches of this repository: posts the `web` coverage summary as a pull request comment, or updates the one it posted before ([Test results and coverage](#test-results-and-coverage)) | 5 min |
@@ -105,11 +103,10 @@ The Playwright tests of [`tests/e2e`](../../tests/e2e/README.md) (#56, test stra
 
 - **`e2e-smoke`** (`ci.yml`, every pull request and push to `master`): the `@smoke` tests, which sign each persona in
   through the real Keycloak login page and check the navigation, a 403 screen, sign-out and a deep link. The suite's
-  global setup starts the AppHost from the Release build with `AppHost:IncludeLegacy=false`, throwaway containers and
+  global setup starts the AppHost from the Release build with throwaway containers and
   passwords generated for the run, and stops it afterwards. The 3-minute budget of the test strategy applies to the
   tests; the job also builds the solution and pulls the container images.
-- **`e2e-full`** (`e2e-full.yml`, on demand): every test, against the whole AppHost with the legacy stack
-  (`E2E_LEGACY=true`).
+- **`e2e-full`** (`e2e-full.yml`, on demand): every test, against the same AppHost.
 
 Both retry a failed test once (`CI=true`): a test that passes on the retry counts as flaky, never as passed, and the
 job summary lists it. Whatever the outcome, the job uploads one artifact (`e2e-smoke` or `e2e-full`, 14 days) with
@@ -198,7 +195,7 @@ spikes under `spikes/` have their own `Directory.Build.props`, are not built by 
 
 The `master` ruleset ([#33](https://github.com/artemsemdev/CareBridge/issues/33)) requires `build`, `format`,
 `migration-bundles`, `unit-tests`, `architecture-tests`, `contract-tests`, `integration-tests`, `apphost-smoke`,
-`context-template`, `azure-infra`, `coverage`, `web`, `web-visual`, `e2e-smoke`, `legacy-web`, `release-config` and `pr-title` from these
+`context-template`, `azure-infra`, `coverage`, `web`, `web-visual`, `e2e-smoke`, `release-config` and `pr-title` from these
 workflows, `images` from `images.yml`, plus `dependency-review`, `gitleaks` and `trivy-fs`
 ([Security workflows](#security-workflows)); CodeQL gates through the ruleset's code scanning rule. `images` is the one
 stable check of the images workflow: it fails unless every `image (<name>)` job passed, so adding an image does not
@@ -427,8 +424,7 @@ CodeQL runs as **advanced setup** (this workflow). GitHub's CodeQL **default set
 
 ### CodeQL
 
-- **Languages:** `csharp`, `javascript-typescript` (the v2 SPA in `src/Frontend` and the legacy SPA in
-  `src/web/carebridge-ui`) and `actions` (the workflows and composite actions), one matrix job each, with the
+- **Languages:** `csharp`, `javascript-typescript` (the SPA in `src/Frontend`) and `actions` (the workflows and composite actions), one matrix job each, with the
   `security-extended` query suite.
 - **C# build:** `build-mode: manual`. The job runs [`prepare-dotnet`](../../.github/actions/prepare-dotnet/action.yml)
   (the SDK from `global.json`, the NuGet cache and the Aspire CLI, whose bundle the AppHosts need at build time)
@@ -477,8 +473,7 @@ graph of the pull request with its base:
 - **Filesystem scan** (`trivy-fs`): `trivy fs .` with [`trivy.yaml`](../../trivy.yaml), which enables the `vuln`,
   `secret` and `misconfig` scanners and loads [`.trivyignore.yaml`](../../.trivyignore.yaml). Today it covers
   `Directory.Packages.props` (the direct NuGet pins), the `packages.lock.json` files (the whole NuGet graph, transitive
-  packages included), `src/web/carebridge-ui/package-lock.json` (production npm dependencies) and the dev container
-  Dockerfile. Run the same scan locally with `trivy fs .` from the repository root.
+  packages included) and the dev container Dockerfile. Run the same scan locally with `trivy fs .` from the repository root.
 - **One scan, three reports:** the JSON result is converted to SARIF (every severity, uploaded to the Security tab
   except on pull requests from forks, whose token cannot upload) and to a table of the HIGH and CRITICAL findings,
   which goes to the job summary and fails the job. Both reports are kept as the `trivy-fs` artifact.

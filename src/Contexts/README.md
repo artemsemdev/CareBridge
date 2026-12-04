@@ -34,8 +34,5 @@ A context can also be built domain-first (start with the generated `<Context>.Do
 before it exists). List it in `SolutionLayoutTests.ContextsUnderConstruction`, with the layer it started with, until it
 has every layer ([solution structure, section 5](../../docs/developer/solution-structure.md#5-architecture-tests)).
 
-The folder is named `Contexts`, not `Services`, because the legacy v0.6 code lives in `src/services/` and
-macOS file systems are case-insensitive.
-
 See [docs/developer/solution-structure.md](../../docs/developer/solution-structure.md) for the layout, the
 dependency rules and the architecture tests that enforce them.

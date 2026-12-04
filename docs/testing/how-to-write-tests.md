@@ -36,7 +36,8 @@ when Docker is not available. A plain `dotnet test` therefore works on a laptop 
 `CAREBRIDGE_REQUIRE_DOCKER=true`**: integration tests then always run, and a missing Docker endpoint fails them
 instead of silently skipping them.
 
-A full local run looks like this (2026-12-02, Apple Silicon, Docker Desktop, Rosetta off):
+The first full local run looked like this (2026-12-02, Apple Silicon, Docker Desktop, Rosetta off, before the first
+context; every `CareBridge.*.UnitTests` project in it is deleted since #89):
 
 ```text
 Passed!  - Failed: 0, Passed: 27, Skipped: 0, Total: 27 - CareBridge.ReportingService.UnitTests.dll
@@ -58,17 +59,20 @@ deleted with the Care-Gap Engine at the monitoring cutover (#76), and `Acceptanc
 threshold runs with it; the threshold catalog runs in `Monitoring.Domain.Tests`
 (`ThresholdAcceptanceCasesTests`). `CareBridge.TaskService.UnitTests` and `CareBridge.AppointmentService.UnitTests`
 were deleted with their services at the coordination cutover (#83); the task and appointment catalogs run in
-`Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`, `AppointmentAcceptanceCasesTests`).
+`Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`, `AppointmentAcceptanceCasesTests`). The last legacy test
+projects, `CareBridge.AuditService.UnitTests`, `CareBridge.ReportingService.UnitTests` and
+`CareBridge.Contracts.UnitTests`, were deleted with the legacy code at the audit cutover (#89), and `tests/unit` with
+them; the audit catalogs run in `Audit.Domain.Tests` and `Audit.Integration.Tests`.
 With `--filter "Category!=Integration"`, `BuildingBlocks.Testing.Tests` runs 76 tests instead of 83.
 
 ### xUnit v3 in VSTest mode
 
 v2 test projects use xUnit v3 through the **`xunit.v3.mtp-off`** package with `xunit.runner.visualstudio` and
-`Microsoft.NET.Test.Sdk`, so they run under the same VSTest-mode `dotnet test` as the legacy xUnit v2 projects in
-`tests/unit`. The default `xunit.v3` 4.x package brings Microsoft Testing Platform v2, which the .NET 11 SDK cannot run
-next to the legacy projects. The switch to Microsoft Testing Platform (the `test` runner in `global.json` and the
-default `xunit.v3` package) happens once the legacy test projects are deleted at the cutovers (#68, #76, #83, #89).
-That decision is recorded on #43.
+`Microsoft.NET.Test.Sdk`, under VSTest-mode `dotnet test`. They were chosen so that they could run next to the legacy
+xUnit v2 projects in `tests/unit`: the default `xunit.v3` 4.x package brings Microsoft Testing Platform v2, which the
+.NET 11 SDK could not run next to them. The legacy test projects are gone since the last cutover (#89), so nothing
+blocks the switch to Microsoft Testing Platform (the `test` runner in `global.json` and the default `xunit.v3`
+package) any more; until it is made, the projects stay in VSTest mode. That decision is recorded on #43.
 
 A new test project therefore references:
 
@@ -87,12 +91,12 @@ The `carebridge-context` template already generates `<Name>.Domain.Tests`, `<Nam
 ## 2. The test harness: `CareBridge.BuildingBlocks.Testing`
 
 A class library that only test projects reference. The architecture tests check it like every building block: it
-must not reference a context or legacy code. Its own tests are in `tests/BuildingBlocks.Testing.Tests`.
+must not reference a context. Its own tests are in `tests/BuildingBlocks.Testing.Tests`.
 
 | Namespace | What it gives you |
 |---|---|
 | `…Testing.Categories` | `[IntegrationFact]`, `[IntegrationTheory]`, `DockerAvailability`, `TestCategories` |
-| `…Testing.Containers` | `PostgresFixture`, `ServiceBusEmulatorFixture`, `ServiceBusEmulatorConfig`, `RabbitMqFixture`, `GeneratedSecret` |
+| `…Testing.Containers` | `PostgresFixture`, `ServiceBusEmulatorFixture`, `ServiceBusEmulatorConfig`, `GeneratedSecret` |
 | `…Testing.DistributedApplications` | `AspireAppFixture<TAppHost>`, `AspireEmulatorWorkarounds` |
 | `…Testing.Time` | `TestClock` and `FakeTimeProvider` extensions |
 | `…Testing.Data` | `Builder<TSelf, T>`, `SyntheticData`, `APatient` builder, `Patients` Object Mother |
@@ -145,16 +149,6 @@ fixture uses Azure SQL Edge (native arm64) as the emulator's store, as found in 
 `spikes/messaging/README.md`, finding F-1). Set `CAREBRIDGE_EMULATOR_SQL_IMAGE` to force an image. CI runs on x64 and
 uses SQL Server. Start-up takes 10 to 30 seconds, so share one emulator per test assembly and isolate tests by
 unique message or correlation IDs.
-
-### RabbitMQ (legacy event bus)
-
-`RabbitMqFixture` starts one `rabbitmq:4.4-management` container for tests of the v0.6 event bus until the legacy
-services are cut over. `Settings` returns the legacy `RabbitMQ:*` configuration keys for `AddInMemoryCollection`; the
-password is generated per run. Isolate tests by a unique queue per test
-(`tests/BuildingBlocks.Observability.Tests/Legacy/RabbitMqTracePropagationTests.cs` and
-`RabbitMqDeadLetterTests.cs`, which share the legacy publisher and consumer host in `Legacy/LegacyEventBus.cs`). Every
-host's OpenTelemetry tracer provider sees every `CareBridge.*` span in the test process, including those of test classes
-running in parallel, so pick spans by a message id, trace id or span id that belongs to the test.
 
 ### Aspire distributed application
 
@@ -309,15 +303,15 @@ When a property fails, CsCheck prints the seed. Add it as a regression case (`se
 
 Behaviors from the v0.6 tests that v2 must keep are stored as data in [`tests/AcceptanceCases`](../../tests/AcceptanceCases/README.md):
 
-| Catalog | Cases | Executed against legacy |
+| Catalog | Cases | Run by |
 |---|---|---|
-| `caregap/threshold-evaluator` | 19 | Until #76 (`ThresholdEvaluatorCatalogTests`, deleted with the Care-Gap Engine); since then only `Monitoring.Domain.Tests` (`ThresholdAcceptanceCasesTests`) runs it |
-| `audit/audit-event-mapper` | 19 | Yes (`AuditEventMapperCatalogTests`) |
-| `audit/in-memory-audit-store` | 18 | No, data only (consumed by #84) |
-| `audit/audit-event-handler` | 7 | No, data only (consumed by #84) |
-| `task/alert-to-task-mapping` | 6 | No, data only; `Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`) runs it (#77) |
-| `task/task-state-transitions` | 12 | No, data only; `Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`) runs it (#77) |
-| `appointment/appointment-state-transitions` | 11 | No, data only; `Coordination.Domain.Tests` (`AppointmentAcceptanceCasesTests`) runs it (#78) |
+| `caregap/threshold-evaluator` | 19 | `Monitoring.Domain.Tests` (`ThresholdAcceptanceCasesTests`, #70); the legacy runner went at #76 |
+| `audit/audit-event-mapper` | 19 | `Audit.Domain.Tests` (`AuditEventMapperAcceptanceCasesTests`, #84); the legacy runner went at #89 |
+| `audit/in-memory-audit-store` | 18 | `Audit.Integration.Tests` (`AuditStoreAcceptanceCasesTests`, #84) |
+| `audit/audit-event-handler` | 7 | `Audit.Integration.Tests` (`AuditEventHandlerAcceptanceCasesTests`, #84) |
+| `task/alert-to-task-mapping` | 6 | `Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`, #77) |
+| `task/task-state-transitions` | 12 | `Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`, #77) |
+| `appointment/appointment-state-transitions` | 11 | `Coordination.Domain.Tests` (`AppointmentAcceptanceCasesTests`, #78) |
 
 A v2 test loads a catalog with `AcceptanceCaseCatalog.TheoryData<TCase>("caregap/threshold-evaluator")`. Each case
 becomes its own test, named after its ID and legacy test. Superseded cases (for example `TE-17`, the legacy weight
@@ -365,7 +359,7 @@ In CI every test job collects coverage the same way through `scripts/ci/run-test
 the results of all jobs with ReportGenerator into its job summary and a `coverage-report` artifact (HTML and
 Cobertura). See [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration) for the jobs and how to reproduce them.
 
-Summary from the first run (2026-12-02; only legacy code is measured until v2 contexts exist):
+Summary from the first run (2026-12-02, when only legacy code was measured, before the first v2 context):
 
 ```text
 Summary - CareBridge
@@ -654,8 +648,7 @@ pnpm install && pnpm exec playwright install chromium
 pnpm test:smoke                  # @smoke, the pull request gate; `pnpm test` runs everything
 ```
 
-- **The system under test.** Without `E2E_BASE_URL`, the global setup starts the AppHost (v2 stack only unless
-  `E2E_LEGACY=true`) with throwaway containers and passwords generated for the run, waits until a sign-in can work and
+- **The system under test.** Without `E2E_BASE_URL`, the global setup starts the AppHost with throwaway containers and passwords generated for the run, waits until a sign-in can work and
   stops it afterwards, checking that no container is left. With `E2E_BASE_URL` it tests a running environment (your
   own `aspire run`, or a deployment) and needs the persona passwords in `E2E_PASSWORD_<PERSONA>`.
 - **Personas.** `test.use({ persona: "cora" })` starts the browser with Cora's session, which the setup project saved

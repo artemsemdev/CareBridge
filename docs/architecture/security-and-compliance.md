@@ -22,8 +22,8 @@ This project is **HIPAA-aware by design**, uses **synthetic data only**, and is 
 ## Identity Model
 
 v2 follows [ADR-018](../decisions/018-identity-oidc-bff.md): an OIDC Backend-for-Frontend, Keycloak locally,
-Microsoft Entra External ID in Azure, and zero-trust services. The legacy v0.6 services keep their current model until
-the M2 BFF cutover deletes it; this section describes v2.
+Microsoft Entra External ID in Azure, and zero-trust services. The legacy v0.6 services and their identity model were
+deleted at the cutovers, the last at #89; this section describes v2.
 
 ```mermaid
 graph LR
@@ -86,8 +86,8 @@ Implemented in #49 (`src/Bff/CareBridge.Bff`, [README](../../src/Bff/CareBridge.
   (health probes, `/bff/login`, `/bff/logout`, the end-session redirect and the SPA's static files), checked by a test
   with the security building block's `EndpointAuthorizationAudit`. The BFF checks no permission itself: each context
   does, from the token.
-- **The legacy stack** stays behind the BFF until its cutovers: the legacy API paths are routed to the legacy gateway
-  for signed-in users, with no token and no user header, and the gateway's mock user (finding F2) is switched off.
+- **No legacy routes.** The legacy gateway and its mock user (finding F2) were deleted at the last cutover (#89); the
+  BFF routes only to the v2 contexts.
 
 ### Service Identity
 - Each service pod authenticates to Azure resources via **AKS Workload Identity**.

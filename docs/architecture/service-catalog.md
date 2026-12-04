@@ -1,7 +1,7 @@
 # Service Catalog
 
 **Document type:** Service reference
-**Status:** Living document
+**Status:** Historical: the v0.6 design record. Every service below was deleted by the end of the v2 rewrite (#89)
 **Last updated:** 2026-03-27
 
 ---
@@ -14,11 +14,19 @@ For higher-level context on how these services compose into a running system, se
 
 ---
 
+> **The v0.6 services are all gone.** The strangler-fig cutovers replaced them context by context, and the last one
+> ([#89](https://github.com/artemsemdev/CareBridge/issues/89)) deleted the gateway, the Audit and Reporting services
+> and the shared libraries. This catalog is kept as the v0.6 design record; the tag
+> [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy) keeps the code. The v2 deployables
+> are the six bounded contexts in [`src/Contexts`](../../src/Contexts/README.md) (care-management, monitoring,
+> coordination, notifications, audit, insights) and the [BFF](../../src/Bff/CareBridge.Bff/README.md)
+> ([ADR-014](../decisions/014-right-sized-service-decomposition.md)).
+
 ## Service Inventory at a Glance
 
 | # | Service | Runtime | Primary Store | Owns Business Data | Event Producer | Event Consumer |
 |---|---------|---------|---------------|-------------------|----------------|----------------|
-| 1 | API Gateway / BFF | ASP.NET Core | None (stateless) | No | No | No |
+| 1 | API Gateway / BFF (deleted, #89) | ASP.NET Core | None (stateless) | No | No | No |
 | 2 | Case Service (deleted, #68) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 3 | Care Plan Service (deleted, #68) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 4 | Observation Ingestion Service (deleted, #76) | ASP.NET Core | Azure SQL | Yes | Yes | No |
@@ -26,8 +34,8 @@ For higher-level context on how these services compose into a running system, se
 | 6 | Task Service (deleted, #83) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 7 | Appointment Service (deleted, #83) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 8 | Notification Service (deleted, #83) | ASP.NET Core | Azure SQL (logs) | Delivery logs | No | Yes |
-| 9 | Audit Service | ASP.NET Core | Cosmos DB | Yes | No | Yes |
-| 10 | Reporting / Read Model Service | ASP.NET Core | In-memory (Cosmos DB in cloud) | Derived views | No | Yes |
+| 9 | Audit Service (deleted, #89) | ASP.NET Core | Cosmos DB | Yes | No | Yes |
+| 10 | Reporting / Read Model Service (deleted, #89) | ASP.NET Core | In-memory (Cosmos DB in cloud) | Derived views | No | Yes |
 
 All services run as containers on AKS. All inter-service communication uses Azure Service Bus for asynchronous messaging and direct HTTP only through the API Gateway for synchronous reads.
 
@@ -63,6 +71,15 @@ All services run as containers on AKS. All inter-service communication uses Azur
 > notification entries stay empty. Their rows that name the Task, Appointment or Notification Service as a source
 > describe the v0.6 design.
 
+> **Audit and insights cutover (#89):** the v0.6 gateway, Audit Service and Reporting Service and the shared libraries
+> (`Shared.Contracts`, `Shared.Infrastructure`) were deleted, and with them the legacy RabbitMQ and the BFF's legacy
+> routes. The tamper-evident audit log belongs to the v2 audit context ([src/Contexts/Audit](../../src/Contexts/Audit/README.md)),
+> which records every integration event and the BFF's case reads on a SHA-256 hash chain in its own PostgreSQL
+> database. The dashboard and case timeline read models belong to the v2 insights context
+> ([src/Contexts/Insights](../../src/Contexts/Insights/README.md)), which projects every integration event into
+> PostgreSQL. The browser reaches both through the v2 BFF (`/api/audit/...`, `/api/insights/...`). Sections 1, 9 and 10
+> are kept as the v0.6 design record.
+
 ---
 
 ## 1. API Gateway / BFF (Backend for Frontend)
@@ -70,7 +87,8 @@ All services run as containers on AKS. All inter-service communication uses Azur
 > **v2 (#49, ADR-018 §1):** the v2 BFF (`src/Bff/CareBridge.Bff`) replaces this gateway. It is an OIDC client with a
 > server-side session, not a JWT validator: the browser holds a cookie, the BFF exchanges the session's token for one
 > per context audience and forwards it, and every context validates that token itself. It propagates no identity in
-> internal headers and aggregates nothing yet. The legacy gateway runs behind it until the cutovers. See the
+> internal headers and aggregates nothing yet. The legacy gateway ran behind it until it was deleted at the last
+> cutover (#89). This section is the v0.6 design record. See the
 > [BFF README](../../src/Bff/CareBridge.Bff/README.md) and [Security and compliance](security-and-compliance.md#the-bff-session-csrf-and-browser-hardening).
 
 ### Purpose
@@ -777,6 +795,9 @@ Notification delivery is a cross-cutting infrastructure concern that spans every
 
 ## 9. Audit Service
 
+> **Deleted at the audit and insights cutover (#89).** The v0.6 Audit Service (port 5080) is gone; the audit context
+> keeps the tamper-evident audit log now ([audit-log.md](audit-log.md)). This section is the v0.6 design record.
+
 ### Purpose
 
 Maintains an append-only, immutable record of all significant events across the platform. This is the system of record for "what happened, when, and by whom" -- essential for compliance, debugging, and incident investigation.
@@ -870,6 +891,9 @@ Audit logging is a non-negotiable cross-cutting concern in healthcare-adjacent s
 ---
 
 ## 10. Reporting / Read Model Service
+
+> **Deleted at the audit and insights cutover (#89).** The v0.6 Reporting Service (port 5090) is gone; the insights
+> context projects the dashboard and the case timelines now. This section is the v0.6 design record.
 
 ### Purpose
 
@@ -1005,8 +1029,8 @@ This is the v0.6 design. The Case Service and the Care Plan Service (the `discha
 `case-*` and `milestone-*` producers) were deleted at the care-management cutover (#68), and the Observation Ingestion
 Service and the Care-Gap Engine (the `observation-received` producer and consumer, and the `alert-raised` producer) at
 the monitoring cutover (#76), and the Task, Appointment and Notification services (the `task-*` and `appointment-*`
-producers and the remaining consumers other than Audit and Reporting) at the coordination cutover (#83); see the notes
-under the service inventory.
+producers and the remaining consumers other than Audit and Reporting) at the coordination cutover (#83), and Audit and
+Reporting at the last cutover (#89); see the notes under the service inventory.
 
 Each subscribing service has its own subscription on the relevant topic, ensuring independent consumption and backpressure.
 
@@ -1064,7 +1088,8 @@ This matrix shows runtime dependencies between services. An "E" indicates event-
 The Case and Care Plan rows and columns are the v0.6 design; both services were deleted at the care-management
 cutover (#68). So are the Observation and Care-Gap rows and columns; both services were deleted at the monitoring
 cutover (#76). So are the Task, Appointment and Notification rows and columns; the three services were deleted at the
-coordination cutover (#83).
+coordination cutover (#83). So are the remaining rows and columns; the gateway and the Audit and Reporting services were
+deleted at the last cutover (#89).
 
 ---
 

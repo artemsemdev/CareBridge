@@ -1,7 +1,7 @@
 # Solution Structure
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 
 This guide describes how the v2 code is laid out, which project may depend on which, how a feature is organized
 inside a context, how to scaffold a new context, and which architecture tests enforce the rules. It implements
@@ -13,13 +13,14 @@ settings) and [ADR-019](../decisions/019-test-strategy-and-quality-gates.md) (te
 
 ## 1. Layout
 
-During the strangler-fig rewrite ([ADR-013](../decisions/013-strangler-fig-rewrite.md)) the v0.6 legacy code and
-the v2 code live side by side in one solution, `CareBridge.slnx`. Legacy code is removed context by context at
-each cutover; v2 code never references it.
+`CareBridge.slnx` holds the v2 code only. During the strangler-fig rewrite
+([ADR-013](../decisions/013-strangler-fig-rewrite.md)) the v0.6 legacy code lived beside it in the same solution and was
+removed context by context at each cutover, the last of it at [#89](https://github.com/artemsemdev/CareBridge/issues/89);
+the tag `v0.6-legacy` keeps it.
 
 ```text
 CareBridge/
-├── CareBridge.slnx                   One solution for legacy and v2 code
+├── CareBridge.slnx                   The one solution
 ├── Directory.Build.props             net11.0, nullable, warnings as errors, latest-recommended analyzers
 ├── Directory.Packages.props          Central package versions
 ├── global.json                       SDK 11.0.100
@@ -37,7 +38,7 @@ CareBridge/
 │   ├── BuildingBlocks/               v2  Shared libraries, one folder per block (see README.md there)
 │   │   ├── CareBridge.BuildingBlocks.Contracts/
 │   │   ├── CareBridge.BuildingBlocks.Data/   PostgreSQL + EF Core conventions, migration worker (#38)
-│   │   ├── CareBridge.BuildingBlocks.Observability/   Telemetry names, metric conventions, trace context in messages (#42)
+│   │   ├── CareBridge.BuildingBlocks.Observability/   Telemetry names and metric conventions (#42)
 │   │   ├── CareBridge.BuildingBlocks.Security/   Zero-trust JWT validation, ADR-018 permissions, deny by default (#50)
 │   │   └── CareBridge.BuildingBlocks.Testing/      Test harness, referenced by test projects only (#43)
 │   ├── Contexts/                     v2  One folder per bounded context; CareManagement since M3 (#61)
@@ -49,12 +50,7 @@ CareBridge/
 │   ├── Bff/                          v2  The BFF (#49): OIDC cookie session, YARP, CSRF, SPA hosting (README.md there)
 │   │   ├── CareBridge.Bff/                   The host
 │   │   └── CareBridge.Bff.Migrator/          Applies the BFF's session-store migrations, then exits
-│   ├── Frontend/                     v2  React SPA: pnpm, Vite, React, TypeScript, Tailwind (#51)
-│   │
-│   ├── gateway/                      legacy  CareBridge.Gateway, now behind the BFF (no mock user)
-│   ├── services/                     legacy  2 CareBridge.*Service projects (audit, reporting); #83 deleted task, appointment and notification
-│   ├── shared/                       legacy  CareBridge.Shared.Contracts, CareBridge.Shared.Infrastructure
-│   └── web/                          legacy  carebridge-ui (React 18)
+│   └── Frontend/                     v2  React SPA: pnpm, Vite, React, TypeScript, Tailwind (#51)
 │
 ├── templates/
 │   └── carebridge-context/           v2  dotnet new template for a bounded context
@@ -64,22 +60,21 @@ CareBridge/
 │   ├── <Context>.Api.Tests/          v2  Component and API tests (WebApplicationFactory)
 │   ├── <Context>.Integration.Tests/  v2  PostgreSQL, messaging and migration tests (Docker, Category=Integration)
 │   ├── AcceptanceCases/              v2  Acceptance-case catalogs ported from the legacy tests (JSON, #43)
-│   ├── AcceptanceCases.Tests/        v2  Checks the catalogs; runs the audit ones against the legacy code until #89
+│   ├── AcceptanceCases.Tests/        v2  Checks the catalogs (case counts, IDs, superseded reasons)
 │   ├── BuildingBlocks.Testing.Tests/ v2  Self-tests of the test harness (with BuildingBlocks.Testing.SampleAppHost)
 │   ├── Architecture.Tests/           v2  ArchUnitNET rules (this guide, section 5)
 │   ├── Architecture.Fixtures/        v2  Deliberately good and bad assemblies for the rule self-tests
 │   ├── Contracts.Tests/              v2  Event schema snapshots, compatibility check and PHI guard (#40)
 │   ├── Contracts.Fixtures/           v2  Breaking-change and PHI-leaking events for the contract self-tests
 │   ├── BuildingBlocks.Data.Tests/    v2  Data block: migration, convention and Aspire tests (#38)
-│   ├── BuildingBlocks.Observability.Tests/  v2  Trace context, metric conventions and export, legacy RabbitMQ spans (#42)
+│   ├── BuildingBlocks.Observability.Tests/  v2  Metric conventions and export (#42)
 │   ├── BuildingBlocks.Security.Tests/  v2  Role matrix against ADR-018, startup validation, tokens over HTTP, matrix kit (#50)
 │   ├── Data.Sample/                  v2  Test-only sample context, migrator, API and AppHost (#38)
 │   ├── Identity.Integration.Tests/   v2  Keycloak realm: persona sign-in with PKCE, roles, token exchange (#48); services trust its tokens (#50)
 │   ├── Bff.Tests/                    v2  BFF component tests against a fake OIDC provider and an echo API (#49)
 │   ├── Bff.Integration.Tests/        v2  BFF against real Keycloak and PostgreSQL (Docker, #49)
 │   ├── CareBridge.AppHost.Tests/     v2  AppHost model tests and the smoke test (#37, #49)
-│   ├── DeviceSimulator.Tests/        v2  Device simulator: scenarios, run, clients; batches to the real Monitoring API (#73)
-│   └── unit/                         legacy  3 xUnit v2 projects (7 with 140 tests in v0.6; #68, #76 and #83 deleted four)
+│   └── DeviceSimulator.Tests/        v2  Device simulator: scenarios, run, clients; batches to the real Monitoring API (#73)
 │
 ├── scripts/
 │   ├── build-migration-bundles.sh    v2  EF Core migration bundles per context (#38)
@@ -87,14 +82,13 @@ CareBridge/
 │
 └── tools/
     └── DeviceSimulator/              v2  Remote-monitoring device simulator for live demo data (#73); a host under the architecture rules
-                                              (the legacy db-migrator was deleted at #83 with the last SQL-backed services)
 ```
 
 ### Differences from the issue text
 
 - **`src/Contexts/` instead of `src/Services/`.** Issue #36 names the folder `src/Services/<Context>/`. The legacy
-  code already lives in `src/services/`, and the default macOS file system (APFS) is case-insensitive, so
-  `src/Services` and `src/services` would be the same folder. v2 contexts therefore live in `src/Contexts/`.
+  code lived in `src/services/` then, and the default macOS file system (APFS) is case-insensitive, so
+  `src/Services` and `src/services` would have been the same folder. v2 contexts therefore live in `src/Contexts/`.
   The project names are unchanged: `<Context>.Domain`, `<Context>.Api` and `<Context>.Contracts`.
 - **A `<Context>.Contracts` project per context.** ADR-014 says that integration-event contracts are the only
   shared types. Each context publishes its events from its own `<Context>.Contracts` project, which is the only
@@ -107,7 +101,7 @@ CareBridge/
   into them since #174: `AddServiceDefaults()` in `Program.cs`, and an AppHost snippet in the generated
   `src/Contexts/<Name>/README.md`.
 - **`src/Frontend/` instead of `src/Web/` for the v2 SPA.** The rewrite plan and #51 call it `src/Web`, which would
-  be the same folder as the legacy `src/web/` on a case-insensitive file system, for the same reason as
+  have been the same folder as the legacy `src/web/` on a case-insensitive file system, for the same reason as
   `src/Contexts`. Its own layout (`src/app`, `src/features/<context>`, `src/shared`) is described in
   [its README](../../src/Frontend/README.md).
 - **`src/Bff` holds two projects** (#49): the BFF host and its migrator, which creates the session store and the
@@ -144,7 +138,6 @@ flowchart TB
         bApi --> bContracts["B.Contracts"]
     end
     bb["CareBridge.BuildingBlocks.*"]
-    legacy["Legacy v0.6<br/>CareBridge.*Service, Gateway, Shared.*"]
 
     bApi -->|"consumes A's integration events"| aContracts
     aContracts --> bbc["CareBridge.BuildingBlocks.Contracts"]
@@ -158,7 +151,6 @@ flowchart TB
     aDomain -. "forbidden" .-x aApi
     aContracts -. "forbidden" .-x aDomain
     bb -. "forbidden" .-x aDomain
-    aApi -. "forbidden" .-x legacy
     aApi -. "forbidden" .-x aMigrator
 ```
 
@@ -166,12 +158,12 @@ In words:
 
 | Project | May depend on | Must not depend on |
 |---|---|---|
-| `<Context>.Domain` | The base class library | ASP.NET Core, EF Core, any `Microsoft.Extensions.*`, messaging, HTTP, telemetry, the infrastructure building blocks, any `*.Api`, another context's `*.Domain`, legacy code |
-| `<Context>.Api` | Its own Domain and Contracts, other contexts' `*.Contracts`, `CareBridge.BuildingBlocks.*`, any infrastructure package | Another context's `*.Domain` or `*.Api`, legacy code |
-| `<Context>.Contracts` | The base class library, `CareBridge.BuildingBlocks.Contracts` | Any `*.Domain` or `*.Api` (its own included), infrastructure, legacy code |
-| `<Context>.Migrator` | Its own Api (for the `DbContext` and its migrations), Domain and Contracts, other contexts' `*.Contracts`, `CareBridge.BuildingBlocks.*`, ServiceDefaults | Another context's `*.Domain` or `*.Api`, legacy code. No project under `src/` may depend on a Migrator; test projects may. |
-| `CareBridge.BuildingBlocks.*` | Infrastructure packages, other building blocks | Any context project, legacy code |
-| `CareBridge.Bff`, `CareBridge.Bff.Migrator` | `CareBridge.BuildingBlocks.*`, ServiceDefaults, each other (the migrator uses the BFF's `DbContext`), infrastructure packages | Any context project (it reaches the contexts over HTTP through its YARP routes only), legacy code |
+| `<Context>.Domain` | The base class library | ASP.NET Core, EF Core, any `Microsoft.Extensions.*`, messaging, HTTP, telemetry, the infrastructure building blocks, any `*.Api`, another context's `*.Domain` |
+| `<Context>.Api` | Its own Domain and Contracts, other contexts' `*.Contracts`, `CareBridge.BuildingBlocks.*`, any infrastructure package | Another context's `*.Domain` or `*.Api` |
+| `<Context>.Contracts` | The base class library, `CareBridge.BuildingBlocks.Contracts` | Any `*.Domain` or `*.Api` (its own included), infrastructure |
+| `<Context>.Migrator` | Its own Api (for the `DbContext` and its migrations), Domain and Contracts, other contexts' `*.Contracts`, `CareBridge.BuildingBlocks.*`, ServiceDefaults | Another context's `*.Domain` or `*.Api`. No project under `src/` may depend on a Migrator; test projects may. |
+| `CareBridge.BuildingBlocks.*` | Infrastructure packages, other building blocks | Any context project |
+| `CareBridge.Bff`, `CareBridge.Bff.Migrator` | `CareBridge.BuildingBlocks.*`, ServiceDefaults, each other (the migrator uses the BFF's `DbContext`), infrastructure packages | Any context project (it reaches the contexts over HTTP through its YARP routes only) |
 
 Two consequences of these rules are worth calling out:
 
@@ -317,7 +309,6 @@ installed from, as listed by `dotnet new uninstall`).
 | `Migrator_IsNotUsedByOtherProjects` | No v2 assembly other than the Migrator itself uses types from a context's `*.Migrator`. | Each context that has a Migrator |
 | `Context_MakesNoSynchronousCalls` | No project of a context uses an outbound client: `HttpClient`, `HttpMessageInvoker`, `HttpMessageHandler`, `DelegatingHandler`, `HttpClientHandler`, `SocketsHttpHandler`, `IHttpClientFactory`, the `AddHttpClient` registrations (`HttpClientFactoryServiceCollectionExtensions`, `IHttpClientBuilder`) or a gRPC client (`GrpcChannel`, `ClientBase`). Contexts learn about each other from integration events only (#79); the v0.6 Care Plan Service looked alerts up over HTTP inside an event handler. | Each context |
 | `Contracts_HoldIntegrationEventsOnly` | A Contracts project does not use types from any `*.Domain` or `*.Api` project, or from infrastructure. | Each context |
-| `V2Code_DoesNotDependOnLegacyCode` | No v2 assembly uses types from a legacy project (`src/services`, `src/gateway`, `src/shared`, `tools`). | Each context project and building block |
 | `BuildingBlock_DoesNotDependOnContexts` | A building block does not use types from any context project. | Each building block |
 | `V2Code_DoesNotCreatePrincipals` | No v2 assembly creates a principal or an authentication handler: no `ClaimsIdentity`, `CaseSensitiveClaimsIdentity`, `GenericIdentity`, `GenericPrincipal`, `AuthenticationTicket` or `AuthenticationHandler<T>` (ADR-018 §3, no mock authentication). Principals come only from validated tokens. The Testing building block is exempt. In the BFF, only the `CareBridge.Bff.Authentication` and `CareBridge.Bff.Sessions` namespaces may use `ClaimsIdentity` and `AuthenticationTicket`: they trim the identity of the validated ID token and store the cookie handler's tickets. | Each context project, building block and BFF project |
 | `Host_DoesNotReachIntoContexts` | The BFF and its migrator use no type from a context's `*.Domain`, `*.Api` or `*.Migrator` (ADR-014, ADR-018 §1). | Each project under `src/Bff` |
@@ -329,7 +320,8 @@ and Contracts projects (the Migrator is optional; see "Domain-first and contract
 Domain projects use `Microsoft.NET.Sdk` without a `FrameworkReference`, every Api project references
 `CareBridge.BuildingBlocks.Security` (#50), building blocks are named
 `CareBridge.BuildingBlocks.*`, the projects under `src/Bff` reference only `src/BuildingBlocks`, `src/ServiceDefaults`
-and `src/Bff` (#49), and the legacy project scan finds the legacy code.
+and `src/Bff` (#49), and the solution contains only v2 projects: no project of the deleted legacy code
+(`src/services`, `src/gateway`, `src/shared`, `src/web`, `tests/unit`, `tools/db-migrator`) may come back (#89).
 
 The rules leave out the `JasperFx.Generated` namespace. JasperFx's source generator adds a type with the same full
 name to every assembly that references Wolverine, so ArchUnitNET would see a dependency between any two such
@@ -340,7 +332,7 @@ namespace, and the `GeneratedTypeStandIn.cs` fixtures prove that the filter is n
 
 - `Architecture.Tests.csproj` references `src/Contexts/*/*/*.csproj`, `src/BuildingBlocks/*/*.csproj` and
   `src/Bff/*/*.csproj` through wildcards, so every v2 project is built and copied next to the tests without editing the test project.
-- At run time, `RepositoryLayout` scans the same folders, and the legacy folders, and `V2Catalog` loads each
+- At run time, `RepositoryLayout` scans the same folders and `V2Catalog` loads each
   project's assembly by name. The rules are xUnit theories over that catalog: one row per context, per v2
   assembly, per building block or per BFF project.
 - A project that was not built next to the tests fails the run with an explanation instead of being skipped.
@@ -375,7 +367,7 @@ A rule that matches nothing passes silently, so `RuleSelfTests` runs every rule 
 | Fixture | Role |
 |---|---|
 | `ArchFixture.Alpha.Domain`, `.Api`, `.Contracts`, `.Migrator` | A clean context. Every rule must pass. Its Domain and Contracts each hold a `JasperFx.Generated.DiscoveredEventModels` stand-in, as the JasperFx source generator would. |
-| `ArchFixture.Beta.Domain` | Uses ASP.NET Core (`IResult`) and EF Core (`DbContext`), its own Api, `ArchFixture.Alpha.Domain`, and the legacy `CareBridge.Shared.Contracts`. |
+| `ArchFixture.Beta.Domain` | Uses ASP.NET Core (`IResult`) and EF Core (`DbContext`), its own Api, and `ArchFixture.Alpha.Domain`. |
 | `ArchFixture.Beta.Api` | Uses `ArchFixture.Alpha.Api` (forbidden), `ArchFixture.Alpha.Contracts` (allowed) and its own Migrator (forbidden), and creates a `ClaimsIdentity` (`BetaImpersonation`, forbidden). |
 | `ArchFixture.Beta.Migrator` | Uses `ArchFixture.Alpha.Api` (forbidden). |
 | `ArchFixture.Beta.Contracts` | An event that carries a `BetaGadget` domain aggregate. |
@@ -406,16 +398,16 @@ dotnet test tests/Architecture.Tests --filter "FullyQualifiedName~RuleSelfTests"
 
 ## 6. Test projects and xUnit v3
 
-New v2 test projects use xUnit v3 ([ADR-019](../decisions/019-test-strategy-and-quality-gates.md)), Shouldly and,
-for API tests, `Microsoft.AspNetCore.Mvc.Testing`. The legacy `tests/unit` projects stay on xUnit v2 until they are
-deleted at the cutovers.
+Test projects use xUnit v3 ([ADR-019](../decisions/019-test-strategy-and-quality-gates.md)), Shouldly and, for API
+tests, `Microsoft.AspNetCore.Mvc.Testing`.
 
-Because both kinds of project run under one `dotnet test`, the v2 projects use the `xunit.v3.mtp-off` package with
-`xunit.runner.visualstudio` and `Microsoft.NET.Test.Sdk`. That is xUnit v3 without its Microsoft Testing Platform
-runner: the default `xunit.v3` 4.x package brings Microsoft Testing Platform v2, which the .NET 11 SDK refuses to
-run in the VSTest mode that the legacy projects need. The switch of `dotnet test` to Microsoft Testing Platform
-(the `test` runner setting in `global.json`) and of the v2 projects to the default `xunit.v3` package waits until the
-last legacy test project is deleted at the cutovers (#68, #76, #83, #89); #43 decided to stay on VSTest until then.
+They use the `xunit.v3.mtp-off` package with `xunit.runner.visualstudio` and `Microsoft.NET.Test.Sdk`: xUnit v3
+without its Microsoft Testing Platform runner. While the legacy xUnit v2 projects in `tests/unit` ran under the same
+`dotnet test`, the default `xunit.v3` 4.x package was not an option, because it brings Microsoft Testing Platform v2,
+which the .NET 11 SDK refuses to run in the VSTest mode that the legacy projects needed (#43). The last of them was
+deleted at #89, so the switch of `dotnet test` to Microsoft Testing Platform (the `test` runner setting in
+`global.json`) and of the projects to the default `xunit.v3` package is no longer blocked; until it is made, they
+stay on VSTest.
 
 The shared test harness, test categories and coverage are described in
 [How to write tests](../testing/how-to-write-tests.md).
