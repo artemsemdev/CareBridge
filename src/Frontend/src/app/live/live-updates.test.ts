@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   alertToastId,
+  insightsRefreshDelaysMs,
   liveRefetchWindowMs,
   startLiveUpdates,
 } from "@/app/live/live-updates";
@@ -17,6 +18,7 @@ import { createTestQueryClient, server } from "@/test";
 const alertKeys = ["monitoring", "alerts"];
 const notificationKeys = ["notifications", "notifications"];
 const taskKeys = ["coordination", "tasks"];
+const insightsKeys = ["insights"];
 
 function raised(severity: string, extra: Record<string, unknown> = {}) {
   return {
@@ -46,6 +48,9 @@ function setUp() {
   });
   const invalidated = () =>
     invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+  /** The trailing refetches of the features' windows, without the dashboard's later reads (`insightsRefreshDelaysMs`). */
+  const trailing = () =>
+    scheduled.filter(({ delay }) => delay <= liveRefetchWindowMs);
   return {
     queryClient,
     connection,
@@ -55,6 +60,7 @@ function setUp() {
     stop,
     invalidate,
     invalidated,
+    trailing,
   };
 }
 
@@ -118,11 +124,10 @@ describe("pushes invalidate their feature's queries", () => {
     live.connection.emit("alertChanged", raised("low"));
 
     expect(live.invalidated()).toEqual([taskKeys, alertKeys]);
-    expect(live.scheduled).toHaveLength(1);
-    expect(live.scheduled[0]?.delay).toBeGreaterThan(0);
-    expect(live.scheduled[0]?.delay).toBeLessThanOrEqual(liveRefetchWindowMs);
+    expect(live.trailing()).toHaveLength(1);
+    expect(live.trailing()[0]?.delay).toBeGreaterThan(0);
 
-    live.scheduled[0]?.callback();
+    live.trailing()[0]?.callback();
 
     expect(live.invalidated()).toEqual([taskKeys, alertKeys, taskKeys]);
   });
@@ -154,11 +159,62 @@ describe("pushes invalidate their feature's queries", () => {
     live.connection.connect();
     live.connection.emit("alertChanged", raised("low"));
     live.connection.emit("alertChanged", raised("medium"));
-    expect(live.scheduled).toHaveLength(1);
+    expect(live.trailing()).toHaveLength(1);
 
     live.stop();
 
     expect(live.cancel).toHaveBeenCalled();
+  });
+
+  it("reads the dashboard's figures again 2 and 10 seconds after alert and task pushes, twice per burst", () => {
+    const live = started();
+    live.connection.connect();
+
+    live.connection.emit("alertChanged", raised("low"));
+    live.connection.emit("taskChanged", {
+      change: "created",
+      taskId: "t-1",
+      caseId: "case-1",
+    });
+    live.connection.emit("alertChanged", raised("high"));
+
+    // Insights counts the change after its own subscription delivers it: nothing at once.
+    expect(live.invalidated()).not.toContainEqual(insightsKeys);
+    const later = live.scheduled.filter(
+      ({ delay }) => delay > liveRefetchWindowMs,
+    );
+    expect(later.map(({ delay }) => delay)).toEqual([
+      ...insightsRefreshDelaysMs,
+    ]);
+
+    for (const { callback } of later) {
+      callback();
+    }
+    expect(live.invalidated().filter((key) => key?.[0] === "insights")).toEqual(
+      [insightsKeys, insightsKeys],
+    );
+
+    // A push after those reads starts the next pair.
+    live.connection.emit("taskChanged", {
+      change: "statusChanged",
+      taskId: "t-1",
+      caseId: "case-1",
+      status: "inProgress",
+    });
+    expect(
+      live.scheduled.filter(({ delay }) => delay > liveRefetchWindowMs),
+    ).toHaveLength(4);
+  });
+
+  it("does not read the dashboard's figures again for a notification", () => {
+    const live = started();
+    live.connection.connect();
+
+    live.connection.emit("notificationReceived", {
+      notificationId: notificationsExamples.GetNotification.id,
+    });
+
+    expect(live.scheduled).toHaveLength(0);
   });
 
   it.each([
@@ -368,6 +424,7 @@ describe("the connection", () => {
       alertKeys,
       notificationKeys,
       taskKeys,
+      insightsKeys,
     ]);
   });
 
@@ -395,7 +452,12 @@ describe("the connection", () => {
     await waitFor(() => {
       expect(getLiveConnectionState()).toBe("connected");
     });
-    expect(live.invalidated()).toEqual([alertKeys, notificationKeys, taskKeys]);
+    expect(live.invalidated()).toEqual([
+      alertKeys,
+      notificationKeys,
+      taskKeys,
+      insightsKeys,
+    ]);
     expect(live.connection.startCalls).toBe(3);
   });
 
@@ -420,6 +482,7 @@ describe("the connection", () => {
       alertKeys,
       notificationKeys,
       taskKeys,
+      insightsKeys,
     ]);
   });
 
