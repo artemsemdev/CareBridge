@@ -6,7 +6,10 @@ import {
   waitForAlerts,
 } from "../../support/monitoring.ts";
 import { AlertsPage } from "../../support/pages/alerts-page.ts";
-import { CaseDetailPage } from "../../support/pages/cases-page.ts";
+import {
+  CaseDetailPage,
+  settleAnimations,
+} from "../../support/pages/cases-page.ts";
 import { ObservationsTab } from "../../support/pages/observations-tab.ts";
 
 // Alerts through the whole system (#74, #75): a reading the rules grade abnormal raises an alert in Monitoring,
@@ -146,10 +149,12 @@ test.describe("alerts as a coordinator", () => {
     // The focus moves to the row that took the resolved one's place.
     await expect(alerts.focusedRow()).toHaveCount(1);
 
-    // ? lists the shortcuts.
+    // ? lists the shortcuts. The dialog fades and zooms in: axe measures its colors once it is at rest, as a key
+    // caught mid-fade fails the colour-contrast rule (at rest it is well above 4.5:1 in both themes).
     await page.keyboard.press("?");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(help).toContainText("Acknowledge the selected alerts");
+    await settleAnimations(page);
     await axe.check(page);
   });
 });

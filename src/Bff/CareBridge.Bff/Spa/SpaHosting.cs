@@ -1,4 +1,5 @@
 using CareBridge.Bff.Configuration;
+using CareBridge.Bff.Sessions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -14,7 +15,9 @@ namespace CareBridge.Bff.Spa;
 /// and <c>index.html</c> for every other navigation so that client routes work after a reload. Vite's content-hashed
 /// files under <c>/assets</c> are cached for a year; everything else, <c>index.html</c> first, is revalidated on every
 /// load. The shell is anonymous: with a <c>SameSite=Strict</c> session cookie, the navigation that comes back from the
-/// identity provider carries no cookie, so the shell must load without one and the SPA asks <c>/bff/user</c>.
+/// identity provider carries no cookie, so the shell must load without one and the SPA asks <c>/bff/user</c>. It is also
+/// sessionless (<see cref="SessionlessEndpoints"/>): serving it reads no session, the files before authentication and
+/// the fallback by its endpoint metadata.
 /// </summary>
 internal static partial class SpaHosting
 {
@@ -87,7 +90,7 @@ internal static partial class SpaHosting
             {
                 await context.Response.SendFileAsync(index, context.RequestAborted).ConfigureAwait(false);
             }
-        }).AllowAnonymous();
+        }).AllowAnonymous().WithoutSession();
 
         // A file the build does not contain (an old hashed asset, a mistyped URL) is a plain 404, not index.html and
         // not a redirect to the sign-in.
@@ -95,7 +98,7 @@ internal static partial class SpaHosting
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return Task.CompletedTask;
-        }).AllowAnonymous();
+        }).AllowAnonymous().WithoutSession();
     }
 
     [LoggerMessage(EventId = 50, Level = LogLevel.Warning, Message = "No SPA build at {Root}: the BFF serves only the API. Build src/Frontend or set Bff:Spa:DevServerAddress.")]

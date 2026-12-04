@@ -60,6 +60,7 @@ public static class BffHostingExtensions
         // connection signs in with the BFF's managed identity (#60), and the key ring is wrapped with a Key Vault key, so
         // a copy of the database alone decrypts no session. The database key ring wins over the Container Apps platform
         // setting, which the AppHost turns off (docs/architecture/identity.md).
+        BffConnectionPool.Cap(builder.Configuration, BffDbContext.ConnectionName);
         builder.AddCareBridgeDbContext<BffDbContext>(BffDbContext.ConnectionName);
         var dataProtection = services.AddDataProtection()
             .SetApplicationName(DataProtectionApplicationName)
@@ -125,6 +126,8 @@ public static class BffHostingExtensions
         // Before the CSRF check, which recognizes the live hub's WebSocket upgrade through it (#81).
         app.UseWebSockets();
         app.UseMiddleware<CsrfHeaderMiddleware>();
+        // The SPA's own endpoints (the dev servers, the index.html fallback) end here: they read no session.
+        app.UseSessionlessEndpoints();
         app.UseAuthentication();
         app.UseRateLimiter();
         app.UseAuthorization();
@@ -133,12 +136,19 @@ public static class BffHostingExtensions
         app.MapBffEndpoints();
         app.MapBffLiveHub();
         app.MapReverseProxy(proxy =>
-        {
-            proxy.UseMiddleware<AccessTokenMiddleware>();
-            proxy.UseSessionAffinity();
-            proxy.UseLoadBalancing();
-            proxy.UsePassiveHealthChecks();
-        });
+            {
+                proxy.UseMiddleware<AccessTokenMiddleware>();
+                proxy.UseSessionAffinity();
+                proxy.UseLoadBalancing();
+                proxy.UsePassiveHealthChecks();
+            })
+            .ConfigureEndpoints((endpoint, route) =>
+            {
+                if (route.Metadata?.ContainsKey(SessionlessEndpoints.RouteMetadata) == true)
+                {
+                    endpoint.WithoutSession();
+                }
+            });
 
         if (spaFiles is not null)
         {

@@ -1,6 +1,10 @@
 using CareBridge.Bff;
 using CareBridge.Bff.Configuration;
+using CareBridge.Bff.Persistence;
 using CareBridge.Bff.Proxy;
+using CareBridge.Bff.Sessions;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
 
 namespace Bff.Tests;
 
@@ -195,7 +199,7 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
-    public void DevServerRoutes_AreAnonymousCatchAlls()
+    public void DevServerRoutes_AreAnonymousAndSessionlessCatchAlls()
     {
         var options = ValidOptions();
         options.Spa.DevServerAddress = "http://localhost:5173";
@@ -206,6 +210,21 @@ public sealed class ConfigurationTests
         routes.Single(route => route.RouteId == "spa-dev-server").Match.Path.ShouldBe("/{**rest}");
         routes.Single(route => route.RouteId == "legacy-ui").Match.Path.ShouldBe("/legacy/{**rest}");
         routes.ShouldAllBe(route => route.AuthorizationPolicy == "anonymous");
+        routes.ShouldAllBe(route => route.Metadata![SessionlessEndpoints.RouteMetadata] == "true");
+    }
+
+    [Fact]
+    public void ApiRoutes_AreNeverSessionless()
+    {
+        var options = ValidOptions();
+        options.Contexts["care-management"] = new BffContextOptions();
+        options.Legacy.GatewayAddress = "http://localhost:5000";
+        options.Spa.DevServerAddress = "http://localhost:5173";
+
+        var (routes, _) = ProxyRoutes.Build(options);
+
+        routes.Where(route => route.Match.Path!.StartsWith(BffPaths.Api, StringComparison.Ordinal))
+            .ShouldAllBe(route => route.Metadata == null || !route.Metadata.ContainsKey(SessionlessEndpoints.RouteMetadata));
     }
 
     [Theory]
@@ -221,6 +240,49 @@ public sealed class ConfigurationTests
     public void IsLocalUrl_AcceptsOnlyRootRelativePaths(string? url, bool expected)
     {
         BffPaths.IsLocalUrl(url).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("bff-db")]
+    [InlineData("bff_db")]
+    public void TheConnectionPool_IsCapped_WhenTheConnectionStringSetsNoMaximum(string key)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [$"ConnectionStrings:{key}"] = "Host=postgres;Database=bff;Username=bff;" })
+            .Build();
+
+        BffConnectionPool.Cap(configuration, BffDbContext.ConnectionName);
+
+        var connectionString = configuration.GetConnectionString(key).ShouldNotBeNull();
+        new NpgsqlConnectionStringBuilder(connectionString).MaxPoolSize.ShouldBe(BffConnectionPool.DefaultMaxPoolSize);
+        new NpgsqlConnectionStringBuilder(connectionString).Host.ShouldBe("postgres");
+    }
+
+    [Theory]
+    [InlineData("Maximum Pool Size=50")]
+    [InlineData("Max Pool Size=50")]
+    [InlineData("maxpoolsize=50")]
+    public void TheConnectionPool_KeepsTheConnectionStringsOwnMaximum(string maximum)
+    {
+        var configured = $"Host=postgres;Database=bff;{maximum}";
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:bff-db"] = configured })
+            .Build();
+
+        BffConnectionPool.Cap(configuration, BffDbContext.ConnectionName);
+
+        configuration.GetConnectionString("bff-db").ShouldBe(configured);
+    }
+
+    [Fact]
+    public void TheConnectionPool_LeavesAMissingConnectionStringMissing()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+
+        BffConnectionPool.Cap(configuration, BffDbContext.ConnectionName);
+
+        configuration.GetConnectionString("bff-db").ShouldBeNull();
+        configuration.GetConnectionString("bff_db").ShouldBeNull();
     }
 
     private static BffOptions ValidOptions() => new()
