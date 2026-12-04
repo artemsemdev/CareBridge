@@ -10,6 +10,7 @@ import { monitoringHandlers } from "@/shared/api/generated/testing/monitoring.ha
 import { coordinationHandlers } from "@/shared/api/generated/testing/coordination.handlers";
 import { notificationsHandlers } from "@/shared/api/generated/testing/notifications.handlers";
 import { insightsHandlers } from "@/shared/api/generated/testing/insights.handlers";
+import { auditHandlers } from "@/shared/api/generated/testing/audit.handlers";
 
 export const generatedHandlers: AnyHandler[] = [
   ...sampleContextHandlers,
@@ -18,4 +19,5 @@ export const generatedHandlers: AnyHandler[] = [
   ...coordinationHandlers,
   ...notificationsHandlers,
   ...insightsHandlers,
+  ...auditHandlers,
 ];
