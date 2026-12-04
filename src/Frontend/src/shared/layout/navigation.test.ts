@@ -6,6 +6,8 @@ import type { CurrentUser } from "@/shared/auth/types";
 import {
   activeNavItem,
   groupNavigation,
+  landingByRole,
+  landingNavItem,
   navigation,
   visibleNavigation,
 } from "@/shared/layout/navigation";
@@ -47,6 +49,33 @@ describe("visibleNavigation", () => {
   });
 });
 
+describe("landingNavItem", () => {
+  it("lands the operations manager on the dashboard and every other persona on Home (#87)", () => {
+    expect(landingNavItem(demoPersonas.omar)?.href).toBe("/insights");
+    expect(landingNavItem(demoPersonas.cora)?.href).toBe("/");
+    expect(landingNavItem(demoPersonas.drLee)?.href).toBe("/");
+    expect(landingNavItem(demoPersonas.ava)?.href).toBe("/");
+    expect(landingNavItem(null)).toBeUndefined();
+  });
+
+  it("falls back to Home when the role's landing screen is not one the user may open", () => {
+    const withoutInsights: CurrentUser = {
+      ...demoPersonas.omar,
+      permissions: demoPersonas.omar.permissions.filter(
+        (permission) => permission !== "insights.read",
+      ),
+    };
+    expect(landingNavItem(withoutInsights)?.id).toBe("home");
+  });
+
+  it("names only screens of the navigation", () => {
+    const ids = new Set(navigation.map((item) => item.id));
+    for (const id of Object.values(landingByRole)) {
+      expect(ids).toContain(id);
+    }
+  });
+});
+
 describe("groupNavigation", () => {
   it("groups the items in display order and leaves out empty groups", () => {
     const groups = groupNavigation(visibleNavigation(demoPersonas.ava));
@@ -80,6 +109,7 @@ describe("the end-to-end tests' navigation expectations", () => {
   ) as {
     screens: { label: string; href: string }[];
     personas: Record<string, string[]>;
+    landing: Record<string, string>;
   };
 
   it("list the screens of the navigation, in order", () => {
@@ -94,6 +124,15 @@ describe("the end-to-end tests' navigation expectations", () => {
       "dr.lee": labelsFor(demoPersonas.drLee),
       omar: labelsFor(demoPersonas.omar),
       ava: labelsFor(demoPersonas.ava),
+    });
+  });
+
+  it("land each persona, by Keycloak user name, on its role's landing screen", () => {
+    expect(expected.landing).toEqual({
+      cora: landingNavItem(demoPersonas.cora)?.label,
+      "dr.lee": landingNavItem(demoPersonas.drLee)?.label,
+      omar: landingNavItem(demoPersonas.omar)?.label,
+      ava: landingNavItem(demoPersonas.ava)?.label,
     });
   });
 });

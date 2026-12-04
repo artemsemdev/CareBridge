@@ -1,5 +1,5 @@
 {
-  "description": "The app's top-level screens and the navigation each demo persona sees, in order, by Keycloak user name: the items of src/Frontend/src/shared/layout/navigation.ts whose permission the persona's role holds in the ADR-018 §4 matrix. The E2E tests assert it; src/Frontend/src/shared/layout/navigation.test.ts fails when navigation.ts or the role permissions drift from it.",
+  "description": "The app's top-level screens and the navigation each demo persona sees, in order, by Keycloak user name: the items of src/Frontend/src/shared/layout/navigation.ts whose permission the persona's role holds in the ADR-018 §4 matrix. The E2E tests assert it; src/Frontend/src/shared/layout/navigation.test.ts fails when navigation.ts or the role permissions drift from it. \"landing\" is the screen each persona lands on at / (and so after signing in): landingByRole in navigation.ts (#87).",
   "screens": [
     { "label": "Home", "href": "/" },
     { "label": "Inbox", "href": "/inbox" },
@@ -42,5 +42,11 @@
       "Configuration"
     ],
     "ava": ["Home", "Inbox", "Audit log"]
+  },
+  "landing": {
+    "cora": "Home",
+    "dr.lee": "Home",
+    "omar": "Insights",
+    "ava": "Home"
   }
 }

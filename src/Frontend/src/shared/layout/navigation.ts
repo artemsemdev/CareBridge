@@ -10,7 +10,7 @@ import {
   SirenIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { CurrentUser, Permission } from "@/shared/auth/types";
+import type { CurrentUser, Permission, Role } from "@/shared/auth/types";
 
 /**
  * The app's navigation: one entry per top-level screen, with the permission (ADR-018 §4) a user needs to see it. The
@@ -166,6 +166,32 @@ export function visibleNavigation(
   return items.filter(
     (item) =>
       item.permission === null || user.permissions.includes(item.permission),
+  );
+}
+
+/**
+ * The screen each role lands on when it opens the app (`/`), by its first role (#87): the operations manager's work is
+ * the operations dashboard, so `/` takes him there. Every other role lands on Home, the screen its sign-in returns to.
+ * A landing screen is a default view, not access: the user's permissions still decide (`landingNavItem`).
+ */
+export const landingByRole: Readonly<Partial<Record<Role, NavItemId>>> = {
+  OpsManager: "insights",
+};
+
+/**
+ * The item the user lands on at `/`: their role's landing screen when they may open it, else Home. `undefined` for a
+ * signed-out visitor, who stays on the signed-out home page.
+ */
+export function landingNavItem(
+  user: CurrentUser | null,
+  items: readonly NavItem[] = navigation,
+): NavItem | undefined {
+  const visible = visibleNavigation(user, items);
+  const role = user?.roles[0];
+  const landing = role === undefined ? undefined : landingByRole[role];
+  return (
+    visible.find((item) => item.id === landing) ??
+    visible.find((item) => item.id === "home")
   );
 }
 

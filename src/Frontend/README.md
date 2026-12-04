@@ -166,10 +166,17 @@ token.
 | `/alerts?status=&severity=&type=&escalated=&caseId=`         | `routes/alerts.tsx`        | `alerts.read`                     | Alert queue (#75); acknowledge and resolve need `alerts.triage`                 |
 | `/tasks?view=&layout=&status=&priority=&type=&caseId=&task=` | `routes/tasks.tsx`         | `coordination.read`               | Work queue (#82); actions `coordination.write`, assigning `coordination.assign` |
 | `/appointments`                                              | `routes/appointments.tsx`  | `coordination.read`               | Placeholder: a case's appointments are on its Appointments tab (#82)            |
-| `/insights`                                                  | `routes/insights.tsx`      | `insights.read`                   | Placeholder (M6)                                                                |
+| `/insights?range=`                                           | `routes/insights.tsx`      | `insights.read`                   | Operations dashboard (#87): key figures, trends over 7, 30 or 90 days, workload |
 | `/audit`                                                     | `routes/audit.tsx`         | `audit.read`                      | Placeholder (M6)                                                                |
 | `/admin`                                                     | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                                        |
 | anything else                                                | (none)                     | none                              | The 404 page, in the shell                                                      |
+
+**Landing per role** (`landingByRole`, `src/shared/layout/navigation.ts`): a signed-in user who opens `/` (after the
+sign-in, which returns to `/`, from the Home link or from the address) is sent to the role's default screen, with
+`replace`, so the back button does not return to `/`. Only the operations manager (Omar) has one: the dashboard,
+`/insights`. Coordinators (Cora), clinicians (Dr. Lee) and administrators (Ava) stay on Home, which links to their
+screens. A role whose landing screen it may not open stays on Home too. `tests/e2e/support/expected-navigation.json`
+lists the landing screen of each persona.
 
 The case page's Observations tab (#74, `?tab=observations&range=48h`) is listed only for `observations.read`, and its
 record form shown only for `observations.record` (coordinators and clinicians, ADR-018 §4). Its Tasks and
@@ -249,13 +256,18 @@ in an open queue without a reload.
   Zod schema (`src/shared/live/live-events.ts`); one that does not match is ignored.
 - **Invalidation, through each feature's own helper** (a feature's query keys stay its own):
 
-  | Push                   | Helper                                    | Keys                                                                 |
-  | ---------------------- | ----------------------------------------- | -------------------------------------------------------------------- |
-  | `alertChanged`         | `invalidateAlerts` (monitoring)           | `["monitoring", "alerts"]`: the queue, the counters, a case's alerts |
-  | `notificationReceived` | `invalidateNotifications` (notifications) | `["notifications", "notifications"]`: the inbox, the unread count    |
-  | `taskChanged`          | `invalidateTasks` (coordination)          | `["coordination", "tasks"]`                                          |
+  | Push                          | Helper                                                  | Keys                                                                 |
+  | ----------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+  | `alertChanged`                | `invalidateAlerts` (monitoring)                         | `["monitoring", "alerts"]`: the queue, the counters, a case's alerts |
+  | `notificationReceived`        | `invalidateNotifications` (notifications)               | `["notifications", "notifications"]`: the inbox, the unread count    |
+  | `taskChanged`                 | `invalidateTasks` (coordination)                        | `["coordination", "tasks"]`                                          |
+  | `alertChanged`, `taskChanged` | `invalidateInsights` (insights), 2 and 10 seconds later | `["insights"]`: the dashboard's figures and charts                   |
 
-  After a reconnect, or a start that follows a failure, all three are invalidated: pushes sent while the connection
+  Insights counts a change from the same events, on its own subscription, so it may not have counted it yet when the
+  push arrives: the dashboard reads its figures again 2 and 10 seconds after an alert or task push
+  (`insightsRefreshDelaysMs`). Pushes while those reads are pending join them, so a burst costs two reads at most.
+
+  After a reconnect, or a start that follows a failure, all four are invalidated: pushes sent while the connection
   was down are lost, and the BFF does not replay them.
 
   Pushes of one feature within a second share their refetches (`liveRefetchWindowMs`): the first refetches at once,
@@ -483,8 +495,13 @@ the supply-chain settings below.
   `stroke-chart-1`), so it follows the theme and the token contrast checks like any other component.
 - **Times in UTC.** Like the case page's dates, the times on the tab are UTC and say so; the record form takes its time
   in UTC too.
+- **The dashboard's charts** (#87, `src/features/insights/charts`) follow the same rules: stacked bars per day (alerts
+  by severity, tasks completed on time and late, `StackedBarsSvg.tsx`) and horizontal bars per assignee (workload),
+  about 300 lines with their geometry and texts in unit-tested `.ts` files. Each has a summary in words ("12 alerts
+  raised in the last 30 days: 2 critical, …"), a "Show table" fallback with every number, and a key. Colour is not the
+  only cue between neighbouring series: alternate series are hatched (`SeriesPatterns`), in the bars and in the key.
 - Adopt a library (Recharts, or visx for lower-level pieces) when a screen needs what these charts leave out: tooltips,
-  zoom and brushing, several series per chart or other chart types.
+  zoom and brushing, lines and bars on one chart, or other chart types.
 
 ### Loading, empty and error states
 
