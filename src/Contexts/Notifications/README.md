@@ -175,9 +175,9 @@ the in-app channel. The migrator seeds nothing.
 |---|---|---|
 | `carebridge.notifications.notification-sent` v1 | An in-app notification is stored; an e-mail is accepted by the provider | `notificationId`, `channel` (`InApp`, `Email`), `recipientUserKey`, `templateCode` (`alert-raised`, `alert-escalated`), `sentAt`, `caseId?`, `alertId?` |
 
-It carries no address, subject or body: who was told, how, about which alert. Audit subscribes; the real-time push of
-#81 should consume it (filtering `channel = InApp`) and push to the recipient's connection, then let the client read the
-inbox through the API. The schema is in [contracts/events](../../../contracts/events/README.md).
+It carries no address, subject or body: who was told, how, about which alert. Audit subscribes, and so does the BFF
+(subscription `bff`, #81): it pushes in-app notifications (`channel = InApp`) to the recipient's live connection, and
+the SPA reads the notification and the inbox through the API ([BFF, "Live updates"](../../Bff/CareBridge.Bff/README.md#live-updates)). The schema is in [contracts/events](../../../contracts/events/README.md).
 
 The context consumes, through its own subscription `notifications`:
 

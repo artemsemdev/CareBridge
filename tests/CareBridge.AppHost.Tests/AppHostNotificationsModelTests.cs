@@ -75,7 +75,7 @@ public sealed partial class AppHostNotificationsModelTests
     }
 
     [Fact]
-    public async Task Messaging_HasTheNotificationSentTopic_WithTheAuditSubscription()
+    public async Task Messaging_HasTheNotificationSentTopic_WithTheAuditAndBffSubscriptions()
     {
         var appHost = await CreateRunModelAsync();
 
@@ -84,7 +84,7 @@ public sealed partial class AppHostNotificationsModelTests
             resource => resource.TopicName == "carebridge.notifications.notification-sent.v1");
 
         Assert.Equal(
-            ["audit"],
+            ["audit", "bff"],
             appHost.Resources.OfType<AzureServiceBusSubscriptionResource>()
                 .Where(subscription => subscription.Parent == topic)
                 .Select(subscription => subscription.SubscriptionName));

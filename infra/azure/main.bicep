@@ -163,6 +163,16 @@ module bff_roles_keyvault 'bff-roles-keyvault/bff-roles-keyvault.bicep' = {
   }
 }
 
+module bff_roles_messaging 'bff-roles-messaging/bff-roles-messaging.bicep' = {
+  name: 'bff-roles-messaging'
+  scope: rg
+  params: {
+    location: location
+    messaging_outputs_name: messaging.outputs.name
+    principalId: bff_identity.outputs.principalId
+  }
+}
+
 module bff_roles_postgres 'bff-roles-postgres/bff-roles-postgres.bicep' = {
   name: 'bff-roles-postgres'
   scope: rg
@@ -382,6 +392,10 @@ output keyvault_vaultUri string = keyvault.outputs.vaultUri
 
 output bff_dataprotection_key_keyUri string = bff_dataprotection_key.outputs.keyUri
 
+output messaging_serviceBusEndpoint string = messaging.outputs.serviceBusEndpoint
+
+output messaging_serviceBusHostName string = messaging.outputs.serviceBusHostName
+
 output bff_identity_clientId string = bff_identity.outputs.clientId
 
 output care_management_migrator_identity_id string = care_management_migrator_identity.outputs.id
@@ -389,10 +403,6 @@ output care_management_migrator_identity_id string = care_management_migrator_id
 output care_management_migrator_identity_clientId string = care_management_migrator_identity.outputs.clientId
 
 output care_management_identity_id string = care_management_identity.outputs.id
-
-output messaging_serviceBusEndpoint string = messaging.outputs.serviceBusEndpoint
-
-output messaging_serviceBusHostName string = messaging.outputs.serviceBusHostName
 
 output care_management_identity_clientId string = care_management_identity.outputs.clientId
 

@@ -133,7 +133,10 @@ and returns `milestone-completed` (#65).
 | Topic | One per event type and version: the versioned message type name `<type>.v<version>` | `carebridge.care-management.case-opened.v1` |
 | Subscription | One per consuming context on each topic it consumes, named after the context | `monitoring` |
 
-`MessagingTopology.TopicFor<TEvent>()` and `MessagingTopology.SubscriptionFor(context)` compute the names. A breaking
+`MessagingTopology.TopicFor<TEvent>()` and `MessagingTopology.SubscriptionFor(context)` compute the names. One
+subscriber is not a context: the BFF reads its own subscription `bff` on the alert, task and notification topics to push
+live updates to the browser, with a plain Service Bus processor and no inbox, because a lost push is repaired by the
+client ([ADR-020](../decisions/020-live-updates-signalr-in-the-bff.md), [BFF README](../../src/Bff/CareBridge.Bff/README.md#live-updates)). A breaking
 change is a new version and so a new topic; consumers subscribe to the new topic while the old one drains.
 
 The topology is declared in infrastructure as code, never by the services. Locally the AppHost declares it with
