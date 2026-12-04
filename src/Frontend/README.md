@@ -157,22 +157,24 @@ The SPA routes with [TanStack Router](https://tanstack.com/router) 1 and file-ba
 The user comes from the BFF's session ([ADR-018](../../docs/decisions/018-identity-oidc-bff.md)); the SPA never sees a
 token.
 
-| Address                                                    | Route file                 | Guard: permission (navigation.ts) | Page                                                                           |
-| ---------------------------------------------------------- | -------------------------- | --------------------------------- | ------------------------------------------------------------------------------ |
-| `/`                                                        | `routes/index.tsx`         | none                              | Home; signed out: a Sign in prompt                                             |
-| `/inbox`                                                   | `routes/inbox.tsx`         | `notifications.inbox`             | Placeholder (M5)                                                               |
-| `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=` | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write`                       |
-| `/cases/$caseId?tab=&range=`                               | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail (#67); status changes: `cases.write`, milestones `careplans.write` |
-| `/alerts?status=&severity=&type=&escalated=&caseId=`       | `routes/alerts.tsx`        | `alerts.read`                     | Alert queue (#75); acknowledge and resolve need `alerts.triage`                |
-| `/tasks`                                                   | `routes/tasks.tsx`         | `coordination.read`               | Placeholder (M5)                                                               |
-| `/appointments`                                            | `routes/appointments.tsx`  | `coordination.read`               | Placeholder (M5)                                                               |
-| `/insights`                                                | `routes/insights.tsx`      | `insights.read`                   | Placeholder (M6)                                                               |
-| `/audit`                                                   | `routes/audit.tsx`         | `audit.read`                      | Placeholder (M6)                                                               |
-| `/admin`                                                   | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                                       |
-| anything else                                              | (none)                     | none                              | The 404 page, in the shell                                                     |
+| Address                                                      | Route file                 | Guard: permission (navigation.ts) | Page                                                                            |
+| ------------------------------------------------------------ | -------------------------- | --------------------------------- | ------------------------------------------------------------------------------- |
+| `/`                                                          | `routes/index.tsx`         | none                              | Home; signed out: a Sign in prompt                                              |
+| `/inbox?unread=`                                             | `routes/inbox.tsx`         | `notifications.inbox`             | Inbox (#82): mark read, mark all read; the header's bell for the same users     |
+| `/cases?status=&dischargedFrom=&dischargedTo=&patientRef=`   | `routes/cases.index.tsx`   | `cases.read` (`routes/cases.tsx`) | Case list and intake (#66); New case needs `cases.write`                        |
+| `/cases/$caseId?tab=&range=`                                 | `routes/cases.$caseId.tsx` | `cases.read` (`routes/cases.tsx`) | Case detail (#67); status changes: `cases.write`, milestones `careplans.write`  |
+| `/alerts?status=&severity=&type=&escalated=&caseId=`         | `routes/alerts.tsx`        | `alerts.read`                     | Alert queue (#75); acknowledge and resolve need `alerts.triage`                 |
+| `/tasks?view=&layout=&status=&priority=&type=&caseId=&task=` | `routes/tasks.tsx`         | `coordination.read`               | Work queue (#82); actions `coordination.write`, assigning `coordination.assign` |
+| `/appointments`                                              | `routes/appointments.tsx`  | `coordination.read`               | Placeholder: a case's appointments are on its Appointments tab (#82)            |
+| `/insights`                                                  | `routes/insights.tsx`      | `insights.read`                   | Placeholder (M6)                                                                |
+| `/audit`                                                     | `routes/audit.tsx`         | `audit.read`                      | Placeholder (M6)                                                                |
+| `/admin`                                                     | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                                        |
+| anything else                                                | (none)                     | none                              | The 404 page, in the shell                                                      |
 
 The case page's Observations tab (#74, `?tab=observations&range=48h`) is listed only for `observations.read`, and its
-record form shown only for `observations.record` (coordinators and clinicians, ADR-018 §4).
+record form shown only for `observations.record` (coordinators and clinicians, ADR-018 §4). Its Tasks and
+Appointments tabs (#82, `?tab=tasks`, `?tab=appointments`) are listed only for `coordination.read`
+(`caseTabPermissions`); proposing and changing an appointment needs `coordination.write`.
 
 ### How it fits together
 
@@ -255,6 +257,11 @@ in an open queue without a reload.
 
   After a reconnect, or a start that follows a failure, all three are invalidated: pushes sent while the connection
   was down are lost, and the BFF does not replay them.
+
+  Pushes of one feature within a second share their refetches (`liveRefetchWindowMs`): the first refetches at once,
+  the others once together at the end of the window. Every page shows the Alerts, Tasks and Inbox counters, so a burst
+  of alerts would otherwise cost each open tab several requests per alert, and a user with a few tabs open would reach
+  the BFF's rate limit of 300 requests a minute.
 
 - **Reconnect:** SignalR's automatic reconnect, and the hook's own restarts (a failed first start, a connection the
   server closed, for example when the session expired), wait 0, 2, 5, 10 and then 30 seconds, ±20 % jitter, and never
@@ -435,8 +442,9 @@ script. For the CSP of #49: Radix UI and Sonner insert `<style>` elements at run
   permission it needs (`null`: any signed-in user). `visibleNavigation(user)` filters it; the sidebar and the command
   palette show the result, grouped. The route guards (`requireNavAccess`) use the same entries, so a link and its
   screen always need the same permission.
-- **Header:** the sidebar toggle (also ⌘B / Ctrl+B), the breadcrumbs, the command palette button and the user menu
-  (name, role, theme, sign out).
+- **Header:** the sidebar toggle (also ⌘B / Ctrl+B), the breadcrumbs, the page's header actions (`AppShell`'s
+  `headerActions`: the root layout passes the notification bell to users with `notifications.inbox`, #82), the command
+  palette button and the user menu (name, role, theme, sign out).
 - **Command palette:** ⌘K / Ctrl+K, or the header button. It lists the screens the user may open and matches their
   names and keywords ("triage" finds Alerts).
 - **Accessibility:** a "Skip to content" link first in the tab order, then the `banner`, `navigation` ("Main",
