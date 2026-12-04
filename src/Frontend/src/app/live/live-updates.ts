@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { invalidateTasks } from "@/features/coordination";
+import { invalidateNewTask, invalidateTasks } from "@/features/coordination";
 import { invalidateAlerts, isOwnObservation } from "@/features/monitoring";
 import {
   invalidateNotifications,
@@ -112,6 +112,7 @@ export function startLiveUpdates({
   const refetchAlerts = coalesced(invalidateAlerts);
   const refetchNotifications = coalesced(invalidateNotifications);
   const refetchTasks = coalesced(invalidateTasks);
+  const refetchNewTask = coalesced(invalidateNewTask);
 
   const refreshAll = () =>
     Promise.all([
@@ -196,7 +197,14 @@ export function startLiveUpdates({
   }
 
   function onTaskChanged(payload: unknown) {
-    if (parseTaskChanged(payload) !== undefined) {
+    const event = parseTaskChanged(payload);
+    if (event === undefined) {
+      return;
+    }
+    // A new task is unassigned: it changes the lists, never the user's own counters.
+    if (event.change === "created") {
+      refetchNewTask();
+    } else {
       refetchTasks();
     }
   }

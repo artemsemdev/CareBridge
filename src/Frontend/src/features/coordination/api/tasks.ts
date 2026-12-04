@@ -56,6 +56,19 @@ export function invalidateTasks(queryClient: QueryClient): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: taskKeys.all });
 }
 
+/**
+ * Like `invalidateTasks`, but leaves the user's own counters (`summary("me")`, the sidebar's) alone: for a new task,
+ * which the API always creates unassigned (assigning is its own change, with its own push), so it cannot change them.
+ */
+export function invalidateNewTask(queryClient: QueryClient): Promise<void> {
+  const ownSummary = taskKeys.summary("me");
+  return queryClient.invalidateQueries({
+    queryKey: taskKeys.all,
+    predicate: ({ queryKey }) =>
+      !(queryKey[2] === ownSummary[2] && queryKey[3] === ownSummary[3]),
+  });
+}
+
 /** Tasks per page of the queue. The API allows 1 to 100 and defaults to 25. */
 export const taskPageSize = 25;
 

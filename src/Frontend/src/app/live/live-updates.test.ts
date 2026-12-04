@@ -127,6 +127,28 @@ describe("pushes invalidate their feature's queries", () => {
     expect(live.invalidated()).toEqual([taskKeys, alertKeys, taskKeys]);
   });
 
+  it("refetches the user's own task counters for a changed task, not for a new one", () => {
+    const live = started();
+    live.connection.connect();
+    const filters = () => live.invalidate.mock.calls.map(([filter]) => filter);
+
+    live.connection.emit("taskChanged", {
+      change: "created",
+      taskId: "t-1",
+      caseId: "case-1",
+    });
+    live.connection.emit("taskChanged", {
+      change: "statusChanged",
+      taskId: "t-2",
+      caseId: "case-1",
+      status: "inProgress",
+    });
+
+    expect(filters()).toHaveLength(2);
+    expect(filters()[0]?.predicate).toBeTypeOf("function");
+    expect(filters()[1]?.predicate).toBeUndefined();
+  });
+
   it("cancels a pending trailing refetch when it stops", () => {
     const live = started();
     live.connection.connect();

@@ -3,6 +3,7 @@
 // route's chunk.
 export {
   caseTasksQueryOptions,
+  invalidateNewTask,
   invalidateTasks,
   taskKeys,
   taskQueryOptions,
