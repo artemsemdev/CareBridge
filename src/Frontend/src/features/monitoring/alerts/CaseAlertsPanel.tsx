@@ -9,7 +9,10 @@ import type { RecordObservationVariables } from "@/features/monitoring/api/obser
 import { LoadingSkeleton } from "@/shared/states/LoadingSkeleton";
 import { toProblemDetails } from "@/shared/states/problem";
 import { ProblemDetailsAlert } from "@/shared/states/ProblemDetailsAlert";
+import { liveRefetchInterval } from "@/shared/live";
 import { Button } from "@/shared/ui/button";
+
+const refreshInterval = liveRefetchInterval(alertRefreshInterval);
 
 /** How often the panel looks for the alert a reading may raise, and for how long after the reading was recorded. */
 export const caseAlertsPollInterval = 2_000;
@@ -35,8 +38,8 @@ function useLastRecording(caseId: string): number | undefined {
  *
  * The rules raise an alert asynchronously, after the reading's request (ADR-014: 30 s at p95). Recording a reading
  * invalidates the alerts (`recordObservationMutationOptions`), and the panel then polls every 2 s until 30 s after the
- * recording, which it finds in the mutation cache, so a new alert shows without a reload. Otherwise it refreshes every
- * 30 s, like the queue.
+ * recording, which it finds in the mutation cache, so a new alert shows without a reload. Otherwise it refreshes like the
+ * queue: on each push of the live connection (#81), with a 5-minute safety net, or every 30 s without one.
  */
 export function CaseAlertsPanel({ caseId }: { caseId: string }) {
   const recordedAt = useLastRecording(caseId);
@@ -45,7 +48,7 @@ export function CaseAlertsPanel({ caseId }: { caseId: string }) {
     refetchInterval: () =>
       recordedAt !== undefined && Date.now() - recordedAt < caseAlertsPollWindow
         ? caseAlertsPollInterval
-        : alertRefreshInterval,
+        : refreshInterval(),
   });
 
   return (

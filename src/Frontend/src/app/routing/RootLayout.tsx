@@ -8,6 +8,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { useLiveUpdates } from "@/app/live/use-live-updates";
 import { returnUrlOf } from "@/app/routing/guards";
 import { alertNavCount, alertSummaryQueryOptions } from "@/features/monitoring";
 import { toErrorNotice } from "@/shared/api";
@@ -21,11 +22,13 @@ import type { NavCounts } from "@/shared/layout/navigation";
  * The root route's component: #52's app shell, bound to the router and the session.
  *
  * - The counters next to the navigation items: Alerts shows the open alerts of `GET /v1/alerts:summarize` (#75), for
- *   users with `alerts.read`, critical ones first; the query refreshes every 30 seconds and on window focus, and every
+ *   users with `alerts.read`, critical ones first; the query refreshes on each live push (every 30 seconds without the live connection) and on window focus, and every
  *   triage action and recorded reading invalidates it. The inbox's (M5) comes with its context.
  * - `user` is the session the root route's `beforeLoad` read from `/bff/user`; `null` shows the signed-out shell.
  * - `currentPath` and the breadcrumbs (each matched route's `staticData.breadcrumb`) follow the router's location.
  * - The sidebar, the breadcrumbs and the command palette navigate with the router (`onNavigate`), not a page load.
+ * - Live updates (#81): while a user is signed in, one connection to the BFF's hub refreshes the alerts, notifications
+ *   and tasks as they change and toasts what the user should see at once (`useLiveUpdates`).
  * - Sign in is a browser navigation to `/bff/login`, back to the current page; sign out posts to `/bff/logout`
  *   and then follows the identity provider's logout URL. A failed sign-out shows a toast.
  */
@@ -36,6 +39,7 @@ export function RootLayout() {
   });
   const router = useRouter();
   const location = useLocation();
+  useLiveUpdates(session);
   const breadcrumbs = useMatches({
     select: (matches) =>
       matches.flatMap((match): BreadcrumbEntry[] =>

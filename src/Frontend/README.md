@@ -227,6 +227,60 @@ record form shown only for `observations.record` (coordinators and clinicians, A
 - **Signed in without the permission:** `ForbiddenError`, shown as the 403 page in the shell, at the same address.
 - Guards decide what the UI shows. They protect nothing: every service checks the permission itself (ADR-018 §3).
 
+### Live updates
+
+While a user is signed in, the SPA holds one SignalR connection to the BFF's hub, `/bff/hubs/live` (#81; the hub, its
+groups and the events that feed it are in `src/Bff/CareBridge.Bff/README.md`). An alert the simulator raises shows
+in an open queue without a reload.
+
+- **Where:** `useLiveUpdates(session)` (`src/app/live/use-live-updates.ts`), called once by the root layout
+  (`RootLayout`), which does nothing without a session and stops the connection on unmount. The work is in
+  `startLiveUpdates` (`src/app/live/live-updates.ts`). It is app code, not shared code, because it composes features.
+  The connection itself, its payload schemas and its state are in `src/shared/live`.
+- **The connection** (`createLiveConnection`): same origin, WebSockets or long polling (the BFF turns server-sent
+  events off), `X-CSRF: 1` on the negotiate and long-polling requests (a browser cannot add a header to the WebSocket
+  upgrade; the BFF checks its `Origin`), the session cookie. The hub is server-to-client only: the SPA never invokes a
+  hub method.
+- **Pushes carry ids, not data.** `alertChanged` (`change`, `alertId`, `caseId`, `severity`, and the `observationId`
+  of a raised alert that came from a reading), `notificationReceived` (`notificationId`, `alertId`, `caseId`) and
+  `taskChanged` (`change`, `taskId`, `caseId`, `priority`, `status`, `assignedToYou`). Each payload is checked with a
+  Zod schema (`src/shared/live/live-events.ts`); one that does not match is ignored.
+- **Invalidation, through each feature's own helper** (a feature's query keys stay its own):
+
+  | Push                   | Helper                                    | Keys                                                                 |
+  | ---------------------- | ----------------------------------------- | -------------------------------------------------------------------- |
+  | `alertChanged`         | `invalidateAlerts` (monitoring)           | `["monitoring", "alerts"]`: the queue, the counters, a case's alerts |
+  | `notificationReceived` | `invalidateNotifications` (notifications) | `["notifications", "notifications"]`: the inbox, the unread count    |
+  | `taskChanged`          | `invalidateTasks` (coordination)          | `["coordination", "tasks"]`                                          |
+
+  After a reconnect, or a start that follows a failure, all three are invalidated: pushes sent while the connection
+  was down are lost, and the BFF does not replay them.
+
+- **Reconnect:** SignalR's automatic reconnect, and the hook's own restarts (a failed first start, a connection the
+  server closed, for example when the session expired), wait 0, 2, 5, 10 and then 30 seconds, ±20 % jitter, and never
+  give up while the page is open (`nextLiveRetryDelay`). A start after the session has ended fails until the user signs
+  in again; the next API call's `401` starts that sign-in.
+- **Toasts** (sonner): a new **critical** or **high** alert ("Critical alert raised", "High-severity alert raised",
+  with a link to the case's alerts; PHI-free), and **each notification sent to the user**, with the subject and text
+  read from `GET /v1/notifications/{id}` and a "View" link (local links only). The toast id is `alert:<alertId>`, so the
+  alert's toast and the notification about the same alert show as one. Medium and low alerts, acknowledgements,
+  resolutions, escalations and tasks update the screens without a toast.
+- **Not the user's own action:** recording a reading remembers its observation id (`markOwnObservation`, monitoring);
+  an alert raised from it, and the notification about that alert when it arrives after the alert's push, get no toast:
+  the record form already says the reading is abnormal.
+- **Reduced motion:** sonner's own stylesheet turns its transitions and animations off under
+  `prefers-reduced-motion` (`use-live-updates.test.tsx` pins the rule), so a toast appears and leaves without motion.
+- **Polling as the fallback:** the queue and the counters (and a case's alerts outside the 2-second burst after a
+  reading) use `liveRefetchInterval(30_000)`: every 30 seconds while the connection is down, every 5 minutes while it
+  is up, as a safety net for a lost push. When the connection drops, the hook refetches the alert queries, which brings
+  them back to 30 seconds at once. Polling stays because the BFF's subscription is best effort (a push is lost while a
+  BFF restarts), and so the screens stay current where WebSockets and long polling are both blocked.
+- **The state** (`connected`, `reconnecting`, `disconnected`): `useLiveConnectionState()` in a component,
+  `getLiveConnectionState()` elsewhere, for a "live" indicator.
+- **Tests** never open a connection: `src/test/setup.ts` replaces `liveConnectionFactory.create` with
+  `FakeLiveConnection` (`src/shared/live/testing`), whose `start()` waits for `connect()` or `failStart()`, so a test
+  is offline (polling) unless it connects. `createdLiveConnections` gives a test the fake to push events with `emit`.
+
 ### Search params
 
 A list keeps its filters in the address, so a link, a bookmark, the back button or a reload restores it:

@@ -1,0 +1,237 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { invalidateTasks } from "@/features/coordination";
+import { invalidateAlerts, isOwnObservation } from "@/features/monitoring";
+import {
+  invalidateNotifications,
+  notificationQueryOptions,
+} from "@/features/notifications";
+import { isLocalUrl } from "@/shared/auth/session";
+import {
+  liveMethods,
+  nextLiveRetryDelay,
+  parseAlertChanged,
+  parseNotificationReceived,
+  parseTaskChanged,
+  setLiveConnectionState,
+} from "@/shared/live";
+import type { AlertChangedEvent, LiveConnection } from "@/shared/live";
+
+export interface LiveUpdatesOptions {
+  queryClient: QueryClient;
+  /** A connection that has not been started (`liveConnectionFactory.create()`). */
+  connection: LiveConnection;
+  /** Opens an address of the SPA with the router: the toasts' "View" actions. */
+  navigate: (href: string) => void;
+  /** Runs `callback` after `delay` ms and returns how to cancel it. `setTimeout` outside the tests. */
+  schedule?: (callback: () => void, delay: number) => () => void;
+}
+
+function scheduleWithTimeout(callback: () => void, delay: number) {
+  const timer = setTimeout(callback, delay);
+  return () => {
+    clearTimeout(timer);
+  };
+}
+
+/** The toast id of an alert: the alert's own toast and the notification about it share it, so they show as one. */
+export function alertToastId(alertId: string): string {
+  return `alert:${alertId}`;
+}
+
+/** The severities whose new alerts are toasted; the others only update the lists and counters. */
+const toastedSeverities: ReadonlySet<AlertChangedEvent["severity"]> = new Set([
+  "critical",
+  "high",
+]);
+
+/**
+ * Connects the SPA to the BFF's live hub (#81) and keeps the caches current until the returned function is called:
+ *
+ * - Every push invalidates its feature's queries through the feature's own helper (`alertChanged` the alerts,
+ *   `notificationReceived` the notifications, `taskChanged` the tasks), and the screens refetch what they show. The
+ *   pushes carry ids only; the data always comes from the APIs.
+ * - After a reconnect, or a start that follows a failure, everything is invalidated: pushes sent while the
+ *   connection was down are lost.
+ * - The first start, and a restart after the server closed the connection, are retried with the same back-off as
+ *   SignalR's automatic reconnect, without end. The state store follows (`connected`, `reconnecting`,
+ *   `disconnected`), and when the connection drops the alert queries are refetched so that they poll every 30 s again.
+ * - Toasts: a new critical or high-severity alert, unless the user's own reading raised it; each notification sent to
+ *   the user, with its subject and text read from the API.
+ */
+export function startLiveUpdates({
+  queryClient,
+  connection,
+  navigate,
+  schedule = scheduleWithTimeout,
+}: LiveUpdatesOptions): () => void {
+  let stopped = false;
+  let connectedBefore = false;
+  let failedSinceConnected = false;
+  let retries = 0;
+  let cancelRetry: (() => void) | undefined;
+  const ownAlerts = new Set<string>();
+
+  const refreshAll = () =>
+    Promise.all([
+      invalidateAlerts(queryClient),
+      invalidateNotifications(queryClient),
+      invalidateTasks(queryClient),
+    ]);
+
+  function onAlertChanged(payload: unknown) {
+    const event = parseAlertChanged(payload);
+    if (event === undefined) {
+      return;
+    }
+    void invalidateAlerts(queryClient);
+    if (event.change !== "raised") {
+      return;
+    }
+    if (
+      event.observationId !== undefined &&
+      isOwnObservation(event.observationId)
+    ) {
+      // The user's own reading: the record form already said it is abnormal.
+      ownAlerts.add(event.alertId);
+      return;
+    }
+    if (!toastedSeverities.has(event.severity)) {
+      return;
+    }
+    const critical = event.severity === "critical";
+    (critical ? toast.error : toast.warning)(
+      critical ? "Critical alert raised" : "High-severity alert raised",
+      {
+        id: alertToastId(event.alertId),
+        description: "A case needs triage. Open its alerts to review it.",
+        action: {
+          label: "View",
+          onClick: () => {
+            navigate(`/alerts?caseId=${encodeURIComponent(event.caseId)}`);
+          },
+        },
+      },
+    );
+  }
+
+  async function onNotificationReceived(payload: unknown) {
+    const event = parseNotificationReceived(payload);
+    if (event === undefined) {
+      return;
+    }
+    void invalidateNotifications(queryClient);
+    if (event.alertId !== undefined && ownAlerts.has(event.alertId)) {
+      return;
+    }
+    let notification;
+    try {
+      notification = await queryClient.query(
+        notificationQueryOptions(event.notificationId),
+      );
+    } catch {
+      // The inbox still has it; a toast without its text would say nothing.
+      return;
+    }
+    if (stopped) {
+      return;
+    }
+    const { link } = notification;
+    toast.info(notification.subject, {
+      id:
+        event.alertId === undefined
+          ? `notification:${event.notificationId}`
+          : alertToastId(event.alertId),
+      description: notification.body,
+      action: isLocalUrl(link)
+        ? {
+            label: "View",
+            onClick: () => {
+              navigate(link);
+            },
+          }
+        : undefined,
+    });
+  }
+
+  function onTaskChanged(payload: unknown) {
+    if (parseTaskChanged(payload) !== undefined) {
+      void invalidateTasks(queryClient);
+    }
+  }
+
+  function connectionLost() {
+    setLiveConnectionState("reconnecting");
+    // Refetching the polled queries applies the 30-second fallback interval at once.
+    void invalidateAlerts(queryClient);
+  }
+
+  async function attempt() {
+    cancelRetry = undefined;
+    try {
+      await connection.start();
+    } catch {
+      if (!stopped) {
+        failedSinceConnected = true;
+        retry();
+      }
+      return;
+    }
+    if (stopped) {
+      return;
+    }
+    const missedPushes = connectedBefore || failedSinceConnected;
+    connectedBefore = true;
+    failedSinceConnected = false;
+    retries = 0;
+    setLiveConnectionState("connected");
+    if (missedPushes) {
+      void refreshAll();
+    }
+  }
+
+  /** Schedules the next attempt: at once the first time, then with the growing back-off. */
+  function retry() {
+    setLiveConnectionState("reconnecting");
+    const delay = nextLiveRetryDelay(retries);
+    retries += 1;
+    cancelRetry = schedule(() => {
+      void attempt();
+    }, delay);
+  }
+
+  connection.on(liveMethods.alertChanged, onAlertChanged);
+  connection.on(liveMethods.notificationReceived, (payload: unknown) => {
+    void onNotificationReceived(payload);
+  });
+  connection.on(liveMethods.taskChanged, onTaskChanged);
+  connection.onreconnecting(() => {
+    if (!stopped) {
+      connectionLost();
+    }
+  });
+  connection.onreconnected(() => {
+    if (!stopped) {
+      setLiveConnectionState("connected");
+      void refreshAll();
+    }
+  });
+  connection.onclose(() => {
+    // SignalR gave up or the server closed the connection (an expired session): start again, which signs the new
+    // connection in with the current session, or fails until the user signs in again.
+    if (!stopped) {
+      connectionLost();
+      retries = 0;
+      retry();
+    }
+  });
+
+  void attempt();
+
+  return () => {
+    stopped = true;
+    cancelRetry?.();
+    setLiveConnectionState("disconnected");
+    connection.stop().catch(() => undefined);
+  };
+}

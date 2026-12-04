@@ -39,4 +39,13 @@ export const apiContexts: readonly ApiContextConfig[] = [
     name: "monitoring",
     source: "../../contracts/openapi/monitoring.v1.json",
   },
+  // The M5 contexts.
+  {
+    name: "coordination",
+    source: "../../contracts/openapi/coordination.v1.json",
+  },
+  {
+    name: "notifications",
+    source: "../../contracts/openapi/notifications.v1.json",
+  },
 ];

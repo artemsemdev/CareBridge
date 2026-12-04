@@ -7,9 +7,13 @@ import type { AnyHandler } from "msw";
 import { sampleContextHandlers } from "@/shared/api/generated/testing/sample-context.handlers";
 import { careManagementHandlers } from "@/shared/api/generated/testing/care-management.handlers";
 import { monitoringHandlers } from "@/shared/api/generated/testing/monitoring.handlers";
+import { coordinationHandlers } from "@/shared/api/generated/testing/coordination.handlers";
+import { notificationsHandlers } from "@/shared/api/generated/testing/notifications.handlers";
 
 export const generatedHandlers: AnyHandler[] = [
   ...sampleContextHandlers,
   ...careManagementHandlers,
   ...monitoringHandlers,
+  ...coordinationHandlers,
+  ...notificationsHandlers,
 ];

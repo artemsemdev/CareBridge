@@ -43,6 +43,11 @@ export default defineConfig({
               name: "react",
               test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
             },
+            // The SignalR client of the live updates (#81), for the same reason: it changes only with its own update.
+            {
+              name: "signalr",
+              test: /[\\/]node_modules[\\/]@microsoft[\\/]signalr[\\/]/,
+            },
           ],
         },
       },

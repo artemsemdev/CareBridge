@@ -1,7 +1,13 @@
 // Runs before every test file (setupFiles in vitest.config.ts).
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, expect } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
+import { setLiveConnectionState } from "@/shared/live/connection-state";
+import { liveConnectionFactory } from "@/shared/live/hub-connection";
+import {
+  createFakeLiveConnection,
+  createdLiveConnections,
+} from "@/shared/live/testing/fake-live-connection";
 import { toHaveNoViolations } from "@/test/axe";
 import { server } from "@/test/msw/server";
 
@@ -17,11 +23,21 @@ beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
 });
 
+// The live updates hook (#81) mounts with every signed-in shell. No test opens a real hub connection: the factory
+// hands out fakes, which a test reaches through `createdLiveConnections` to push events.
+const createLiveConnection = liveConnectionFactory.create;
+beforeEach(() => {
+  createdLiveConnections.length = 0;
+  liveConnectionFactory.create = createFakeLiveConnection;
+});
+
 afterEach(() => {
   // The tests import describe/it/expect explicitly (no Vitest globals), so Testing Library cannot register its own
   // automatic cleanup: unmount what the test rendered here.
   cleanup();
   server.resetHandlers();
+  liveConnectionFactory.create = createLiveConnection;
+  setLiveConnectionState("disconnected");
 });
 
 afterAll(() => {
