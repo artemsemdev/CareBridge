@@ -14,26 +14,26 @@ Events are added and exported as each context is built; the catalog with the eve
 
 | Event type | Version | Producer (Contracts project) | Consumers so far |
 |---|---|---|---|
-| `carebridge.care-management.case-opened` | 1 | care-management (`CareManagement.Contracts`, #65) | audit (placeholder subscription) |
-| `carebridge.care-management.case-status-changed` | 1 | care-management | audit |
-| `carebridge.care-management.care-plan-activated` | 1 | care-management | audit |
-| `carebridge.care-management.milestone-completed` | 1 | care-management | audit |
-| `carebridge.care-management.milestone-skipped` | 1 | care-management | audit |
-| `carebridge.care-management.milestone-missed` | 1 | care-management | monitoring (#71), audit |
-| `carebridge.coordination.task-created` | 1 | coordination (`Coordination.Contracts`, #77) | audit |
-| `carebridge.coordination.task-assigned` | 1 | coordination (#77) | audit |
-| `carebridge.coordination.task-status-changed` | 1 | coordination (#77) | audit |
-| `carebridge.coordination.task-completed` | 1 | coordination (contracts-first, #65; published from #77) | care-management, audit |
-| `carebridge.coordination.appointment-booked` | 1 | coordination (#78) | audit |
-| `carebridge.coordination.appointment-status-changed` | 1 | coordination (#78) | audit |
-| `carebridge.coordination.appointment-completed` | 1 | coordination (contracts-first, #65; published from #78) | care-management, audit |
-| `carebridge.coordination.appointment-missed` | 1 | coordination (#78) | audit |
-| `carebridge.monitoring.observation-recorded` | 1 | monitoring (`Monitoring.Contracts`, #69) | audit (placeholder subscription) |
-| `carebridge.monitoring.alert-raised` | 1 | monitoring (`Monitoring.Contracts`, #72) | coordination (#77), notifications (#80), audit |
-| `carebridge.monitoring.alert-acknowledged` | 1 | monitoring | audit |
-| `carebridge.monitoring.alert-resolved` | 1 | monitoring | audit |
-| `carebridge.monitoring.alert-escalated` | 1 | monitoring | notifications (#80), audit |
-| `carebridge.notifications.notification-sent` | 1 | notifications (`Notifications.Contracts`, #80) | audit (placeholder subscription) |
+| `carebridge.care-management.case-opened` | 1 | care-management (`CareManagement.Contracts`, #65) | audit (placeholder subscription), insights (#86) |
+| `carebridge.care-management.case-status-changed` | 1 | care-management | audit, insights (#86) |
+| `carebridge.care-management.care-plan-activated` | 1 | care-management | audit, insights (#86) |
+| `carebridge.care-management.milestone-completed` | 1 | care-management | audit, insights (#86) |
+| `carebridge.care-management.milestone-skipped` | 1 | care-management | audit, insights (#86) |
+| `carebridge.care-management.milestone-missed` | 1 | care-management | monitoring (#71), audit, insights (#86) |
+| `carebridge.coordination.task-created` | 1 | coordination (`Coordination.Contracts`, #77) | audit, insights (#86) |
+| `carebridge.coordination.task-assigned` | 1 | coordination (#77) | audit, insights (#86) |
+| `carebridge.coordination.task-status-changed` | 1 | coordination (#77) | audit, insights (#86) |
+| `carebridge.coordination.task-completed` | 1 | coordination (contracts-first, #65; published from #77) | care-management, audit, insights (#86) |
+| `carebridge.coordination.appointment-booked` | 1 | coordination (#78) | audit, insights (#86) |
+| `carebridge.coordination.appointment-status-changed` | 1 | coordination (#78) | audit, insights (#86) |
+| `carebridge.coordination.appointment-completed` | 1 | coordination (contracts-first, #65; published from #78) | care-management, audit, insights (#86) |
+| `carebridge.coordination.appointment-missed` | 1 | coordination (#78) | audit, insights (#86) |
+| `carebridge.monitoring.observation-recorded` | 1 | monitoring (`Monitoring.Contracts`, #69) | audit (placeholder subscription), insights (#86) |
+| `carebridge.monitoring.alert-raised` | 1 | monitoring (`Monitoring.Contracts`, #72) | coordination (#77), notifications (#80), audit, insights (#86) |
+| `carebridge.monitoring.alert-acknowledged` | 1 | monitoring | audit, insights (#86) |
+| `carebridge.monitoring.alert-resolved` | 1 | monitoring | audit, insights (#86) |
+| `carebridge.monitoring.alert-escalated` | 1 | monitoring | notifications (#80), audit, insights (#86) |
+| `carebridge.notifications.notification-sent` | 1 | notifications (`Notifications.Contracts`, #80) | audit (placeholder subscription), insights (#86) |
 
 The consumers are the subscriptions the AppHost declares (`AddCareBridgeIntegrationEvent`); what each event carries and
 why is in the producer's README ([care-management](../../src/Contexts/CareManagement/README.md#integration-events),

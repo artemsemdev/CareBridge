@@ -310,6 +310,11 @@ coordination.
 Both publish nothing and consume every event above (ADR-014). Audit stores the envelope metadata and payload as an
 append-only record; insights builds rebuildable projections.
 
+Insights (#86) consumes all twenty events above through its subscription `insights`. It keeps each one once, keyed by
+the event id, in its own append-only event archive (the payload as published, with its type and version), and rebuilds
+its projections by replaying that archive, so a contract version it consumes must stay deserializable for as long as
+the archive holds events of it ([insights README](../../src/Contexts/Insights/README.md#event-archive-and-rebuild)).
+
 ### Enums
 
 Each enum lives in the producing context's Contracts project and is versioned with the events that use it (adding a
