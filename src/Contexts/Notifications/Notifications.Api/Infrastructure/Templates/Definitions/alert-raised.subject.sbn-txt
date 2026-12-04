@@ -1,0 +1,1 @@
+[CareBridge] {{ severity }} alert on case {{ case_id }}

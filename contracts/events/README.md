@@ -26,15 +26,17 @@ Events are added and exported as each context is built; the catalog with the eve
 | `carebridge.coordination.task-completed` | 1 | coordination (contracts-first, #65; published from #77) | care-management, audit |
 | `carebridge.coordination.appointment-completed` | 1 | coordination (published from #78) | care-management, audit |
 | `carebridge.monitoring.observation-recorded` | 1 | monitoring (`Monitoring.Contracts`, #69) | audit (placeholder subscription) |
-| `carebridge.monitoring.alert-raised` | 1 | monitoring (`Monitoring.Contracts`, #72) | coordination (#77), audit |
+| `carebridge.monitoring.alert-raised` | 1 | monitoring (`Monitoring.Contracts`, #72) | coordination (#77), notifications (#80), audit |
 | `carebridge.monitoring.alert-acknowledged` | 1 | monitoring | audit |
 | `carebridge.monitoring.alert-resolved` | 1 | monitoring | audit |
-| `carebridge.monitoring.alert-escalated` | 1 | monitoring | audit |
+| `carebridge.monitoring.alert-escalated` | 1 | monitoring | notifications (#80), audit |
+| `carebridge.notifications.notification-sent` | 1 | notifications (`Notifications.Contracts`, #80) | audit (placeholder subscription) |
 
 The consumers are the subscriptions the AppHost declares (`AddCareBridgeIntegrationEvent`); what each event carries and
 why is in the producer's README ([care-management](../../src/Contexts/CareManagement/README.md#integration-events),
 [coordination](../../src/Contexts/Coordination/README.md#events),
-[monitoring](../../src/Contexts/Monitoring/README.md#integration-events)).
+[monitoring](../../src/Contexts/Monitoring/README.md#integration-events),
+[notifications](../../src/Contexts/Notifications/README.md#integration-events)).
 
 ## How the files are checked
 

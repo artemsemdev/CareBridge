@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Integration events published by the Notifications context: notification-sent, version 1 (#80). This is the only
+    project of the context that other contexts may reference. Keep it free of Domain and Api types: events carry
+    identifiers, codes and instants, not aggregates, and no PHI, no e-mail address and no rendered text
+    (docs/architecture/event-contract-policy.md). Their schemas are committed in contracts/events/ and checked by
+    tests/Contracts.Tests.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

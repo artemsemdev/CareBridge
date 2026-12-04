@@ -31,6 +31,7 @@ public sealed class AppHostSmokeTests(ITestOutputHelper output)
         "care-management-migrator",
         "monitoring-migrator",
         "coordination-migrator",
+        "notifications-migrator",
     };
 
     [Fact]

@@ -1,0 +1,1 @@
+{{ severity }} {{ alert_type }} alert raised for case {{ case_id }} at {{ occurred_at }}.{{ if rule_code }} Rule {{ rule_code }}.{{ end }} Open the alerts of the case to triage it.

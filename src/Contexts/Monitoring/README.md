@@ -630,11 +630,11 @@ messaging.AddCareBridgeIntegrationEvent<CareManagement.Contracts.MilestoneMissed
 // observation-recorded carries no reading, so only audit subscribes for now.
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
 
-// The alert lifecycle (#72). Audit subscribes for now; notifications (M6) and insights (M7) add theirs.
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit");
+// The alert lifecycle (#72). Notifications (#80) subscribes to raised and escalated alerts; insights (M7) adds its own.
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("notifications", "audit");
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertAcknowledged>("audit");
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertResolved>("audit");
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("audit");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("notifications", "audit");
 
 var monitoring = builder.AddCareBridgeContext(
         "monitoring",

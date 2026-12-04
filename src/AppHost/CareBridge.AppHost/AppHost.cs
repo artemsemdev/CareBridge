@@ -25,8 +25,8 @@ var messaging = builder.AddAzureServiceBus("messaging")
         // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (see below).
         .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)));
 
-// Mailpit: local SMTP server with a web inbox, for notification e-mails.
-builder.AddMailPit("mailpit");
+// Mailpit: local SMTP server with a web inbox, for notification e-mails (#80). Azure Communication Services in Azure.
+var mailpit = builder.AddMailPit("mailpit");
 
 // v2 React SPA (src/Frontend, #51) on the Vite dev server, with the pnpm version pinned in its package.json. The
 // installer resource ("web-installer") runs `pnpm install --frozen-lockfile` first, so it never rewrites the lockfile.
@@ -124,12 +124,12 @@ bff.WithContextRoute(careManagement.Api);
 // observation-recorded carries no reading, so only audit subscribes for now.
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.ObservationRecorded>("audit");
 
-// The alert lifecycle (#72). Coordination turns every raised alert into a follow-up task (#77); notifications (M6) and
-// insights (M7) add their subscriptions when they are built.
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit", "coordination");
+// The alert lifecycle (#72). Coordination turns every raised alert into a follow-up task (#77); notifications (#80)
+// subscribes to raised and escalated alerts; insights (M7) adds its subscriptions when it is built.
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertRaised>("audit", "coordination", "notifications");
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertAcknowledged>("audit");
 messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertResolved>("audit");
-messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("audit");
+messaging.AddCareBridgeIntegrationEvent<Monitoring.Contracts.AlertEscalated>("notifications", "audit");
 
 var monitoring = builder.AddCareBridgeContext(
         "monitoring",
@@ -143,7 +143,7 @@ bff.WithContextRoute(monitoring.Api);
 
 // Coordination (M5): care tasks (#77), created from monitoring's alert-raised (subscribed above) and by coordinators, with
 // SLA due dates and assignment. "coordination-db", "coordination-migrator", "coordination". task-completed is declared
-// with care-management's subscription above; audit subscribes to the rest, and notifications (M6) add theirs.
+// with care-management's subscription above; audit subscribes to the rest, and notifications (#80) and real-time push (#81) add theirs as they need them.
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCreated>("audit");
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskAssigned>("audit");
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskStatusChanged>("audit");
@@ -157,6 +157,23 @@ var coordination = builder.AddCareBridgeContext(
     .WithCareBridgeIdentity(identity);   // audience carebridge-coordination; in Azure, parameter coordination-api-client-id
 
 bff.WithContextRoute(coordination.Api);
+
+// Notifications (M5, #80): routing rules, templates, the in-app inbox and e-mail, from monitoring's alert-raised and
+// alert-escalated (subscribed above). "notifications-db", "notifications-migrator", "notifications". E-mail goes to
+// Mailpit in run mode and through Azure Communication Services with the API's managed identity when published. Its
+// links point to the SPA, which the BFF serves. notification-sent has no consumer yet besides audit.
+messaging.AddCareBridgeIntegrationEvent<Notifications.Contracts.NotificationSent>("audit");
+
+var notifications = builder.AddCareBridgeContext(
+        "notifications",
+        apiProjectPath: "../../Contexts/Notifications/Notifications.Api/Notifications.Api.csproj",
+        migratorProjectPath: "../../Contexts/Notifications/Notifications.Migrator/Notifications.Migrator.csproj",
+        postgres)
+    .WithCareBridgeMessaging(messaging)
+    .WithCareBridgeIdentity(identity);   // audience carebridge-notifications; in Azure, parameter notifications-api-client-id
+
+notifications.Api.WithNotificationsEmail(mailpit, bff, options.BffUrl);
+bff.WithContextRoute(notifications.Api);
 
 // Device simulator (#73, tools/DeviceSimulator), run mode only: live readings for the demo caseload
 // (docs/developer/demo-data.md), posted to monitoring's batch API directly with the realm's carebridge-device-simulator

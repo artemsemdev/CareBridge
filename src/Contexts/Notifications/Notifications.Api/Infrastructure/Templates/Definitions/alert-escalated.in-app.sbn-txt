@@ -1,0 +1,1 @@
+Escalated: the {{ severity | string.downcase }} {{ alert_type }} alert of case {{ case_id }} was not acknowledged in time (escalated at {{ occurred_at }}).{{ if rule_code }} Rule {{ rule_code }}.{{ end }}

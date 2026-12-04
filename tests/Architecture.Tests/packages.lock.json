@@ -1017,6 +1017,11 @@
         "resolved": "6.0.0",
         "contentHash": "hqTM5628jSsQiv+HGpiq3WKBl2c8v1KZfby2J6Pr7pEPlK9waPdgEO6b8A/+/xn/yZ9ulv8HuqK71ONy2tg67A=="
       },
+      "MimeKit.Core": {
+        "type": "Transitive",
+        "resolved": "5.0.0",
+        "contentHash": "0RLaVyex/BjUGqiw9xtGwzyCMaBcsu33Rth61bDCeVeQaaQK7tjcy4TA+nHKTqwUdp4OGd+gnhuq2fuR+c20qA=="
+      },
       "ModelContextProtocol": {
         "type": "Transitive",
         "resolved": "1.4.1",
@@ -1735,6 +1740,42 @@
           "Monitoring.Api": "[1.0.0, )"
         }
       },
+      "notifications.api": {
+        "type": "Project",
+        "dependencies": {
+          "Azure.Communication.Email": "[1.1.0, )",
+          "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Messaging": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "MailKit": "[5.0.0, )",
+          "Microsoft.CodeAnalysis": "[5.9.0, )",
+          "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",
+          "Monitoring.Contracts": "[1.0.0, )",
+          "Notifications.Contracts": "[1.0.0, )",
+          "Notifications.Domain": "[1.0.0, )",
+          "Scriban": "[7.6.1, )",
+          "WolverineFx.RuntimeCompilation": "[6.67.0, )"
+        }
+      },
+      "notifications.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "notifications.domain": {
+        "type": "Project"
+      },
+      "notifications.migrator": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "Notifications.Api": "[1.0.0, )"
+        }
+      },
       "Aspire.Hosting.AppHost": {
         "type": "CentralTransitive",
         "requested": "[17.0.0, )",
@@ -1823,6 +1864,15 @@
           "OpenTelemetry.Extensions.Hosting": "1.18.0"
         }
       },
+      "Azure.Communication.Email": {
+        "type": "CentralTransitive",
+        "requested": "[1.1.0, )",
+        "resolved": "1.1.0",
+        "contentHash": "yR0QWbrvM/RvOxrkFWaPqzltAiF/MGoVhjm++UkEpXvN00Brc/LevJXeg2BUVbIucoxx+kKW7HTAzGKspFh8Vg==",
+        "dependencies": {
+          "Azure.Core": "1.49.0"
+        }
+      },
       "Azure.Extensions.AspNetCore.DataProtection.Keys": {
         "type": "CentralTransitive",
         "requested": "[1.6.5, )",
@@ -1868,6 +1918,15 @@
         "dependencies": {
           "Microsoft.EntityFrameworkCore": "[11.0.0, 12.0.0)",
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)"
+        }
+      },
+      "MailKit": {
+        "type": "CentralTransitive",
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "PG6hnsklTzd/iK9A6j03OxDOas9mh8zOBkbPzcsLmFOODE8Hw3HTy7HAKiJvVHXNpKc3/KMVG/4QvOAKCBbGhA==",
+        "dependencies": {
+          "MimeKit.Core": "5.0.0"
         }
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {
@@ -2082,6 +2141,12 @@
         "requested": "[3.4.1, )",
         "resolved": "3.4.1",
         "contentHash": "D8pS1rZLircdlfpaA5YodQWrLTBpagk757Yhzsql1hGqXUUhMHEr7eWeRF/Ox9FjBE1BrsrdKTIT+43fmhFoUA=="
+      },
+      "Scriban": {
+        "type": "CentralTransitive",
+        "requested": "[7.6.1, )",
+        "resolved": "7.6.1",
+        "contentHash": "EHEiHXenLu4qbPE+pplWzPKX937juMGW5BPVCHF8pyllWvQP0H57BAtWxiyMTk4G+aKH8iHLKgcoYSHemP6DJg=="
       },
       "Testcontainers.MsSql": {
         "type": "CentralTransitive",

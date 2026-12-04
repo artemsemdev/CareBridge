@@ -295,11 +295,11 @@ to a name-based UUID, so `completedByUserId` and `assigneeUserId` never carry th
 | `appointment-completed` | `AppointmentCompleted` | care-management, all | `appointmentId`, `caseId`, `appointmentType`, `milestoneId?`, `completedAt` | Adds `appointmentType` and `milestoneId` so care-management can complete the linked milestone. |
 | `appointment-missed` | `AppointmentMissed` | notifications, all | `appointmentId`, `caseId`, `appointmentType`, `milestoneId?`, `scheduledAt` | Adds `appointmentType` and `milestoneId`. |
 
-### notifications (M5) — `Notifications.Contracts`
+### notifications (M5) — `Notifications.Contracts` (notification-sent committed, #80)
 
 | Event (`carebridge.notifications.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
 |---|---|---|---|---|
-| `notification-sent` | `NotificationSent` | all | `notificationId`, `caseId?`, `channel` (`NotificationChannel`), `recipientUserId`, `templateCode`, `sentAt` | `Recipient` (an email address or phone number) becomes `recipientUserId`; `Subject` (free text) becomes `templateCode`. |
+| `notification-sent` | `NotificationSent` | all | `notificationId`, `channel` (`NotificationChannel`: `InApp`, `Email`), `recipientUserKey`, `templateCode`, `sentAt`, `caseId?`, `alertId?` | `Recipient` (an email address or phone number) becomes `recipientUserKey`; `Subject` (free text) becomes `templateCode`. The recipient is the token's `sub` of the routing directory (`synthetic-persona-cora` in the local realm), not a GUID, hence `…UserKey` rather than the planned `recipientUserId`. `alertId` names the alert the notification is about. Published once per notification: when an in-app notification is stored and when the provider accepted an e-mail. |
 
 ### audit and insights (M6)
 

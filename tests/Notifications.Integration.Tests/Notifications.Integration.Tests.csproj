@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Integration tests for Notifications against real infrastructure in Docker (ADR-019, layers 4 and 5): the migrator
+    on PostgreSQL 18, and the API consuming alert events from and publishing through the outbox to the Service Bus
+    emulator and sending e-mail to Mailpit (Testcontainers), using the CareBridge.BuildingBlocks.Testing fixtures. Every test is [IntegrationFact] (Category=Integration): skipped without
+    Docker, unless CAREBRIDGE_REQUIRE_DOCKER=true.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <!-- Mailpit, the SMTP server of run mode: the e-mail channel is checked through its HTTP API (#80). -->
+    <PackageReference Include="Testcontainers.Mailpit" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- Lift EF Core Design and Roslyn as Notifications.Api does (docs/developer/messaging.md, section 10). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Contexts\Notifications\Notifications.Api\Notifications.Api.csproj" />
+    <!-- Test projects may reference the Migrator (production projects may not): the fixture migrates with it. -->
+    <ProjectReference Include="..\..\src\Contexts\Notifications\Notifications.Migrator\Notifications.Migrator.csproj" />
+  </ItemGroup>
+
+</Project>

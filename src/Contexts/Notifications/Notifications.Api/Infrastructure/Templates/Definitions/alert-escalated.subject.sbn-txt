@@ -1,0 +1,1 @@
+[CareBridge] Escalated: {{ severity }} alert on case {{ case_id }} not acknowledged

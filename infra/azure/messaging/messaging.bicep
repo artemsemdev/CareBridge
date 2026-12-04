@@ -142,6 +142,11 @@ resource monitoring_alert_raised_v1_coordination 'Microsoft.ServiceBus/namespace
   parent: monitoring_alert_raised_v1
 }
 
+resource monitoring_alert_raised_v1_notifications 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'notifications'
+  parent: monitoring_alert_raised_v1
+}
+
 resource monitoring_alert_acknowledged_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.monitoring.alert-acknowledged.v1'
   parent: messaging
@@ -165,6 +170,11 @@ resource monitoring_alert_resolved_v1_audit 'Microsoft.ServiceBus/namespaces/top
 resource monitoring_alert_escalated_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.monitoring.alert-escalated.v1'
   parent: messaging
+}
+
+resource monitoring_alert_escalated_v1_notifications 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'notifications'
+  parent: monitoring_alert_escalated_v1
 }
 
 resource monitoring_alert_escalated_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
@@ -200,6 +210,16 @@ resource coordination_task_status_changed_v1 'Microsoft.ServiceBus/namespaces/to
 resource coordination_task_status_changed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'audit'
   parent: coordination_task_status_changed_v1
+}
+
+resource notifications_notification_sent_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.notifications.notification-sent.v1'
+  parent: messaging
+}
+
+resource notifications_notification_sent_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: notifications_notification_sent_v1
 }
 
 output serviceBusEndpoint string = messaging.properties.serviceBusEndpoint

@@ -68,6 +68,11 @@ resource coordination_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@20
   parent: postgres
 }
 
+resource notifications_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
+  name: 'notifications'
+  parent: postgres
+}
+
 resource operatorsAdmin 'Microsoft.DBforPostgreSQL/flexibleServers/administrators@2024-08-01' = {
   name: operatorsGroupObjectId
   properties: {

@@ -18,6 +18,7 @@
     <File Path="contracts/openapi/care-management.v1.json" />
     <File Path="contracts/openapi/coordination.v1.json" />
     <File Path="contracts/openapi/monitoring.v1.json" />
+    <File Path="contracts/openapi/notifications.v1.json" />
   </Folder>
   <Folder Name="/infra/keycloak/">
     <File Path="infra/keycloak/carebridge-realm.json" />
@@ -56,6 +57,13 @@
     <Project Path="src/Contexts/Monitoring/Monitoring.Contracts/Monitoring.Contracts.csproj" />
     <Project Path="src/Contexts/Monitoring/Monitoring.Domain/Monitoring.Domain.csproj" />
     <Project Path="src/Contexts/Monitoring/Monitoring.Migrator/Monitoring.Migrator.csproj" />
+  </Folder>
+  <Folder Name="/src/Contexts/Notifications/">
+    <File Path="src/Contexts/Notifications/README.md" />
+    <Project Path="src/Contexts/Notifications/Notifications.Api/Notifications.Api.csproj" />
+    <Project Path="src/Contexts/Notifications/Notifications.Contracts/Notifications.Contracts.csproj" />
+    <Project Path="src/Contexts/Notifications/Notifications.Domain/Notifications.Domain.csproj" />
+    <Project Path="src/Contexts/Notifications/Notifications.Migrator/Notifications.Migrator.csproj" />
   </Folder>
   <Folder Name="/src/Bff/">
     <Project Path="src/Bff/CareBridge.Bff/CareBridge.Bff.csproj" />
@@ -105,6 +113,9 @@
     <Project Path="tests/Monitoring.Api.Tests/Monitoring.Api.Tests.csproj" />
     <Project Path="tests/Monitoring.Domain.Tests/Monitoring.Domain.Tests.csproj" />
     <Project Path="tests/Monitoring.Integration.Tests/Monitoring.Integration.Tests.csproj" />
+    <Project Path="tests/Notifications.Api.Tests/Notifications.Api.Tests.csproj" />
+    <Project Path="tests/Notifications.Domain.Tests/Notifications.Domain.Tests.csproj" />
+    <Project Path="tests/Notifications.Integration.Tests/Notifications.Integration.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/acceptance-cases/">
     <File Path="tests/AcceptanceCases/README.md" />
