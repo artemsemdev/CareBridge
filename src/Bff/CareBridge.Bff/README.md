@@ -43,6 +43,15 @@ Any other path under `/api` or `/bff` is a `404` ProblemDetails, never `index.ht
   `user_sessions` table under the SHA-256 of the session key. Reading the database gives neither a cookie nor a token.
   Renewing a session that was removed (logout) never brings it back. `ExpiredSessionCleaner` deletes expired rows every
   10 minutes.
+- **Read on every API and BFF request, never for the SPA.** Each `/api` and `/bff` request reads its session from the
+  database, so a logout or an expiry takes effect on the next request; there is no cache. The SPA's own requests read
+  none: the built files are served before authentication, and so are the Vite dev servers' routes and the `index.html`
+  fallback, which are sessionless endpoints (`Sessions/SessionlessEndpoints`): anonymous, no session read, no rate-limit
+  permit. In Aspire run mode a page load is hundreds of module requests with the cookie: before, each read the session
+  and took a connection. The OIDC callbacks, which the catch-alls also match, still go through authentication.
+- **Connection pool.** At most 30 connections (`Maximum Pool Size`, `Persistence/BffConnectionPool`) unless the
+  connection string sets its own: the BFF shares its PostgreSQL server with the contexts, and Npgsql's default of 100
+  is a whole server's default `max_connections`.
 - **Data Protection keys** are in the same database (`PersistKeysToDbContext`), so every replica, and every restart,
   shares one key ring. In Azure each key is wrapped with the Key Vault key in `Bff:DataProtection:KeyVaultKeyUri`
   (`ProtectKeysWithAzureKeyVault`, with the BFF's managed identity), so a copy of the database decrypts nothing, and

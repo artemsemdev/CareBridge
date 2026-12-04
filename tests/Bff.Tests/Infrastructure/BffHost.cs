@@ -1,8 +1,11 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace Bff.Tests.Infrastructure;
 
 /// <summary>
 /// A class fixture with one <see cref="FakeOidcProvider"/>, one <see cref="EchoApi"/> and one <see cref="BffFactory"/>.
-/// Subclasses change the BFF's settings through <see cref="Settings"/>.
+/// Subclasses change the BFF's settings through <see cref="Settings"/> and its services through
+/// <see cref="ConfigureServices"/>.
 /// </summary>
 public class BffHost : IAsyncLifetime
 {
@@ -22,12 +25,18 @@ public class BffHost : IAsyncLifetime
     /// <summary>Gets the configuration overrides of this fixture's BFF.</summary>
     protected virtual IReadOnlyDictionary<string, string?> Settings { get; } = new Dictionary<string, string?>();
 
+    /// <summary>Changes this fixture's BFF services, after the test defaults.</summary>
+    /// <param name="services">The services.</param>
+    protected virtual void ConfigureServices(IServiceCollection services)
+    {
+    }
+
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
     {
         _provider = await FakeOidcProvider.StartAsync();
         _echo = await EchoApi.StartAsync();
-        _factory = new BffFactory(_provider, _echo, Settings);
+        _factory = new BffFactory(_provider, _echo, Settings, ConfigureServices);
         _ = _factory.Server;
     }
 

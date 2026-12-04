@@ -2,6 +2,7 @@ using System.Net;
 using Bff.Tests.Infrastructure;
 using CareBridge.Bff;
 using CareBridge.BuildingBlocks.Testing.Auth;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Bff.Tests;
 
@@ -26,8 +27,14 @@ public sealed class SpaBffHost : BffHost
         Settings = new Dictionary<string, string?> { ["Bff:Spa:RootPath"] = _root };
     }
 
+    /// <summary>Gets the counting session store.</summary>
+    public CountingTicketStore Store => Factory.Services.GetRequiredService<CountingTicketStore>();
+
     /// <inheritdoc />
     protected override IReadOnlyDictionary<string, string?> Settings { get; }
+
+    /// <inheritdoc />
+    protected override void ConfigureServices(IServiceCollection services) => CountingTicketStore.Register(services);
 
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
@@ -108,6 +115,28 @@ public sealed class SpaHostingTests(SpaBffHost host) : IClassFixture<SpaBffHost>
         api.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         bff.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         api.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/cases/42")]
+    [InlineData(SpaBffHost.HashedAsset)]
+    [InlineData("/favicon.svg")]
+    [InlineData("/assets/index-Old00000.js")]
+    public async Task TheSpa_NeverReadsTheSession_ButTheApiCallsStillDo(string path)
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+        host.Store.Reset();
+
+        using var response = await session.Browser.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBeOneOf(HttpStatusCode.OK, HttpStatusCode.NotFound);
+        AssertSecurityHeaders(response);
+        host.Store.Retrievals.ShouldBe(0);
+
+        using var user = await session.Browser.GetApiAsync(BffPaths.User);
+        user.StatusCode.ShouldBe(HttpStatusCode.OK);
+        host.Store.Retrievals.ShouldBe(1);
     }
 
     [Fact]

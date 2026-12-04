@@ -1,4 +1,5 @@
 using CareBridge.Bff.Configuration;
+using CareBridge.Bff.Sessions;
 using Yarp.ReverseProxy.Configuration;
 
 namespace CareBridge.Bff.Proxy;
@@ -21,7 +22,8 @@ namespace CareBridge.Bff.Proxy;
 /// </description></item>
 /// <item><description>
 /// <b>Dev servers (Aspire run mode):</b> <c>/legacy/{**rest}</c> to the legacy SPA and every other path to the v2 SPA's
-/// Vite dev server, anonymous, WebSockets (HMR) included.
+/// Vite dev server, anonymous, WebSockets (HMR) included, and sessionless (<see cref="SessionlessEndpoints"/>): the
+/// BFF does not read the session for them.
 /// </description></item>
 /// </list>
 /// Every route drops the browser's <c>Cookie</c> header (the session cookie never leaves the BFF), the
@@ -108,6 +110,7 @@ internal static class ProxyRoutes
                 ClusterId = "legacy-ui",
                 Match = new RouteMatch { Path = $"{BffPaths.LegacyUi}/{{**rest}}" },
                 AuthorizationPolicy = AnonymousPolicy,
+                Metadata = DevServerMetadata,
                 Transforms = DevServerTransforms,
             });
             clusters.Add(Cluster("legacy-ui", legacyUi));
@@ -122,6 +125,7 @@ internal static class ProxyRoutes
                 // The catch-all has the lowest precedence, so /api, /bff, /health and the callbacks win.
                 Match = new RouteMatch { Path = "/{**rest}" },
                 AuthorizationPolicy = AnonymousPolicy,
+                Metadata = DevServerMetadata,
                 Transforms = DevServerTransforms,
             });
             clusters.Add(Cluster("spa-dev-server", devServer));
@@ -136,6 +140,8 @@ internal static class ProxyRoutes
         Transform("RequestHeaderRemove", BffPaths.CsrfHeader),
         new Dictionary<string, string> { ["ResponseHeaderRemove"] = "Set-Cookie", ["When"] = "Always" },
     ];
+
+    private static Dictionary<string, string> DevServerMetadata => new() { [SessionlessEndpoints.RouteMetadata] = "true" };
 
     private static IReadOnlyList<IReadOnlyDictionary<string, string>> DevServerTransforms { get; } =
     [
