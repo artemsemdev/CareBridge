@@ -1196,6 +1196,12 @@
         "resolved": "18.1.0",
         "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
       },
+      "audit.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
       "carebridge.apphost": {
         "type": "Project",
         "dependencies": {
@@ -1212,6 +1218,7 @@
           "Aspire.Hosting.PostgreSQL": "[17.0.0, )",
           "Aspire.Hosting.RabbitMQ": "[17.0.0, )",
           "Aspire.Hosting.SqlServer": "[17.0.0, )",
+          "Audit.Contracts": "[1.0.0, )",
           "CareBridge.Hosting": "[1.0.0, )",
           "CareManagement.Contracts": "[1.0.0, )",
           "CommunityToolkit.Aspire.Hosting.MailPit": "[17.0.0, )",

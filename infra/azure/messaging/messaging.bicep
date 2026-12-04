@@ -392,6 +392,16 @@ resource notifications_notification_sent_v1_insights 'Microsoft.ServiceBus/names
   parent: notifications_notification_sent_v1
 }
 
+resource audit_patient_record_accessed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.audit.patient-record-accessed.v1'
+  parent: messaging
+}
+
+resource audit_patient_record_accessed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: audit_patient_record_accessed_v1
+}
+
 output serviceBusEndpoint string = messaging.properties.serviceBusEndpoint
 
 output serviceBusHostName string = split(replace(messaging.properties.serviceBusEndpoint, 'https://', ''), ':')[0]

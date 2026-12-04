@@ -6,9 +6,9 @@ namespace CareBridge.AppHost.Tests;
 
 /// <summary>
 /// The BFF's live updates in the AppHost model (#81, ADR-020): its subscription "bff" on exactly the topics its live hub
-/// pushes, its Service Bus connection, and in Azure the Data Receiver role only and one replica. Builds the model without
-/// starting it, so no Docker; the Azure half reads the committed Bicep, which scripts/ci/verify-azure-infra.sh keeps equal
-/// to what the AppHost generates.
+/// pushes, its Service Bus connection, and in Azure the Data Receiver role (with Data Sender for the access events it
+/// publishes, #85, and never Data Owner) and one replica. Builds the model without starting it, so no Docker; the Azure
+/// half reads the committed Bicep, which scripts/ci/verify-azure-infra.sh keeps equal to what the AppHost generates.
 /// </summary>
 public sealed class AppHostBffLiveUpdatesModelTests
 {
@@ -62,25 +62,27 @@ public sealed class AppHostBffLiveUpdatesModelTests
         Assert.Equal("{messaging.connectionString}", environment["ConnectionStrings__messaging"]);
         Assert.DoesNotContain(environment, variable => variable.Value.Contains("SharedAccessKey", StringComparison.OrdinalIgnoreCase));
 
-        // The managed identity's role on the namespace: Data Receiver, and no other Service Bus role.
+        // The managed identity's roles on the namespace: Data Receiver for the live updates, Data Sender for the access
+        // events (#85), and no other Service Bus role.
         var roles = bff.Annotations.OfType<RoleAssignmentAnnotation>()
             .Where(annotation => annotation.Target.Name == "messaging")
             .SelectMany(annotation => annotation.Roles)
             .Select(role => role.Name)
+            .Order(StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(["AzureServiceBusDataReceiver"], roles);
+        Assert.Equal(["AzureServiceBusDataReceiver", "AzureServiceBusDataSender"], roles);
     }
 
     [Fact]
-    public void Bicep_Bff_GetsServiceBusDataReceiverOnly_AndRunsOneReplica()
+    public void Bicep_Bff_GetsServiceBusDataReceiverAndSenderOnly_AndRunsOneReplica()
     {
         var roles = ReadBicep("bff-roles-messaging", "bff-roles-messaging.bicep");
         var main = ReadBicep(".", "main.bicep");
         var bff = ReadBicep("bff", "bff.bicep");
 
-        // Azure Service Bus Data Receiver; never Data Sender (69a216fc-...) or Data Owner (090c5cfd-...).
+        // Azure Service Bus Data Receiver and Data Sender (the access events, #85); never Data Owner (090c5cfd-...).
         Assert.Contains("4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0", roles, StringComparison.Ordinal);
-        Assert.DoesNotContain("69a216fc-b8fb-44d8-bc22-1f3c2cd27a39", roles, StringComparison.Ordinal);
+        Assert.Contains("69a216fc-b8fb-44d8-bc22-1f3c2cd27a39", roles, StringComparison.Ordinal);
         Assert.DoesNotContain("090c5cfd-751d-490a-894a-3ce6f1109419", roles, StringComparison.Ordinal);
         Assert.Contains("scope: messaging", roles, StringComparison.Ordinal);
         Assert.Matches(new Regex(@"module bff_roles_messaging [^\n]+\n(?:[^\n]*\n){0,8}?\s+principalId: bff_identity\.outputs\.principalId", RegexOptions.None, TimeSpan.FromSeconds(1)), main);

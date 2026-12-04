@@ -80,8 +80,10 @@ public sealed class AppHostInsightsModelTests
             .Where(subscription => subscription.SubscriptionName == "insights")
             .Select(subscription => subscription.Parent.TopicName)
             .Order(StringComparer.Ordinal);
+        // Every topic but the access events the BFF publishes for the audit log only (#85).
         var allTopics = appHost.Resources.OfType<AzureServiceBusTopicResource>()
             .Select(topic => topic.TopicName)
+            .Where(topic => !topic.StartsWith("carebridge.audit.", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(EveryTopic, insightsTopics);

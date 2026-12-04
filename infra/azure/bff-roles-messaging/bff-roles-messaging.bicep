@@ -18,3 +18,13 @@ resource messaging_AzureServiceBusDataReceiver 'Microsoft.Authorization/roleAssi
   }
   scope: messaging
 }
+
+resource messaging_AzureServiceBusDataSender 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(messaging.id, principalId, subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39'))
+  properties: {
+    principalId: principalId
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39')
+    principalType: 'ServicePrincipal'
+  }
+  scope: messaging
+}
