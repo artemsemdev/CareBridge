@@ -40,6 +40,10 @@ Without `E2E_BASE_URL`, `global-setup.ts` brings the system up and down for the 
    `--AppHost:PersistData=false` (no Docker volumes), `--AppHost:IncludeLegacy=<E2E_LEGACY>` and the parameters as
    `Parameters__<name>` environment variables. `ASPIRE_SECRETS_FILE` points Aspire at a throwaway secrets file in
    `results/`, so the run never reads or writes your own Aspire secrets (`~/.aspire/secrets/carebridge-apphost`).
+   It also raises the BFF's rate limit per user from 300 to 1200 requests a minute
+   (`Bff__RateLimiting__PermitLimit`): four browsers at once, nearly all signed in as Cora, plus the seeding through
+   the BFF as her, make several people's requests under one user. `tests/Bff.Tests` tests the limit itself. Against
+   `E2E_BASE_URL` the environment's own limit applies.
 2. It waits until a sign-in can work (`support/readiness.ts`): `/health/live` and `/health/ready` of the BFF, the SPA's
    `index.html` at `/`, `/bff/login` redirecting to Keycloak and Keycloak's login page loading, and `/legacy/` with
    the legacy stack.
