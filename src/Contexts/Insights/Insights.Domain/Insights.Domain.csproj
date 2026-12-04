@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The pure domain model of the Insights context: aggregates, state machines, value objects and rules.
+    Do not add ASP.NET Core, EF Core, messaging or other infrastructure references here.
+    tests/Architecture.Tests enforces this (docs/developer/solution-structure.md).
+  -->
+
+</Project>

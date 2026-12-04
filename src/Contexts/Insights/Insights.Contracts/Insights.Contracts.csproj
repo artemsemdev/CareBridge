@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Integration events published by the Insights context: none (#86). Insights is the read side: it consumes every
+    event of the other contexts and publishes nothing, so the project holds only the name of its subscription
+    (InsightsSubscription). It is the only project of the context that other contexts may reference. Keep it free of
+    Domain and Api types: events carry identifiers, statuses and dates, not aggregates.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
