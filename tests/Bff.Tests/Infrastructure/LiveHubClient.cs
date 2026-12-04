@@ -3,6 +3,7 @@ using System.Text.Json;
 using CareBridge.Bff;
 using CareBridge.Bff.Live;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 
@@ -116,9 +117,20 @@ public sealed class LiveHubClient : IAsyncDisposable
         return new LiveHubClient(connection);
     }
 
-    /// <summary>Starts the connection.</summary>
+    /// <summary>Starts the connection and returns once the hub has placed it in its groups.</summary>
+    /// <remarks>
+    /// SignalR completes the handshake, which is all <see cref="HubConnection.StartAsync"/> waits for, before it runs
+    /// the hub's <c>OnConnectedAsync</c>: a push sent right after the start could miss a group not joined yet. The hub
+    /// reads invocations only after <c>OnConnectedAsync</c> has returned, so the error reply to an invocation of a
+    /// method the hub does not have proves that the groups are joined.
+    /// </remarks>
     /// <returns>A task.</returns>
-    public Task StartAsync() => Connection.StartAsync(TestContext.Current.CancellationToken);
+    public async Task StartAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Connection.StartAsync(ct);
+        await Should.ThrowAsync<HubException>(() => Connection.InvokeAsync("AwaitConnected", ct));
+    }
 
     /// <summary>Waits until a push matching <paramref name="predicate"/> has arrived, and returns it.</summary>
     /// <param name="predicate">What to wait for.</param>
