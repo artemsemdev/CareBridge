@@ -31,6 +31,7 @@
 #                                               (coordination-api-client-id)
 #   CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID      the notifications API app registration's client ID
 #                                               (notifications-api-client-id)
+#   CAREBRIDGE_INSIGHTS_API_CLIENT_ID           the insights API app registration's client ID (insights-api-client-id)
 #   CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID   object ID of the operators' group in the subscription's tenant that
 #                                               becomes a PostgreSQL Entra administrator (postgres-admin-group-object-id)
 #   CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME        that group's display name (postgres-admin-group-name)
@@ -96,6 +97,7 @@ required=(
   "CAREBRIDGE_MONITORING_API_CLIENT_ID:Parameters__monitoring-api-client-id"
   "CAREBRIDGE_COORDINATION_API_CLIENT_ID:Parameters__coordination-api-client-id"
   "CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID:Parameters__notifications-api-client-id"
+  "CAREBRIDGE_INSIGHTS_API_CLIENT_ID:Parameters__insights-api-client-id"
   "CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID:Parameters__postgres-admin-group-object-id"
   "CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME:Parameters__postgres-admin-group-name"
 )
