@@ -1,6 +1,7 @@
 import type { AnyHandler } from "msw";
 import { careManagementHandlers } from "@/features/care-management/testing/handlers";
 import { coordinationHandlers } from "@/features/coordination/testing/handlers";
+import { insightsHandlers } from "@/features/insights/testing/insights-handlers";
 import { monitoringHandlers } from "@/features/monitoring/testing/handlers";
 import { notificationHandlers } from "@/features/notifications/testing/notification-handlers";
 import { generatedHandlers } from "@/shared/api/generated/testing";
@@ -29,5 +30,6 @@ export const handlers: AnyHandler[] = [
   ...monitoringHandlers,
   ...coordinationHandlers,
   ...notificationHandlers,
+  ...insightsHandlers,
   ...generatedHandlers,
 ];
