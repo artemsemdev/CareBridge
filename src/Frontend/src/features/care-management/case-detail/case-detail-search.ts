@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { observationRanges } from "@/features/monitoring";
+import type { Permission } from "@/shared/auth/types";
 
 /** The sections of a case, in the order of its tabs. */
 export const caseTabs = [
@@ -29,16 +30,21 @@ export const caseTabLabels: Record<CaseTab, string> = {
 /** The tabs whose data belongs to a bounded context that has not been rewritten yet (docs/v2/rewrite-plan.md). */
 export type PlaceholderCaseTab = Exclude<
   CaseTab,
-  "overview" | "care-plan" | "observations"
+  "overview" | "care-plan" | "observations" | "tasks" | "appointments"
 >;
 
 export const placeholderCaseTabs = [
   "alerts",
-  "tasks",
-  "appointments",
   "timeline",
   "audit",
 ] as const satisfies readonly PlaceholderCaseTab[];
+
+/** The tabs of another context's data, each listed only with its read permission (else a link opens the Overview). */
+export const caseTabPermissions: Partial<Record<CaseTab, Permission>> = {
+  observations: "observations.read",
+  tasks: "coordination.read",
+  appointments: "coordination.read",
+};
 
 /** The tab a case opens on, which stays out of the address. */
 export const defaultCaseTab: CaseTab = "overview";

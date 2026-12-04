@@ -313,7 +313,8 @@ describe("the SLA countdown", () => {
         buildAlert(1, {
           severity: "critical",
           raisedMinutesAgo: 13,
-          escalationDueAt: minutesAgo(-2),
+          // Due between two polls of the queue (every 30 seconds), so the countdown, not a poll, sees it first.
+          escalationDueAt: minutesAgo(-1.75),
         }),
         buildAlert(2, { severity: "high" }),
       ]),
@@ -329,7 +330,7 @@ describe("the SLA countdown", () => {
     expect(timer).toHaveAttribute("aria-live", "off");
     expect(timer).toHaveTextContent("Escalates in 2 min");
     await act(() => vi.advanceTimersByTimeAsync(61_000));
-    expect(timer).toHaveTextContent("Escalates in 59 s");
+    expect(timer).toHaveTextContent("Escalates in 44 s");
     expect(announcer()).toHaveTextContent("");
 
     await act(() => vi.advanceTimersByTimeAsync(60_000));

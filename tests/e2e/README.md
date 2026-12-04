@@ -40,6 +40,10 @@ Without `E2E_BASE_URL`, `global-setup.ts` brings the system up and down for the 
    `--AppHost:PersistData=false` (no Docker volumes), `--AppHost:IncludeLegacy=<E2E_LEGACY>` and the parameters as
    `Parameters__<name>` environment variables. `ASPIRE_SECRETS_FILE` points Aspire at a throwaway secrets file in
    `results/`, so the run never reads or writes your own Aspire secrets (`~/.aspire/secrets/carebridge-apphost`).
+   It also raises the BFF's rate limit per user from 300 to 1200 requests a minute
+   (`Bff__RateLimiting__PermitLimit`): four browsers at once, nearly all signed in as Cora, plus the seeding through
+   the BFF as her, make several people's requests under one user. `tests/Bff.Tests` tests the limit itself. Against
+   `E2E_BASE_URL` the environment's own limit applies.
 2. It waits until a sign-in can work (`support/readiness.ts`): `/health/live` and `/health/ready` of the BFF, the SPA's
    `index.html` at `/`, `/bff/login` redirecting to Keycloak and Keycloak's login page loading, and `/legacy/` with
    the legacy stack.
@@ -108,9 +112,10 @@ tests/e2e
 │   ├── seed.ts                the seeding contract
 │   ├── care-management.ts     synthetic patient references and dates; openCase(seed)
 │   ├── monitoring.ts          abnormal readings, recordReading(seed, ...), waitForAlerts(seed, ...)
+│   ├── coordination.ts        waitForTasks(seed, ...): the tasks the alert-to-task policy creates
 │   ├── live.ts                the SPA's live connection (#81) and the time an element first appears
 │   └── pages/                 page objects: the app shell, the case list and case page, the Observations tab,
-│                              the sign-in pages
+│                              the work queue, the Appointments tab, the notification center, the sign-in pages
 ├── tests/
 │   ├── auth.setup.ts          the setup project: signs each persona in once, saves .auth/<persona>.json
 │   ├── smoke/                 @smoke: personas (sign-in, navigation, 403, sign-out) and the deep link
@@ -118,6 +123,9 @@ tests/e2e
 │   │                          full suite: a coordinator completes a milestone (#67) and closes a case (#210)
 │   ├── monitoring/            full suite: a coordinator records an abnormal reading, highlighted at once (#74);
 │   │                          an alert raised while the queue is open appears without a reload within 2 s (#81)
+│   ├── coordination/          full suite: an abnormal reading's task worked from unassigned to done in the work
+│   │                          queue, and the case's Tasks tab; an appointment proposed, booked and completed (#82)
+│   ├── notifications/         full suite: an alert's notification under the bell and in the inbox, marked read (#82)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
 │   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)

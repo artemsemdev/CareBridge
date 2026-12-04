@@ -5,8 +5,6 @@ import { EmptyState } from "@/shared/states/EmptyState";
 /** What each placeholder says: the context its data arrives with. */
 const titles: Record<PlaceholderCaseTab, string> = {
   alerts: "Alerts arrive with Monitoring",
-  tasks: "Tasks arrive with Coordination",
-  appointments: "Appointments arrive with Coordination",
   timeline: "The timeline arrives with Insights",
   audit: "The audit trail arrives with Audit",
 };

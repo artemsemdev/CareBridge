@@ -1,19 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireNavAccess } from "@/app/routing/guards";
-import { PlaceholderPage } from "@/app/routing/PlaceholderPage";
+import { taskQueueSearchSchema } from "@/features/coordination";
+import { TaskQueuePage } from "@/features/coordination/tasks/TaskQueuePage";
 
-/** `/tasks`: routed and guarded, not built yet. */
+/**
+ * `/tasks?view=&layout=&status=&priority=&type=&caseId=&task=`: the work queue (#82), for `coordination.read`. The
+ * search params are the queue's view, layout and filters, and the task open in the drawer, validated by the feature's
+ * schema; the order is always the API's (earliest due first, then most urgent).
+ */
 export const Route = createFileRoute("/tasks")({
   staticData: { breadcrumb: "Tasks" },
+  validateSearch: taskQueueSearchSchema,
   beforeLoad: (options) => requireNavAccess("tasks", options),
-  component: TasksPage,
+  component: TaskQueuePage,
 });
-
-function TasksPage() {
-  return (
-    <PlaceholderPage
-      title="Tasks"
-      description="The care team's work queue: outreach and follow-up tasks. It arrives with Coordination & Notifications (M5)."
-    />
-  );
-}

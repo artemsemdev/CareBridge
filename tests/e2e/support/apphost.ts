@@ -195,6 +195,11 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
     DOTNET_CLI_TELEMETRY_OPTOUT: "true",
     ASPIRE_CLI_TELEMETRY_OPTOUT: "true",
     DOTNET_NOLOGO: "true",
+    // The BFF's rate limit per user (Bff:RateLimiting:PermitLimit, 300 requests a minute), raised for the run: the
+    // suite is four browsers at once, nearly all signed in as Cora, and seeds through the BFF as her too, so one
+    // persona makes several people's requests. The limit itself is tested in tests/Bff.Tests. The BFF inherits the
+    // AppHost's environment.
+    Bff__RateLimiting__PermitLimit: "1200",
   };
   for (const [name, value] of Object.entries(parameters)) {
     environment[`Parameters__${name}`] = value;

@@ -93,11 +93,38 @@ the API calls; `api/care-plan.ts` and `care-plan/CarePlanTab.tsx` of a change un
 `notifications` holds, on the Notifications API (#80): `api/notifications.ts` with the keys
 (`["notifications", "notifications", ...]`, plus `unreadCount()`), one notification (`notificationQueryOptions`), the
 unread count (`unreadNotificationCountQueryOptions`) and `invalidateNotifications`, which the live updates call when a
-notification arrives. The notification center (bell, inbox, mark read) comes with #82 and keys its queries here.
+notification arrives. The notification center (`center/`, #82), for `notifications.inbox` (every persona):
 
-`coordination` holds, on the Coordination API (#77): `api/tasks.ts` with the task keys (`["coordination", "tasks",
-...]`, `TaskListParams` from the API's list filters) and `invalidateTasks`, which the live updates call on every
-`taskChanged` push. The work queue and the task screens come with #82 and key their queries here.
+- the header's bell (`NotificationBell`, which the root layout passes to the shell's `headerActions`): the unread
+  count in its name ("Notifications, 3 unread"; "99+" past 99), and a popover panel with the ten newest, "Mark all
+  read" and "View all". Opening a notification marks it read and follows its link inside the SPA.
+- the inbox (`InboxPage`, `/inbox`, `?unread=true` for the unread only; `center/inbox-search.ts`): every notification,
+  newest first, "Load more" on the cursor, mark read one by one or all at once. An unread one is tinted, bold and says
+  "Unread" to a screen reader.
+- the sidebar's Inbox counter is the unread count; both refresh on each `notificationReceived` push.
+
+`coordination` holds, on the Coordination API (#77, #78): `api/tasks.ts` with the task keys (`["coordination",
+"tasks", ...]`, `TaskListParams` from the API's list filters) and `invalidateTasks`, which the live updates call on
+every `taskChanged` push, and `api/appointments.ts` (a case's appointments, propose, the transitions). With #82:
+
+- the work queue (`tasks/TaskQueuePage.tsx`, `/tasks`), for `coordination.read`: the views "Assigned to me" (the
+  default: the user's work), due soon, overdue, unassigned and everyone, as links in the address; the filters
+  (`tasks/task-queue-search.ts`; the active statuses by default); a board with a column per status chosen or a list
+  (TanStack Table); each card or row with its priority, type, SLA (`components/TaskDue.tsx`: due in, overdue by, on a
+  minute clock) and assignee. No drag and drop: a status changes only through its action.
+- the task drawer (`tasks/TaskDrawer.tsx`, `?task=<id>`, so it deep-links): the task, where it comes from (the alert,
+  the milestone), its actions and its history. Actions follow the state machine and the assignment rules
+  (`tasks/task-actions.ts`): `coordination.write` starts, defers, resumes, completes and cancels (start takes an
+  unassigned task); `coordination.assign` assigns ("Assign to me", or a subject in `AssignTaskDialog`). Every action
+  sends the task's ETag; a `412` or `409` reads the task again and says why (`tasks/use-task-actions.ts`).
+- the sidebar's Tasks counter (`components/task-nav-count.ts`, from `GET /v1/tasks:summarize?assignee=me`).
+- the case page's Tasks tab (`tasks/CaseTasksTab.tsx`): the case's open tasks, linking to the queue and the drawer.
+- the case page's Appointments tab (`appointments/CaseAppointmentsTab.tsx`): the case's appointments in start order,
+  with a missed or overdue one flagged ("Needs attention") in words, not colour alone; with `coordination.write`, the
+  propose form (`ProposeAppointmentForm`, `appointments/propose-appointment-schema.ts`, an `Idempotency-Key` per
+  submission, optionally fulfilling an open milestone) and book, complete, cancel and mark no-show, each with the
+  appointment's ETag (`appointments/use-appointment-actions.ts`). Book after the start and no-show before it are
+  explained, not offered (`appointments/appointment-rules.ts`).
 
 ## Search params
 

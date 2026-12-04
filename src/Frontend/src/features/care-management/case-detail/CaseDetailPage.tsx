@@ -5,6 +5,7 @@ import { caseQueryOptions } from "@/features/care-management/api/cases";
 import { CarePlanTab } from "@/features/care-management/care-plan/CarePlanTab";
 import {
   caseTabLabels,
+  caseTabPermissions,
   caseTabs,
   defaultCaseTab,
   isCaseTab,
@@ -21,6 +22,9 @@ import { defaultObservationRange, toRangeParam } from "@/features/monitoring";
 // (src/features/monitoring/index.ts).
 import { CaseAlertsPanel } from "@/features/monitoring/alerts/CaseAlertsPanel";
 import { ObservationsTab } from "@/features/monitoring/observations/ObservationsTab";
+// The same for coordination's tabs (#82): they stay in this page's chunk.
+import { CaseAppointmentsTab } from "@/features/coordination/appointments/CaseAppointmentsTab";
+import { CaseTasksTab } from "@/features/coordination/tasks/CaseTasksTab";
 import { hasPermission } from "@/shared/auth/permissions";
 import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
@@ -38,7 +42,9 @@ const route = getRouteApi("/cases/$caseId");
  *   context has not been rewritten yet. Observations is monitoring's (`ObservationsTab`, #74), shown only with
  *   `observations.read`: without it the tab is not listed, and a link to it opens the Overview. With `alerts.read` its side
  *   column starts with the case's alerts (`CaseAlertsPanel`, #75), which show a new alert without a reload. Only the open tab is
- *   mounted, so the care plan and the readings load when their tab opens.
+ *   mounted, so the care plan and the readings load when their tab opens. Tasks and Appointments are coordination's
+ *   (`CaseTasksTab`, `CaseAppointmentsTab`, #82), listed with `coordination.read`; proposing and changing
+ *   appointments needs `coordination.write`.
  * - The tabs follow the WAI-ARIA tabs pattern (Radix UI): arrow keys, Home and End move between them.
  */
 export function CaseDetailPage() {
@@ -54,18 +60,19 @@ export function CaseDetailPage() {
   const canChangePlan = route.useRouteContext({
     select: ({ user }) => hasPermission(user, "careplans.write"),
   });
-  const canReadObservations = route.useRouteContext({
-    select: ({ user }) => hasPermission(user, "observations.read"),
-  });
+  const user = route.useRouteContext({ select: ({ user }) => user });
+  const canReadObservations = hasPermission(user, "observations.read");
+  const canWriteCoordination = hasPermission(user, "coordination.write");
   const canRecordObservations = route.useRouteContext({
     select: ({ user }) => hasPermission(user, "observations.record"),
   });
   const canReadAlerts = route.useRouteContext({
     select: ({ user }) => hasPermission(user, "alerts.read"),
   });
-  const visibleTabs = caseTabs.filter(
-    (value) => value !== "observations" || canReadObservations,
-  );
+  const visibleTabs = caseTabs.filter((value) => {
+    const permission = caseTabPermissions[value];
+    return permission === undefined || hasPermission(user, permission);
+  });
   const tab = visibleTabs.includes(requestedTab)
     ? requestedTab
     : defaultCaseTab;
@@ -142,6 +149,20 @@ export function CaseDetailPage() {
               alertsPanel={
                 canReadAlerts ? <CaseAlertsPanel caseId={caseId} /> : undefined
               }
+            />
+          </TabsContent>
+        )}
+        {visibleTabs.includes("tasks") && (
+          <TabsContent value="tasks">
+            <CaseTasksTab caseId={caseId} subject={user.sub} />
+          </TabsContent>
+        )}
+        {visibleTabs.includes("appointments") && (
+          <TabsContent value="appointments">
+            <CaseAppointmentsTab
+              caseId={caseId}
+              milestones={caseItem.carePlan?.milestones ?? []}
+              canWrite={canWriteCoordination}
             />
           </TabsContent>
         )}

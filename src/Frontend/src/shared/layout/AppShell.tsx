@@ -31,6 +31,11 @@ export interface AppShellProps {
   navigation?: readonly NavItem[];
   /** The counters next to the navigation items (open alerts, unread notifications, ...). */
   counts?: NavCounts;
+  /**
+   * Controls the header shows before the command palette button while a user is signed in: the app passes the
+   * notification bell (#82).
+   */
+  headerActions?: ReactNode;
   /** The breadcrumb trail. Defaults to the active navigation item. */
   breadcrumbs?: readonly BreadcrumbEntry[];
   /**
@@ -58,6 +63,7 @@ export function AppShell({
   currentPath,
   navigation = defaultNavigation,
   counts = {},
+  headerActions,
   breadcrumbs,
   onNavigate,
   onSignIn,
@@ -98,6 +104,7 @@ export function AppShell({
           <AppHeader
             user={user}
             breadcrumbs={trail}
+            actions={headerActions}
             onNavigate={onNavigate}
             onOpenCommandPalette={() => {
               setPaletteOpen(true);
