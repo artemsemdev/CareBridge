@@ -1,4 +1,5 @@
 import type { AnyHandler } from "msw";
+import { auditHandlers } from "@/features/audit/testing/audit-handlers";
 import { careManagementHandlers } from "@/features/care-management/testing/handlers";
 import { coordinationHandlers } from "@/features/coordination/testing/handlers";
 import { insightsHandlers } from "@/features/insights/testing/insights-handlers";
@@ -31,5 +32,6 @@ export const handlers: AnyHandler[] = [
   ...coordinationHandlers,
   ...notificationHandlers,
   ...insightsHandlers,
+  ...auditHandlers,
   ...generatedHandlers,
 ];
