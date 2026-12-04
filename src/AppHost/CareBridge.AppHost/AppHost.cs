@@ -187,7 +187,7 @@ bff.WithContextRoute(notifications.Api);
 // Audit (M6, #84): the tamper-evident audit log of every integration event, read from the "audit" subscription of every
 // topic above. "audit-db", "audit-migrator", "audit". Append-only: in run mode the API connects as a login that can only
 // read and insert audit records (WithAppendOnlyRuntimeLogin, docs/architecture/audit-log.md); a SHA-256 hash chain
-// detects any other change. It publishes nothing.
+// detects any other change. It publishes nothing; it also records the BFF's access events (#85, below).
 var audit = builder.AddCareBridgeContext(
         "audit",
         apiProjectPath: "../../Contexts/Audit/Audit.Api/Audit.Api.csproj",
@@ -215,9 +215,14 @@ var insights = builder.AddCareBridgeContext(
 bff.WithContextRoute(insights.Api);
 
 // Real-time push (#81, ADR-020): the BFF reads its own subscription "bff" on the alert, task and notification topics
-// above (Data Receiver only) and pushes PHI-free ids to the SPA over its SignalR hub, /bff/hubs/live. Self-hosted, so
-// the BFF runs as one replica in Azure.
+// above (Data Receiver) and pushes PHI-free ids to the SPA over its SignalR hub, /bff/hubs/live. Self-hosted, so the BFF
+// runs as one replica in Azure.
 bff.WithLiveUpdates(messaging);
+
+// Access auditing (M6, #85): the BFF publishes the audit context's patient-record-accessed for case-scoped reads (once per
+// user and case per 5 minutes), and only audit subscribes. Data Sender for the BFF (docs/architecture/audit-log.md §7).
+messaging.AddCareBridgeIntegrationEvent<Audit.Contracts.PatientRecordAccessed>("audit");
+bff.WithAccessAuditing(messaging);
 
 // Device simulator (#73, tools/DeviceSimulator), run mode only: live readings for the demo caseload
 // (docs/developer/demo-data.md), posted to monitoring's batch API directly with the realm's carebridge-device-simulator

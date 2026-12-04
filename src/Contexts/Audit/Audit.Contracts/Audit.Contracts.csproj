@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Integration events published by the Audit context. This is the only project of the context that
+    The Audit context's integration event contracts. This is the only project of the context that
     other contexts may reference. Keep it free of Domain and Api types: events carry identifiers, statuses
-    and dates, not aggregates.
+    and dates, not aggregates. The audit log publishes nothing; it owns PatientRecordAccessed (#85), which
+    the BFF publishes for case-scoped reads and only the audit context consumes.
   -->
 
   <ItemGroup>

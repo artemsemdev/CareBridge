@@ -17,6 +17,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.runner.visualstudio" />
@@ -26,7 +27,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bff\CareBridge.Bff\CareBridge.Bff.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
-    <!-- The events the live hub consumes (#81): the BFF reads them without these references, the tests check it reads them right. -->
+    <!--
+      The events the live hub consumes (#81) and the access event it publishes (#85): the BFF reads and writes them
+      without these references, the tests check it does so right.
+    -->
+    <ProjectReference Include="..\..\src\Contexts\Audit\Audit.Contracts\Audit.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Contexts\Coordination\Coordination.Contracts\Coordination.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Contexts\Monitoring\Monitoring.Contracts\Monitoring.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Contexts\Notifications\Notifications.Contracts\Notifications.Contracts.csproj" />

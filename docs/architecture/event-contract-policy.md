@@ -307,7 +307,12 @@ coordination.
 
 ### audit and insights (M6)
 
-Both publish nothing and consume every event above (ADR-014). Insights builds rebuildable projections.
+Both consume every event above (ADR-014). Insights publishes nothing and builds rebuildable projections. Audit's own
+contract, `Audit.Contracts`, holds one event that the BFF publishes and only audit consumes (#85):
+
+| Event (`carebridge.audit.…`) | v0.6 event | Producer | Consumers | Payload | Notes |
+|---|---|---|---|---|---|
+| `patient-record-accessed` | — | the BFF | audit | `caseId`, `accessedByUserId`, `routeKey`, `purposeCode` (`treatment`, `operations`, `unspecified`), `accessedAt` | New: a user read a patient's case through the BFF (a `2xx` `GET` of a case-scoped route), at most once per user and case in a five-minute window. `routeKey` is the route template (`/api/care-management/v1/cases/{caseId}`), never the URL as sent. Source `/carebridge/audit`: the contract is audit's, and the BFF, which may not reference a context's projects, keeps a copy that `tests/Bff.Tests` compares field by field. Not consumed by insights or pushed to browsers. Best-effort: the BFF has no outbox ([audit-log.md](audit-log.md), section 7). |
 
 Audit (built, #84) reads every topic from its `audit` subscription: the AppHost names `audit` in every
 `AddCareBridgeIntegrationEvent<T>`, and the audit API listens on the topic of every event type in the `*.Contracts`
@@ -319,7 +324,7 @@ trace id and the event's JSON as the payload, linked by a SHA-256 hash chain
 ([audit-log.md](audit-log.md)). An event without an id or a subject is dead-lettered. The audit record of an event is
 therefore exactly as PHI-free as the event's contract.
 
-Insights (#86) consumes all twenty events above through its subscription `insights`. It keeps each one once, keyed by
+Insights (#86) consumes the twenty context events above (not the access event) through its subscription `insights`. It keeps each one once, keyed by
 the event id, in its own append-only event archive (the payload as published, with its type and version), and rebuilds
 its projections by replaying that archive, so a contract version it consumes must stay deserializable for as long as
 the archive holds events of it ([insights README](../../src/Contexts/Insights/README.md#event-archive-and-rebuild)).

@@ -1,4 +1,5 @@
 using Azure.Core;
+using CareBridge.Bff.AccessAudit;
 using CareBridge.Bff.Authentication;
 using CareBridge.Bff.Configuration;
 using CareBridge.Bff.Endpoints;
@@ -88,6 +89,9 @@ public static class BffHostingExtensions
         // Live updates (#81): the SignalR hub and the Service Bus subscriptions that feed it.
         services.AddBffLiveUpdates();
 
+        // Access auditing (#85): PatientRecordAccessed for case-scoped reads, published to Service Bus.
+        services.AddBffAccessAudit();
+
         services.AddSingleton<IProxyConfigProvider, BffProxyConfigProvider>();
         services.AddReverseProxy()
             .AddTransformFactory<ContextLocationTransform>()
@@ -137,6 +141,8 @@ public static class BffHostingExtensions
         app.MapBffLiveHub();
         app.MapReverseProxy(proxy =>
             {
+                // First, so it sees the final status of every proxied read, including a 401 from the token middleware.
+                proxy.UseMiddleware<PatientRecordAccessMiddleware>();
                 proxy.UseMiddleware<AccessTokenMiddleware>();
                 proxy.UseSessionAffinity();
                 proxy.UseLoadBalancing();

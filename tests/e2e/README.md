@@ -116,6 +116,7 @@ tests/e2e
 │   ├── monitoring.ts          abnormal readings, recordReading(seed, ...), waitForAlerts(seed, ...)
 │   ├── coordination.ts        waitForTasks(seed, ...): the tasks the alert-to-task policy creates
 │   ├── live.ts                the SPA's live connection (#81) and the time an element first appears
+│   ├── audit.ts               userIdOf(sub): a user's id in events and audit records; waitForAccessRecord(seed, ...)
 │   └── pages/                 page objects: the app shell, the case list and case page, the Observations tab,
 │                              the work queue, the Appointments tab, the notification center, the sign-in pages
 ├── tests/
@@ -128,6 +129,7 @@ tests/e2e
 │   ├── coordination/          full suite: an abnormal reading's task worked from unassigned to done in the work
 │   │                          queue, and the case's Tasks tab; an appointment proposed, booked and completed (#82)
 │   ├── notifications/         full suite: an alert's notification under the bell and in the inbox, marked read (#82)
+│   ├── audit/                 full suite: Dr. Lee opens a case and Ava finds the access record in the audit log (#85)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
 │   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)
@@ -196,6 +198,9 @@ test.describe("the inbox", () => {
   authorization, as the SPA's. Data is synthetic only (ADR-010). A context's seeders take the seed:
   `openCase(seed)` (`support/care-management.ts`) opens a case with a random `PT-1…` reference and returns the API's
   answer. The case intake test creates its case through the form itself, since the intake is what it tests.
+- **Several personas:** a test in which one persona acts and another seeds or checks the outcome takes `seedAs`:
+  `await seedAs("ava")` is a seed with Ava's saved session, disposed after the test. The access audit test opens its
+  case as Cora, reads it in the browser as Dr. Lee and reads the audit log as Ava.
 
 ## Debugging a failure
 

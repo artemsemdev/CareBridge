@@ -51,6 +51,21 @@ public sealed class ConfigurationTests
         Validate(options).FailureMessage.ShouldNotBeNull().ShouldContain("Bff:ClientSecret");
     }
 
+    [Theory]
+    [InlineData(-1, 10, false)]
+    [InlineData(61, 10, false)]
+    [InlineData(5, 0, false)]
+    [InlineData(0, 1, true)]
+    [InlineData(60, 1, true)]
+    public void TheAccessAuditWindow_IsAtMostAnHour_AndItsQueueHasRoom(int windowMinutes, int queueCapacity, bool valid)
+    {
+        var options = ValidOptions();
+        options.AccessAudit.Window = TimeSpan.FromMinutes(windowMinutes);
+        options.AccessAudit.QueueCapacity = queueCapacity;
+
+        Validate(options).Succeeded.ShouldBe(valid);
+    }
+
     [Fact]
     public void AnIdleTimeoutLongerThanTheAbsoluteLifetime_Fails()
     {

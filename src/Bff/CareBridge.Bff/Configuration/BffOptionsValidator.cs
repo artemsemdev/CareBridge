@@ -76,6 +76,16 @@ internal sealed partial class BffOptionsValidator : IValidateOptions<BffOptions>
             failures.Add("Bff:RateLimiting:PermitLimit and Bff:RateLimiting:Window must be positive.");
         }
 
+        if (options.AccessAudit.Window < TimeSpan.Zero || options.AccessAudit.Window > BffAccessAuditOptions.MaxWindow)
+        {
+            failures.Add($"Bff:AccessAudit:Window must be between zero and {BffAccessAuditOptions.MaxWindow:c}.");
+        }
+
+        if (options.AccessAudit.QueueCapacity <= 0)
+        {
+            failures.Add("Bff:AccessAudit:QueueCapacity must be positive.");
+        }
+
         foreach (var (context, route) in options.Contexts)
         {
             if (!ContextName().IsMatch(context))

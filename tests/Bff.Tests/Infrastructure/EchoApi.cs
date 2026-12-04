@@ -14,7 +14,8 @@ namespace Bff.Tests.Infrastructure;
 /// A downstream API on loopback Kestrel that answers every request with what it received: method, path, query,
 /// headers, body size and the claims of the bearer token, decoded without validation. It also sets a cookie and
 /// stack-revealing headers, which the BFF must not pass to the browser. A request with <see cref="LocationHeader"/>
-/// gets <c>201 Created</c> with that value as its <c>Location</c>, as a service answers a create.
+/// gets <c>201 Created</c> with that value as its <c>Location</c>, as a service answers a create; one with
+/// <see cref="StatusHeader"/> gets that status.
 /// </summary>
 public sealed class EchoApi : IAsyncDisposable
 {
@@ -22,6 +23,9 @@ public sealed class EchoApi : IAsyncDisposable
 
     /// <summary>The request header whose value the echo API returns as <c>Location</c>, with <c>201</c>.</summary>
     public const string LocationHeader = "X-Echo-Location";
+
+    /// <summary>The request header whose value the echo API answers with as its status code, for example <c>403</c>.</summary>
+    public const string StatusHeader = "X-Echo-Status";
 
     private EchoApi(WebApplication app) => _app = app;
 
@@ -77,6 +81,11 @@ public sealed class EchoApi : IAsyncDisposable
         {
             context.Response.StatusCode = StatusCodes.Status201Created;
             context.Response.Headers.Location = location;
+        }
+
+        if (request.Headers.TryGetValue(StatusHeader, out var status) && int.TryParse(status, out var code))
+        {
+            context.Response.StatusCode = code;
         }
 
         await context.Response.WriteAsJsonAsync(new EchoResponse(

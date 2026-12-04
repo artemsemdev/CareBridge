@@ -857,7 +857,7 @@
       "id": "AM-19",
       "legacyTest": "Map_All14EventTypes_HaveMappings",
       "description": "Every one of the 14 legacy integration event types maps to a record with an event type, action, entity type, service source, entity ID and case ID.",
-      "notes": "v2: re-keyed to the v2 integration event types from #40; the audit context must map every published event type.",
+      "notes": "v2: re-keyed to the v2 integration event types from #40, and the access event of #85; the audit context must map every published event type.",
       "given": {
         "events": [
           {
@@ -1238,6 +1238,16 @@
               "sentAt": "2026-01-15T09:30:00+00:00",
               "caseId": "00000000-0000-4000-8000-000000001927",
               "alertId": null
+            }
+          },
+          {
+            "type": "carebridge.audit.patient-record-accessed",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000001928",
+              "accessedByUserId": "00000000-0000-4000-8000-000000001929",
+              "routeKey": "/api/care-management/v1/cases/{caseId}",
+              "purposeCode": "treatment",
+              "accessedAt": "2026-01-15T09:30:00+00:00"
             }
           }
         ],

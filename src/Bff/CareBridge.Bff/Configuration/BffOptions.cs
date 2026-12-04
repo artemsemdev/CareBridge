@@ -77,6 +77,9 @@ public sealed class BffOptions
     /// <summary>Gets or sets how the Data Protection key ring is protected at rest.</summary>
     public BffDataProtectionOptions DataProtection { get; set; } = new();
 
+    /// <summary>Gets or sets the access auditing of case-scoped reads (#85).</summary>
+    public BffAccessAuditOptions AccessAudit { get; set; } = new();
+
     /// <summary>Gets the scope that asks for a token for <paramref name="audience"/>.</summary>
     /// <param name="audience">The context audience, for example <c>carebridge-care-management</c>.</param>
     /// <returns>The scope.</returns>
@@ -114,6 +117,31 @@ public sealed class BffDataProtectionOptions
     /// unwrapped, as before.
     /// </summary>
     public Uri? KeyVaultKeyUri { get; set; }
+}
+
+/// <summary>
+/// The access auditing of case-scoped reads (#85, <c>AccessAudit/</c>): at most one <c>patient-record-accessed</c> event
+/// per user and case per <see cref="Window"/>.
+/// </summary>
+public sealed class BffAccessAuditOptions
+{
+    /// <summary>The default aggregation window.</summary>
+    public static readonly TimeSpan DefaultWindow = TimeSpan.FromMinutes(5);
+
+    /// <summary>The longest aggregation window the validator accepts.</summary>
+    public static readonly TimeSpan MaxWindow = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Gets or sets how long after an audited read of a case the same user's further reads of it are not audited again
+    /// (default 5 minutes). Zero audits every read.
+    /// </summary>
+    public TimeSpan Window { get; set; } = DefaultWindow;
+
+    /// <summary>
+    /// Gets or sets how many access events may wait for Service Bus. When the queue is full (the namespace has been
+    /// unreachable for long), further events are dropped, logged and counted; the reads themselves still succeed.
+    /// </summary>
+    public int QueueCapacity { get; set; } = 10_000;
 }
 
 /// <summary>A v2 context API behind the BFF.</summary>

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { test as base, expect } from "@playwright/test";
+import type { APIRequestContext, PlaywrightWorkerArgs } from "@playwright/test";
 import { AxeScanner } from "./axe.ts";
 import { environment, isLoopback } from "./environment.ts";
 import { AppShell } from "./pages/app-shell.ts";
@@ -30,6 +31,26 @@ export interface E2eFixtures {
   signedInAs: Persona;
   /** Test data seeding through the BFF as the persona (support/seed.ts). Needs `test.use({ persona })`. */
   seed: Seed;
+  /**
+   * Seeding and reading through the BFF as another persona, with that persona's saved session: for a test in which
+   * one persona acts and another checks the outcome, such as Dr. Lee reading a case and Ava auditing it. Disposed after
+   * the test.
+   */
+  seedAs: (persona: PersonaKey) => Promise<Seed>;
+}
+
+/** An API client on the BFF's origin with a persona's saved session and `X-CSRF: 1`, as the SPA calls the API. */
+async function apiFor(
+  playwright: PlaywrightWorkerArgs["playwright"],
+  persona: Persona,
+): Promise<APIRequestContext> {
+  return playwright.request.newContext({
+    baseURL: environment.baseUrl,
+    storageState: storageStatePath(persona),
+    extraHTTPHeaders: { "X-CSRF": "1" },
+    // Node.js does not trust the development certificate; on loopback only, as in the readiness probe.
+    ignoreHTTPSErrors: isLoopback(environment.baseUrl),
+  });
 }
 
 export const test = base.extend<E2eOptions & E2eFixtures>({
@@ -72,16 +93,23 @@ export const test = base.extend<E2eOptions & E2eFixtures>({
   },
 
   seed: async ({ playwright, signedInAs }, use) => {
-    const api = await playwright.request.newContext({
-      baseURL: environment.baseUrl,
-      storageState: storageStatePath(signedInAs),
-      extraHTTPHeaders: { "X-CSRF": "1" },
-      // Node.js does not trust the development certificate; on loopback only, as in the readiness probe.
-      ignoreHTTPSErrors: isLoopback(environment.baseUrl),
-    });
-    const { seed, dispose } = createSeed(api);
+    const { seed, dispose } = createSeed(await apiFor(playwright, signedInAs));
     await use(seed);
     await dispose();
+  },
+
+  seedAs: async ({ playwright }, use) => {
+    const disposals: (() => Promise<void>)[] = [];
+    await use(async (key) => {
+      const { seed, dispose } = createSeed(
+        await apiFor(playwright, personas[key]),
+      );
+      disposals.push(dispose);
+      return seed;
+    });
+    for (const dispose of disposals.reverse()) {
+      await dispose();
+    }
   },
 });
 

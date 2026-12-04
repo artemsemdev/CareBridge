@@ -251,8 +251,8 @@ public static class CareBridgeBffHostingExtensions
     /// <remarks>
     /// <list type="bullet">
     /// <item><description>
-    /// In Azure its managed identity gets Azure Service Bus Data Receiver on the namespace, and nothing else: the BFF never
-    /// publishes (the contexts get Sender and Receiver through <c>WithCareBridgeMessaging</c>).
+    /// In Azure its managed identity gets Azure Service Bus Data Receiver on the namespace for the live updates; the only
+    /// thing it publishes, the access events, adds Data Sender (<see cref="WithAccessAuditing"/>).
     /// </description></item>
     /// <item><description>
     /// The BFF hosts SignalR itself, so its container app is capped at one replica (<c>maxReplicas: 1</c>): with two, a
@@ -282,6 +282,38 @@ public static class CareBridgeBffHostingExtensions
         }
 
         return bff;
+    }
+
+    /// <summary>
+    /// Lets the BFF publish the access events of case-scoped reads (#85): the audit context's
+    /// <c>PatientRecordAccessed</c>, on the topic the AppHost declares with
+    /// <c>AddCareBridgeIntegrationEvent&lt;PatientRecordAccessed&gt;("audit")</c>. The BFF gets
+    /// <c>ConnectionStrings:messaging</c> (once, if <see cref="WithLiveUpdates"/> has not given it already) and, in Azure,
+    /// Azure Service Bus Data Sender on the namespace.
+    /// </summary>
+    /// <remarks>
+    /// Aspire assigns Service Bus roles on the namespace, not on one topic, so the BFF's identity could send to any topic
+    /// of the namespace. A topic-scoped role assignment would need hand-written Bicep; docs/architecture/audit-log.md,
+    /// section 7, lists it among the known limits.
+    /// </remarks>
+    /// <param name="bff">The BFF.</param>
+    /// <param name="serviceBus">The Service Bus namespace.</param>
+    /// <returns>The BFF.</returns>
+    public static IResourceBuilder<DotnetProjectResource> WithAccessAuditing(
+        this IResourceBuilder<DotnetProjectResource> bff,
+        IResourceBuilder<AzureServiceBusResource> serviceBus)
+    {
+        ArgumentNullException.ThrowIfNull(bff);
+        ArgumentNullException.ThrowIfNull(serviceBus);
+
+        var referenced = bff.Resource.Annotations.OfType<ResourceRelationshipAnnotation>()
+            .Any(relationship => relationship.Resource == serviceBus.Resource && relationship.Type == "Reference");
+        if (!referenced)
+        {
+            bff.WithReference(serviceBus).WaitFor(serviceBus);
+        }
+
+        return bff.WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataSender);
     }
 
     /// <summary>

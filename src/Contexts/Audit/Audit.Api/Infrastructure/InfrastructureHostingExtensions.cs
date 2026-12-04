@@ -46,8 +46,8 @@ internal static class InfrastructureHostingExtensions
 
         // The DbContext (through AddCareBridgeDbContext), Wolverine over Service Bus and the durable inbox in the context's
         // database (docs/developer/messaging.md). Audit publishes nothing and consumes every integration event of every
-        // other context (AuditedEvents: the audit subscription of each topic, declared in the AppHost), all through one
-        // handler, AuditEventsHandler, which appends to the hash chain.
+        // other context and the BFF's access events (AuditedEvents: the audit subscription of each topic, declared in
+        // the AppHost), all through one handler, AuditEventsHandler, which appends to the hash chain.
         builder.AddCareBridgeMessaging<AuditDbContext>(ContextName, AuditDbContext.ConnectionName, messaging => messaging
             .SubscribeToAll());
 

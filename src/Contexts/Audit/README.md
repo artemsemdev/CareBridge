@@ -1,7 +1,8 @@
 # Audit
 
 The audit bounded context ([ADR-014](../../../docs/decisions/014-right-sized-service-decomposition.md)): a
-tamper-evident log of every integration event ([#84](https://github.com/artemsemdev/CareBridge/issues/84)). It reads
+tamper-evident log of every integration event ([#84](https://github.com/artemsemdev/CareBridge/issues/84)), and of who
+read which patient case ([#85](https://github.com/artemsemdev/CareBridge/issues/85)). It reads
 every topic from its own `audit` subscription, appends one record per event to an append-only PostgreSQL table, links
 the records with a SHA-256 hash chain, and serves them to the Ops Manager and the Compliance Auditor: a filtered list,
 one record with its payload, the chain's verification and a CSV export of a case's trail. The design, including what
@@ -13,16 +14,19 @@ the database role prevents, what the chain detects and what neither covers, is i
 |---------|---------------|--------|
 | `Audit.Domain` | `AuditEntry` (an event read for the log: subject, case, actor, trace), `AuditRecord` (an entry on the chain), the canonical form and hash (`Chain/AuditRecordHash`, `CanonicalJson`), `ChainVerifier`, `AuditRecordFilter`. No infrastructure. | Done (#84) |
 | `Audit.Api` | The host: the consumer of every event (`Features/RecordEvents`), the appender that serializes the chain, the query, verification and export endpoints, `AuditDbContext` and its migrations (with the append-only grants), the append-only health check, messaging and telemetry. | Done (#84) |
-| `Audit.Contracts` | Empty: audit publishes no integration events. | - |
+| `Audit.Contracts` | `PatientRecordAccessed`: a user read a patient's case. The BFF publishes it, only audit consumes it (audit-log.md, section 7). Audit itself publishes nothing. | Done (#85) |
 | `Audit.Migrator` | Applies the migrations, creates Wolverine's message store, grants the writer role its rights on it and creates the runtime login (`AppendOnlyRolesMigrationStep`). No seed: records come from events. Runs before the API. | Done (#84) |
 
 ## What is recorded
 
-One record per integration event, of any of the 20 event types the contexts publish today (`AuditedEvents`, which a
-test keeps equal to `contracts/events`): the event id (unique), type, version and source context; when it occurred (the
+One record per integration event, of any of the 21 event types published today, the contexts' 20 and the BFF's
+`patient-record-accessed` (`AuditedEvents`, which a test keeps equal to `contracts/events`): the event id (unique), type, version and source context; when it occurred (the
 CloudEvents `time`); the aggregate it is about (`subjectType`, `subjectId`); its case; the user who acted, when the event
 names one (a `*ByUserId` field); the producer's trace id; the event's JSON as the payload; and the chain fields. An event
 the log cannot hold is dead-lettered, never dropped. A redelivery or a copy with a known event id appends nothing.
+
+An access record is about the case, with the reader as its actor: `GET /audit-records?caseId=<case>&eventType=carebridge.audit.patient-record-accessed`
+lists who read a case, at most once per user and five minutes, with the route template and the purpose in the payload.
 
 ## API
 

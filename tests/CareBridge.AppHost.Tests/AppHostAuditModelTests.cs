@@ -73,8 +73,44 @@ public sealed class AppHostAuditModelTests
             .Select(subscription => subscription.Parent)
             .ToList();
 
-        Assert.Equal(20, topics.Count);
+        // The contexts' 20 events and the BFF's access events (#85).
+        Assert.Equal(21, topics.Count);
         Assert.All(topics, topic => Assert.Contains(topic, audited));
+    }
+
+    [Fact]
+    public async Task Messaging_TheAccessEventTopic_HasOnlyTheAuditSubscription()
+    {
+        var appHost = await CreateRunModelAsync();
+
+        var topic = Assert.Single(
+            appHost.Resources.OfType<AzureServiceBusTopicResource>(),
+            resource => resource.TopicName == "carebridge.audit.patient-record-accessed.v1");
+        var subscriptions = appHost.Resources.OfType<AzureServiceBusSubscriptionResource>()
+            .Where(subscription => subscription.Parent == topic)
+            .Select(subscription => subscription.SubscriptionName);
+
+        Assert.Equal(["audit"], subscriptions);
+    }
+
+    [Fact]
+    public void Bicep_TheAccessEventTopic_HasTheAuditSubscription()
+    {
+        // infra/azure is what the AppHost generates (scripts/ci/verify-azure-infra.sh).
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "CareBridge.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        var messaging = File.ReadAllText(Path.Combine(directory.FullName, "infra", "azure", "messaging", "messaging.bicep"));
+
+        Assert.Contains("name: 'carebridge.audit.patient-record-accessed.v1'", messaging, StringComparison.Ordinal);
+        Assert.Contains(
+            "resource audit_patient_record_accessed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@",
+            messaging,
+            StringComparison.Ordinal);
     }
 
     [Fact]

@@ -202,6 +202,24 @@ Every significant state change emits an audit event to the Audit Service via Ser
 - Notification sent or failed
 - Configuration changes (templates, thresholds)
 
+### Reads of Patient Records (Access Auditing)
+
+Reads change nothing, so no context publishes an event for them; the BFF reports them (#85, audit-log.md section 7).
+After it has proxied a case-scoped read that the API answered with `2xx` (the case, its care plan, observations,
+alerts, tasks, appointments or timeline), it publishes `PatientRecordAccessed`: the reader's user id, the case id, the
+route template (never the URL as sent) and a purpose code from the role (`treatment`, `operations`, `unspecified`).
+No names, no e-mail addresses, no clinical values.
+
+- **Aggregated:** one record per user and case per 5 minutes (`Bff:AccessAudit:Window`), so a case page's dozen reads
+  are one access, not a dozen records.
+- **Not audited:** lists without a case (the case list, the work queue, the alert queue: many patients' summaries at
+  once, not audited per item), reads of one item by its own id, the audit API itself, and writes (audited by the
+  contexts' events). Denied, missing and failed reads are not accesses.
+- **Best-effort:** the BFF has no outbox; events queued in its memory are lost if it crashes, and dropped (counted and
+  logged) when Service Bus has been down long enough to fill the queue. The read is never refused for it.
+- A test checks the audited routes against the OpenAPI contracts, so a new case-scoped read cannot go unaudited
+  silently.
+
 ### Audit Event Structure
 
 ```json
