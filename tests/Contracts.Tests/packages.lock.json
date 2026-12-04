@@ -171,6 +171,12 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
+      "audit.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
       "carebridge.buildingblocks.contracts": {
         "type": "Project"
       },

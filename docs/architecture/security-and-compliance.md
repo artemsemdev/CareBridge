@@ -185,6 +185,9 @@ How to use it: [docs/developer/security.md](../developer/security.md).
 
 ## Audit Logging
 
+The v2 audit log is built (#84): [audit-log.md](audit-log.md) describes what it records, how it is append-only and
+how its hash chain is verified. The sections below are the original design; where they differ, audit-log.md is current.
+
 ### What Gets Audited
 
 Every significant state change emits an audit event to the Audit Service via Service Bus:
@@ -220,7 +223,11 @@ Every significant state change emits an audit event to the Audit Service via Ser
 ```
 
 ### Audit Integrity
-- Audit events are **append-only** in Cosmos DB. No update or delete operations.
+- Audit records are **append-only** in PostgreSQL: the audit API's database login can read and insert them, and
+  nothing else (locally; in Azure the API's identity is still a PostgreSQL administrator, audit-log.md section 2).
+- Every record carries the SHA-256 hash of its fields and of the previous record (a hash chain). `audit.verify`
+  (Compliance Auditor) recomputes it and points at the first broken link, which shows a change made with the owner's
+  rights. The newest records need an anchor kept outside the database (audit-log.md, section 5).
 - Audit read APIs are **read-only**. No endpoints modify audit data.
 - Missing audit events (DLQ) are treated as high-priority operational issues.
 

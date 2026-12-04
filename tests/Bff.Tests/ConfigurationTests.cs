@@ -77,12 +77,13 @@ public sealed class ConfigurationTests
     {
         var options = ValidOptions();
         options.Legacy.GatewayAddress = "http://localhost:5000";
+        options.Legacy.ApiPaths = [.. BffLegacyOptions.DefaultApiPaths, "/api/audit"];
         options.Contexts["audit"] = new BffContextOptions();
 
         Validate(options).FailureMessage.ShouldNotBeNull().ShouldContain("/api/audit");
 
-        options.Legacy.ApiPaths = [.. BffLegacyOptions.DefaultApiPaths.Where(path => path != "/api/audit")];
-        Validate(options).Succeeded.ShouldBeTrue();
+        options.Legacy.ApiPaths = null;
+        Validate(options).Succeeded.ShouldBeTrue("the audit context (#84) removed /api/audit from the defaults");
     }
 
     [Theory]
@@ -184,7 +185,8 @@ public sealed class ConfigurationTests
     {
         // #83: tasks and appointments moved to /api/coordination (notifications, which the legacy gateway never routed,
         // are served under /api/notifications). The legacy defaults keep only the paths of the legacy services that are
-        // not cut over yet: the reporting service's dashboard and timelines, and audit.
+        // not cut over yet: the reporting service's dashboard and timelines, and the per-case audit trail. #84 moved
+        // /api/audit to the audit context.
         BffLegacyOptions.DefaultApiPaths.ShouldAllBe(path =>
             !path.Contains("tasks", StringComparison.Ordinal)
             && !path.Contains("appointments", StringComparison.Ordinal)
@@ -194,7 +196,6 @@ public sealed class ConfigurationTests
             "/api/cases/{caseId}/timeline",
             "/api/cases/{caseId}/audit",
             "/api/dashboard",
-            "/api/audit",
         ]);
     }
 

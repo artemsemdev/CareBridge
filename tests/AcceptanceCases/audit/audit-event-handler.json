@@ -2,10 +2,10 @@
   "$schema": "../acceptance-catalog.schema.json",
   "catalog": "audit/audit-event-handler",
   "title": "Audit event handling",
-  "description": "How the audit consumer turns received integration events into stored records, ported from the legacy AuditEventHandler tests. 'given.events' are the received events in the format of audit/audit-event-mapper ('type' and 'data'; an event without 'data' has any valid values). 'when' says how often each event is handled. 'then' lists the expected store state: a record found by event ID or by record ID with its fields, or a query result ('itemCount', 'totalCount' and fields of the single item). Data only: these cases are not executed against the legacy handler.",
+  "description": "How the audit consumer turns received integration events into stored records, ported from the legacy AuditEventHandler tests. 'given.events' are the received events in the format of audit/audit-event-mapper ('type' and 'data'; an event without 'data' has any valid values). 'when' says how often each event is handled. 'then' lists the expected store state: a record found by event ID or by record ID with its fields, or a query result ('itemCount', 'totalCount' and fields of the single item). 'v2' holds the same case for the v2 audit context (#84): 'v2.events' are v2 integration events ('eventId' is the message ID, 'type' the contract type name, 'data' the contract JSON), each put on its topic 'v2.times' times with the same message ID, as a producer's outbox would; 'v2.then' lists what must hold for every event: 'recordsPerEvent' (records with the event's ID), exact values of its record (eventType, caseId, actorId, where null means none), 'payloadContains', 'distinctEventTypes' (over all the case's events), 'listItemOmitsPayload' (the list endpoint's item has no payload) and 'detailPayloadContains' (text the detail endpoint's payload must contain). v2 has no actor role: an event without a '*ByUserId' field has no actor.",
   "legacySource": "tests/unit/CareBridge.AuditService.UnitTests/AuditEventHandlerTests.cs",
   "consumedBy": [
-    "#84 Audit context: the cases become the audit consumer's handler and messaging integration tests (tests/Audit.Integration.Tests)"
+    "#84 Audit context: tests/Audit.Integration.Tests (AuditEventHandlerAcceptanceCasesTests) puts every case's 'v2' events on the Service Bus emulator and checks the audit consumer's records through the store and the API"
   ],
   "cases": [
     {
@@ -37,6 +37,25 @@
         "getByEventId": {
           "eventId": "00000000-0000-4000-8000-000000002001",
           "eventType": "CaseCreated",
+          "caseId": "00000000-0000-4000-8000-000000002002"
+        }
+      },
+      "v2": {
+        "events": [
+          {
+            "eventId": "00000000-0000-4000-8000-000000002001",
+            "type": "carebridge.care-management.case-opened",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000002002",
+              "dischargedOn": "2026-01-14",
+              "openedAt": "2026-01-14T15:00:00+00:00"
+            }
+          }
+        ],
+        "times": 1,
+        "then": {
+          "recordsPerEvent": 1,
+          "eventType": "carebridge.care-management.case-opened",
           "caseId": "00000000-0000-4000-8000-000000002002"
         }
       }
@@ -71,6 +90,23 @@
         "query": {
           "filter": {},
           "itemCount": 1
+        }
+      },
+      "v2": {
+        "events": [
+          {
+            "eventId": "00000000-0000-4000-8000-000000002101",
+            "type": "carebridge.care-management.case-opened",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000002102",
+              "dischargedOn": "2026-01-14",
+              "openedAt": "2026-01-14T15:00:00+00:00"
+            }
+          }
+        ],
+        "times": 2,
+        "then": {
+          "recordsPerEvent": 1
         }
       }
     },
@@ -136,6 +172,265 @@
           },
           "totalCount": 14
         }
+      },
+      "v2": {
+        "events": [
+          {
+            "eventId": "00000000-0000-4000-8000-000000002301",
+            "type": "carebridge.care-management.case-opened",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000003901",
+              "dischargedOn": "2026-01-14",
+              "openedAt": "2026-01-14T15:00:00+00:00"
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002302",
+            "type": "carebridge.care-management.case-status-changed",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000003902",
+              "status": "onHold",
+              "previousStatus": "active",
+              "changedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002303",
+            "type": "carebridge.care-management.care-plan-activated",
+            "data": {
+              "carePlanId": "00000000-0000-4000-8000-000000003903",
+              "caseId": "00000000-0000-4000-8000-000000003904",
+              "templateCode": "chf-30-day",
+              "templateVersion": 1,
+              "milestones": [],
+              "activatedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002304",
+            "type": "carebridge.care-management.milestone-completed",
+            "data": {
+              "milestoneId": "00000000-0000-4000-8000-000000003905",
+              "carePlanId": "00000000-0000-4000-8000-000000003906",
+              "caseId": "00000000-0000-4000-8000-000000003907",
+              "milestoneCode": "initial-check-in",
+              "source": "manual",
+              "completedAt": "2026-01-15T09:30:00+00:00",
+              "taskId": null,
+              "appointmentId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002305",
+            "type": "carebridge.care-management.milestone-missed",
+            "data": {
+              "milestoneId": "00000000-0000-4000-8000-000000003928",
+              "carePlanId": "00000000-0000-4000-8000-000000003906",
+              "caseId": "00000000-0000-4000-8000-000000003907",
+              "milestoneCode": "initial-check-in",
+              "dueOn": "2026-01-15",
+              "missedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002306",
+            "type": "carebridge.care-management.milestone-skipped",
+            "data": {
+              "milestoneId": "00000000-0000-4000-8000-000000003929",
+              "carePlanId": "00000000-0000-4000-8000-000000003906",
+              "caseId": "00000000-0000-4000-8000-000000003907",
+              "milestoneCode": "initial-check-in",
+              "skippedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002307",
+            "type": "carebridge.monitoring.observation-recorded",
+            "data": {
+              "observationId": "00000000-0000-4000-8000-000000003908",
+              "caseId": "00000000-0000-4000-8000-000000003909",
+              "observationCode": "8480-6",
+              "effectiveAt": "2026-01-15T09:30:00+00:00",
+              "recordedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002308",
+            "type": "carebridge.monitoring.alert-raised",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000003910",
+              "caseId": "00000000-0000-4000-8000-000000003911",
+              "alertType": "threshold",
+              "severity": "high",
+              "raisedAt": "2026-01-15T09:30:00+00:00",
+              "ruleCode": "threshold.blood-pressure-systolic",
+              "ruleVersion": 1,
+              "observationId": null,
+              "milestoneId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002309",
+            "type": "carebridge.monitoring.alert-acknowledged",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000003912",
+              "caseId": "00000000-0000-4000-8000-000000003913",
+              "alertType": "threshold",
+              "severity": "critical",
+              "raisedAt": "2026-01-15T09:30:00+00:00",
+              "acknowledgedAt": "2026-01-15T09:30:00+00:00",
+              "ruleCode": "threshold.blood-pressure-systolic",
+              "milestoneId": null,
+              "escalatedAt": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002310",
+            "type": "carebridge.monitoring.alert-escalated",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000003930",
+              "caseId": "00000000-0000-4000-8000-000000003913",
+              "alertType": "threshold",
+              "severity": "critical",
+              "raisedAt": "2026-01-15T09:30:00+00:00",
+              "escalatedAt": "2026-01-15T09:30:00+00:00",
+              "ruleCode": "threshold.blood-pressure-systolic",
+              "milestoneId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002311",
+            "type": "carebridge.monitoring.alert-resolved",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000003914",
+              "caseId": "00000000-0000-4000-8000-000000003915",
+              "alertType": "threshold",
+              "severity": "critical",
+              "raisedAt": "2026-01-15T09:30:00+00:00",
+              "resolvedAt": "2026-01-15T09:30:00+00:00",
+              "ruleCode": "threshold.blood-pressure-systolic",
+              "milestoneId": null,
+              "acknowledgedAt": null,
+              "escalatedAt": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002312",
+            "type": "carebridge.coordination.task-created",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000003916",
+              "caseId": "00000000-0000-4000-8000-000000003917",
+              "taskTypeCode": "follow-up-call",
+              "priority": "high",
+              "dueAt": "2026-01-16T09:30:00+00:00",
+              "createdAt": "2026-01-15T09:30:00+00:00",
+              "alertId": null,
+              "milestoneId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002313",
+            "type": "carebridge.coordination.task-assigned",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000003916",
+              "caseId": "00000000-0000-4000-8000-000000003917",
+              "assigneeUserId": "00000000-0000-4000-8000-000000003931",
+              "priority": "high",
+              "dueAt": "2026-01-16T09:30:00+00:00",
+              "assignedAt": "2026-01-15T09:30:00+00:00",
+              "previousAssigneeUserId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002314",
+            "type": "carebridge.coordination.task-status-changed",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000003916",
+              "caseId": "00000000-0000-4000-8000-000000003917",
+              "status": "inProgress",
+              "previousStatus": "open",
+              "changedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002315",
+            "type": "carebridge.coordination.task-completed",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000003918",
+              "caseId": "00000000-0000-4000-8000-000000003919",
+              "completedByUserId": "00000000-0000-4000-8000-000000003932",
+              "completedAt": "2026-01-15T09:30:00+00:00",
+              "alertId": null,
+              "milestoneId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002316",
+            "type": "carebridge.coordination.appointment-booked",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000003920",
+              "caseId": "00000000-0000-4000-8000-000000003921",
+              "appointmentType": "followUp",
+              "scheduledAt": "2026-01-22T09:30:00+00:00",
+              "durationMinutes": 30,
+              "bookedAt": "2026-01-15T09:30:00+00:00",
+              "milestoneId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002317",
+            "type": "carebridge.coordination.appointment-status-changed",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000003920",
+              "caseId": "00000000-0000-4000-8000-000000003921",
+              "status": "booked",
+              "previousStatus": "proposed",
+              "changedAt": "2026-01-15T09:30:00+00:00"
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002318",
+            "type": "carebridge.coordination.appointment-completed",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000003922",
+              "caseId": "00000000-0000-4000-8000-000000003923",
+              "appointmentType": "followUp",
+              "completedAt": "2026-01-15T09:30:00+00:00",
+              "milestoneId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002319",
+            "type": "carebridge.coordination.appointment-missed",
+            "data": {
+              "appointmentId": "00000000-0000-4000-8000-000000003924",
+              "caseId": "00000000-0000-4000-8000-000000003925",
+              "appointmentType": "followUp",
+              "scheduledAt": "2026-01-14T09:30:00+00:00",
+              "missedAt": "2026-01-15T09:30:00+00:00",
+              "reasonCode": "no-show",
+              "milestoneId": null
+            }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002320",
+            "type": "carebridge.notifications.notification-sent",
+            "data": {
+              "notificationId": "00000000-0000-4000-8000-000000003926",
+              "channel": "email",
+              "recipientUserKey": "synthetic-user-01",
+              "templateCode": "alert-raised",
+              "sentAt": "2026-01-15T09:30:00+00:00",
+              "caseId": "00000000-0000-4000-8000-000000003927",
+              "alertId": null
+            }
+          }
+        ],
+        "times": 1,
+        "then": {
+          "recordsPerEvent": 1,
+          "distinctEventTypes": 20
+        }
       }
     },
     {
@@ -171,6 +466,33 @@
             "abnormalReading"
           ]
         }
+      },
+      "v2": {
+        "events": [
+          {
+            "eventId": "00000000-0000-4000-8000-000000002401",
+            "type": "carebridge.monitoring.alert-raised",
+            "data": {
+              "alertId": "00000000-0000-4000-8000-000000002402",
+              "caseId": "00000000-0000-4000-8000-000000002403",
+              "alertType": "threshold",
+              "severity": "critical",
+              "raisedAt": "2026-01-15T09:30:00+00:00",
+              "ruleCode": "threshold.blood-pressure-systolic",
+              "ruleVersion": 1,
+              "observationId": null,
+              "milestoneId": null
+            }
+          }
+        ],
+        "times": 1,
+        "then": {
+          "recordsPerEvent": 1,
+          "payloadContains": [
+            "threshold.blood-pressure-systolic",
+            "\"critical\""
+          ]
+        }
       }
     },
     {
@@ -202,6 +524,26 @@
           "itemCount": 1,
           "actorId": "system",
           "actorRole": "System"
+        }
+      },
+      "v2": {
+        "events": [
+          {
+            "eventId": "00000000-0000-4000-8000-000000002504",
+            "type": "carebridge.monitoring.observation-recorded",
+            "data": {
+              "observationId": "00000000-0000-4000-8000-000000002501",
+              "caseId": "00000000-0000-4000-8000-000000002502",
+              "observationCode": "59408-5",
+              "effectiveAt": "2026-01-15T09:30:00+00:00",
+              "recordedAt": "2026-01-15T09:30:00+00:00"
+            }
+          }
+        ],
+        "times": 1,
+        "then": {
+          "recordsPerEvent": 1,
+          "actorId": null
         }
       }
     },
@@ -236,6 +578,27 @@
           "itemCount": 1,
           "payloadNotEmpty": true
         }
+      },
+      "v2": {
+        "events": [
+          {
+            "eventId": "00000000-0000-4000-8000-000000002602",
+            "type": "carebridge.care-management.case-opened",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000002601",
+              "dischargedOn": "2026-01-14",
+              "openedAt": "2026-01-14T15:00:00+00:00"
+            }
+          }
+        ],
+        "times": 1,
+        "then": {
+          "recordsPerEvent": 1,
+          "listItemOmitsPayload": true,
+          "detailPayloadContains": [
+            "caseId"
+          ]
+        }
       }
     },
     {
@@ -266,6 +629,31 @@
           "of": "the record found by event ID 00000000-0000-4000-8000-000000002701",
           "payloadContains": [
             "Follow up call"
+          ]
+        }
+      },
+      "v2": {
+        "events": [
+          {
+            "eventId": "00000000-0000-4000-8000-000000002701",
+            "type": "carebridge.coordination.task-created",
+            "data": {
+              "taskId": "00000000-0000-4000-8000-000000002702",
+              "caseId": "00000000-0000-4000-8000-000000002703",
+              "taskTypeCode": "follow-up-call",
+              "priority": "high",
+              "dueAt": "2026-01-16T09:30:00+00:00",
+              "createdAt": "2026-01-15T09:30:00+00:00",
+              "alertId": null,
+              "milestoneId": null
+            }
+          }
+        ],
+        "times": 1,
+        "then": {
+          "recordsPerEvent": 1,
+          "detailPayloadContains": [
+            "follow-up-call"
           ]
         }
       }

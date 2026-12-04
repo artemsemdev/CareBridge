@@ -184,6 +184,21 @@ var notifications = builder.AddCareBridgeContext(
 notifications.Api.WithNotificationsEmail(mailpit, bff, options.BffUrl);
 bff.WithContextRoute(notifications.Api);
 
+// Audit (M6, #84): the tamper-evident audit log of every integration event, read from the "audit" subscription of every
+// topic above. "audit-db", "audit-migrator", "audit". Append-only: in run mode the API connects as a login that can only
+// read and insert audit records (WithAppendOnlyRuntimeLogin, docs/architecture/audit-log.md); a SHA-256 hash chain
+// detects any other change. It publishes nothing.
+var audit = builder.AddCareBridgeContext(
+        "audit",
+        apiProjectPath: "../../Contexts/Audit/Audit.Api/Audit.Api.csproj",
+        migratorProjectPath: "../../Contexts/Audit/Audit.Migrator/Audit.Migrator.csproj",
+        postgres)
+    .WithCareBridgeMessaging(messaging)
+    .WithCareBridgeIdentity(identity)   // audience carebridge-audit; in Azure, parameter audit-api-client-id
+    .WithAppendOnlyRuntimeLogin(postgres);
+
+bff.WithContextRoute(audit.Api);
+
 // Insights (M6, #86): the read side. It consumes every event above through its own subscription "insights", keeps each
 // one in an append-only event archive and projects it, in the same transaction, into PostgreSQL read models: the
 // dashboard, the case timeline, alerts per day, task SLA and workload. "insights-db", "insights-migrator", "insights".

@@ -119,19 +119,18 @@ public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
     {
         using var session = await host.Factory.SignInAsync(Personas.Cora);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/audit", UriKind.Relative));
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/dashboard", UriKind.Relative));
         request.Headers.Add("X-CSRF", "1");
-        request.Headers.Add(EchoApi.LocationHeader, "/api/audit/42");
+        request.Headers.Add(EchoApi.LocationHeader, "/api/dashboard/42");
         using var response = await session.Browser.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/api/audit/42");
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/api/dashboard/42");
     }
 
     [Theory]
     [InlineData("/api/dashboard/summary")]
-    [InlineData("/api/audit?caseId=42")]
-    [InlineData("/api/audit/7")]
+    [InlineData("/api/dashboard?caseId=42")]
     [InlineData("/api/cases/42/timeline?category=alert")]
     [InlineData("/api/cases/42/audit")]
     public async Task LegacyPaths_GoToTheLegacyGatewayUnchanged_WithNoTokenAndNoIdentity(string path)

@@ -15,6 +15,7 @@
   </Folder>
   <Folder Name="/contracts/">
     <File Path="contracts/events/README.md" />
+    <File Path="contracts/openapi/audit.v1.json" />
     <File Path="contracts/openapi/care-management.v1.json" />
     <File Path="contracts/openapi/coordination.v1.json" />
     <File Path="contracts/openapi/insights.v1.json" />
@@ -37,6 +38,13 @@
   </Folder>
   <Folder Name="/src/Contexts/">
     <File Path="src/Contexts/README.md" />
+  </Folder>
+  <Folder Name="/src/Contexts/Audit/">
+    <File Path="src/Contexts/Audit/README.md" />
+    <Project Path="src/Contexts/Audit/Audit.Api/Audit.Api.csproj" />
+    <Project Path="src/Contexts/Audit/Audit.Contracts/Audit.Contracts.csproj" />
+    <Project Path="src/Contexts/Audit/Audit.Domain/Audit.Domain.csproj" />
+    <Project Path="src/Contexts/Audit/Audit.Migrator/Audit.Migrator.csproj" />
   </Folder>
   <Folder Name="/src/Contexts/CareManagement/">
     <File Path="src/Contexts/CareManagement/README.md" />
@@ -100,6 +108,9 @@
     <File Path="templates/carebridge-context/README.md" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Audit.Api.Tests/Audit.Api.Tests.csproj" />
+    <Project Path="tests/Audit.Domain.Tests/Audit.Domain.Tests.csproj" />
+    <Project Path="tests/Audit.Integration.Tests/Audit.Integration.Tests.csproj" />
     <Project Path="tests/Bff.Integration.Tests/Bff.Integration.Tests.csproj" />
     <Project Path="tests/Bff.Tests/Bff.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Data.Tests/BuildingBlocks.Data.Tests.csproj" />

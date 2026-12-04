@@ -1534,6 +1534,43 @@
           "ArchFixture.Alpha.Domain": "[1.0.0, )"
         }
       },
+      "audit.api": {
+        "type": "Project",
+        "dependencies": {
+          "Audit.Contracts": "[1.0.0, )",
+          "Audit.Domain": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Messaging": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
+          "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "CareManagement.Contracts": "[1.0.0, )",
+          "Coordination.Contracts": "[1.0.0, )",
+          "Insights.Contracts": "[1.0.0, )",
+          "Microsoft.CodeAnalysis": "[5.9.0, )",
+          "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",
+          "Monitoring.Contracts": "[1.0.0, )",
+          "Notifications.Contracts": "[1.0.0, )",
+          "WolverineFx.RuntimeCompilation": "[6.67.0, )"
+        }
+      },
+      "audit.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
+      "audit.domain": {
+        "type": "Project"
+      },
+      "audit.migrator": {
+        "type": "Project",
+        "dependencies": {
+          "Audit.Api": "[1.0.0, )",
+          "CareBridge.ServiceDefaults": "[1.0.0, )"
+        }
+      },
       "carebridge.bff": {
         "type": "Project",
         "dependencies": {

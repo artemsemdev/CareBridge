@@ -145,14 +145,15 @@ public sealed class BffLegacyOptions
     /// coordination cutover (#83) removed <c>/api/cases/{caseId}/tasks</c>, <c>/api/cases/{caseId}/appointments</c>,
     /// <c>/api/tasks</c> and <c>/api/appointments</c>: tasks and appointments are served by the coordination context under
     /// <c>/api/coordination</c>, and notifications by the notifications context under <c>/api/notifications</c> (the
-    /// legacy gateway never routed the notification service).
+    /// legacy gateway never routed the notification service). The audit context (#84) removed <c>/api/audit</c>: its
+    /// route <c>/api/audit/...</c> takes the prefix, so the legacy audit log list is no longer reachable through the BFF
+    /// (the per-case <c>/api/cases/{caseId}/audit</c> still is, until the audit and insights cutover, #89).
     /// </summary>
     public static readonly IReadOnlyList<string> DefaultApiPaths =
     [
         "/api/cases/{caseId}/timeline",      // insights (reporting service)
         "/api/cases/{caseId}/audit",         // audit (audit service)
         "/api/dashboard",                    // insights
-        "/api/audit",                        // audit
     ];
 
     /// <summary>
