@@ -212,6 +212,36 @@ resource coordination_task_status_changed_v1_audit 'Microsoft.ServiceBus/namespa
   parent: coordination_task_status_changed_v1
 }
 
+resource coordination_appointment_booked_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.coordination.appointment-booked.v1'
+  parent: messaging
+}
+
+resource coordination_appointment_booked_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: coordination_appointment_booked_v1
+}
+
+resource coordination_appointment_status_changed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.coordination.appointment-status-changed.v1'
+  parent: messaging
+}
+
+resource coordination_appointment_status_changed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: coordination_appointment_status_changed_v1
+}
+
+resource coordination_appointment_missed_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
+  name: 'carebridge.coordination.appointment-missed.v1'
+  parent: messaging
+}
+
+resource coordination_appointment_missed_v1_audit 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'audit'
+  parent: coordination_appointment_missed_v1
+}
+
 resource notifications_notification_sent_v1 'Microsoft.ServiceBus/namespaces/topics@2024-01-01' = {
   name: 'carebridge.notifications.notification-sent.v1'
   parent: messaging
