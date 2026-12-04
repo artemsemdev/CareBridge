@@ -11,7 +11,8 @@ namespace AcceptanceCases.Tests;
 public sealed partial class CatalogIntegrityTests
 {
     /// <summary>
-    /// The catalogs and their case counts from test strategy §9: 19 threshold cases, 44 audit cases and 18 task cases.
+    /// The catalogs and their case counts from test strategy §9: 19 threshold cases, 44 audit cases, 18 task cases and 11
+    /// appointment cases.
     /// </summary>
     public static TheoryData<string, int> Catalogs => new()
     {
@@ -21,6 +22,7 @@ public sealed partial class CatalogIntegrityTests
         { "audit/audit-event-handler", 7 },
         { "task/alert-to-task-mapping", 6 },
         { "task/task-state-transitions", 12 },
+        { "appointment/appointment-state-transitions", 11 },
     };
 
     public static TheoryData<string> CatalogNames => [.. Catalogs.Select(row => (string)row.Data.Item1)];

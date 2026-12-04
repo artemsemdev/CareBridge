@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Reflection;
+using Coordination.Domain.Appointments;
 using Coordination.Domain.CareTasks;
 using Coordination.Domain.Common;
 using Coordination.Domain.Tests.Support;
@@ -20,18 +21,19 @@ public sealed class ModelShapeTests
     ];
 
     [Fact]
-    public void CareTask_IsTheOnlyAggregate() =>
-        DomainAssembly.GetTypes().Where(type => type.IsSubclassOf(typeof(AggregateRoot))).ShouldBe([typeof(CareTask)]);
+    public void CareTaskAndAppointment_AreTheAggregates() =>
+        DomainAssembly.GetTypes().Where(type => type.IsSubclassOf(typeof(AggregateRoot)))
+            .ShouldBe([typeof(Appointment), typeof(CareTask)], ignoreOrder: true);
 
-    [Fact]
-    public void CareTask_HasNoPublicSetterFieldOrConstructor()
+    [Theory]
+    [InlineData(typeof(CareTask))]
+    [InlineData(typeof(Appointment))]
+    public void Aggregate_HasNoPublicSetterFieldOrConstructor(Type type)
     {
-        var type = typeof(CareTask);
-
         type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.SetMethod is { IsPublic: true })
-            .ShouldBeEmpty("a task changes only through its methods");
+            .ShouldBeEmpty("an aggregate changes only through its methods");
         type.GetFields(BindingFlags.Public | BindingFlags.Instance).ShouldBeEmpty();
-        type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).ShouldBeEmpty("a task is created through its factories");
+        type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).ShouldBeEmpty("an aggregate is created through its factories");
     }
 
     [Fact]

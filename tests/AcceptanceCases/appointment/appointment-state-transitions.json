@@ -1,0 +1,167 @@
+{
+  "$schema": "../acceptance-catalog.schema.json",
+  "catalog": "appointment/appointment-state-transitions",
+  "title": "Appointment state transitions",
+  "description": "The appointment lifecycle, ported from the legacy AppointmentService AppointmentStateTransitionTests (v0.6 ValidateTransition). 'given.from' is the appointment's status and 'when.to' the status asked for (Booked, Completed, Canceled or NoShow); 'then.allowed' says whether the move is allowed. v2 asks for a move by its action: Booked is book, Completed complete, Canceled cancel and NoShow markNoShow. An allowed move changes the status; a rejected one is an InvalidTransition (409) and changes nothing. v2 keeps the v0.6 state machine; the missed-appointment check, which never changes the status, is covered by the domain's own tests.",
+  "legacySource": "tests/unit/CareBridge.AppointmentService.UnitTests/AppointmentStateTransitionTests.cs",
+  "consumedBy": [
+    "#78 Coordination appointments: tests/Coordination.Domain.Tests (AppointmentAcceptanceCasesTests) runs every case against Appointment.TargetStatus and the aggregate",
+    "tests/AcceptanceCases.Tests checks the catalog against the legacy test file (one case per legacy test run) until the #83 cutover deletes it"
+  ],
+  "cases": [
+    {
+      "id": "AP-01",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A proposed appointment can be booked.",
+      "given": {
+        "from": "Proposed"
+      },
+      "when": {
+        "to": "Booked"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "AP-02",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A proposed appointment can be canceled.",
+      "given": {
+        "from": "Proposed"
+      },
+      "when": {
+        "to": "Canceled"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "AP-03",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A booked appointment can be completed.",
+      "given": {
+        "from": "Booked"
+      },
+      "when": {
+        "to": "Completed"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "AP-04",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A booked appointment can be canceled.",
+      "given": {
+        "from": "Booked"
+      },
+      "when": {
+        "to": "Canceled"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "AP-05",
+      "legacyTest": "ValidTransitions_ShouldBeAllowed",
+      "description": "A booked appointment can be marked a no-show.",
+      "given": {
+        "from": "Booked"
+      },
+      "when": {
+        "to": "NoShow"
+      },
+      "then": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "AP-06",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A proposed appointment cannot be completed: it must be booked first.",
+      "given": {
+        "from": "Proposed"
+      },
+      "when": {
+        "to": "Completed"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "AP-07",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A proposed appointment cannot be marked a no-show: it must be booked first.",
+      "given": {
+        "from": "Proposed"
+      },
+      "when": {
+        "to": "NoShow"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "AP-08",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A completed appointment cannot be booked again.",
+      "given": {
+        "from": "Completed"
+      },
+      "when": {
+        "to": "Booked"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "AP-09",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A completed appointment cannot be canceled.",
+      "given": {
+        "from": "Completed"
+      },
+      "when": {
+        "to": "Canceled"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "AP-10",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A canceled appointment cannot be booked again.",
+      "given": {
+        "from": "Canceled"
+      },
+      "when": {
+        "to": "Booked"
+      },
+      "then": {
+        "allowed": false
+      }
+    },
+    {
+      "id": "AP-11",
+      "legacyTest": "InvalidTransitions_ShouldBeRejected",
+      "description": "A no-show cannot be completed.",
+      "given": {
+        "from": "NoShow"
+      },
+      "when": {
+        "to": "Completed"
+      },
+      "then": {
+        "allowed": false
+      }
+    }
+  ]
+}

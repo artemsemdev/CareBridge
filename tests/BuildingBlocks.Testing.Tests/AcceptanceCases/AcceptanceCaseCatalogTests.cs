@@ -24,6 +24,7 @@ public sealed class AcceptanceCaseCatalogTests
 
         catalogs.ShouldBe(
         [
+            "appointment/appointment-state-transitions",
             "audit/audit-event-handler",
             "audit/audit-event-mapper",
             "audit/in-memory-audit-store",
