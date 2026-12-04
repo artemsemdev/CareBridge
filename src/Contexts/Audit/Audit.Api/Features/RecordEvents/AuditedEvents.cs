@@ -6,19 +6,23 @@ using Wolverine;
 namespace Audit.Api.Features.RecordEvents;
 
 /// <summary>
-/// Every integration event the audit context consumes: all of them (ADR-014, event-contract-policy.md section 7). The
-/// list is not written by hand: it is every <see cref="IIntegrationEvent"/> in the other contexts' Contracts
-/// assemblies, so a new event of a known context is subscribed to and audited without a change here, and a new
-/// context's Contracts assembly is one line in <see cref="ContractAssemblies"/> (the tests fail until it is there).
+/// Every integration event the audit context consumes: all of them (ADR-014, event-contract-policy.md section 7), and
+/// the access events of its own contract that the BFF publishes (<c>Audit.Contracts.PatientRecordAccessed</c>, #85). The
+/// list is not written by hand: it is every <see cref="IIntegrationEvent"/> in the Contracts assemblies, so a new event of
+/// a known context is subscribed to and audited without a change here, and a new context's Contracts assembly is one
+/// line in <see cref="ContractAssemblies"/> (the tests fail until it is there).
 /// </summary>
 internal static class AuditedEvents
 {
-    /// <summary>The Contracts assemblies of the contexts whose events are audited: every context but audit itself.</summary>
+    /// <summary>
+    /// The Contracts assemblies whose events are audited: every context's, audit's own included (the access events).
+    /// </summary>
     public static IReadOnlyList<Assembly> ContractAssemblies { get; } =
     [
+        typeof(Audit.Contracts.PatientRecordAccessed).Assembly,
         typeof(CareManagement.Contracts.CaseOpened).Assembly,
         typeof(Coordination.Contracts.TaskCreated).Assembly,
-        typeof(Insights.Contracts.InsightsSubscription).Assembly,
+        typeof(Insights.Contracts.InsightsSubscription).Assembly,   // no events today: insights publishes nothing (#86)
         typeof(Monitoring.Contracts.AlertRaised).Assembly,
         typeof(Notifications.Contracts.NotificationSent).Assembly,
     ];

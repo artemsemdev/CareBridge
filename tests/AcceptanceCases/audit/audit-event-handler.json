@@ -114,7 +114,7 @@
       "id": "AH-03",
       "legacyTest": "HandleAsync_AllEventTypes_CreateRecords",
       "description": "One event of each of the 14 legacy event types gives 14 records.",
-      "notes": "Each event has valid values for all required fields; see audit/audit-event-mapper AM-19 for a complete example of each. v2: one record per v2 event type from #40.",
+      "notes": "Each event has valid values for all required fields; see audit/audit-event-mapper AM-19 for a complete example of each. v2: one record per v2 event type from #40, and the access event of #85.",
       "given": {
         "events": [
           {
@@ -424,12 +424,23 @@
               "caseId": "00000000-0000-4000-8000-000000003927",
               "alertId": null
             }
+          },
+          {
+            "eventId": "00000000-0000-4000-8000-000000002321",
+            "type": "carebridge.audit.patient-record-accessed",
+            "data": {
+              "caseId": "00000000-0000-4000-8000-000000003928",
+              "accessedByUserId": "00000000-0000-4000-8000-000000003929",
+              "routeKey": "/api/care-management/v1/cases/{caseId}",
+              "purposeCode": "treatment",
+              "accessedAt": "2026-01-15T09:30:00+00:00"
+            }
           }
         ],
         "times": 1,
         "then": {
           "recordsPerEvent": 1,
-          "distinctEventTypes": 20
+          "distinctEventTypes": 21
         }
       }
     },

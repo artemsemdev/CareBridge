@@ -59,7 +59,7 @@ public sealed class AuditEventMapperAcceptanceCasesTests
     {
         var types = AcceptanceCaseCatalog.Load<AuditMapperCase>(Catalog)["AM-19"].V2.Events.Select(e => e.Type).Distinct().Count();
 
-        types.ShouldBe(20, "one of each v2 integration event type (#40)");
+        types.ShouldBe(21, "one of each v2 integration event type (#40) and the access event (#85)");
     }
 
     [Theory]

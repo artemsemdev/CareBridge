@@ -6,6 +6,7 @@ using CareBridge.BuildingBlocks.Messaging;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CaseOpened = CareManagement.Contracts.CaseOpened;
+using PatientRecordAccessed = Audit.Contracts.PatientRecordAccessed;
 using TaskCompleted = Coordination.Contracts.TaskCompleted;
 
 namespace Audit.Api.Tests.Features;
@@ -79,6 +80,30 @@ public sealed class AuditConsumerTests(AuditApiFactory factory)
         record.SubjectType.ShouldBe("task");
         record.SubjectId.ShouldBe(completed.TaskId);
         (await AuditApi.ListAsync(ava, $"actorId={actor}")).Items.ShouldHaveSingleItem().Id.ShouldBe(record.Id);
+    }
+
+    [IntegrationFact]
+    public async Task PatientRecordAccessed_IsAboutTheCase_WithTheReaderAsTheActor()
+    {
+        // The BFF's access event (#85): Ava finds who read a case by the case, the actor and the event type.
+        using var ava = factory.CreateClient(Personas.Ava);
+        var caseId = Guid.CreateVersion7();
+        var reader = Guid.CreateVersion7();
+        var accessed = new PatientRecordAccessed(caseId, reader, "/api/care-management/v1/cases/{caseId}", "treatment", SyntheticEvents.Instant);
+
+        await AuditApi.InvokeAsync(factory, accessed);
+
+        var record = (await AuditApi.OfCaseAsync(ava, caseId)).ShouldHaveSingleItem();
+        record.EventType.ShouldBe("carebridge.audit.patient-record-accessed");
+        record.Source.ShouldBe("audit");
+        record.SubjectType.ShouldBe("case");
+        record.SubjectId.ShouldBe(caseId);
+        record.ActorId.ShouldBe(reader);
+        (await AuditApi.ListAsync(ava, $"actorId={reader}&eventType=carebridge.audit.patient-record-accessed")).Items
+            .ShouldHaveSingleItem().Id.ShouldBe(record.Id);
+        var payload = (await AuditApi.GetAsync(ava, record.Id)).Payload;
+        payload.GetProperty("routeKey").GetString().ShouldBe("/api/care-management/v1/cases/{caseId}");
+        payload.GetProperty("purposeCode").GetString().ShouldBe("treatment");
     }
 
     [IntegrationFact]

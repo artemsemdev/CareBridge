@@ -140,7 +140,7 @@ of them carry the case restated for v2 in a `v2` block (`acceptance-catalog.sche
 - **`audit/audit-event-mapper`**: the legacy cases keep running against the legacy `AuditEventMapper`
   (`AuditEventMapperCatalogTests`); `Audit.Domain.Tests` `AuditEventMapperAcceptanceCasesTests` runs each `v2` block
   (the v2 event types, PHI-minimized payloads, no action or actor role) through `AuditEntry.FromEvent`. AM-19 has one
-  event of each of the 20 v2 event types.
+  event of each of the 21 v2 event types.
 - **`audit/in-memory-audit-store`**: no `v2` block. `Audit.Integration.Tests` `AuditStoreAcceptanceCasesTests` reads
   the legacy cases as written and runs each on a database of its own, through the consumer's appender and the list
   endpoint's query, as the append-only login; the catalog's `description` says how a legacy record maps to an audited
