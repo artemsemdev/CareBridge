@@ -51,7 +51,6 @@ describe("the API contract rules", () => {
     'import type { paths } from "../../../shared/api/generated/care-management";',
     'import type { paths } from "./generated/care-management";',
     'import document from "@/shared/api/__fixtures__/sample-context.v1.json";',
-    'import type { Case } from "../../../../web/carebridge-ui/src/types";',
   ])("reject API shapes from anywhere else: %s", (code) => {
     expect(lint(code)).toEqual(["no-restricted-imports"]);
   });

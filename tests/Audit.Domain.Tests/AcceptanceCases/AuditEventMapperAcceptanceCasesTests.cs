@@ -38,8 +38,8 @@ public sealed class V2Event
 /// <summary>
 /// The 19 legacy <c>AuditEventMapper</c> tests (test strategy §9), ported as the catalog <c>audit/audit-event-mapper</c>
 /// and run here against the v2 domain: every case's <c>v2</c> events through <see cref="AuditEntry.FromEvent"/>, and
-/// every field its <c>v2.then</c> names. The legacy <c>given</c> and <c>then</c> keep running against the legacy mapper in
-/// tests/AcceptanceCases.Tests until the #89 cutover.
+/// every field its <c>v2.then</c> names. The legacy <c>given</c> and <c>then</c> stay in the catalog as the record of what
+/// the v0.6 mapper did; its runner went with it at the #89 cutover.
 /// </summary>
 public sealed class AuditEventMapperAcceptanceCasesTests
 {

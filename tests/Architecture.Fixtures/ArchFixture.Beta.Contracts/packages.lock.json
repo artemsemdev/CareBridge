@@ -70,7 +70,6 @@
         "dependencies": {
           "ArchFixture.Alpha.Domain": "[1.0.0, )",
           "ArchFixture.Beta.Api": "[1.0.0, )",
-          "CareBridge.Shared.Contracts": "[1.0.0, )",
           "Microsoft.EntityFrameworkCore.InMemory": "[11.0.0, )"
         }
       },
@@ -81,9 +80,6 @@
         }
       },
       "carebridge.buildingblocks.contracts": {
-        "type": "Project"
-      },
-      "carebridge.shared.contracts": {
         "type": "Project"
       },
       "Microsoft.EntityFrameworkCore.InMemory": {

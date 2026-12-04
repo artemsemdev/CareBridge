@@ -29,8 +29,8 @@ internal sealed record ContextModule(string Context, ContextLayer Layer, Assembl
 }
 
 /// <summary>
-/// The set of assemblies the rules check: the context modules, the building blocks, and the legacy namespaces
-/// that v2 code must not use. <see cref="Repository"/> is built from the real repository layout; the rule
+/// The set of assemblies the rules check: the context modules, the building blocks and the hosts.
+/// <see cref="Repository"/> is built from the real repository layout; the rule
 /// self-tests build their own catalog from the fixture assemblies.
 /// </summary>
 internal sealed class V2Catalog
@@ -42,12 +42,10 @@ internal sealed class V2Catalog
     public V2Catalog(
         IEnumerable<ContextModule> modules,
         IEnumerable<Assembly> buildingBlocks,
-        IEnumerable<string> legacyNamespaces,
         IEnumerable<Assembly>? hosts = null)
     {
         Modules = [.. modules];
         BuildingBlocks = [.. buildingBlocks];
-        LegacyNamespaces = [.. legacyNamespaces];
         Hosts = [.. hosts ?? []];
         _architecture = new Lazy<ArchModel>(() =>
             new ArchLoader().LoadAssemblies([.. AllAssemblies]).Build());
@@ -59,8 +57,6 @@ internal sealed class V2Catalog
     public IReadOnlyList<ContextModule> Modules { get; }
 
     public IReadOnlyList<Assembly> BuildingBlocks { get; }
-
-    public IReadOnlyList<string> LegacyNamespaces { get; }
 
     /// <summary>
     /// Gets the v2 hosts that belong to no context: the BFF and its migrator (src/Bff). They may use the building
@@ -119,7 +115,7 @@ internal sealed class V2Catalog
         var buildingBlocks = RepositoryLayout.BuildingBlockProjects().Select(Load);
         var hosts = RepositoryLayout.HostProjects().Select(Load);
 
-        return new V2Catalog(modules, buildingBlocks, RepositoryLayout.LegacyProjectNames(), hosts);
+        return new V2Catalog(modules, buildingBlocks, hosts);
     }
 
     private static Assembly Load(ProjectFile project)

@@ -62,9 +62,6 @@
       },
       "carebridge.buildingblocks.contracts": {
         "type": "Project"
-      },
-      "carebridge.shared.contracts": {
-        "type": "Project"
       }
     }
   }

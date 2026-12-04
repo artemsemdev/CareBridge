@@ -71,14 +71,8 @@ public static class ServiceDefaultsExtensions
     /// enabled only when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set (the Aspire AppHost sets it to the dashboard).
     /// </summary>
     /// <remarks>
-    /// <para>
     /// Every <c>ActivitySource</c> and <c>Meter</c> named <c>CareBridge.*</c> is registered
     /// (<see cref="CareBridgeTelemetry"/>), so a context's own spans and domain metrics need no wiring here.
-    /// </para>
-    /// <para>
-    /// The v0.6 legacy services call this method, not <see cref="AddServiceDefaults{TBuilder}"/>: they keep their own
-    /// health checks and per-client resilience pipeline, and would get a second resilience handler on every client.
-    /// </para>
     /// </remarks>
     public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
@@ -88,7 +82,7 @@ public static class ServiceDefaultsExtensions
         builder.Logging.AddOpenTelemetry(logging =>
         {
             logging.IncludeFormattedMessage = true;
-            // Scopes become log attributes, for example the legacy CorrelationId scope.
+            // Scopes become log attributes.
             logging.IncludeScopes = true;
         });
 

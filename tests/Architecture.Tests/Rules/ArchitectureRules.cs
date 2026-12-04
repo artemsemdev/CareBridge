@@ -109,7 +109,7 @@ internal static class ArchitectureRules
 
     /// <summary>
     /// Rule 3: no project of a context, its Migrator included, depends on another context's Domain or Api. Other
-    /// contexts' Contracts and the building blocks are allowed. (Another context's Migrator is covered by rule 7.)
+    /// contexts' Contracts and the building blocks are allowed. (Another context's Migrator is covered by rule 6.)
     /// </summary>
     public static IArchRule? ContextDoesNotReachIntoOtherContexts(V2Catalog catalog, string context)
     {
@@ -150,20 +150,7 @@ internal static class ArchitectureRules
             .Because($"{contracts.Name} is shared with other contexts, so it must not leak Domain, Api or infrastructure types (ADR-014)");
     }
 
-    /// <summary>Rule 5: v2 code does not depend on the v0.6 legacy services, gateway, shared libraries or tools.</summary>
-    public static IArchRule? NoLegacyDependencies(V2Catalog catalog, Assembly assembly)
-    {
-        ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(assembly);
-
-        return catalog.LegacyNamespaces.Count == 0 || HasNoCheckedTypes(catalog, assembly)
-            ? null
-            : TypesIn(assembly)
-                .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(NamespacePattern(catalog.LegacyNamespaces))
-                .Because($"{assembly.GetName().Name} is v2 code; legacy code is replaced by the strangler rewrite, not reused (ADR-013)");
-    }
-
-    /// <summary>Rule 6: a building block does not depend on any context.</summary>
+    /// <summary>Rule 5: a building block does not depend on any context.</summary>
     public static IArchRule? BuildingBlockIsContextAgnostic(V2Catalog catalog, Assembly buildingBlock)
     {
         ArgumentNullException.ThrowIfNull(catalog);
@@ -178,7 +165,7 @@ internal static class ArchitectureRules
     }
 
     /// <summary>
-    /// Rule 7: nothing depends on a context's Migrator. The Migrator is an entry point that the AppHost (and the
+    /// Rule 6: nothing depends on a context's Migrator. The Migrator is an entry point that the AppHost (and the
     /// deployment's migration job) runs before the Api; it may use its own Api for the DbContext, never the reverse,
     /// and no other context, building block or Contracts project may use it either.
     /// </summary>
@@ -201,7 +188,7 @@ internal static class ArchitectureRules
     }
 
     /// <summary>
-    /// Rule 8: no code creates a principal (ADR-018 §3, "no mock authentication anywhere"). Only the JwtBearer handler
+    /// Rule 7: no code creates a principal (ADR-018 §3, "no mock authentication anywhere"). Only the JwtBearer handler
     /// turns a validated token into an identity, so v2 code never constructs a claims identity, a generic identity or
     /// principal, or an authentication ticket, and never implements an authentication handler. The test harness
     /// (<see cref="TestingBuildingBlock"/>) is exempt: it is referenced by test projects only.
@@ -238,7 +225,7 @@ internal static class ArchitectureRules
     }
 
     /// <summary>
-    /// Rule 9: a host outside the contexts (the BFF, its migrator) does not depend on any context's Domain, Api or
+    /// Rule 8: a host outside the contexts (the BFF, its migrator) does not depend on any context's Domain, Api or
     /// Migrator. It reaches a context only over HTTP through its route table (ADR-018 §1), and may use the building
     /// blocks, ServiceDefaults and, if ever needed, a context's Contracts.
     /// </summary>
@@ -275,7 +262,7 @@ internal static class ArchitectureRules
     ];
 
     /// <summary>
-    /// Rule 10: no project of a context calls another service synchronously (#79, ADR-014, ADR-016). Contexts learn
+    /// Rule 9: no project of a context calls another service synchronously (#79, ADR-014, ADR-016). Contexts learn
     /// about each other only from integration events, so a context never holds an HTTP or gRPC client: the v0.6 Care Plan
     /// Service looked alerts up over HTTP inside an event handler (F9), which tied its availability to the other
     /// service's. The BFF calls the contexts over HTTP and is not a context; tools such as the device simulator are not

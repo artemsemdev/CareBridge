@@ -89,19 +89,8 @@
     <Project Path="src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj" />
     <Project Path="src/AppHost/CareBridge.Hosting/CareBridge.Hosting.csproj" />
   </Folder>
-  <Folder Name="/src/gateway/">
-    <Project Path="src/gateway/CareBridge.Gateway/CareBridge.Gateway.csproj" />
-  </Folder>
   <Folder Name="/src/ServiceDefaults/">
     <Project Path="src/ServiceDefaults/CareBridge.ServiceDefaults/CareBridge.ServiceDefaults.csproj" />
-  </Folder>
-  <Folder Name="/src/services/">
-    <Project Path="src/services/audit-service/CareBridge.AuditService/CareBridge.AuditService.csproj" />
-    <Project Path="src/services/reporting-service/CareBridge.ReportingService/CareBridge.ReportingService.csproj" />
-  </Folder>
-  <Folder Name="/src/shared/">
-    <Project Path="src/shared/CareBridge.Shared.Contracts/CareBridge.Shared.Contracts.csproj" />
-    <Project Path="src/shared/CareBridge.Shared.Infrastructure/CareBridge.Shared.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/templates/">
     <File Path="templates/carebridge-context/.template.config/template.json" />
@@ -188,11 +177,6 @@
     <Project Path="tests/BuildingBlocks.Api.Tests/BuildingBlocks.Api.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Testing.SampleAppHost/BuildingBlocks.Testing.SampleAppHost.csproj" />
     <Project Path="tests/BuildingBlocks.Testing.Tests/BuildingBlocks.Testing.Tests.csproj" />
-  </Folder>
-  <Folder Name="/tests/unit/">
-    <Project Path="tests/unit/CareBridge.AuditService.UnitTests/CareBridge.AuditService.UnitTests.csproj" />
-    <Project Path="tests/unit/CareBridge.Contracts.UnitTests/CareBridge.Contracts.UnitTests.csproj" />
-    <Project Path="tests/unit/CareBridge.ReportingService.UnitTests/CareBridge.ReportingService.UnitTests.csproj" />
   </Folder>
   <Folder Name="/scripts/">
     <File Path="scripts/build-migration-bundles.sh" />

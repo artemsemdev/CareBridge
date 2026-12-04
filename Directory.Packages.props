@@ -10,8 +10,6 @@
 
   <ItemGroup Label="ASP.NET Core and EF Core">
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
   </ItemGroup>
 
@@ -28,8 +26,6 @@
     <!-- Aspire ships the Keycloak integration as preview only; ADR-018 names it for local identity. -->
     <PackageVersion Include="Aspire.Hosting.Keycloak" Version="17.0.0-preview.1.26567.5" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
-    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="17.0.0" />
-    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
     <PackageVersion Include="CommunityToolkit.Aspire.Hosting.MailPit" Version="17.0.0" />
   </ItemGroup>
@@ -131,12 +127,6 @@
     <PackageVersion Include="Scriban" Version="7.6.1" />
   </ItemGroup>
 
-  <ItemGroup Label="Messaging and health checks">
-    <PackageVersion Include="AspNetCore.HealthChecks.Rabbitmq" Version="9.0.0" />
-    <PackageVersion Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />
-    <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
-  </ItemGroup>
-
   <ItemGroup Label="Telemetry">
     <!--
       Logging goes through ILogger and the OpenTelemetry log exporter in ServiceDefaults (#42, ADR-015); Serilog and
@@ -145,7 +135,6 @@
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.21.0" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">
@@ -155,9 +144,6 @@
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageVersion Include="NSubstitute" Version="6.2.0" />
-    <!-- Legacy tests (tests/unit) stay on xUnit v2 until they are deleted at the cutovers (#68, #76, #83, #89). -->
-    <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
   </ItemGroup>
 
@@ -165,10 +151,10 @@
     <!--
       New v2 test projects use xUnit v3 (ADR-019). Verified on nuget.org on 2026-12-02.
       xunit.v3.mtp-off is xUnit v3 without the Microsoft Testing Platform runner, so the v3 projects run through
-      xunit.runner.visualstudio under the same VSTest-mode 'dotnet test' as the legacy xUnit v2 projects.
-      Decision on #43: the v2 projects stay in VSTest mode while legacy xUnit v2 projects are in the solution. Once the
-      legacy test projects are deleted (#68, #76, #83, #89), 'dotnet test' switches to Microsoft Testing Platform
-      (global.json "test" runner) and these projects to the default xunit.v3 package.
+      xunit.runner.visualstudio under VSTest-mode 'dotnet test'. Decision on #43: the projects stayed in VSTest mode
+      while legacy xUnit v2 projects were in the solution. Those went at the legacy cutover (#89), so 'dotnet test' can
+      now switch to Microsoft Testing Platform (global.json "test" runner) and these projects to the default xunit.v3
+      package; that switch is not made yet.
     -->
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
@@ -197,7 +183,6 @@
     <PackageVersion Include="Testcontainers.Mailpit" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
-    <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.ServiceBus" Version="4.17.0" />
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.3" />
   </ItemGroup>

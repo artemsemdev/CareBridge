@@ -3,8 +3,8 @@
   <!--
     Observability building block (#42): the CareBridge telemetry names (every ActivitySource and Meter is
     "CareBridge.<Area>", registered by ServiceDefaults through the "CareBridge.*" wildcard), the metric conventions
-    (instrument names, units, bounded and PHI-free tags, checked when an instrument is created) and transport-agnostic
-    W3C trace context propagation through message headers. See docs/developer/observability.md.
+    (instrument names, units, bounded and PHI-free tags, checked when an instrument is created). See
+    docs/developer/observability.md.
     It references the OpenTelemetry API only. The SDK, the instrumentation and the OTLP exporter live in ServiceDefaults,
     so application code can use this block without pulling in the hosting stack.
   -->

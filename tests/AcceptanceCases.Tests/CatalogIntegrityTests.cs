@@ -5,8 +5,8 @@ namespace AcceptanceCases.Tests;
 
 /// <summary>
 /// Checks every catalog under tests/AcceptanceCases: it loads, it has the expected number of cases, superseded cases
-/// say why, and each case traces back to a legacy test that still exists, one case per legacy test run: a fact is one
-/// case, a theory one case per <c>[InlineData]</c> row.
+/// say why, and each case names the legacy test it was ported from. The legacy tests themselves were deleted at the
+/// cutovers (#89 was the last), so the catalogs stand alone and their v2 runners execute them.
 /// </summary>
 public sealed partial class CatalogIntegrityTests
 {
@@ -59,27 +59,6 @@ public sealed partial class CatalogIntegrityTests
             () => cases.ShouldAllBe(c => c.Extra != null && (c.Extra.ContainsKey("examples") || c.Extra.ContainsKey("then"))));
     }
 
-    [Theory]
-    [MemberData(nameof(CatalogNames))]
-    public void Load_Catalog_PortsEveryLegacyTestExactlyOnce(string catalog)
-    {
-        var loaded = AcceptanceCaseCatalog.Load<AcceptanceCase>(catalog);
-        var source = Path.Combine(AcceptanceCaseCatalog.Root, "..", "..", loaded.LegacySource);
-        Assert.SkipUnless(File.Exists(source), $"{loaded.LegacySource} was deleted at its cutover; the catalog now stands alone.");
-
-        var legacyTests = LegacyTestMethod().Matches(File.ReadAllText(source))
-            .SelectMany(m => Enumerable.Repeat(m.Groups["name"].Value, Math.Max(1, InlineDataRow().Count(m.Groups["attributes"].Value))));
-
-        loaded.Cases.Select(c => c.LegacyTest).ShouldBe(legacyTests, ignoreOrder: true);
-    }
-
     [GeneratedRegex("^[A-Z]{2}-[0-9]{2}$")]
     private static partial Regex IdPattern();
-
-    /// <summary>A test method: <c>[Fact]</c> or <c>[Theory]</c>, the attributes after it (a theory's rows), and its name.</summary>
-    [GeneratedRegex(@"\[(?:Fact|Theory)[^\]]*\](?<attributes>(?:\s*\[[^\]]*\])*)\s*public\s+(?:async\s+)?(?:void|Task)\s+(?<name>\w+)\s*\(")]
-    private static partial Regex LegacyTestMethod();
-
-    [GeneratedRegex(@"\[InlineData\b")]
-    private static partial Regex InlineDataRow();
 }

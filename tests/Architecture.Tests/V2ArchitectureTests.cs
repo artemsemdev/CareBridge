@@ -53,11 +53,6 @@ public sealed class V2ArchitectureTests
         Check(ArchitectureRules.ContextMakesNoSynchronousCalls(Catalog, context));
 
     [Theory(SkipTestWithoutData = true)]
-    [MemberData(nameof(V2Assemblies))]
-    public void V2Code_DoesNotDependOnLegacyCode(string assembly) =>
-        Check(ArchitectureRules.NoLegacyDependencies(Catalog, Catalog.Assembly(assembly)));
-
-    [Theory(SkipTestWithoutData = true)]
     [MemberData(nameof(BuildingBlocks))]
     public void BuildingBlock_DoesNotDependOnContexts(string buildingBlock) =>
         Check(ArchitectureRules.BuildingBlockIsContextAgnostic(Catalog, Catalog.Assembly(buildingBlock)));

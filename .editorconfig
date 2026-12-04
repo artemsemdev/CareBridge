@@ -5,11 +5,10 @@
 #   `dotnet format --verify-no-changes CareBridge.slnx` (full check, before opening a pull request).
 # - Code style (IDExxxx): `dotnet format` applies every rule set to `warning` below. The build does not run
 #   IDE rules (EnforceCodeStyleInBuild is off), so they never break `dotnet build`. Rules set to
-#   `suggestion` show up in the IDE only; they describe the preferred style for new v2 code without
-#   forcing churn in the v0.6 legacy code that is being replaced (ADR-013).
+#   `suggestion` show up in the IDE only; they describe the preferred style without failing the format check.
 # - Code quality (CAxxxx): severities come from `AnalysisLevel=latest-recommended` and
 #   `TreatWarningsAsErrors=true` in Directory.Build.props. Suppressions live next to the code they cover
-#   (src/legacy.analyzers.props, tests/Directory.Build.props), not here.
+#   (tests/Directory.Build.props), not here.
 
 root = true
 
@@ -299,6 +298,6 @@ dotnet_naming_style.camel_case_style.capitalization = camel_case
 # ------------------------------------------------------------------------------------------------
 
 # EF Core migrations are scaffolded by `dotnet ef`; analyzers and `dotnet format` treat them as generated code.
-# Legacy services keep them in Data/Migrations, v2 contexts in <Context>.Api/Infrastructure/Persistence/Migrations.
-[{**/Data/Migrations/*.cs,**/Persistence/Migrations/*.cs}]
+# The contexts keep them in <Context>.Api/Infrastructure/Persistence/Migrations.
+[**/Persistence/Migrations/*.cs]
 generated_code = true

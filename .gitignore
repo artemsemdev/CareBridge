@@ -58,9 +58,6 @@ dist-ssr/
 .env.local
 .env.*.local
 
-# Docker
-docker-compose.override.yml
-
 # Terraform
 .terraform/
 *.tfstate

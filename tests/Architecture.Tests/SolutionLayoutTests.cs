@@ -4,10 +4,11 @@ using Architecture.Tests.Catalog;
 namespace Architecture.Tests;
 
 /// <summary>
-/// Checks the project layout conventions that the architecture rules rely on: context projects are named
-/// <c>&lt;Context&gt;.Domain|Api|Contracts|Migrator</c> inside <c>src/Contexts/&lt;Context&gt;/</c>, no project references a
-/// Migrator, every Api references the security building block, building blocks are named <c>CareBridge.BuildingBlocks.*</c>,
-/// and the BFF's projects (src/Bff) reference only building blocks and ServiceDefaults.
+/// Checks the project layout conventions that the architecture rules rely on: the solution holds v2 projects only and no
+/// deleted v0.6 project comes back, context projects are named <c>&lt;Context&gt;.Domain|Api|Contracts|Migrator</c> inside
+/// <c>src/Contexts/&lt;Context&gt;/</c>, no project references a Migrator, every Api references the security building
+/// block, building blocks are named <c>CareBridge.BuildingBlocks.*</c>, and the BFF's projects (src/Bff) reference only
+/// building blocks and ServiceDefaults.
 /// </summary>
 public sealed class SolutionLayoutTests
 {
@@ -37,8 +38,26 @@ public sealed class SolutionLayoutTests
     public static TheoryData<string> HostProjects => [.. RepositoryLayout.HostProjects().Select(project => project.Path)];
 
     /// <summary>
+    /// The folders the solution's projects live in: the v2 code (ADR-014) and its tests. Anything else in the solution
+    /// is not v2 code.
+    /// </summary>
+    private static readonly string[] V2ProjectFolders =
+    [
+        "src/AppHost/", "src/Bff/", "src/BuildingBlocks/", "src/Contexts/", "src/ServiceDefaults/", "tests/", "tools/DeviceSimulator/",
+    ];
+
+    /// <summary>
+    /// The folders of the v0.6 code, deleted at the cutovers (rewrite plan §4, ADR-013); the last of it went at the legacy
+    /// cutover (#89). None of them may hold a project again.
+    /// </summary>
+    private static readonly string[] LegacyFolders =
+    [
+        "src/services/", "src/gateway/", "src/shared/", "src/web/", "tests/unit/", "tools/db-migrator/", "tools/synthetic-data-generator/",
+    ];
+
+    /// <summary>
     /// Legacy v0.6 projects that a cutover deleted (rewrite plan §4, ADR-013: every context milestone ends with deletion),
-    /// with the issue that deleted them. Each later cutover adds its projects here, so none of them can come back.
+    /// with the issue that deleted them, so none of them can come back under another folder.
     /// </summary>
     private static readonly Dictionary<string, string> CutOverLegacyProjects = new(StringComparer.Ordinal)
     {
@@ -54,15 +73,45 @@ public sealed class SolutionLayoutTests
         ["CareBridge.TaskService.UnitTests"] = "#83 (coordination cutover)",
         ["CareBridge.AppointmentService.UnitTests"] = "#83 (coordination cutover)",
         ["CareBridge.DbMigrator"] = "#83 (coordination cutover: it migrated only the task, appointment and notification databases)",
+        ["CareBridge.AuditService"] = "#89 (legacy cutover)",
+        ["CareBridge.ReportingService"] = "#89 (legacy cutover)",
+        ["CareBridge.Gateway"] = "#89 (legacy cutover)",
+        ["CareBridge.Shared.Contracts"] = "#89 (legacy cutover)",
+        ["CareBridge.Shared.Infrastructure"] = "#89 (legacy cutover)",
+        ["CareBridge.AuditService.UnitTests"] = "#89 (legacy cutover)",
+        ["CareBridge.ReportingService.UnitTests"] = "#89 (legacy cutover)",
+        ["CareBridge.Contracts.UnitTests"] = "#89 (legacy cutover)",
     };
 
     public static TheoryData<string> CutOverLegacyProjectNames => [.. CutOverLegacyProjects.Keys];
 
+    public static TheoryData<string> LegacyFolderNames => [.. LegacyFolders];
+
     [Fact]
-    public void LegacyProjects_AreFound()
+    public void Solution_ContainsOnlyV2Projects()
     {
-        // Guards the legacy rule: if the scan finds nothing, NoLegacyDependencies would silently check nothing.
-        RepositoryLayout.LegacyProjectNames().ShouldContain("CareBridge.Shared.Contracts");
+        var outside = SolutionProjectPaths()
+            .Where(path => !V2ProjectFolders.Any(folder => path.StartsWith(folder, StringComparison.Ordinal)))
+            .ToList();
+
+        outside.ShouldBeEmpty($"Every project in {RepositoryLayout.SolutionFileName} lives in {string.Join(", ", V2ProjectFolders)}.");
+    }
+
+    [Theory]
+    [MemberData(nameof(LegacyFolderNames))]
+    public void ALegacyFolder_HoldsNoProject(string folder)
+    {
+        // Looks for project files, not for the folder: a checkout that predates #89 may keep ignored build output or
+        // node_modules there.
+        string[] projects =
+        [
+            .. RepositoryLayout.AllProjectFiles("*.csproj"),
+            .. RepositoryLayout.AllProjectFiles("package.json"),
+        ];
+
+        projects.Where(path => path.StartsWith(folder, StringComparison.Ordinal))
+            .ShouldBeEmpty($"{folder} held the v0.6 code, deleted at the cutovers (#68, #76, #83, #89).");
+        SolutionProjectPaths().Where(path => path.StartsWith(folder, StringComparison.Ordinal)).ShouldBeEmpty();
     }
 
     [Theory]
@@ -72,11 +121,8 @@ public sealed class SolutionLayoutTests
         var deletedBy = CutOverLegacyProjects[projectName];
 
         RepositoryLayout.AllProjectNames().ShouldNotContain(projectName, $"{projectName} was deleted by {deletedBy}.");
-
-        var solutionProjects = XDocument.Load(Path.Combine(RepositoryLayout.Root, RepositoryLayout.SolutionFileName))
-            .Descendants("Project")
-            .Select(project => Path.GetFileNameWithoutExtension((project.Attribute("Path")?.Value ?? string.Empty).Replace('\\', '/')));
-        solutionProjects.ShouldNotContain(projectName, $"{projectName} was deleted by {deletedBy}.");
+        SolutionProjectPaths().Select(path => Path.GetFileNameWithoutExtension(path))
+            .ShouldNotContain(projectName, $"{projectName} was deleted by {deletedBy}.");
     }
 
     [Theory(SkipTestWithoutData = true)]
@@ -187,7 +233,7 @@ public sealed class SolutionLayoutTests
     public void HostProject_ReferencesOnlyBuildingBlocksServiceDefaultsAndItsOwnProjects(string projectPath)
     {
         // The BFF (#49), its migrator and the v2 tools (the device simulator, #73) may use the building blocks and
-        // ServiceDefaults, never a context project or legacy code (ADR-014, ADR-018). This also catches a
+        // ServiceDefaults, never a context project (ADR-014, ADR-018). This also catches a
         // ProjectReference that uses no type yet.
         var allowed = HostReferenceFolders
             .Select(folder => Path.Combine(RepositoryLayout.Root, "src", folder) + Path.DirectorySeparatorChar)
@@ -209,4 +255,11 @@ public sealed class SolutionLayoutTests
     {
         projectName.ShouldStartWith("CareBridge.BuildingBlocks.");
     }
+
+    private static List<string> SolutionProjectPaths() =>
+    [
+        .. XDocument.Load(Path.Combine(RepositoryLayout.Root, RepositoryLayout.SolutionFileName))
+            .Descendants("Project")
+            .Select(project => (project.Attribute("Path")?.Value ?? string.Empty).Replace('\\', '/')),
+    ];
 }
