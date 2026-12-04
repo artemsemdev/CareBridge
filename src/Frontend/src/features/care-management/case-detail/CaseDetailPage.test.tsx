@@ -134,7 +134,7 @@ describe("CaseDetailPage", () => {
 
     expect(tab("Tasks")).toHaveAttribute("aria-selected", "true");
     expect(
-      screen.getByRole("heading", { name: "Tasks arrive with Coordination" }),
+      await screen.findByRole("heading", { level: 2, name: "Open tasks" }),
     ).toBeVisible();
   });
 
