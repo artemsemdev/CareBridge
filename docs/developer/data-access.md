@@ -198,8 +198,8 @@ Telemetry: the worker records a `migrate <Context>` span with a `migrate-step <C
 OpenTelemetry. The Npgsql command spans from the Aspire integration nest under them. `AddServiceDefaults()` exports
 everything to the dashboard (`aspire otel spans <name>-migrator`).
 
-The migrator replaces the legacy `tools/db-migrator`, which references every v0.6 service; that tool is deleted with
-the last legacy service.
+The migrator replaces the legacy `tools/db-migrator`, which applied the EF Core migrations of the v0.6 services; that
+tool was deleted at the coordination cutover (#83), with the last SQL-backed legacy services.
 
 ## 6. The AppHost: one line per context
 

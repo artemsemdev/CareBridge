@@ -16,7 +16,11 @@ This is a practical guide for developers working in the CareBridge codebase. For
 > ([src/Contexts/CareManagement](../../src/Contexts/CareManagement/README.md)), which the diagram below does not show.
 > The monitoring cutover (#76) deleted the Observation Service and the Care-Gap Engine: observations, care-gap rules and
 > alerts belong to the v2 monitoring context ([src/Contexts/Monitoring](../../src/Contexts/Monitoring/README.md)),
-> which the diagram does not show either.
+> which the diagram does not show either. The coordination cutover (#83) deleted the Task, Appointment and Notification
+> services: care tasks and appointments belong to the v2 coordination context
+> ([src/Contexts/Coordination](../../src/Contexts/Coordination/README.md)) and notifications to the v2 notifications
+> context ([src/Contexts/Notifications](../../src/Contexts/Notifications/README.md)). Only the Audit and Reporting
+> services remain behind the gateway; no legacy service publishes to RabbitMQ any more, so they receive no events.
 
 ## How the System Fits Together
 
@@ -24,16 +28,12 @@ This is a practical guide for developers working in the CareBridge codebase. For
 graph TB
     UI[React Dashboard<br/>src/web/] -->|HTTP| BFF[BFF<br/>src/gateway/]
 
-    BFF -->|HTTP| TS[Task Service]
-    BFF -->|HTTP| AS[Appointment Service]
     BFF -->|HTTP| RPT[Reporting Service]
+    BFF -->|HTTP| AUD[Audit Service]
 
-    TS & AS -.->|publish events| SB{{Service Bus / RabbitMQ}}
-    SB -.->|consume events| NS[Notification Service]
-    SB -.->|consume events| AUD[Audit Service]
+    SB{{Service Bus / RabbitMQ}} -.->|consume events| AUD
     SB -.->|consume events| RPT
 
-    TS & AS --> SQL[(SQL Database)]
     AUD & RPT --> COSMOS[(Cosmos DB)]
 ```
 

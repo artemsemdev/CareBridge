@@ -22,7 +22,7 @@ Service Bus messages can fail during processing and end up in dead-letter queues
      --resource-group rg-carebridge-prod \
      --namespace-name sb-carebridge-prod \
      --topic-name task-events \
-     --name notification-service-sub \
+     --name audit-service-sub \
      --query "countDetails.deadLetterMessageCount"
    ```
 
@@ -95,7 +95,7 @@ az servicebus topic subscription peek-lock --dlq \
   --resource-group rg-carebridge-prod \
   --namespace-name sb-carebridge-prod \
   --topic-name alert-events \
-  --subscription-name task-service-sub
+  --subscription-name reporting-service-sub
 
 # Replay: receive from DLQ, send to main topic, complete DLQ message
 # (Use Service Bus Explorer tool or custom script)

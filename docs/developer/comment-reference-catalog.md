@@ -229,7 +229,7 @@ public void CloseCase(Case caseEntity)
 // Security: Connection string loaded from configuration (env var or Key Vault in production).
 // Never hardcode credentials. See CLAUDE.md §Credential Pattern and
 // security-and-compliance.md §Secret Management.
-var connectionString = builder.Configuration.GetConnectionString("TaskDb");
+var connectionString = builder.Configuration.GetConnectionString("coordination-db");
 ```
 
 **PHI excluded from event payloads:**

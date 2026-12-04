@@ -309,8 +309,13 @@ versioned by the [integration event contract policy](event-contract-policy.md), 
 
 The Observation Service and Care-Gap Engine rows are v0.6 events too. Both services were deleted at the monitoring
 cutover (#76). The monitoring context publishes `ObservationRecorded` (no reading in the payload), `AlertRaised`,
-`AlertAcknowledged`, `AlertResolved` and `AlertEscalated` instead, under the same policy. The remaining legacy
-consumers of the v0.6 events (Task, Notification, Reporting and Audit services) no longer receive any.
+`AlertAcknowledged`, `AlertResolved` and `AlertEscalated` instead, under the same policy.
+
+The Task, Appointment and Notification Service rows are v0.6 events as well. The three services were deleted at the
+coordination cutover (#83). The coordination context publishes `TaskCreated`, `TaskAssigned`, `TaskStatusChanged`,
+`TaskCompleted`, `AppointmentBooked`, `AppointmentStatusChanged`, `AppointmentCompleted` and `AppointmentMissed`, and
+the notifications context publishes `NotificationSent`, under the same policy. No legacy service publishes v0.6 events
+any more, so the remaining legacy consumers (the Reporting and Audit services) receive none.
 
 ---
 
@@ -518,6 +523,10 @@ publishes the v2 `AlertRaised` (schema in `contracts/events/carebridge.monitorin
 ```
 
 ### TaskCreated
+
+v0.6 sample. The Task Service that published it was deleted at the coordination cutover (#83); the coordination
+context publishes the v2 `TaskCreated` (schema in `contracts/events/carebridge.coordination.task-created.v1.schema.json`).
+
 ```json
 {
   "messageId": "msg-m3n4o5p6",
@@ -541,6 +550,11 @@ publishes the v2 `AlertRaised` (schema in `contracts/events/carebridge.monitorin
 ```
 
 ### NotificationSent
+
+v0.6 sample. The Notification Service that published it was deleted at the coordination cutover (#83); the
+notifications context publishes the v2 `NotificationSent` (schema in
+`contracts/events/carebridge.notifications.notification-sent.v1.schema.json`).
+
 ```json
 {
   "messageId": "msg-q7r8s9t0",

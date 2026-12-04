@@ -15,8 +15,10 @@ with case count and observation rate. A sudden spike in alert volume indicates e
 > **Monitoring cutover (#76):** the v0.6 Care-Gap Engine, which this runbook described, was deleted. The monitoring
 > context evaluates the rules after each recorded batch on its durable local queue `rule-evaluation` and collapses
 > repeated hits of one rule for one case into one alert (de-duplication). It publishes its alert events to the v2
-> broker; the legacy Task and Notification services no longer receive them, so an alert spike creates no legacy tasks
-> or notifications until coordination and notifications are rewritten (M5).
+> broker. Since the coordination cutover (#83) the coordination context creates one follow-up task per raised alert and
+> the notifications context sends an in-app notification and an e-mail for each raised or escalated alert, by its
+> rules; the legacy Task and Notification services were deleted. An alert spike therefore fills the work queue and the
+> inboxes: check `carebridge.tasks.created` and `carebridge.notifications.delivered` next to `carebridge.alerts.raised`.
 
 ---
 

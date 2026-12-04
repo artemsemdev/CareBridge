@@ -187,7 +187,7 @@ public interface IAuditStore
 ```csharp
 // Security: Connection string loaded from environment variable, never hardcoded.
 // See CLAUDE.md credential pattern and Key Vault integration (security-and-compliance.md §Secret Management).
-var connectionString = builder.Configuration.GetConnectionString("TaskDb");
+var connectionString = builder.Configuration.GetConnectionString("coordination-db");
 ```
 
 ```csharp

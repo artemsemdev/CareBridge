@@ -107,9 +107,9 @@ The implemented instruments follow the OpenTelemetry naming conventions (`carebr
 | `carebridge_observations_recorded_total` | Monitoring context (replaced the Observation Service, #76) | Counter | Observations recorded, labeled by source (the v0.6 `carebridge_observations_ingested_total`) |
 | `carebridge_observations_rejected_total` | Monitoring context (replaced the Observation Service, #76) | Counter | Rejected observations (validation failure); planned, not recorded yet |
 | `carebridge_alerts_raised_total` | Monitoring context (replaced the Care-Gap Engine, #76) | Counter | Alerts raised, labeled by type and severity |
-| `carebridge_tasks_created_total` | Task Service | Counter | Tasks created |
-| `carebridge_tasks_overdue_gauge` | Task Service | Gauge | Current overdue task count |
-| `carebridge_notifications_sent_total` | Notification Service | Counter | Notifications sent, labeled by channel and status |
+| `carebridge_tasks_created_total` | Coordination context (replaced the Task Service, #83) | Counter | Tasks created, labeled by type and priority |
+| `carebridge_tasks_overdue_gauge` | Coordination context (replaced the Task Service, #83) | Gauge | Current overdue task count; planned (the context exports `carebridge.tasks.count` by status instead) |
+| `carebridge_notifications_sent_total` | Notifications context (replaced the Notification Service, #83) | Counter | Notifications delivered, labeled by channel (`carebridge.notifications.delivered`; failed attempts are `carebridge.delivery_attempts.failed`) |
 | `carebridge_audit_events_written_total` | Audit Service | Counter | Audit events stored |
 | `carebridge_readmodel_update_lag_seconds` | Reporting Service | Histogram | Time between event timestamp and read model update |
 
@@ -261,6 +261,11 @@ This flow is the v0.6 design: the Observation Service and the Care-Gap Engine we
 
 ### "Missing notification"
 
+This flow is the v0.6 design: the Notification Service was deleted at the coordination cutover (#83). The
+notifications context consumes `AlertRaised` and `AlertEscalated` from the v2 broker, keeps an in-app inbox and sends
+e-mail (Mailpit locally); see the [notifications README](../../src/Contexts/Notifications/README.md). It sends nothing
+for appointments or milestones yet.
+
 1. Get the correlation ID from the triggering event (e.g., AlertRaised event).
 2. Search Application Insights → Transaction Search → filter by correlation ID.
 3. Trace: AlertRaised → Notification Service consumer → delivery attempt → result.
@@ -286,7 +291,7 @@ az servicebus topic subscription show \
   --resource-group rg-carebridge-prod \
   --namespace-name sb-carebridge-prod \
   --topic-name task-events \
-  --name notification-service-sub \
+  --name audit-service-sub \
   --query "countDetails.deadLetterMessageCount"
 ```
 

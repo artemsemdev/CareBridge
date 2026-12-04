@@ -37,7 +37,7 @@ and its spans; it never references the SDK or an exporter. ServiceDefaults regis
 |---|---|
 | **Logs** | Every `ILogger` category through the OpenTelemetry logging provider, with the formatted message and the scopes as attributes (for example the legacy `CorrelationId` scope). Each record carries the trace and span id of the span it was written in |
 | **Metrics** | ASP.NET Core, `HttpClient`, .NET runtime, Wolverine, every `CareBridge.*` meter |
-| **Traces** | ASP.NET Core server spans (health probes excluded), `HttpClient` client spans, Wolverine, every `CareBridge.*` source. v0.6 services add `SqlClient` spans |
+| **Traces** | ASP.NET Core server spans (health probes excluded), `HttpClient` client spans, Wolverine, every `CareBridge.*` source. The v0.6 services' `SqlClient` instrumentation records nothing since the coordination cutover (#83) deleted the last SQL-backed one |
 | **Resource** | `service.name` from `OTEL_SERVICE_NAME` (the Aspire resource name; the application name when unset), `service.instance.id`, `deployment.environment.name` |
 
 The OTLP exporter is enabled when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The Aspire AppHost sets it for every project,
@@ -239,7 +239,7 @@ cutover.
 | `carebridge.alerts.raised` | `CareBridge.Monitoring` | `{alert}` | `carebridge.alert.type`, `carebridge.alert.severity` | Monitoring, after raised alerts are committed: threshold, trend and missed-milestone alerts (the v0.6 Care-Gap Engine recorded it for its threshold rules until it was deleted at the monitoring cutover, #76) |
 | `carebridge.alerts.transitioned` | `CareBridge.Monitoring` | `{alert}` | `carebridge.alert.action` | Monitoring, after an alert is acknowledged, resolved or escalated |
 | `carebridge.messaging.dead_lettered` | `CareBridge.Messaging` | `{message}` | none | v0.6 event consumers, when a message is moved to its dead-letter queue after the last attempt (section 3) |
-| `carebridge.tasks.sla_breached` | `CareBridge.Coordination` | `{task}` | `carebridge.task.priority` | Not yet: v0.6 tasks have no due date. Arrives with the coordination context's SLA due dates ([#77](https://github.com/artemsemdev/CareBridge/issues/77)) |
+| `carebridge.tasks.sla_breached` | `CareBridge.Coordination` | `{task}` | `carebridge.task.priority` | Not yet: the coordination context sets SLA due dates ([#77](https://github.com/artemsemdev/CareBridge/issues/77)) but records no breach counter; the v0.6 tasks had no due date, and the Task Service was deleted at the coordination cutover ([#83](https://github.com/artemsemdev/CareBridge/issues/83)) |
 
 To add one, add the instrument to the context's meter class with `CreateCareBridgeCounter` (or the matching
 `Meter.Create*` call with a validated name), add a row here, and add a test that listens with a `MeterListener` (see
@@ -284,7 +284,7 @@ status mapping (`ValidationException` 400, `KeyNotFoundException` 404, `InvalidO
 The #42 audit removed these from the v0.6 code: the notification service logged recipient, subject and body; the
 care-gap engine logged the observation value and the alert title; the observation service logged the client's
 `Idempotency-Key`. They now log ids and enum values only. The care-gap engine and the observation service were deleted
-at the monitoring cutover (#76).
+at the monitoring cutover (#76), the notification service at the coordination cutover (#83).
 
 The legacy `CaseCreated` event carried the patient name in its payload (F10, the v0.6 contract). The spans never
 recorded payloads, so it did not reach the telemetry. Its publisher, the Case Service, was deleted at the
@@ -303,15 +303,17 @@ that starts at the `bff` request (`POST /api/monitoring/v1/observations`). It ru
 request, which stores the reading and stages the rule evaluation on the local queue `rule-evaluation`; Wolverine's spans
 then show the evaluation handler raising the alert and the `send` spans relaying `ObservationRecorded` and `AlertRaised`
 from the outbox to Service Bus ([the monitoring README](../../src/Contexts/Monitoring/README.md#evaluation-pipeline)).
-No context consumes those events yet, so the trace ends there.
+The `coordination` and `notifications` handlers of `AlertRaised` continue the same trace: coordination creates the
+follow-up task and relays `TaskCreated`, notifications writes the in-app notification and sends the e-mail to Mailpit.
 
 The legacy trace that started at `POST /api/cases/{id}/observations` on the legacy gateway (the observation service,
 `ObservationReceived`, the care-gap engine's `AlertRaised`, then the task and notification services) is gone: the
 observation service and the care-gap engine were deleted at the monitoring cutover (#76), and the gateway answers 404
-for those paths. A legacy trace across services now starts at a task: `PATCH http://localhost:5000/api/tasks/{id}`
-with `{"status":"Completed"}` publishes `TaskCompleted` (`publish carebridge.events:TaskCompleted`), which audit and
-reporting record in the same trace. Every legacy consumer span is named `process carebridge.events:<event>:<queue>`
-(section 3).
+for those paths. The legacy trace that started at a task (`PATCH http://localhost:5000/api/tasks/{id}`, then
+`TaskCompleted` to audit and reporting) went at the coordination cutover (#83), which deleted the task, appointment and
+notification services: no legacy service publishes to RabbitMQ any more, so no legacy trace crosses services. The legacy
+consumer spans (`process carebridge.events:<event>:<queue>`, section 3) are still checked by
+`RabbitMqTracePropagationTests`.
 
 The legacy `POST /api/cases` trace through the case and care plan services is gone: both services were deleted at the
 care-management cutover (#68), and the gateway answers 404 for `/api/cases`. A case is now opened through the BFF

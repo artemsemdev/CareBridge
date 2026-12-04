@@ -23,9 +23,9 @@ For higher-level context on how these services compose into a running system, se
 | 3 | Care Plan Service (deleted, #68) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
 | 4 | Observation Ingestion Service (deleted, #76) | ASP.NET Core | Azure SQL | Yes | Yes | No |
 | 5 | Care-Gap Engine (deleted, #76) | ASP.NET Core | Azure SQL (config only) | Rules config | Yes | Yes |
-| 6 | Task Service | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
-| 7 | Appointment Service | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
-| 8 | Notification Service | ASP.NET Core | Azure SQL (logs) | Delivery logs | No | Yes |
+| 6 | Task Service (deleted, #83) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
+| 7 | Appointment Service (deleted, #83) | ASP.NET Core | Azure SQL | Yes | Yes | Yes |
+| 8 | Notification Service (deleted, #83) | ASP.NET Core | Azure SQL (logs) | Delivery logs | No | Yes |
 | 9 | Audit Service | ASP.NET Core | Cosmos DB | Yes | No | Yes |
 | 10 | Reporting / Read Model Service | ASP.NET Core | In-memory (Cosmos DB in cloud) | Derived views | No | Yes |
 
@@ -48,6 +48,20 @@ All services run as containers on AKS. All inter-service communication uses Azur
 > receive `ObservationReceived` or alert events: no task or notification is created for an alert, and the dashboard's
 > alert counts and the timelines' observation and alert entries stay empty. Their rows that name the Observation
 > Ingestion Service or the Care-Gap Engine as a source describe the v0.6 design.
+
+> **Coordination cutover (#83):** the v0.6 Task, Appointment and Notification services were deleted. Care tasks and
+> appointments moved to the v2 coordination context ([src/Contexts/Coordination](../../src/Contexts/Coordination/README.md)),
+> which creates a task for each alert with an SLA due date, assigns tasks, runs the appointment lifecycle and detects
+> missed appointments on a schedule. It publishes `TaskCreated`, `TaskAssigned`, `TaskStatusChanged`, `TaskCompleted`,
+> `AppointmentBooked`, `AppointmentStatusChanged`, `AppointmentCompleted` and `AppointmentMissed` to the v2 broker.
+> Notifications moved to the v2 notifications context ([src/Contexts/Notifications](../../src/Contexts/Notifications/README.md)),
+> which keeps an in-app inbox, sends e-mail and publishes `NotificationSent`. Both have their own PostgreSQL database.
+> Their v0.6 SQL Server databases went with them, and so did the legacy SQL Server and `tools/db-migrator`: the Audit
+> and Reporting services keep their state in memory. Sections 6 to 8 are kept as the v0.6 design record. No legacy
+> service publishes to RabbitMQ any more, so the Audit and Reporting services receive no events at all: the audit log
+> records nothing new, and the dashboard's task and appointment counts and the timelines' task, appointment and
+> notification entries stay empty. Their rows that name the Task, Appointment or Notification Service as a source
+> describe the v0.6 design.
 
 ---
 
@@ -81,12 +95,7 @@ None. This service is stateless and owns no business data. Session affinity is n
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/dashboard/summary` | Aggregated dashboard view (calls Reporting Service) |
-| GET | `/api/cases/{caseId}/tasks` | Proxied to Task Service |
-| POST | `/api/tasks` | Proxied to Task Service |
-| GET | `/api/cases/{caseId}/appointments` | Proxied to Appointment Service |
-| POST | `/api/appointments` | Proxied to Appointment Service |
 | GET | `/api/audit/{caseId}` | Proxied to Audit Service |
-| GET | `/api/notifications/history` | Proxied to Notification Service |
 
 All endpoints require a valid Bearer token. The gateway validates the token before forwarding.
 
@@ -95,7 +104,10 @@ Since the care-management cutover (#68) the legacy gateway has no case or care p
 through the v2 BFF at `/api/care-management/v1/cases...`, which forwards to the care-management context. Since the
 monitoring cutover (#76) it has no observation or alert routes either (`/api/cases/{caseId}/observations`,
 `/api/cases/{caseId}/alerts` and `/api/alerts...` answer 404); the browser reaches them through the v2 BFF at
-`/api/monitoring/v1/...`, which forwards to the monitoring context.
+`/api/monitoring/v1/...`, which forwards to the monitoring context. Since the coordination cutover (#83) it has no task
+or appointment routes either (`/api/tasks...`, `/api/appointments...`, `/api/cases/{caseId}/tasks` and
+`/api/cases/{caseId}/appointments` answer 404; the v0.6 gateway never routed the notification history); the browser
+reaches them through the v2 BFF at `/api/coordination/v1/tasks|appointments` and `/api/notifications/v1/notifications`.
 
 ### Events Published
 
@@ -110,11 +122,8 @@ None.
 | Dependency | Type | Purpose |
 |------------|------|---------|
 | Microsoft Entra ID | External | JWT validation, JWKS endpoint |
-| Task Service | Internal HTTP | Task CRUD |
-| Appointment Service | Internal HTTP | Appointment CRUD |
 | Reporting / Read Model Service | Internal HTTP | Dashboard aggregation |
 | Audit Service | Internal HTTP | Audit log queries |
-| Notification Service | Internal HTTP | Notification history |
 
 ### Security Considerations
 
@@ -507,6 +516,9 @@ Rules evaluation is a cross-cutting concern that spans observations, milestones,
 
 ## 6. Task Service
 
+> **Deleted at the coordination cutover (#83).** The v0.6 Task Service (port 5050, database `carebridge-task-db`) is
+> gone; the coordination context creates, assigns and tracks care tasks now. This section is the v0.6 design record.
+
 ### Purpose
 
 Manages operational tasks that represent concrete work items for care team members. Tasks are the primary mechanism by which alerts and care gaps translate into human action.
@@ -588,6 +600,10 @@ Task management is an operational concern, not a clinical one. Tasks have their 
 
 ## 7. Appointment Service
 
+> **Deleted at the coordination cutover (#83).** The v0.6 Appointment Service (port 5060, database
+> `carebridge-appointment-db`) is gone; the coordination context runs the appointment lifecycle and detects missed
+> appointments now. This section is the v0.6 design record.
+
 ### Purpose
 
 Manages follow-up appointment lifecycle for post-discharge patients. Appointments are a key care plan milestone -- a missed follow-up appointment is one of the strongest predictors of readmission.
@@ -668,6 +684,10 @@ Appointment scheduling has a distinct state machine, its own time-based detectio
 ---
 
 ## 8. Notification Service
+
+> **Deleted at the coordination cutover (#83).** The v0.6 Notification Service (port 5070, database
+> `carebridge-notification-db`) is gone; the notifications context keeps the in-app inbox and sends e-mail now. This
+> section is the v0.6 design record.
 
 ### Purpose
 
@@ -916,7 +936,10 @@ Since the care-management cutover (#68) no service publishes `CaseCreated`, `Cas
 `MilestoneCompleted` on RabbitMQ: the active case count and recent cases no longer change, and case timelines get no
 case, care plan or milestone entries until insights (M6, #86). Since the monitoring cutover (#76) the same holds for
 `ObservationReceived`, `AlertRaised`, `AlertAcknowledged` and `AlertResolved`: the alert counts and top alerts no longer
-change, and case timelines get no observation or alert entries.
+change, and case timelines get no observation or alert entries. Since the coordination cutover (#83) it holds for every
+event: `TaskCreated`, `TaskCompleted`, `AppointmentBooked`, `AppointmentCompleted`, `AppointmentMissed` and
+`NotificationSent` have no legacy publisher either, so the task and appointment counts no longer change and case
+timelines get no entries at all.
 
 ### Dependencies
 
@@ -981,7 +1004,9 @@ Service Bus Topics:
 This is the v0.6 design. The Case Service and the Care Plan Service (the `discharge-received` consumer and the
 `case-*` and `milestone-*` producers) were deleted at the care-management cutover (#68), and the Observation Ingestion
 Service and the Care-Gap Engine (the `observation-received` producer and consumer, and the `alert-raised` producer) at
-the monitoring cutover (#76); see the notes under the service inventory.
+the monitoring cutover (#76), and the Task, Appointment and Notification services (the `task-*` and `appointment-*`
+producers and the remaining consumers other than Audit and Reporting) at the coordination cutover (#83); see the notes
+under the service inventory.
 
 Each subscribing service has its own subscription on the relevant topic, ensuring independent consumption and backpressure.
 
@@ -1038,7 +1063,8 @@ This matrix shows runtime dependencies between services. An "E" indicates event-
 
 The Case and Care Plan rows and columns are the v0.6 design; both services were deleted at the care-management
 cutover (#68). So are the Observation and Care-Gap rows and columns; both services were deleted at the monitoring
-cutover (#76).
+cutover (#76). So are the Task, Appointment and Notification rows and columns; the three services were deleted at the
+coordination cutover (#83).
 
 ---
 
