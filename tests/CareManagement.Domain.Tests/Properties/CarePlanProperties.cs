@@ -1,5 +1,6 @@
 using CareManagement.Domain.CarePlans;
 using CareManagement.Domain.Common;
+using CareManagement.Domain.Tests.Support;
 using CsCheck;
 using static CareManagement.Domain.Tests.Support.Synthetic;
 
@@ -7,8 +8,9 @@ namespace CareManagement.Domain.Tests.Properties;
 
 /// <summary>
 /// Property-based tests (CsCheck, ADR-019 layer 2) of the care plan and milestone state machines: random command
-/// sequences never reach an invalid state, an active plan is Completed exactly when all its milestones are terminal,
-/// and the events raised replay to the current state. A failure prints a seed; add it as <c>seed:</c> to replay it.
+/// sequences never reach an invalid state, a resolved milestone is left only by a late completion from a task (#79), an
+/// active plan is Completed exactly when all its milestones are terminal, and the events raised replay to the current
+/// state. A failure prints a seed; add it as <c>seed:</c> to replay it.
 /// </summary>
 public sealed class CarePlanProperties
 {
@@ -69,7 +71,7 @@ public sealed class CarePlanProperties
                 var after = Snapshot.Of(plan);
 
                 AssertValid(plan);
-                AssertTerminalStatesAreNeverLeft(before, after);
+                AssertResolvedStatesAreLeftOnlyByALateCompletion(before, after, command, outcome);
                 if (outcome is DomainError or AlreadyCompleted)
                 {
                     after.ShouldBe(before, $"{command} returned {outcome} but changed the plan.");
@@ -138,6 +140,45 @@ public sealed class CarePlanProperties
         }, iter: Iterations);
     }
 
+    [Fact]
+    public void MissedMilestone_IsCompletedLateByATask_UnlessThePlanWasCanceled_AndNeverByACoordinator()
+    {
+        Scenarios.Sample(scenario =>
+        {
+            var plan = DraftPlan(scenario.MilestoneCount);
+            var now = Now;
+            foreach (var command in scenario.Commands)
+            {
+                now = now.AddHours(command.HoursLater);
+                _ = Execute(plan, command, now);
+            }
+
+            _ = plan.DequeueDomainEvents();
+            var planStatus = plan.Status;
+            foreach (var missed in plan.Milestones.Where(milestone => milestone.Status == MilestoneStatus.Missed).ToList())
+            {
+                plan.CompleteMilestone(missed.Id, MilestoneSource.Manual, now).ShouldFailWith<DomainError.InvalidTransition>();
+                var task = (MilestoneSource)MilestoneSource.FromTask(Guid.CreateVersion7(now)).Value!;
+
+                var outcome = plan.CompleteMilestone(missed.Id, task, now);
+
+                if (planStatus == CarePlanStatus.Canceled)
+                {
+                    outcome.ShouldFailWith<DomainError.InvalidTransition>();
+                    missed.Status.ShouldBe(MilestoneStatus.Missed);
+                    continue;
+                }
+
+                outcome.ShouldBeCase<CompletionRecorded>().Transition.From.ShouldBe(MilestoneStatus.Missed);
+                (missed.Status, missed.CompletedBy, missed.ResolvedAt).ShouldBe((MilestoneStatus.Completed, task, (DateTimeOffset?)now));
+                plan.Status.ShouldBe(planStatus, "a late completion moves a resolved milestone to another resolved status");
+                plan.CompleteMilestone(missed.Id, task, now.AddHours(1)).ShouldBeCase<AlreadyCompleted>();
+            }
+
+            plan.DequeueDomainEvents().OfType<CarePlanCompleted>().ShouldBeEmpty();
+        }, iter: Iterations);
+    }
+
     private static object Execute(CarePlan plan, Command command, DateTimeOffset now)
     {
         var milestoneId = command.MilestoneIndex < plan.Milestones.Count
@@ -187,7 +228,11 @@ public sealed class CarePlanProperties
         }
     }
 
-    private static void AssertTerminalStatesAreNeverLeft(Snapshot before, Snapshot after)
+    /// <summary>
+    /// A completed or canceled plan keeps its status. A resolved milestone keeps its status too, except for a late
+    /// completion (#79): Missed → Completed, only by a task, never by a coordinator, and never in a canceled plan.
+    /// </summary>
+    private static void AssertResolvedStatesAreLeftOnlyByALateCompletion(Snapshot before, Snapshot after, Command command, object outcome)
     {
         if (before.Status is CarePlanStatus.Completed or CarePlanStatus.Canceled)
         {
@@ -196,10 +241,15 @@ public sealed class CarePlanProperties
 
         for (var index = 0; index < before.Milestones.Length; index++)
         {
-            if (Milestone.IsTerminalStatus(before.Milestones[index]))
+            if (!Milestone.IsTerminalStatus(before.Milestones[index]) || after.Milestones[index] == before.Milestones[index])
             {
-                after.Milestones[index].ShouldBe(before.Milestones[index]);
+                continue;
             }
+
+            (before.Milestones[index], after.Milestones[index]).ShouldBe((MilestoneStatus.Missed, MilestoneStatus.Completed), $"{command} left a resolved milestone.");
+            (command.Kind, command.FromTask, command.MilestoneIndex).ShouldBe((PlanCommand.CompleteMilestone, true, index));
+            before.Status.ShouldBeOneOf(CarePlanStatus.Active, CarePlanStatus.Completed);
+            outcome.ShouldBeOfType<CompletionRecorded>().Transition.From.ShouldBe(MilestoneStatus.Missed);
         }
     }
 
@@ -252,7 +302,16 @@ public sealed class CarePlanProperties
 
         private Snapshot MoveMilestone(Guid milestoneId, MilestoneStatus from, MilestoneStatus to)
         {
-            State.Status.ShouldBe(CarePlanStatus.Active, "Milestones move only while the plan is active.");
+            if (from == MilestoneStatus.Missed)
+            {
+                // A late completion (#79) also reaches a plan that completed when the milestone was missed.
+                State.Status.ShouldBeOneOf(CarePlanStatus.Active, CarePlanStatus.Completed);
+            }
+            else
+            {
+                State.Status.ShouldBe(CarePlanStatus.Active, "Milestones move only while the plan is active.");
+            }
+
             var index = _indexes[milestoneId];
             State.Milestones[index].ShouldBe(from);
             MilestoneStatus[] milestones = [.. State.Milestones];

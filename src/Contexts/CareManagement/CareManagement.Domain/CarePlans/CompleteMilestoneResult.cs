@@ -2,7 +2,7 @@ using CareManagement.Domain.Common;
 
 namespace CareManagement.Domain.CarePlans;
 
-/// <summary>The milestone was Pending or Due and is now Completed.</summary>
+/// <summary>The milestone was Pending or Due, or Missed for a late completion, and is now Completed.</summary>
 /// <param name="MilestoneId">The milestone.</param>
 /// <param name="Transition">The milestone's status change.</param>
 public sealed record CompletionRecorded(Guid MilestoneId, Transition<MilestoneStatus> Transition);
