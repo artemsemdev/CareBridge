@@ -4,7 +4,7 @@ using Microsoft.OpenApi;
 namespace Coordination.Api.Features.Shared;
 
 /// <summary>
-/// The helpers that put examples into the OpenAPI document (<see cref="TaskApiExamples"/>):
+/// The helpers that put examples into the OpenAPI document (<see cref="TaskApiExamples"/>, <see cref="AppointmentApiExamples"/>):
 /// set a request or response example of an operation, and write the RFC 9457 problems the endpoints answer, with the
 /// <c>type</c>, <c>instance</c> and <c>traceId</c> the problem details service adds.
 /// </summary>

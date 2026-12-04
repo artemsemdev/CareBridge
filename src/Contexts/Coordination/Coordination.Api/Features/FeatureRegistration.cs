@@ -2,14 +2,20 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CareBridge.BuildingBlocks.Api.Endpoints;
 using CareBridge.BuildingBlocks.Security;
+using Coordination.Api.Features.AppointmentSettings;
 using Coordination.Api.Features.AssignTask;
 using Coordination.Api.Features.CreateAlertTasks;
+using Coordination.Api.Features.CreateAppointment;
 using Coordination.Api.Features.CreateTask;
+using Coordination.Api.Features.DetectMissedAppointments;
+using Coordination.Api.Features.GetAppointment;
 using Coordination.Api.Features.GetTask;
+using Coordination.Api.Features.ListAppointments;
 using Coordination.Api.Features.ListTasks;
 using Coordination.Api.Features.Shared;
 using Coordination.Api.Features.SummarizeTasks;
 using Coordination.Api.Features.TaskSettings;
+using Coordination.Api.Features.TransitionAppointment;
 using Coordination.Api.Features.TransitionTask;
 
 namespace Coordination.Api.Features;
@@ -17,9 +23,11 @@ namespace Coordination.Api.Features;
 /// <summary>
 /// The single place where the context's vertical slices are registered. Each feature folder under Features/ holds its
 /// endpoint and handler (<c>CreateAlertTasks</c> holds the handler of monitoring's <c>alert-raised</c>, which Wolverine
-/// discovers, <c>TransitionTask</c> the five lifecycle commands); <c>Features/Shared</c> holds the task representation, the
-/// task command runner (<see cref="TaskCommandRunner"/>), the event mapping, the domain-error mapping, the settings and the
-/// OpenAPI examples. Add a handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
+/// discovers, <c>TransitionTask</c> the five lifecycle commands, <c>TransitionAppointment</c> the four appointment commands,
+/// <c>DetectMissedAppointments</c> the scheduled missed-appointment check and its durable local queue);
+/// <c>Features/Shared</c> holds the task and appointment representations, their command runners
+/// (<see cref="TaskCommandRunner"/>, <see cref="AppointmentCommandRunner"/>), the event mapping, the domain-error mapping
+/// and the OpenAPI examples. Add a handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
 /// </summary>
 internal static class FeatureRegistration
 {
@@ -44,6 +52,18 @@ internal static class FeatureRegistration
         services.AddScoped<GetTaskHandler>();
         services.AddScoped<ListTasksHandler>();
         services.AddScoped<SummarizeTasksHandler>();
+
+        // Appointments (#78): the grace period of the missed-appointment check, validated at startup.
+        services.AddOptions<AppointmentOptions>()
+            .BindConfiguration(AppointmentOptions.SectionName)
+            .Validate(options => options.IsValid(), AppointmentOptions.ValidationMessage)
+            .ValidateOnStart();
+        services.AddScoped<MissedAppointmentQueue>();
+        services.AddScoped<MissedAppointmentDetector>();
+        services.AddScoped<AppointmentCommandRunner>();
+        services.AddScoped<CreateAppointmentHandler>();
+        services.AddScoped<GetAppointmentHandler>();
+        services.AddScoped<ListAppointmentsHandler>();
         return services;
     }
 
@@ -54,6 +74,7 @@ internal static class FeatureRegistration
         var v1 = app.MapApiVersion(1);
         v1.MapEndpointGroup<TasksEndpointGroup>();
         v1.MapEndpointGroup<TaskSummaryEndpointGroup>();
+        v1.MapEndpointGroup<AppointmentsEndpointGroup>();
         return app;
     }
 }
@@ -94,4 +115,28 @@ internal sealed class TaskSummaryEndpointGroup : IEndpointGroup
 
     public static void MapEndpoints(RouteGroupBuilder group) =>
         group.MapEndpoint<SummarizeTasksEndpoint>().RequirePermission(Permissions.Coordination.Read);
+}
+
+/// <summary>
+/// The <c>/api/v1/appointments</c> resource (#78). Every endpoint requires exactly one permission (ADR-018 §3 and §4), with
+/// a row in tests/Coordination.Api.Tests/Security/AuthorizationMatrixTests.cs: reading needs <c>coordination.read</c>
+/// (coordinators, clinicians, the operations manager); proposing an appointment and moving it through its lifecycle
+/// <c>coordination.write</c> (coordinators).
+/// </summary>
+internal sealed class AppointmentsEndpointGroup : IEndpointGroup
+{
+    public static string RoutePrefix => "/appointments";
+
+    public static string Tag => "Appointments";
+
+    public static void MapEndpoints(RouteGroupBuilder group)
+    {
+        group.MapEndpoint<ListAppointmentsEndpoint>().RequirePermission(Permissions.Coordination.Read);
+        group.MapEndpoint<GetAppointmentEndpoint>().RequirePermission(Permissions.Coordination.Read);
+        group.MapEndpoint<CreateAppointmentEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<BookAppointmentEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<CompleteAppointmentEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<CancelAppointmentEndpoint>().RequirePermission(Permissions.Coordination.Write);
+        group.MapEndpoint<MarkNoShowAppointmentEndpoint>().RequirePermission(Permissions.Coordination.Write);
+    }
 }

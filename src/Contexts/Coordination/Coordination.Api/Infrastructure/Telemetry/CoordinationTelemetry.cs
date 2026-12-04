@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using CareBridge.BuildingBlocks.Observability.Metrics;
+using Coordination.Domain.Appointments;
 using Coordination.Domain.CareTasks;
 
 namespace Coordination.Api.Infrastructure.Telemetry;
@@ -17,6 +18,9 @@ internal static class CoordinationTelemetry
 
     /// <summary>The span attribute that carries a task's id. Ids are allowed in spans, never in metric tags.</summary>
     public const string TaskIdAttribute = "carebridge.task.id";
+
+    /// <summary>The span attribute that carries an appointment's id.</summary>
+    public const string AppointmentIdAttribute = "carebridge.appointment.id";
 
     /// <summary>The span attribute that carries the case's id.</summary>
     public const string CaseIdAttribute = "carebridge.case.id";
@@ -51,17 +55,38 @@ public sealed class CoordinationMetrics
     /// <summary>The counter of assignments: an assignment, a reassignment, or a coordinator taking a task by starting it.</summary>
     public const string TasksAssigned = "carebridge.tasks.assigned";
 
+    /// <summary>The counter of proposed appointments, tagged with the appointment type.</summary>
+    public const string AppointmentsCreated = "carebridge.appointments.created";
+
+    /// <summary>The counter of appointment lifecycle changes, tagged with the action: book, complete, cancel or mark no-show.</summary>
+    public const string AppointmentsTransitioned = "carebridge.appointments.transitioned";
+
+    /// <summary>The counter of missed appointments, tagged with the reason: no-show or not completed.</summary>
+    public const string AppointmentsMissed = "carebridge.appointments.missed";
+
     private static readonly MetricTagKey TaskTypeTag = MetricTagKey.Create("carebridge.task.type");
 
     private static readonly MetricTagKey TaskPriorityTag = MetricTagKey.Create("carebridge.task.priority");
 
     private static readonly MetricTagKey TaskActionTag = MetricTagKey.Create("carebridge.task.action");
 
+    private static readonly MetricTagKey AppointmentTypeTag = MetricTagKey.Create("carebridge.appointment.type");
+
+    private static readonly MetricTagKey AppointmentActionTag = MetricTagKey.Create("carebridge.appointment.action");
+
+    private static readonly MetricTagKey MissedReasonTag = MetricTagKey.Create("carebridge.appointment.missed_reason");
+
     private readonly Counter<long> _tasksCreated;
 
     private readonly Counter<long> _tasksTransitioned;
 
     private readonly Counter<long> _tasksAssigned;
+
+    private readonly Counter<long> _appointmentsCreated;
+
+    private readonly Counter<long> _appointmentsTransitioned;
+
+    private readonly Counter<long> _appointmentsMissed;
 
     /// <summary>Initializes a new instance of the <see cref="CoordinationMetrics"/> class.</summary>
     /// <param name="meterFactory">The meter factory.</param>
@@ -80,6 +105,18 @@ public sealed class CoordinationMetrics
             TasksAssigned,
             "{task}",
             "Task assignments: assigned, reassigned, or taken by the coordinator who started the task.");
+        _appointmentsCreated = meter.CreateCareBridgeCounter(
+            AppointmentsCreated,
+            "{appointment}",
+            "Appointments proposed, by type (follow-up, lab work, specialist).");
+        _appointmentsTransitioned = meter.CreateCareBridgeCounter(
+            AppointmentsTransitioned,
+            "{appointment}",
+            "Appointment lifecycle changes, by action: book, complete, cancel or mark no-show.");
+        _appointmentsMissed = meter.CreateCareBridgeCounter(
+            AppointmentsMissed,
+            "{appointment}",
+            "Appointments found missed, by reason: marked a no-show, or not completed within the grace period.");
     }
 
     /// <summary>Records a created task, after its transaction committed.</summary>
@@ -104,4 +141,21 @@ public sealed class CoordinationMetrics
             _tasksAssigned.Add(count);
         }
     }
+
+    /// <summary>Records a proposed appointment, after its transaction committed.</summary>
+    /// <param name="appointment">The appointment.</param>
+    public void Created(Appointment appointment)
+    {
+        ArgumentNullException.ThrowIfNull(appointment);
+
+        _appointmentsCreated.Add(1, AppointmentTypeTag.With(appointment.Type));
+    }
+
+    /// <summary>Records an appointment lifecycle change, after its transaction committed.</summary>
+    /// <param name="action">The action.</param>
+    public void Transitioned(AppointmentAction action) => _appointmentsTransitioned.Add(1, AppointmentActionTag.With(action));
+
+    /// <summary>Records a missed appointment, after its transaction committed.</summary>
+    /// <param name="reason">Why it counts as missed.</param>
+    public void Missed(MissedReason reason) => _appointmentsMissed.Add(1, MissedReasonTag.With(reason));
 }

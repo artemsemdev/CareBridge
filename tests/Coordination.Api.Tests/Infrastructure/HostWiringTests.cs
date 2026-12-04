@@ -3,6 +3,7 @@ using System.Net;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using Coordination.Api.Infrastructure.Persistence;
 using Coordination.Api.Infrastructure.Telemetry;
+using Coordination.Domain.Appointments;
 using Coordination.Domain.CareTasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +12,7 @@ namespace Coordination.Api.Tests.Infrastructure;
 
 /// <summary>
 /// The platform wiring of the host: ServiceDefaults' health endpoints, the DbContext with the CareBridge conventions,
-/// migrations that match the model, the task indexes, and the context's meter.
+/// migrations that match the model, the task and appointment indexes, and the context's meter.
 /// </summary>
 [Collection(CoordinationApiTestGroup.Name)]
 public sealed class HostWiringTests(CoordinationApiFactory factory)
@@ -59,6 +60,25 @@ public sealed class HostWiringTests(CoordinationApiFactory factory)
         var alertIndex = entity.GetIndexes().Single(index => index.GetDatabaseName() == "ux_care_tasks_alert_id");
         alertIndex.IsUnique.ShouldBeTrue("one task per alert");
         alertIndex.GetFilter().ShouldBe("alert_id IS NOT NULL");
+    }
+
+    [Fact]
+    public void Model_MapsAppointmentsWithTheCareBridgeConventions()
+    {
+        using var db = new CoordinationDesignTimeDbContextFactory().CreateDbContext([]);
+
+        var entity = db.Model.FindEntityType(typeof(Appointment)).ShouldNotBeNull();
+        entity.GetTableName().ShouldBe("appointments");
+        entity.FindProperty(nameof(Appointment.Status)).ShouldNotBeNull().GetColumnType().ShouldBe("character varying(16)");
+        entity.FindProperty(nameof(Appointment.Type)).ShouldNotBeNull().GetProviderClrType().ShouldBe(typeof(string));
+        entity.FindProperty(nameof(Appointment.MissedReason)).ShouldNotBeNull().GetProviderClrType().ShouldBe(typeof(string));
+        entity.FindProperty(nameof(Appointment.Location)).ShouldNotBeNull().GetMaxLength().ShouldBe(Appointment.MaxLocationLength);
+        entity.FindProperty("CreatedAt").ShouldNotBeNull();
+        entity.FindProperty("RowVersion").ShouldNotBeNull().IsConcurrencyToken.ShouldBeTrue();
+        entity.FindProperty(nameof(Appointment.IsClosed)).ShouldBeNull();
+        entity.GetIndexes().Select(index => index.GetDatabaseName()).ShouldBe(
+            ["ix_appointments_schedule", "ix_appointments_case_id_schedule"],
+            ignoreOrder: true);
     }
 
     [Fact]

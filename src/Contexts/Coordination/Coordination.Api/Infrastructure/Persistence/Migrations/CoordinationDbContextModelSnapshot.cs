@@ -16,7 +16,7 @@ partial class CoordinationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203230734_InitialCreate";
+    public override string LastMigrationId => "20261204003735_AddAppointments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,137 @@ partial class CoordinationDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("WolverineEnabled", "true");
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Coordination.Domain.Appointments.Appointment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("BookedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("booked_at");
+
+                b.Property<string>("BookedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("booked_by");
+
+                b.Property<DateTimeOffset?>("CanceledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("canceled_at");
+
+                b.Property<string>("CanceledBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("canceled_by");
+
+                b.Property<Guid>("CaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_id");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<string>("CompletedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("completed_by");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("created_by");
+
+                b.Property<int>("DurationMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("duration_minutes");
+
+                b.Property<string>("Location")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("location");
+
+                b.Property<Guid?>("MilestoneId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("milestone_id");
+
+                b.Property<DateTimeOffset?>("MissedAfter")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("missed_after");
+
+                b.Property<DateTimeOffset?>("MissedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("missed_at");
+
+                b.Property<string>("MissedReason")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("missed_reason");
+
+                b.Property<DateTimeOffset?>("NoShowAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("no_show_at");
+
+                b.Property<string>("NoShowBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("no_show_by");
+
+                b.Property<DateTimeOffset>("ProposedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("proposed_at");
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTimeOffset>("ScheduledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("scheduled_at");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("type");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("UpdatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("updated_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_appointments");
+
+                b.HasIndex("ScheduledAt", "Id")
+                    .HasDatabaseName("ix_appointments_schedule");
+
+                b.HasIndex("CaseId", "ScheduledAt", "Id")
+                    .HasDatabaseName("ix_appointments_case_id_schedule");
+
+                b.ToTable("appointments");
+
+                b.HasAnnotation("CareBridge:Audited", true);
+            });
 
         modelBuilder.Entity("Coordination.Domain.CareTasks.CareTask", b =>
             {

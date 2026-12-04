@@ -1585,10 +1585,1284 @@
           }
         }
       }
+    },
+    "/api/v1/appointments": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "List appointments",
+        "description": "Returns appointments one page at a time in the order they start; the id breaks ties. Pass nextCursor as cursor for the next page. Filter by case, by a time range of the start (from inclusive, to exclusive), or both; status and type can be repeated and match any of their values. A client that changes the filters starts again from the first page.",
+        "operationId": "ListAppointments",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "query",
+            "description": "Only the appointments of this case.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only appointments in these statuses: proposed, booked, completed, canceled, noShow. Repeat the parameter for several: status=proposed&status=booked.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Only appointments of these types: followUp, labWork, specialist. Repeat the parameter for several.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Only appointments that start at or after this instant (RFC 3339, for example 2026-12-07T00:00:00Z).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Only appointments that start before this instant (RFC 3339). Must be after from.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page. Omit it for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Items per page, 1 to 100. Default 25.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfAppointmentResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01",
+                      "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                      "type": "followUp",
+                      "status": "proposed",
+                      "scheduledAt": "2026-12-08T14:30:00+00:00",
+                      "durationMinutes": 30,
+                      "location": "Synthetic Cardiology Clinic, room 4",
+                      "milestoneId": "019ae0d4-6d7e-7f80-9a1b-2c3d4e5f6a71",
+                      "overdue": false,
+                      "missedAfter": null,
+                      "missedAt": null,
+                      "missedReason": null,
+                      "proposedAt": "2026-12-01T09:20:41.118306+00:00",
+                      "bookedAt": null,
+                      "bookedBy": null,
+                      "completedAt": null,
+                      "completedBy": null,
+                      "canceledAt": null,
+                      "canceledBy": null,
+                      "noShowAt": null,
+                      "noShowBy": null,
+                      "etag": "\"5210\""
+                    },
+                    {
+                      "id": "019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b02",
+                      "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d91",
+                      "type": "labWork",
+                      "status": "booked",
+                      "scheduledAt": "2026-12-09T08:00:00+00:00",
+                      "durationMinutes": 15,
+                      "location": "Synthetic Lab, ground floor",
+                      "milestoneId": null,
+                      "overdue": false,
+                      "missedAfter": "2026-12-09T12:00:00+00:00",
+                      "missedAt": null,
+                      "missedReason": null,
+                      "proposedAt": "2026-12-01T10:02:13.640217+00:00",
+                      "bookedAt": "2026-12-01T10:05:52.009481+00:00",
+                      "bookedBy": "synthetic-persona-cora",
+                      "completedAt": null,
+                      "completedBy": null,
+                      "canceledAt": null,
+                      "canceledBy": null,
+                      "noShowAt": null,
+                      "noShowBy": null,
+                      "etag": "\"5221\""
+                    }
+                  ],
+                  "nextCursor": "CfDJ8Example-cursor",
+                  "hasMore": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "to": [
+                      "The end of the range (to) must be after its start (from)."
+                    ]
+                  },
+                  "instance": "/api/v1/appointments",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Propose an appointment",
+        "description": "Creates a proposed appointment for a case: a follow-up visit, lab work or a specialist visit at a future time, optionally for a care-plan milestone. Book it once the time is confirmed. Requires an Idempotency-Key so that a retry does not create a second appointment.",
+        "operationId": "CreateAppointment",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A client-generated unique key (for example a UUID) that makes retries of this request safe. A repeat with the same key and request replays the first response; the same key with a different request returns 422.",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppointmentRequest"
+              },
+              "example": {
+                "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                "type": "followUp",
+                "scheduledAt": "2026-12-08T14:30:00+00:00",
+                "durationMinutes": 30,
+                "location": "Synthetic Cardiology Clinic, room 4",
+                "milestoneId": "019ae0d4-6d7e-7f80-9a1b-2c3d4e5f6a71"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentResponse"
+                },
+                "example": {
+                  "id": "019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "type": "followUp",
+                  "status": "proposed",
+                  "scheduledAt": "2026-12-08T14:30:00+00:00",
+                  "durationMinutes": 30,
+                  "location": "Synthetic Cardiology Clinic, room 4",
+                  "milestoneId": "019ae0d4-6d7e-7f80-9a1b-2c3d4e5f6a71",
+                  "overdue": false,
+                  "missedAfter": null,
+                  "missedAt": null,
+                  "missedReason": null,
+                  "proposedAt": "2026-12-01T09:20:41.118306+00:00",
+                  "bookedAt": null,
+                  "bookedBy": null,
+                  "completedAt": null,
+                  "completedBy": null,
+                  "canceledAt": null,
+                  "canceledBy": null,
+                  "noShowAt": null,
+                  "noShowBy": null,
+                  "etag": "\"5210\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "scheduledAt": [
+                      "The appointment must start in the future."
+                    ]
+                  },
+                  "instance": "/api/v1/appointments",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/{id}": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Get an appointment",
+        "description": "Returns one appointment. The ETag header (also the etag field) is the appointment's version: send it in If-Match to book, complete, cancel or mark the appointment a no-show.",
+        "operationId": "GetAppointment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The appointment id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentResponse"
+                },
+                "example": {
+                  "id": "019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "type": "followUp",
+                  "status": "proposed",
+                  "scheduledAt": "2026-12-08T14:30:00+00:00",
+                  "durationMinutes": 30,
+                  "location": "Synthetic Cardiology Clinic, room 4",
+                  "milestoneId": "019ae0d4-6d7e-7f80-9a1b-2c3d4e5f6a71",
+                  "overdue": false,
+                  "missedAfter": null,
+                  "missedAt": null,
+                  "missedReason": null,
+                  "proposedAt": "2026-12-01T09:20:41.118306+00:00",
+                  "bookedAt": null,
+                  "bookedBy": null,
+                  "completedAt": null,
+                  "completedBy": null,
+                  "canceledAt": null,
+                  "canceledBy": null,
+                  "noShowAt": null,
+                  "noShowBy": null,
+                  "etag": "\"5210\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 does not exist.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/{id}:book": {
+      "post": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Book an appointment",
+        "description": "Confirms a proposed appointment for its time, recording the caller and the time, and schedules its missed-appointment check for its start plus the grace period (missedAfter). An appointment whose start has passed is a 409 (rule appointment.start-in-the-past). Requires If-Match with the appointment's ETag: 428 without it, 412 when the appointment changed since it was read. Any other status is a 409.",
+        "operationId": "BookAppointment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The appointment id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the resource as the client last read it. The change is made only if it is still the current version: a missing header returns 428, a stale one 412.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentResponse"
+                },
+                "example": {
+                  "id": "019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "type": "followUp",
+                  "status": "booked",
+                  "scheduledAt": "2026-12-08T14:30:00+00:00",
+                  "durationMinutes": 30,
+                  "location": "Synthetic Cardiology Clinic, room 4",
+                  "milestoneId": "019ae0d4-6d7e-7f80-9a1b-2c3d4e5f6a71",
+                  "overdue": false,
+                  "missedAfter": "2026-12-08T18:30:00+00:00",
+                  "missedAt": null,
+                  "missedReason": null,
+                  "proposedAt": "2026-12-01T09:20:41.118306+00:00",
+                  "bookedAt": "2026-12-01T09:31:07.552090+00:00",
+                  "bookedBy": "synthetic-persona-cora",
+                  "completedAt": null,
+                  "completedBy": null,
+                  "canceledAt": null,
+                  "canceledBy": null,
+                  "noShowAt": null,
+                  "noShowBy": null,
+                  "etag": "\"5211\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 does not exist.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:book",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 is Canceled; booking it is not allowed in that status.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:book",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.13",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 changed since the If-Match version was read. Read it again and repeat the change if it still applies.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:book",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc6585#section-3",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Changing an appointment needs an If-Match header with the appointment's ETag.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:book",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/{id}:complete": {
+      "post": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Complete an appointment",
+        "description": "Records that a booked appointment took place, with the caller and the time, also after it was reported missed. Completing an appointment for a milestone reports the milestone to care management. Requires If-Match with the appointment's ETag: 428 without it, 412 when the appointment changed. Any other status is a 409.",
+        "operationId": "CompleteAppointment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The appointment id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the resource as the client last read it. The change is made only if it is still the current version: a missing header returns 428, a stale one 412.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentResponse"
+                },
+                "example": {
+                  "id": "019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b02",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d91",
+                  "type": "labWork",
+                  "status": "completed",
+                  "scheduledAt": "2026-12-09T08:00:00+00:00",
+                  "durationMinutes": 15,
+                  "location": "Synthetic Lab, ground floor",
+                  "milestoneId": null,
+                  "overdue": false,
+                  "missedAfter": "2026-12-09T12:00:00+00:00",
+                  "missedAt": null,
+                  "missedReason": null,
+                  "proposedAt": "2026-12-01T10:02:13.640217+00:00",
+                  "bookedAt": "2026-12-01T10:05:52.009481+00:00",
+                  "bookedBy": "synthetic-persona-cora",
+                  "completedAt": "2026-12-09T09:12:40.207733+00:00",
+                  "completedBy": "synthetic-persona-cora",
+                  "canceledAt": null,
+                  "canceledBy": null,
+                  "noShowAt": null,
+                  "noShowBy": null,
+                  "etag": "\"5222\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 does not exist.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 is Proposed; completing it is not allowed in that status.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.13",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 changed since the If-Match version was read. Read it again and repeat the change if it still applies.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc6585#section-3",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Changing an appointment needs an If-Match header with the appointment's ETag.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:complete",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/{id}:cancel": {
+      "post": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Cancel an appointment",
+        "description": "Calls off a proposed or booked appointment, recording the caller and the time. Completed, canceled and no-show appointments are a 409. Requires If-Match with the appointment's ETag: 428 without it, 412 when the appointment changed since it was read.",
+        "operationId": "CancelAppointment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The appointment id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the resource as the client last read it. The change is made only if it is still the current version: a missing header returns 428, a stale one 412.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentResponse"
+                },
+                "example": {
+                  "id": "019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d90",
+                  "type": "followUp",
+                  "status": "canceled",
+                  "scheduledAt": "2026-12-08T14:30:00+00:00",
+                  "durationMinutes": 30,
+                  "location": "Synthetic Cardiology Clinic, room 4",
+                  "milestoneId": "019ae0d4-6d7e-7f80-9a1b-2c3d4e5f6a71",
+                  "overdue": false,
+                  "missedAfter": null,
+                  "missedAt": null,
+                  "missedReason": null,
+                  "proposedAt": "2026-12-01T09:20:41.118306+00:00",
+                  "bookedAt": null,
+                  "bookedBy": null,
+                  "completedAt": null,
+                  "completedBy": null,
+                  "canceledAt": "2026-12-02T11:45:03.301875+00:00",
+                  "canceledBy": "synthetic-persona-cora",
+                  "noShowAt": null,
+                  "noShowBy": null,
+                  "etag": "\"5212\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 does not exist.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:cancel",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 is Completed; canceling it is not allowed in that status.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:cancel",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.13",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 changed since the If-Match version was read. Read it again and repeat the change if it still applies.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:cancel",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc6585#section-3",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Changing an appointment needs an If-Match header with the appointment's ETag.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:cancel",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/{id}:markNoShow": {
+      "post": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Mark an appointment a no-show",
+        "description": "Records that the patient did not attend a booked appointment, with the caller and the time; it is then missed (reason noShow) unless the missed-appointment check reported it already. Requires If-Match with the appointment's ETag: 428 without it, 412 when the appointment changed. Any other status is a 409.",
+        "operationId": "MarkNoShowAppointment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The appointment id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the resource as the client last read it. The change is made only if it is still the current version: a missing header returns 428, a stale one 412.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version of the resource, a strong entity tag. Send it back in If-Match to change the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentResponse"
+                },
+                "example": {
+                  "id": "019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b02",
+                  "caseId": "019ae0d4-5c6a-7b21-9d3e-4f5a6b7c8d91",
+                  "type": "labWork",
+                  "status": "noShow",
+                  "scheduledAt": "2026-12-09T08:00:00+00:00",
+                  "durationMinutes": 15,
+                  "location": "Synthetic Lab, ground floor",
+                  "milestoneId": null,
+                  "overdue": false,
+                  "missedAfter": "2026-12-09T12:00:00+00:00",
+                  "missedAt": "2026-12-09T08:40:18.774512+00:00",
+                  "missedReason": "noShow",
+                  "proposedAt": "2026-12-01T10:02:13.640217+00:00",
+                  "bookedAt": "2026-12-01T10:05:52.009481+00:00",
+                  "bookedBy": "synthetic-persona-cora",
+                  "completedAt": null,
+                  "completedBy": null,
+                  "canceledAt": null,
+                  "canceledBy": null,
+                  "noShowAt": "2026-12-09T08:40:18.774512+00:00",
+                  "noShowBy": "synthetic-persona-cora",
+                  "etag": "\"5223\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 does not exist.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:markNoShow",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 is Proposed; marking it a no-show is not allowed in that status.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:markNoShow",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.13",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "Appointment 019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01 changed since the If-Match version was read. Read it again and repeat the change if it still applies.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:markNoShow",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc6585#section-3",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Changing an appointment needs an If-Match header with the appointment's ETag.",
+                  "instance": "/api/v1/appointments/019ae2c3-5d6e-7f80-9a1b-2c3d4e5f6b01:markNoShow",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AppointmentResponse": {
+        "required": [
+          "id",
+          "caseId",
+          "type",
+          "status",
+          "scheduledAt",
+          "durationMinutes",
+          "location",
+          "milestoneId",
+          "overdue",
+          "missedAfter",
+          "missedAt",
+          "missedReason",
+          "proposedAt",
+          "bookedAt",
+          "bookedBy",
+          "completedAt",
+          "completedBy",
+          "canceledAt",
+          "canceledBy",
+          "noShowAt",
+          "noShowBy",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "description": "What kind of appointment it is: followUp, labWork or specialist.",
+            "$ref": "#/components/schemas/AppointmentType"
+          },
+          "status": {
+            "description": "Where the appointment stands: proposed, booked, completed, canceled or noShow.",
+            "$ref": "#/components/schemas/AppointmentStatus"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "description": "When the appointment starts, in UTC.",
+            "format": "date-time"
+          },
+          "durationMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How long it takes, in minutes.",
+            "format": "int32"
+          },
+          "location": {
+            "type": "string",
+            "description": "Where it takes place, for example a clinic and room; may be empty. Never published in an event."
+          },
+          "milestoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The care-plan milestone the appointment fulfils. Completing the appointment reports it to care management.",
+            "format": "uuid"
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Whether the appointment is overdue now: booked, and past missedAfter without a completion."
+          },
+          "missedAfter": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a booked appointment counts as missed if nobody completed it: its start plus the grace period, in UTC. Null until it is booked.",
+            "format": "date-time"
+          },
+          "missedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was found missed, in UTC: marked a no-show, or reported by the missed-appointment check.",
+            "format": "date-time"
+          },
+          "missedReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it counts as missed: noShow (a coordinator marked it) or notCompleted (still booked after missedAfter).",
+                "$ref": "#/components/schemas/MissedReason"
+              }
+            ]
+          },
+          "proposedAt": {
+            "type": "string",
+            "description": "When the appointment was proposed, in UTC.",
+            "format": "date-time"
+          },
+          "bookedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was booked, in UTC.",
+            "format": "date-time"
+          },
+          "bookedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The subject of the user who booked it."
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was completed, in UTC.",
+            "format": "date-time"
+          },
+          "completedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The subject of the user who completed it."
+          },
+          "canceledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was canceled, in UTC.",
+            "format": "date-time"
+          },
+          "canceledBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The subject of the user who canceled it."
+          },
+          "noShowAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was marked a no-show, in UTC.",
+            "format": "date-time"
+          },
+          "noShowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The subject of the user who marked it a no-show."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The appointment's version, the same value as the ETag header: send it in If-Match to change the appointment."
+          }
+        }
+      },
+      "AppointmentStatus": {
+        "enum": [
+          "proposed",
+          "booked",
+          "completed",
+          "canceled",
+          "noShow"
+        ]
+      },
+      "AppointmentType": {
+        "enum": [
+          "followUp",
+          "labWork",
+          "specialist"
+        ]
+      },
       "AssignTaskRequest": {
         "required": [
           "assigneeId"
@@ -1612,6 +2886,71 @@
           "deferred",
           "canceled"
         ]
+      },
+      "CreateAppointmentRequest": {
+        "required": [
+          "caseId",
+          "type",
+          "scheduledAt",
+          "durationMinutes",
+          "location",
+          "milestoneId"
+        ],
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The case the appointment belongs to.",
+            "format": "uuid"
+          },
+          "type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What kind of appointment it is: followUp, labWork or specialist.",
+                "$ref": "#/components/schemas/AppointmentType"
+              }
+            ]
+          },
+          "scheduledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it starts (RFC 3339), in the future and at most 365 days ahead.",
+            "format": "date-time"
+          },
+          "durationMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How long it takes, 5 to 480 minutes. Default 30.",
+            "format": "int32"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where it takes place, for example a clinic and room; at most 200 characters after trimming. Keep clinical detail out of it. Stored in coordination, never published in an event."
+          },
+          "milestoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The care-plan milestone the appointment fulfils, if any: completing the appointment reports it to care management.",
+            "format": "uuid"
+          }
+        }
       },
       "CreateTaskRequest": {
         "required": [
@@ -1710,6 +3049,38 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "MissedReason": {
+        "enum": [
+          "noShow",
+          "notCompleted",
+          null
+        ]
+      },
+      "PagedResponseOfAppointmentResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppointmentResponse"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
           }
         }
       },
@@ -2021,6 +3392,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Appointments"
+    },
     {
       "name": "Tasks"
     }
