@@ -1,7 +1,8 @@
 # The tamper-evident audit log
 
 The audit context ([#84](https://github.com/artemsemdev/CareBridge/issues/84), `src/Contexts/Audit`) keeps one record of
-every integration event the other contexts publish. A record cannot be changed or removed through the application or
+every integration event the other contexts publish, and of every read of a patient's case that the BFF reports
+([#85](https://github.com/artemsemdev/CareBridge/issues/85), section 7). A record cannot be changed or removed through the application or
 its database login, and any change made with more rights than that (the database owner, a superuser, someone holding the
 backups) is detected by a SHA-256 hash chain that anyone with `audit.verify` can check.
 
@@ -20,7 +21,8 @@ clinical values.
 
 The consumer (`Features/RecordEvents/AuditEventsHandler`) is one Wolverine handler for `IIntegrationEvent`: every topic
 has an `audit` subscription (the AppHost declares it with `AddCareBridgeIntegrationEvent<T>(..., "audit")`), and the API
-listens on all of them (`AuditedEvents`, which a test keeps equal to the committed event schemas: 20 event types today).
+listens on all of them (`AuditedEvents`, which a test keeps equal to the committed event schemas: 21 event types today,
+the contexts' 20 and the BFF's `carebridge.audit.patient-record-accessed`, section 7).
 Each event becomes one `AuditRecord`:
 
 | Field | From |
@@ -158,3 +160,106 @@ All through the BFF under `/api/audit/v1/...` (ADR-018 §4, `RolePermissions`):
 
 Cora and Dr. Lee get 403 on all of them; anonymous calls 401. Every endpoint has a row in the authorization matrix
 (`tests/Audit.Api.Tests/Security/AuthorizationMatrixTests.cs`) and the contract is `contracts/openapi/audit.v1.json`.
+
+An access record (section 7) is found like any other: `GET /api/audit/v1/audit-records?caseId=<case>&eventType=carebridge.audit.patient-record-accessed`
+lists who read the case, and `actorId=<user id>` what one user read.
+
+## 7. Access auditing: who read which case
+
+Writes are audited through the contexts' integration events; reads change nothing, so no context publishes an event
+for them. The BFF, which every browser read passes through, reports them instead
+([#85](https://github.com/artemsemdev/CareBridge/issues/85), `src/Bff/CareBridge.Bff/AccessAudit`): after it has
+proxied a case-scoped read, it publishes `PatientRecordAccessed` (`Audit.Contracts`, topic
+`carebridge.audit.patient-record-accessed.v1`), which the audit context records through its `audit` subscription like
+any other event.
+
+### The rule
+
+A read is audited when all of these hold:
+
+- it is a `GET` of one of the routes below, with a valid case id (not the empty GUID) in its path or its `caseId` filter;
+- the API answered `2xx`: a refused (`401`, `403`), missing (`404`) or failed (`5xx`) read showed nothing;
+- the user is signed in (the BFF's session; an anonymous request never reaches an API).
+
+| Route (BFF) | Case id in |
+|---|---|
+| `/api/care-management/v1/cases/{caseId}` | path |
+| `/api/care-management/v1/cases/{caseId}/care-plan` | path |
+| `/api/monitoring/v1/cases/{caseId}/observations` | path |
+| `/api/monitoring/v1/alerts`, `/api/monitoring/v1/alerts:summarize` | `caseId` query |
+| `/api/coordination/v1/tasks`, `/api/coordination/v1/tasks:summarize`, `/api/coordination/v1/appointments` | `caseId` query |
+| `/api/insights/v1/insights/cases/{caseId}/timeline` | path |
+
+`tests/Bff.Tests` (`AuditedReadsTests`) checks the table against the committed OpenAPI documents in both directions:
+every route in it exists, and every `GET` of a context API with a case in its path or a `caseId` query parameter is in
+it, so a new case-scoped read fails the build until it is audited or deliberately excluded. A list filtered on several
+cases (`?caseId=a&caseId=b`) is an access to each of them. Matching follows ASP.NET Core routing, so the spelling of a
+URL (upper case, `//`, a trailing `/`, a GUID without hyphens, `CASEID=`) does not avoid it.
+
+**Not audited:**
+
+- Lists without a case: the case list, the work queue, the alert queue. They show many patients' summaries at once and
+  are not audited per item; a user who opens one of the cases is audited then.
+- A read of one item by its own id (a task, an alert, an observation): the BFF does not know its case without reading
+  the response body, which it does not do.
+- The audit API itself: its records carry ids and codes, and an auditor reading them is not reading a patient record.
+- Writes: the contexts' own events audit them (`case-opened`, `task-completed`, ...).
+- The legacy routes of the v0.6 SPA (`/api/cases/...`, `/legacy/`), which go with the legacy services at
+  [#89](https://github.com/artemsemdev/CareBridge/issues/89).
+
+### Aggregation: one record per user, case and five minutes
+
+Opening a case page reads the case, its plan, its observations, alerts, tasks, appointments and timeline, and the SPA
+re-reads them as the user works. Auditing each request would give the log dozens of records per visit and say nothing
+more. The BFF keeps, per signed-in user and case, the time of the last access it published (`AccessWindow`), and
+publishes again only when the window has passed: **one record per (user, case) per 5 minutes**. The record names the
+route of the first read in the window. Another user's read of the same case is that user's own record.
+
+The window is `Bff:AccessAudit:Window` (default `00:05:00`, at most one hour; `00:00:00` records every read). It is kept
+in the BFF's memory, per replica: the BFF runs one replica today (SignalR, ADR-020); with more, a user switched between
+replicas within the window gets one record per replica, which is more records, never fewer.
+
+### The event
+
+| Field | Value |
+|---|---|
+| `caseId` | the case read |
+| `accessedByUserId` | the reader's user id: the token's `sub` through `SubjectUserIds.FromSubject`, the same id every other event carries for the user. Never a name or an e-mail. |
+| `routeKey` | the route template, `/api/care-management/v1/cases/{caseId}`, or for a filtered list the template and the filter, `/api/coordination/v1/tasks?caseId={caseId}`. Never the URL as sent: no ids, no other query parameters. |
+| `purposeCode` | why the user reads, from the role (HL7 v3 PurposeOfUse): `treatment` (TREAT) for the care coordinator and the clinician, `operations` (HOPERAT) for the operations manager, otherwise `unspecified` |
+| `accessedAt` | when the BFF saw the read complete |
+
+The audit record is about the `case` (`subjectType`, `subjectId` and `caseId` are the case id), its actor is the reader
+(`accessedByUserId`, section 1) and its `traceId` is the read's trace. There is no PHI in the event, the log or the BFF's
+logs: ids, a route template and a code.
+
+On the wire the message looks like a Wolverine outbox's (`AccessEvent.ToServiceBusMessage`): the message id is the
+event id (a UUIDv7), the subject the message type, the CloudEvents application properties (`cloudEvents:type`,
+`source` = `/carebridge/audit`, `dataversion`, `time`) and the read's `traceparent`. `tests/Bff.Tests`
+(`AccessEventWireFormatTests`) compares the BFF's own copy of the contract with `Audit.Contracts` field by field, since
+the BFF may not reference a context's projects (architecture rules).
+
+### Delivery, and its limits
+
+The BFF has no Wolverine and no outbox (ADR-020). The request path only hands the event to a bounded in-memory queue
+(`Bff:AccessAudit:QueueCapacity`, default 10,000) and returns; a background service sends it in batches to Service Bus,
+retrying with back-off (1 s doubling to 30 s) while Service Bus is unavailable, and flushes for up to five seconds when
+the BFF stops. The counter `carebridge.bff.access_audit.events` (`carebridge.access_audit.outcome` = `published`,
+`aggregated`, `dropped`, `failed`) shows what happened; a warning is logged at most once a minute while events are
+dropped.
+
+So access auditing is best-effort, unlike the contexts' events:
+
+- Events in the queue are lost if the BFF process crashes or is killed, and dropped when the queue is full (Service Bus
+  down long enough for 10,000 accesses to pile up). The read itself is never refused for it. An outbox in the BFF's
+  session store would close this gap; it is not built.
+- Without `ConnectionStrings:messaging` (a BFF run on its own) access auditing is off, with a warning at start-up.
+- The BFF holds `Azure Service Bus Data Sender` on the whole namespace (generated Bicep,
+  `bff-roles-messaging`), because Aspire assigns roles at namespace scope; it only ever creates a sender for the
+  access topic. Narrowing the role to that topic means editing the generated module.
+- Reads that do not go through the BFF (a service calling an API with its own token) are not audited; no such caller
+  reads patient case data today.
+- Locally, the Service Bus emulator accepts at most 10 connections to its namespace, fewer than the AppHost opens (each
+  context's Wolverine transport and its dead-letter monitor, and the BFF's one shared client). Whichever client
+  connects last is refused (`ConnectionsQuotaExceeded`) and retries; when that is the BFF, access events wait in its
+  queue and live pushes stop until a connection frees up. Azure's limit (5,000) does not bite.

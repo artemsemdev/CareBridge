@@ -170,7 +170,7 @@ sources (a developer's `az login` against a real Azure resource). Tests register
 | Identity | Granted | Not granted |
 |---|---|---|
 | Each context API | *Azure Service Bus Data Sender* and *Data Receiver* on the namespace | *Data Owner* (Aspire's default): topics and subscriptions are declared in the Bicep, so no app needs Manage |
-| BFF | *Key Vault Secrets User* and *Key Vault Crypto Service Encryption User* on the vault | Key Vault Administrator, Secrets Officer; key export (the key is not exportable) |
+| BFF | *Key Vault Secrets User* and *Key Vault Crypto Service Encryption User* on the vault; *Azure Service Bus Data Receiver* (the live feed, #81) and *Data Sender* (the access events, #85) on the namespace (`bff-roles-messaging`) | Key Vault Administrator, Secrets Officer; key export (the key is not exportable); Service Bus *Data Owner*. Aspire grants Service Bus roles on the whole namespace: the BFF only sends to the access topic, which a topic-scoped role would enforce ([audit-log.md](audit-log.md), section 7) |
 | Each app and migrator that references a database | A PostgreSQL role mapped to its identity (`<app>-roles-postgres`) | Passwords of any kind |
 | Operators group | PostgreSQL Entra administrator (parameters `postgres-admin-group-object-id`, `postgres-admin-group-name`) | Standing access to the apps' identities |
 
