@@ -9,37 +9,40 @@ The context was built **contracts-first**. Care-management consumes `task-comple
 [#65](https://github.com/artemsemdev/CareBridge/issues/65), before coordination itself existed. The producer owns an
 event's contract ([event contract policy](../../../docs/architecture/event-contract-policy.md)), so the two events lived
 in coordination's own Contracts project from the start. #77 added the Domain, Api and Migrator projects and publishes
-`TaskCompleted` exactly as committed.
+`TaskCompleted` exactly as committed; #78 publishes `AppointmentCompleted` exactly as committed.
 
 | Project | What it holds | Status |
 |---------|---------------|--------|
-| `Coordination.Domain` | The `CareTask` aggregate, its state machine, the SLA policy and the alert-to-task policy. No infrastructure. | Tasks done (#77); appointments #78 |
-| `Coordination.Api` | The host: the task API, the consumer of monitoring's `alert-raised`, `CoordinationDbContext` and its migrations, messaging and telemetry. | Tasks done (#77); appointments #78 |
-| `Coordination.Contracts` | `TaskCreated`, `TaskAssigned`, `TaskStatusChanged`, `TaskCompleted` and `AppointmentCompleted` (see [Integration events](#integration-events)). The only project other contexts may reference. | Done (#65, #77) |
-| `Coordination.Migrator` | Applies the migrations and creates Wolverine's message store. Seeds nothing: tasks come from alerts and coordinators. Runs before the API. | Done (#77) |
+| `Coordination.Domain` | The `CareTask` aggregate, its state machine, the SLA policy and the alert-to-task policy; the `Appointment` aggregate, its state machine and the missed-appointment policy. No infrastructure. | Done (#77, #78) |
+| `Coordination.Api` | The host: the task and appointment APIs, the consumer of monitoring's `alert-raised`, the scheduled missed-appointment check, `CoordinationDbContext` and its migrations, messaging and telemetry. | Done (#77, #78) |
+| `Coordination.Contracts` | The task events, the appointment events (`AppointmentBooked`, `AppointmentStatusChanged`, `AppointmentCompleted`, `AppointmentMissed`) and their enums (see [Integration events](#integration-events)). The only project other contexts may reference. | Done (#65, #77, #78) |
+| `Coordination.Migrator` | Applies the migrations and creates Wolverine's message store. Seeds nothing: tasks come from alerts and coordinators, appointments from coordinators. Runs before the API. | Done (#77) |
 
 Tests: `tests/Coordination.Domain.Tests` (unit, CsCheck property-based and acceptance-case tests, ADR-019 layers 1 and
 2), `tests/Coordination.Api.Tests` (the API through `WebApplicationFactory` on PostgreSQL, the alert consumer, the
-authorization matrix and the OpenAPI contract, layers 3 and 6) and `tests/Coordination.Integration.Tests` (the migrator,
-the consumer and the events against PostgreSQL and the Service Bus emulator, layers 4 and 5).
+missed-appointment check, the authorization matrix and the OpenAPI contract, layers 3 and 6) and
+`tests/Coordination.Integration.Tests` (the migrator, the consumer, the scheduled missed-appointment check on a fake clock
+and the events against PostgreSQL and the Service Bus emulator, layers 4 and 5).
 
 ## Domain model
 
 ```text
 Coordination.Domain/
-├── Common/      AggregateRoot, IDomainEvent, DomainError, Result<T> (a union), Transition
-└── CareTasks/   CareTask, CareTaskStatus, CareTaskAction, TaskType (TaskTypeCodes), TaskPriority, TaskSlaPolicy,
-                 SourceAlert (AlertKind, AlertSeverity), AlertTaskPolicy, Assignment, the domain events
+├── Common/        AggregateRoot, IDomainEvent, DomainError, Result<T> (a union), Transition
+├── CareTasks/     CareTask, CareTaskStatus, CareTaskAction, TaskType (TaskTypeCodes), TaskPriority, TaskSlaPolicy,
+│                  SourceAlert (AlertKind, AlertSeverity), AlertTaskPolicy, Assignment, the domain events
+└── Appointments/  Appointment, AppointmentStatus, AppointmentAction, AppointmentType, MissedReason (MissedReasonCodes),
+                   MissedAppointmentPolicy, DetectMissResult (a union), the domain events
 ```
 
 Factories and commands return `Result<T>` or a `DomainError`:
 
 | Error | Meaning | HTTP |
 |---|---|---|
-| `ValidationFailed(field, problem)` | A value breaks a rule (title, description, due date, assignee) | `400`, a field error |
+| `ValidationFailed(field, problem)` | A value breaks a rule (title, description, due date, assignee; an appointment's start, duration, location) | `400`, a field error |
 | `InvalidTransition(from, action)` | The status does not allow the action | `409` |
 | `NotPermitted(rule, …)` | A rule about this task forbids the caller what the permission allows | `403` with `rule` |
-| `RuleViolated(rule, …)` | Another business rule | `409` with `rule` |
+| `RuleViolated(rule, …)` | Another business rule (`appointment.start-in-the-past`) | `409` with `rule` |
 
 ### Lifecycle
 
@@ -98,6 +101,44 @@ for the coordinator to complete or cancel (an open decision for the coordination
 `ux_care_tasks_alert_id` lets one win, and the loser's unique violation is retried (`AlertRaisedHandler.Configure`)
 and finds the winner's task. Nothing is dead-lettered for a lost race.
 
+### Appointments
+
+An `Appointment` belongs to a case: a `followUp`, `labWork` or `specialist` visit with a start (`scheduledAt`, after now
+and at most 365 days ahead), a duration (5 to 480 minutes, 30 by default), a location (free text, at most 200
+characters, never published) and optionally the care-plan `milestoneId` it fulfils. It is the v0.6 state machine
+(the 11 legacy tests are the `appointment/appointment-state-transitions` acceptance catalog):
+
+```text
+           book               complete
+  Proposed ──────▶ Booked ──────────────▶ Completed
+      │              │  └── markNoShow ──▶ NoShow
+      └── cancel ────┴── cancel ─────────▶ Canceled
+```
+
+- A coordinator proposes the appointment, then books it once the time is confirmed. **Proposed → Canceled** is allowed
+  (a proposal that did not work out). Completed, Canceled and NoShow are closed; any other move is a `409`.
+- An appointment whose start has passed cannot be booked (`409`, rule `appointment.start-in-the-past`): propose a new
+  one. There is no reschedule; cancel and propose again.
+- Every transition records its time and the caller (`bookedAt`/`bookedBy`, `completedAt`/`completedBy`,
+  `canceledAt`/`canceledBy`, `noShowAt`/`noShowBy`).
+
+**Missed appointments.** Booking fixes `missedAfter` = the start + the grace period
+(`Coordination:Appointments:MissedGracePeriod`, 4 hours by default, more than zero and at most 7 days) and schedules a
+durable Wolverine message (`DetectMissedAppointment`, local queue `appointment-missed-check`, in the same transaction
+as the booking) for that instant. When it fires and the appointment is still Booked, the appointment is **missed**:
+`missedAt`, `missedReason = notCompleted`, and `appointment-missed` (reason code `not-completed`) through the outbox.
+
+- **The check does not mark the appointment NoShow; NoShow is manual only.** Only a coordinator knows whether the patient
+  did not attend. A visit that took place but was recorded late can still be completed, and its completion still
+  completes the milestone. A missed appointment stays Booked and is `overdue` until someone completes it, cancels it or
+  marks it a no-show.
+- `:markNoShow` also makes the appointment missed (`noShow`, code `no-show`). An appointment is missed **at most once**,
+  by whichever comes first: a no-show after the check reported it publishes no second `appointment-missed`.
+- **Idempotent and stale-safe** (`Appointment.DetectMissed`): a check for an appointment that is already missed, closed
+  or unknown does nothing. A check whose `missedAfter` is not the appointment's current one (a stale schedule) does
+  nothing. A check that runs early (the API's clock behind the scheduler's) reschedules itself for `missedAfter`.
+- The check loads one appointment by key, so it needs no index and no scan.
+
 ## API
 
 Through the BFF at `/api/coordination/v1/...`; the OpenAPI document is
@@ -111,6 +152,10 @@ Through the BFF at `/api/coordination/v1/...`; the OpenAPI document is
 | `POST /api/v1/tasks` | `coordination.write` | yes | `403` | `403` | `403` |
 | `POST /api/v1/tasks/{id}:start`, `:complete`, `:defer`, `:reopen`, `:cancel` | `coordination.write` | yes | `403` | `403` | `403` |
 | `POST /api/v1/tasks/{id}:assign` | `coordination.assign` | yes | `403` | yes | `403` |
+| `GET /api/v1/appointments` | `coordination.read` | yes | yes | yes | `403` |
+| `GET /api/v1/appointments/{id}` | `coordination.read` | yes | yes | yes | `403` |
+| `POST /api/v1/appointments` | `coordination.write` | yes | `403` | `403` | `403` |
+| `POST /api/v1/appointments/{id}:book`, `:complete`, `:cancel`, `:markNoShow` | `coordination.write` | yes | `403` | `403` | `403` |
 
 - **List** (`GET /tasks`): the work queue, earliest due first, then most urgent, then id; a keyset cursor
   (`cursor`, `pageSize` 1 to 100, default 25). Filters: `assignee` (a subject, or `me`), `unassigned`, `status`,
@@ -126,11 +171,18 @@ Through the BFF at `/api/coordination/v1/...`; the OpenAPI document is
   directory yet: the assignee is any subject.
 - **Summarize** (`GET /tasks:summarize?assignee=me&caseId=…`): open, in-progress and deferred counts, and how many are
   overdue, due soon and unassigned.
+- **Appointments** follow the same conventions. **List** (`GET /appointments`) is in start order, then id, with a keyset
+  cursor. Filters: `caseId`, `status` and `type` (each repeatable), and `from` (inclusive) and `to` (exclusive) on the
+  start; `to` must be after `from`. **Create** requires `Idempotency-Key`; the body is `caseId`, `type`, `scheduledAt`,
+  `durationMinutes`?, `location`? and `milestoneId`?; it returns `201` Proposed. **Get** returns the appointment with its
+  `ETag`, with `overdue` computed on read. The **commands** `:book`, `:complete`, `:cancel` and `:markNoShow` take no
+  body and answer like the task commands: `428`, `412`, `404`, or `409` (also for `appointment.start-in-the-past`).
 
 ## Persistence
 
-`care_tasks` in `coordination-db` (PostgreSQL, snake_case, enums as text, the `xmin` row version as the ETag, audit
-columns). `priority_rank` is a stored generated column (Low 0, Medium 1, High 2, Urgent 3) for the queue order.
+`care_tasks` and `appointments` in `coordination-db` (PostgreSQL, snake_case, enums as text, the `xmin` row version as
+the ETag, audit columns). `priority_rank` is a stored generated column (Low 0, Medium 1, High 2, Urgent 3) for the
+queue order. The scheduled missed-appointment checks live in Wolverine's inbox (`wolverine.wolverine_incoming_envelopes`).
 
 | Index | Serves |
 |---|---|
@@ -139,12 +191,14 @@ columns). `priority_rank` is a stored generated column (Low 0, Medium 1, High 2,
 | `ix_care_tasks_assignee_id_status` | `assignee=me` |
 | `ix_care_tasks_case_id` | A case's tasks |
 | `ix_care_tasks_status_due_at` | `overdue`, `tasks:summarize` |
+| `ix_appointments_schedule` (`scheduled_at`, `id`) | The appointment list order and its keyset cursor; a time range over every case |
+| `ix_appointments_case_id_schedule` (`case_id`, `scheduled_at`, `id`) | A case's appointments, with or without a time range |
 
 ## Integration events
 
-Published through the outbox after the task is saved; none carries a title, a description or another free text (PHI
-guard in `tests/Contracts.Tests`). Users are `<role>UserId` GUIDs: `SubjectUserIds.FromSubject` (BuildingBlocks.Security)
-maps a token subject to a stable UUID, the same in every context.
+Published through the outbox in the transaction that saves the task or appointment; none carries a title, a
+description, a location or another free text (PHI guard in `tests/Contracts.Tests`). Users are `<role>UserId` GUIDs: `SubjectUserIds.FromSubject` (BuildingBlocks.Security)
+maps a token subject to a stable UUID, the same in every context. The appointment events carry no user.
 
 | Event | Payload | Published when | Consumed by |
 |---|---|---|---|
@@ -152,7 +206,10 @@ maps a token subject to a stable UUID, the same in every context.
 | `carebridge.coordination.task-assigned` v1 | `taskId`, `caseId`, `assigneeUserId`, `priority`, `dueAt`, `assignedAt`, `previousAssigneeUserId`? | `:assign` changes the assignee, or `:start` assigns the caller | audit; notifications (M6) |
 | `carebridge.coordination.task-status-changed` v1 | `taskId`, `caseId`, `status`, `previousStatus`, `changedAt` | Every transition | audit |
 | `carebridge.coordination.task-completed` v1 | `taskId`, `caseId`, `completedByUserId`, `completedAt`, `alertId`?, `milestoneId`? | `:complete` (after its `task-status-changed`) | care-management: completes the milestone; audit |
-| `carebridge.coordination.appointment-completed` v1 | `appointmentId`, `caseId`, `appointmentType`, `completedAt`, `milestoneId`? | #78 | care-management |
+| `carebridge.coordination.appointment-booked` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `durationMinutes`, `bookedAt`, `milestoneId`? | `:book` (after its `appointment-status-changed`) | audit; notifications (M6) |
+| `carebridge.coordination.appointment-status-changed` v1 | `appointmentId`, `caseId`, `status`, `previousStatus`, `changedAt` | Every transition (a proposal publishes nothing) | audit |
+| `carebridge.coordination.appointment-completed` v1 | `appointmentId`, `caseId`, `appointmentType`, `completedAt`, `milestoneId`? | `:complete` (after its `appointment-status-changed`) | care-management: completes the milestone; audit |
+| `carebridge.coordination.appointment-missed` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `missedAt`, `reasonCode` (`no-show`, `not-completed`), `milestoneId`? | `:markNoShow`, or the missed-appointment check; at most once per appointment | audit; notifications (M6) |
 
 The context consumes monitoring's `carebridge.monitoring.alert-raised` v1 on its subscription `coordination`. The
 schemas are in [contracts/events](../../../contracts/events/README.md).
@@ -164,6 +221,7 @@ schemas are in [contracts/events](../../../contracts/events/README.md).
 | `Coordination:Tasks:UrgentSla` … `LowSla` | `01:00:00`, `04:00:00`, `1.00:00:00`, `3.00:00:00` | The SLA per priority |
 | `Coordination:Tasks:MinimumAlertSeverity` | `Low` | Alerts below it create no task |
 | `Coordination:Tasks:DueSoonWindow` | `04:00:00` | The "due soon" window of `tasks:summarize` (1 minute to 7 days) |
+| `Coordination:Appointments:MissedGracePeriod` | `04:00:00` | How long after its start a booked appointment counts as missed if nobody completed it (more than zero, at most 7 days); checked at start |
 
 ## Wire it into the AppHost
 
@@ -172,4 +230,5 @@ Done in `src/AppHost/CareBridge.AppHost/AppHost.cs` (#77): `AddCareBridgeContext
 `.WithCareBridgeMessaging(messaging)` and `.WithCareBridgeIdentity(identity)` (audience `carebridge-coordination`; in
 Azure the parameter `coordination-api-client-id`, `CAREBRIDGE_COORDINATION_API_CLIENT_ID`), and
 `bff.WithContextRoute(coordination.Api)` routes `/api/coordination/...`. The topics are declared with
-`messaging.AddCareBridgeIntegrationEvent<T>(subscribers)`, and `alert-raised` has the `coordination` subscription.
+`messaging.AddCareBridgeIntegrationEvent<T>(subscribers)`, and `alert-raised` has the `coordination` subscription. The
+appointment topics (#78) have the `audit` subscription; `appointment-completed` also has `care-management`.

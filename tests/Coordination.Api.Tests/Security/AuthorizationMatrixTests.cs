@@ -36,6 +36,16 @@ public sealed class AuthorizationMatrixTests(CoordinationAuthorizationFactory fa
         { "POST", "/api/v1/tasks/{id:guid}:reopen", Permissions.Coordination.Write },
         { "POST", "/api/v1/tasks/{id:guid}:cancel", Permissions.Coordination.Write },
         { "POST", "/api/v1/tasks/{id:guid}:assign", Permissions.Coordination.Assign },
+
+        // Appointments (#78): reading them needs coordination.read; proposing one and moving it through its lifecycle
+        // needs coordination.write, so only coordinators book, complete, cancel or mark a no-show.
+        { "GET", "/api/v1/appointments", Permissions.Coordination.Read },
+        { "GET", "/api/v1/appointments/{id:guid}", Permissions.Coordination.Read },
+        { "POST", "/api/v1/appointments", Permissions.Coordination.Write },
+        { "POST", "/api/v1/appointments/{id:guid}:book", Permissions.Coordination.Write },
+        { "POST", "/api/v1/appointments/{id:guid}:complete", Permissions.Coordination.Write },
+        { "POST", "/api/v1/appointments/{id:guid}:cancel", Permissions.Coordination.Write },
+        { "POST", "/api/v1/appointments/{id:guid}:markNoShow", Permissions.Coordination.Write },
     };
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();

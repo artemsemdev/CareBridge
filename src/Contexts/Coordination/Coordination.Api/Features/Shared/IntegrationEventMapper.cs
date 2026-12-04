@@ -2,6 +2,7 @@ using System.Diagnostics;
 using CareBridge.BuildingBlocks.Contracts;
 using CareBridge.BuildingBlocks.Messaging;
 using CareBridge.BuildingBlocks.Security;
+using Coordination.Domain.Appointments;
 using Coordination.Domain.CareTasks;
 using Coordination.Domain.Common;
 using Published = Coordination.Contracts;
@@ -9,7 +10,7 @@ using Published = Coordination.Contracts;
 namespace Coordination.Api.Features.Shared;
 
 /// <summary>
-/// Maps a task's domain events to the context's integration events (Coordination.Contracts). Domain events are in-process
+/// Maps a task's or an appointment's domain events to the context's integration events (Coordination.Contracts). Domain events are in-process
 /// facts; integration events are the contract other contexts consume, PHI-minimized
 /// (docs/architecture/event-contract-policy.md, section 4): identifiers, the type code, the priority, statuses and
 /// instants, never the title or the description. A user is the GUID <see cref="SubjectUserIds.FromSubject"/> derives from
@@ -19,6 +20,11 @@ namespace Coordination.Api.Features.Shared;
 /// <see cref="CareTaskOpened"/> becomes <c>task-created</c>, <see cref="CareTaskAssigned"/> <c>task-assigned</c>, and
 /// <see cref="CareTaskStatusChanged"/> <c>task-status-changed</c>; a change to Completed is followed by
 /// <c>task-completed</c>, with the alert and milestone ids, which care-management consumes to complete the milestone.
+/// For an appointment, <see cref="AppointmentProposed"/> publishes nothing (a proposal is a draft);
+/// <see cref="Domain.Appointments.AppointmentStatusChanged"/> becomes <c>appointment-status-changed</c>, followed by
+/// <c>appointment-booked</c> for a booking and <c>appointment-completed</c> (with the milestone id) for a completion; and
+/// <see cref="Domain.Appointments.AppointmentMissed"/> becomes <c>appointment-missed</c>. The location never leaves the
+/// context.
 /// </remarks>
 internal static class IntegrationEventMapper
 {
@@ -33,6 +39,42 @@ internal static class IntegrationEventMapper
 
         return [.. domainEvents.SelectMany(domainEvent => MapOne(task, domainEvent))];
     }
+
+    /// <summary>Maps an appointment's domain events, in order, to the integration events they publish.</summary>
+    /// <param name="appointment">The appointment, after the changes that recorded the events.</param>
+    /// <param name="domainEvents">The appointment's dequeued domain events.</param>
+    /// <returns>The integration events, in the order of the domain events.</returns>
+    public static IReadOnlyList<IIntegrationEvent> Map(Appointment appointment, IEnumerable<IDomainEvent> domainEvents)
+    {
+        ArgumentNullException.ThrowIfNull(appointment);
+        ArgumentNullException.ThrowIfNull(domainEvents);
+
+        return [.. domainEvents.SelectMany(domainEvent => MapOne(appointment, domainEvent))];
+    }
+
+    /// <summary>Maps an appointment type to its contract copy.</summary>
+    /// <param name="type">The domain's type.</param>
+    /// <returns>The contract's type.</returns>
+    public static Published.AppointmentType ToContract(AppointmentType type) => type switch
+    {
+        AppointmentType.FollowUp => Published.AppointmentType.FollowUp,
+        AppointmentType.LabWork => Published.AppointmentType.LabWork,
+        AppointmentType.Specialist => Published.AppointmentType.Specialist,
+        _ => throw new UnreachableException($"The appointment type {type} has no contract value."),
+    };
+
+    /// <summary>Maps an appointment status to its contract copy.</summary>
+    /// <param name="status">The domain's status.</param>
+    /// <returns>The contract's status.</returns>
+    public static Published.AppointmentStatus ToContract(AppointmentStatus status) => status switch
+    {
+        AppointmentStatus.Proposed => Published.AppointmentStatus.Proposed,
+        AppointmentStatus.Booked => Published.AppointmentStatus.Booked,
+        AppointmentStatus.Completed => Published.AppointmentStatus.Completed,
+        AppointmentStatus.Canceled => Published.AppointmentStatus.Canceled,
+        AppointmentStatus.NoShow => Published.AppointmentStatus.NoShow,
+        _ => throw new UnreachableException($"The appointment status {status} has no contract value."),
+    };
 
     /// <summary>Maps a priority to its contract copy.</summary>
     /// <param name="priority">The domain's priority.</param>
@@ -122,6 +164,55 @@ internal static class IntegrationEventMapper
                         task.MilestoneId);
                 }
 
+                break;
+
+            default:
+                throw new UnreachableException($"The domain event {domainEvent.GetType().Name} has no integration event mapping.");
+        }
+    }
+
+    private static IEnumerable<IIntegrationEvent> MapOne(Appointment appointment, IDomainEvent domainEvent)
+    {
+        switch (domainEvent)
+        {
+            case AppointmentProposed:
+                yield break;
+
+            case Domain.Appointments.AppointmentStatusChanged changed:
+                yield return new Published.AppointmentStatusChanged(
+                    appointment.Id, appointment.CaseId, ToContract(changed.To), ToContract(changed.From), changed.OccurredAt);
+                if (changed.To == AppointmentStatus.Booked)
+                {
+                    yield return new Published.AppointmentBooked(
+                        appointment.Id,
+                        appointment.CaseId,
+                        ToContract(appointment.Type),
+                        appointment.ScheduledAt,
+                        appointment.DurationMinutes,
+                        changed.OccurredAt,
+                        appointment.MilestoneId);
+                }
+                else if (changed.To == AppointmentStatus.Completed)
+                {
+                    yield return new Published.AppointmentCompleted(
+                        appointment.Id,
+                        appointment.CaseId,
+                        ToContract(appointment.Type),
+                        changed.OccurredAt,
+                        appointment.MilestoneId);
+                }
+
+                break;
+
+            case Domain.Appointments.AppointmentMissed missed:
+                yield return new Published.AppointmentMissed(
+                    appointment.Id,
+                    appointment.CaseId,
+                    ToContract(appointment.Type),
+                    appointment.ScheduledAt,
+                    missed.OccurredAt,
+                    MissedReasonCodes.CodeOf(missed.Reason),
+                    appointment.MilestoneId);
                 break;
 
             default:

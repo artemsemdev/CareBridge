@@ -54,7 +54,7 @@ public sealed class OpenApiSnapshotTests(CoordinationApiFactory factory)
         (ExportRequested && IsBuildServer).ShouldBeFalse($"{ExportVariable} is a local step. CI must only compare the snapshot, never write it.");
 
     [Fact]
-    public void BuildTimeDocument_IsOpenApi31WithTheTaskOperations()
+    public void BuildTimeDocument_IsOpenApi31WithTheTaskAndAppointmentOperations()
     {
         using var document = JsonDocument.Parse(File.ReadAllText(BuildTimePath));
         var root = document.RootElement;
@@ -77,6 +77,13 @@ public sealed class OpenApiSnapshotTests(CoordinationApiFactory factory)
                 "POST /api/v1/tasks/{id}:cancel CancelTask",
                 "POST /api/v1/tasks/{id}:assign AssignTask",
                 "GET /api/v1/tasks:summarize SummarizeTasks",
+                "GET /api/v1/appointments ListAppointments",
+                "POST /api/v1/appointments CreateAppointment",
+                "GET /api/v1/appointments/{id} GetAppointment",
+                "POST /api/v1/appointments/{id}:book BookAppointment",
+                "POST /api/v1/appointments/{id}:complete CompleteAppointment",
+                "POST /api/v1/appointments/{id}:cancel CancelAppointment",
+                "POST /api/v1/appointments/{id}:markNoShow MarkNoShowAppointment",
             ],
             ignoreOrder: true);
     }
@@ -133,6 +140,44 @@ public sealed class OpenApiSnapshotTests(CoordinationApiFactory factory)
     public void BuildTimeDocument_CommandsWithATaskRule_DocumentThe403(string path) =>
         JsonNode.Parse(File.ReadAllText(BuildTimePath))!["paths"]![path]!["post"]!["responses"]!["403"]!["content"]!["application/problem+json"]!
             ["example"]!["rule"].ShouldNotBeNull();
+
+    [Theory]
+    [InlineData("/api/v1/appointments/{id}:book")]
+    [InlineData("/api/v1/appointments/{id}:complete")]
+    [InlineData("/api/v1/appointments/{id}:cancel")]
+    [InlineData("/api/v1/appointments/{id}:markNoShow")]
+    public void BuildTimeDocument_AppointmentCommandsRequireIfMatch_AndDocumentEveryProblem(string path)
+    {
+        var command = JsonNode.Parse(File.ReadAllText(BuildTimePath))!["paths"]![path]!["post"]!;
+
+        command["tags"]!.AsArray().Select(tag => (string?)tag).ShouldBe(["Appointments"]);
+        command["parameters"]!.AsArray().ShouldContain(parameter =>
+            (string?)parameter!["name"] == "If-Match" && (string?)parameter["in"] == "header" && (bool?)parameter["required"] == true);
+        foreach (var status in new[] { "404", "409", "412", "428" })
+        {
+            command["responses"]![status]!["content"]!["application/problem+json"]!["example"].ShouldNotBeNull(status);
+        }
+
+        command["responses"]!["200"]!["content"]!["application/json"]!["example"]!["etag"].ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void BuildTimeDocument_CreateAppointment_DocumentsTheRequiredIdempotencyKeyAndExamples()
+    {
+        var create = JsonNode.Parse(File.ReadAllText(BuildTimePath))!["paths"]!["/api/v1/appointments"]!["post"]!;
+
+        create["tags"]!.AsArray().Select(tag => (string?)tag).ShouldBe(["Appointments"]);
+        create["parameters"]!.AsArray().ShouldContain(parameter =>
+            (string?)parameter!["name"] == "Idempotency-Key" && (string?)parameter["in"] == "header" && (bool?)parameter["required"] == true);
+        create["requestBody"]!["content"]!["application/json"]!["example"].ShouldNotBeNull();
+        create["responses"]!["201"]!["content"]!["application/json"]!["example"]!["status"]!.GetValue<string>().ShouldBe("proposed");
+        create["responses"]!["400"]!["content"]!["application/problem+json"]!["example"]!["errors"].ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void BuildTimeDocument_GetAppointment_DocumentsTheETagHeader() =>
+        JsonNode.Parse(File.ReadAllText(BuildTimePath))!["paths"]!["/api/v1/appointments/{id}"]!["get"]!["responses"]!["200"]!["headers"]!["ETag"]
+            .ShouldNotBeNull();
 
     [Fact]
     public void BuildTimeDocument_GetTask_DocumentsTheETagHeader() =>

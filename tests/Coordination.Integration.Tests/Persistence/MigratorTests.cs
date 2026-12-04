@@ -25,6 +25,10 @@ public sealed class MigratorTests(CoordinationIntegrationFixture fixture)
         await using var db = Open(database.ConnectionString);
         (await db.Database.GetPendingMigrationsAsync(CancellationToken)).ShouldBeEmpty();
         (await db.Tasks.CountAsync(CancellationToken)).ShouldBe(0, "tasks come from alerts and coordinators, never from a seeder");
+        (await db.Appointments.CountAsync(CancellationToken)).ShouldBe(0, "appointments come from coordinators, never from a seeder");
+        (await CoordinationIntegrationFixture.ScalarAsync(database,
+            "select count(*) from pg_indexes where tablename = 'appointments' and indexname in ('ix_appointments_schedule', 'ix_appointments_case_id_schedule')"))
+            .ShouldBe(2, "the list queries have their indexes");
         (await CoordinationIntegrationFixture.ScalarAsync(database,
             "select count(*) from pg_indexes where tablename = 'care_tasks' and indexname = 'ux_care_tasks_alert_id' and indexdef like 'CREATE UNIQUE INDEX%'"))
             .ShouldBe(1, "one task per alert is enforced by the database");

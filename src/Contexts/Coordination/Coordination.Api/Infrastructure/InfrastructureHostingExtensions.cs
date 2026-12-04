@@ -1,6 +1,7 @@
 using System.Reflection;
 using CareBridge.BuildingBlocks.Data.Auditing;
 using CareBridge.BuildingBlocks.Messaging;
+using Coordination.Api.Features.DetectMissedAppointments;
 using Coordination.Api.Infrastructure.Persistence;
 using Coordination.Api.Infrastructure.Security;
 using Coordination.Api.Infrastructure.Telemetry;
@@ -48,14 +49,21 @@ internal static class InfrastructureHostingExtensions
 
         // The DbContext (through AddCareBridgeDbContext), Wolverine over Service Bus, the transactional outbox and
         // durable inbox in the context's database, and IIntegrationEventPublisher / IUnitOfWork for the handlers
-        // (docs/developer/messaging.md). The context publishes the four task events (#77) and consumes monitoring's
-        // alert-raised from its "coordination" subscription, which the AppHost declares (Features/CreateAlertTasks).
+        // (docs/developer/messaging.md). The context publishes the four task events (#77) and the four appointment events
+        // (#78), and consumes monitoring's alert-raised from its "coordination" subscription, which the AppHost declares
+        // (Features/CreateAlertTasks). The missed-appointment checks run on a durable local queue as scheduled messages
+        // (MissedAppointmentQueue): no broker involved.
         builder.AddCareBridgeMessaging<CoordinationDbContext>(ContextName, CoordinationDbContext.ConnectionName, messaging => messaging
             .Publish<TaskCreated>()
             .Publish<TaskAssigned>()
             .Publish<TaskStatusChanged>()
             .Publish<TaskCompleted>()
-            .Subscribe<AlertRaised>());
+            .Publish<AppointmentBooked>()
+            .Publish<AppointmentStatusChanged>()
+            .Publish<AppointmentCompleted>()
+            .Publish<AppointmentMissed>()
+            .Subscribe<AlertRaised>()
+            .ConfigureWolverine(MissedAppointmentQueue.Configure));
 
         if (buildTimeOpenApi)
         {

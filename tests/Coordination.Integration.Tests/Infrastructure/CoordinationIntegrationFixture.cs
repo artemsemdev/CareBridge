@@ -8,12 +8,15 @@ using CareBridge.BuildingBlocks.Messaging;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CareBridge.BuildingBlocks.Testing.Containers;
+using Coordination.Api.Features.AppointmentSettings;
 using Coordination.Api.Infrastructure.Persistence;
 using Coordination.Contracts;
 using Coordination.Migrator;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using AlertRaised = Monitoring.Contracts.AlertRaised;
@@ -30,6 +33,10 @@ namespace Coordination.Integration.Tests.Infrastructure;
 /// (#77), has the context's <see cref="ContextSubscription"/> as the AppHost declares it, and
 /// <see cref="SendAsync{TEvent}"/> puts an event on it as monitoring's host would. Declare a topic for each new event in
 /// <see cref="CoordinationServiceBus"/>.
+/// <para>
+/// The API runs on <see cref="Clock"/>, a fake clock the tests can move forward, and with a missed-appointment grace
+/// period of <see cref="MissedGracePeriod"/>, so a booked appointment's scheduled check fires within seconds.
+/// </para>
 /// </remarks>
 public sealed class CoordinationIntegrationFixture : IAsyncLifetime
 {
@@ -41,6 +48,9 @@ public sealed class CoordinationIntegrationFixture : IAsyncLifetime
 
     /// <summary>The audience the context accepts, as the AppHost passes it.</summary>
     public const string Audience = "carebridge-coordination";
+
+    /// <summary>The grace period after an appointment's start before it counts as missed, in the API under test.</summary>
+    public static readonly TimeSpan MissedGracePeriod = TimeSpan.FromSeconds(2);
 
     private readonly PostgresFixture _postgres = new();
     private readonly CoordinationServiceBus _serviceBus = new();
@@ -59,8 +69,23 @@ public sealed class CoordinationIntegrationFixture : IAsyncLifetime
     /// <summary>Gets the topic of <see cref="TaskCompleted"/>.</summary>
     public static string TaskCompletedTopic => MessagingTopology.TopicFor<TaskCompleted>();
 
+    /// <summary>Gets the topic of <see cref="AppointmentBooked"/>.</summary>
+    public static string AppointmentBookedTopic => MessagingTopology.TopicFor<AppointmentBooked>();
+
+    /// <summary>Gets the topic of <see cref="AppointmentStatusChanged"/>.</summary>
+    public static string AppointmentStatusChangedTopic => MessagingTopology.TopicFor<AppointmentStatusChanged>();
+
+    /// <summary>Gets the topic of <see cref="AppointmentCompleted"/>.</summary>
+    public static string AppointmentCompletedTopic => MessagingTopology.TopicFor<AppointmentCompleted>();
+
+    /// <summary>Gets the topic of <see cref="AppointmentMissed"/>.</summary>
+    public static string AppointmentMissedTopic => MessagingTopology.TopicFor<AppointmentMissed>();
+
     /// <summary>Gets the topic of monitoring's <see cref="AlertRaised"/>, which the context consumes.</summary>
     public static string AlertRaisedTopic => MessagingTopology.TopicFor<AlertRaised>();
+
+    /// <summary>Gets the API's clock: the wall clock until a test moves it forward.</summary>
+    public AdjustableClock Clock { get; } = new();
 
     /// <summary>Gets the API's database.</summary>
     public PostgresDatabase Database { get; private set; } = null!;
@@ -79,7 +104,7 @@ public sealed class CoordinationIntegrationFixture : IAsyncLifetime
 
         Database = await _postgres.CreateDatabaseAsync("api", CancellationToken);
         (await MigrateAsync(Database.ConnectionString, CancellationToken)).ShouldBe(0, "the migrator exits with 0");
-        _api = new CoordinationApi(Database.ConnectionString, _serviceBus.ConnectionString, _tokens);
+        _api = new CoordinationApi(Database.ConnectionString, _serviceBus.ConnectionString, _tokens, Clock);
         _api.StartServer();
     }
 
@@ -266,8 +291,11 @@ public sealed class CoordinationIntegrationFixture : IAsyncLifetime
         return id;
     }
 
-    /// <summary>The real API on the migrated database, publishing to the emulator, trusting the test token issuer.</summary>
-    private sealed class CoordinationApi(string databaseConnectionString, string brokerConnectionString, TestTokenIssuer tokens)
+    /// <summary>
+    /// The real API on the migrated database, publishing to the emulator, trusting the test token issuer, on the fixture's
+    /// clock (with the database's microsecond precision, as in production) and a short missed-appointment grace period.
+    /// </summary>
+    private sealed class CoordinationApi(string databaseConnectionString, string brokerConnectionString, TestTokenIssuer tokens, TimeProvider clock)
         : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -279,6 +307,11 @@ public sealed class CoordinationIntegrationFixture : IAsyncLifetime
             // One node per database: no leader election, so the durability agents start at once.
             builder.UseSetting("Messaging:Durability", "Solo");
             builder.UseSetting("Logging:LogLevel:Default", "Warning");
+            builder.UseSetting(
+                $"{AppointmentOptions.SectionName}:{nameof(AppointmentOptions.MissedGracePeriod)}",
+                MissedGracePeriod.ToString("c", CultureInfo.InvariantCulture));
+            builder.ConfigureServices(services =>
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new DatabasePrecisionTimeProvider(clock))));
         }
     }
 
@@ -291,6 +324,10 @@ public sealed class CoordinationIntegrationFixture : IAsyncLifetime
                 .WithTopic(TaskAssignedTopic, TapSubscription)
                 .WithTopic(TaskStatusChangedTopic, TapSubscription)
                 .WithTopic(TaskCompletedTopic, TapSubscription)
+                .WithTopic(AppointmentBookedTopic, TapSubscription)
+                .WithTopic(AppointmentStatusChangedTopic, TapSubscription)
+                .WithTopic(AppointmentCompletedTopic, TapSubscription)
+                .WithTopic(AppointmentMissedTopic, TapSubscription)
                 .WithTopic(AlertRaisedTopic, ContextSubscription, TapSubscription);
     }
 }

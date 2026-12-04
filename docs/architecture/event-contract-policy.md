@@ -283,7 +283,10 @@ milestone ever be completable late (see the [monitoring README](../../src/Contex
 before the coordination context existed, so their schemas are fixed, and #77 and #78 publish these exact types. The task
 events are committed (#77): `task-created`, `task-assigned`, `task-status-changed` and `task-completed`. A user is named
 by `SubjectUserIds.FromSubject(sub)` (section 5's `<role>UserId`), which keeps a GUID subject and maps any other subject
-to a name-based UUID, so `completedByUserId` and `assigneeUserId` never carry the subject string.
+to a name-based UUID, so `completedByUserId` and `assigneeUserId` never carry the subject string. The appointment
+events are committed (#78): `appointment-booked`, `appointment-status-changed`, `appointment-completed` and
+`appointment-missed`. They carry no user and no location: the appointment's location is free text and stays in
+coordination.
 
 | Event (`carebridge.coordination.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
 |---|---|---|---|---|
@@ -291,9 +294,10 @@ to a name-based UUID, so `completedByUserId` and `assigneeUserId` never carry th
 | `task-assigned` | — | notifications, all | `taskId`, `caseId`, `assigneeUserId`, `priority`, `dueAt`, `assignedAt`, `previousAssigneeUserId?` | New: an assignment, a reassignment, or a coordinator taking an unassigned task by starting it. The priority and due date let notifications tell the assignee without a lookup. |
 | `task-status-changed` | `TaskUpdated` | all | `taskId`, `caseId`, `status` (`CareTaskStatus`), `previousStatus`, `changedAt` | Renamed like `case-status-changed`: one event per lifecycle move (start, complete, defer, reopen, cancel); a completion also publishes `task-completed`. No free text. |
 | `task-completed` | `TaskCompleted` | care-management, all | `taskId`, `caseId`, `alertId?`, `milestoneId?`, `completedByUserId`, `completedAt` | `CompletedBy` (a name) becomes a user id. `milestoneId` lets care-management complete the milestone locally. |
-| `appointment-booked` | `AppointmentBooked` | notifications, all | `appointmentId`, `caseId`, `appointmentType` (`AppointmentType`), `milestoneId?`, `scheduledAt` | `Type` (a string) becomes an enum. |
-| `appointment-completed` | `AppointmentCompleted` | care-management, all | `appointmentId`, `caseId`, `appointmentType`, `milestoneId?`, `completedAt` | Adds `appointmentType` and `milestoneId` so care-management can complete the linked milestone. |
-| `appointment-missed` | `AppointmentMissed` | notifications, all | `appointmentId`, `caseId`, `appointmentType`, `milestoneId?`, `scheduledAt` | Adds `appointmentType` and `milestoneId`. |
+| `appointment-booked` | `AppointmentBooked` | notifications, all | `appointmentId`, `caseId`, `appointmentType` (`AppointmentType`), `scheduledAt`, `durationMinutes`, `bookedAt`, `milestoneId?` | `Type` (a string) becomes an enum. Published when a proposed appointment is booked; a proposal publishes nothing. |
+| `appointment-status-changed` | — | all | `appointmentId`, `caseId`, `status` (`AppointmentStatus`), `previousStatus`, `changedAt` | New, like `task-status-changed`: one event per lifecycle move (book, complete, cancel, mark no-show); a booking also publishes `appointment-booked`, a completion `appointment-completed`. |
+| `appointment-completed` | `AppointmentCompleted` | care-management, all | `appointmentId`, `caseId`, `appointmentType`, `completedAt`, `milestoneId?` | Adds `appointmentType` and `milestoneId` so care-management can complete the linked milestone. |
+| `appointment-missed` | `AppointmentMissed` | notifications, all | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `missedAt`, `reasonCode` (`no-show`, `not-completed`), `milestoneId?` | Adds `appointmentType`, `milestoneId`, `missedAt` and `reasonCode`. v0.6 published it only for a manual no-show; v2 also publishes it from a scheduled check when a booked appointment is still not completed its grace period after the start (`Coordination:Appointments:MissedGracePeriod`, 4 hours by default). At most once per appointment, whichever comes first. The reason is a code, not an enum, so a new reason is additive. |
 
 ### notifications (M5) — `Notifications.Contracts` (notification-sent committed, #80)
 
@@ -312,8 +316,8 @@ Each enum lives in the producing context's Contracts project and is versioned wi
 value is a breaking change, section 3). Committed: `CaseStatus` (Open, Active, OnHold, Closed, Readmitted),
 `MilestoneKind` (PhoneCall, Appointment, MedicationReview, Education, SelfMonitoring, Other) and
 `MilestoneCompletionSource` (Manual, Task, Appointment) in care-management, and `AppointmentType` (FollowUp, LabWork,
-Specialist), `TaskPriority` (Low, Medium, High, Urgent) and `CareTaskStatus` (Open, InProgress, Completed, Deferred,
-Canceled) in coordination. The starting values of the others are the v0.6 ones: `ObservationType` (BloodPressure,
+Specialist), `TaskPriority` (Low, Medium, High, Urgent), `CareTaskStatus` (Open, InProgress, Completed, Deferred,
+Canceled) and `AppointmentStatus` (Proposed, Booked, Completed, Canceled, NoShow) in coordination. The starting values of the others are the v0.6 ones: `ObservationType` (BloodPressure,
 HeartRate, SpO2, Glucose, Temperature, Weight), `AlertType` (AbnormalReading, MissedMilestone), `Severity`
 (Informational, Medium, High, Critical) and `NotificationChannel` (Email,
 InApp, SMS).

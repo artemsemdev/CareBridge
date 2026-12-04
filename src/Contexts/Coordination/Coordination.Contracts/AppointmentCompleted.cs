@@ -7,8 +7,9 @@ namespace Coordination.Contracts;
 /// id, and care-management completes that milestone when it receives this event.
 /// </summary>
 /// <remarks>
-/// The contract comes before its producer: coordination's appointment domain (#78) publishes it. Until then
-/// care-management already consumes it, and its schema in contracts/events/ is checked like every other contract.
+/// The contract came before its producer (#65): care-management consumed it before coordination's appointment domain
+/// existed. Coordination (#78) publishes it, in the transaction that completes the appointment, together with
+/// <see cref="AppointmentStatusChanged"/>.
 /// </remarks>
 /// <param name="AppointmentId">The appointment.</param>
 /// <param name="CaseId">The case the appointment belongs to.</param>

@@ -35,19 +35,22 @@ public sealed class TaskCommandTests(CoordinationApiFactory factory)
         started.AssigneeId.ShouldBe(Personas.Cora.Subject);
         started.Etag.ShouldNotBe(task.Etag);
         var coraId = SubjectUserIds.FromSubject(Personas.Cora.Subject);
+        // Two topics: the outbox does not order the sends across them, and Service Bus would not keep that order anyway.
         startSession.SentEvents().ShouldBe(
-        [
-            new Published.TaskAssigned(task.Id, task.CaseId, coraId, Published.TaskPriority.Medium, task.DueAt, started.AssignedAt!.Value),
-            new Published.TaskStatusChanged(task.Id, task.CaseId, Published.CareTaskStatus.InProgress, Published.CareTaskStatus.Open, started.StartedAt!.Value),
-        ]);
+            [
+                new Published.TaskAssigned(task.Id, task.CaseId, coraId, Published.TaskPriority.Medium, task.DueAt, started.AssignedAt!.Value),
+                new Published.TaskStatusChanged(task.Id, task.CaseId, Published.CareTaskStatus.InProgress, Published.CareTaskStatus.Open, started.StartedAt!.Value),
+            ],
+            ignoreOrder: true);
 
         completed.Status.ShouldBe(CareTaskStatus.Completed);
         completed.CompletedBy.ShouldBe(Personas.Cora.Subject);
         completeSession.SentEvents().ShouldBe(
-        [
-            new Published.TaskStatusChanged(task.Id, task.CaseId, Published.CareTaskStatus.Completed, Published.CareTaskStatus.InProgress, completed.CompletedAt!.Value),
-            new Published.TaskCompleted(task.Id, task.CaseId, coraId, completed.CompletedAt!.Value),
-        ]);
+            [
+                new Published.TaskStatusChanged(task.Id, task.CaseId, Published.CareTaskStatus.Completed, Published.CareTaskStatus.InProgress, completed.CompletedAt!.Value),
+                new Published.TaskCompleted(task.Id, task.CaseId, coraId, completed.CompletedAt!.Value),
+            ],
+            ignoreOrder: true);
         (await TaskApi.GetAsync(cora, task.Id)).ShouldBeEquivalentTo(completed);
     }
 

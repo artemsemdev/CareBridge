@@ -10,7 +10,7 @@ namespace Coordination.Api.Features.Shared;
 /// <see cref="DomainError.ValidationFailed"/> is a <c>400</c> validation problem with the field in <c>errors</c>;
 /// <see cref="DomainError.InvalidTransition"/> and <see cref="DomainError.RuleViolated"/> are a <c>409</c>;
 /// <see cref="DomainError.NotPermitted"/> is a <c>403</c>: the caller holds the permission, but a rule about this task
-/// narrows it (ADR-018 §3). The last two carry the rule's code in the <c>rule</c> extension. Every problem goes through the
+/// narrows it (ADR-018 §3). Tasks and appointments share it. The last two carry the rule's code in the <c>rule</c> extension. Every problem goes through the
 /// problem details service, so it carries <c>traceId</c> and <c>instance</c>. The detail never echoes a rejected value.
 /// </summary>
 internal static class DomainProblems
@@ -58,6 +58,8 @@ internal static class DomainProblems
         "Reopen" => "reopening it",
         "Cancel" => "canceling it",
         "Assign" => "assigning it",
+        "Book" => "booking it",
+        "MarkNoShow" => "marking it a no-show",
         _ => action,
     };
 

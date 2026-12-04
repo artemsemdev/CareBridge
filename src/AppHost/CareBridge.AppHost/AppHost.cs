@@ -148,6 +148,12 @@ messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskCreated>("aud
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskAssigned>("audit");
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskStatusChanged>("audit");
 
+// Appointments (#78): appointment-completed is declared with care-management's subscription above; audit subscribes to
+// the booking, the lifecycle moves and the missed appointments, which notifications (M6) will also consume.
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentBooked>("audit");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentStatusChanged>("audit");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentMissed>("audit");
+
 var coordination = builder.AddCareBridgeContext(
         "coordination",
         apiProjectPath: "../../Contexts/Coordination/Coordination.Api/Coordination.Api.csproj",
