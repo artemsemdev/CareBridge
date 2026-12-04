@@ -6,7 +6,7 @@ import type { AxeScanner } from "../axe.ts";
  * Waits until the page's finite CSS animations have finished, such as the sheet sliding and fading in, so the axe
  * check measures the colors at rest rather than halfway through a fade. Infinite ones (a skeleton's pulse) are left.
  */
-async function settleAnimations(page: Page): Promise<void> {
+export async function settleAnimations(page: Page): Promise<void> {
   await page.evaluate(() =>
     Promise.all(
       document
