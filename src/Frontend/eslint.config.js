@@ -22,8 +22,7 @@ const handWrittenDtoMessage =
  * - no interface, type alias or class named `*Dto`, `*DTO`, `*Request` or `*Response`: those names are what a
  *   hand-copied API type is called. A generated type is imported under its schema name instead;
  * - no import of `openapi-fetch` outside src/shared/api (features use the generated per-context clients), no relative
- *   import of a generated file (always `@/shared/api/generated/...`), no import of an OpenAPI fixture, and nothing
- *   from the legacy v0.6 SPA.
+ *   import of a generated file (always `@/shared/api/generated/...`) and no import of an OpenAPI fixture.
  *
  * Exported for its own test (scripts/eslint/api-contract-rules.test.ts).
  *
@@ -66,11 +65,6 @@ export const apiContractRules = {
           group: ["**/__fixtures__/**"],
           message:
             "OpenAPI fixtures feed the code generator only; import the generated types.",
-        },
-        {
-          group: ["**/web/carebridge-ui/**"],
-          message:
-            "The legacy v0.6 SPA's hand-copied types are not used in v2; import the generated types.",
         },
       ],
     },

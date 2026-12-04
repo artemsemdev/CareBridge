@@ -11,7 +11,7 @@
     "ghcr.io/devcontainers/features/dotnet:2": {
       "version": "11.0"
     },
-    // Node.js LTS with npm (legacy SPA). pnpm (v2 frontend) is enabled through corepack in post-create.sh.
+    // Node.js LTS. pnpm (the SPA and the end-to-end tests) is enabled through corepack in post-create.sh.
     "ghcr.io/devcontainers/features/node:2": {
       "version": "lts",
       "pnpmVersion": "none"
@@ -28,7 +28,7 @@
     "memory": "16gb",
     "storage": "32gb"
   },
-  "forwardPorts": [17000, 15000, 5000, 3000],
+  "forwardPorts": [17000, 15000, 7100],
   "portsAttributes": {
     "17000": {
       "label": "Aspire dashboard (https profile)",
@@ -39,12 +39,9 @@
       "label": "Aspire dashboard (http profile)",
       "onAutoForward": "notify"
     },
-    "5000": {
-      "label": "Legacy gateway",
-      "onAutoForward": "silent"
-    },
-    "3000": {
-      "label": "Legacy UI",
+    "7100": {
+      "label": "CareBridge (the BFF and the SPA)",
+      "protocol": "https",
       "onAutoForward": "notify"
     }
   },

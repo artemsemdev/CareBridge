@@ -41,7 +41,7 @@ again from the baseline.
 | `PT-900003`, after surgery | `...900003` | `stable` | Temperature 36.8 Cel (±0.3), heart rate, blood pressure. |
 | `PT-900004`, type 2 diabetes | `...900004` | `missed-readings` | Glucose 150 mg/dL (±25), weight 96 kg. Nothing from hour 18 to 42 and from 54 to 60. |
 
-The stable patients stay inside the legacy alert thresholds (`tests/AcceptanceCases/caregap/threshold-evaluator.json`),
+The stable patients stay inside the alert thresholds of the threshold catalog (`tests/AcceptanceCases/caregap/threshold-evaluator.json`),
 so only `PT-900001` should alert.
 
 **Deterministic.** A reading depends only on the seed, the sample interval and the sample number: the noise comes from

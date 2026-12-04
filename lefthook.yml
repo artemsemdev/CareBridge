@@ -65,18 +65,6 @@ pre-commit:
         fi
         node_modules/.bin/vitest related --run --project unit --passWithNoTests {staged_files}
 
-    # ESLint for the staged files of the legacy React SPA, with its own eslint.config.js. Skipped with a
-    # message when its packages are not installed (cd src/web/carebridge-ui && npm install).
-    - name: eslint-legacy-ui
-      root: "src/web/carebridge-ui/"
-      glob: "*.{js,jsx,ts,tsx}"
-      run: |
-        if [ ! -x node_modules/.bin/eslint ]; then
-          echo "Skipping ESLint: src/web/carebridge-ui/node_modules is missing. Run 'npm install' in src/web/carebridge-ui to enable it."
-          exit 0
-        fi
-        node_modules/.bin/eslint --no-warn-ignored {staged_files}
-
 commit-msg:
   jobs:
     # Conventional Commits: <type>(<optional scope>)<optional !>: <subject>. Dependency-free POSIX shell script;

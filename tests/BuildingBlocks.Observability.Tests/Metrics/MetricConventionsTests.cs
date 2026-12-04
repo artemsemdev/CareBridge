@@ -16,7 +16,7 @@ public sealed class MetricConventionsTests
     [Theory]
     [InlineData("CareBridge.Monitoring")]
     [InlineData("CareBridge.CareManagement")]
-    [InlineData("CareBridge.Legacy.RabbitMQ")]
+    [InlineData("CareBridge.Insights.Projections")]
     public void MeterName_Valid(string name) => MetricConventions.IsValidMeterName(name).ShouldBeTrue();
 
     [Theory]

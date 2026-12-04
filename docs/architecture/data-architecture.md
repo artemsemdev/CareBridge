@@ -62,6 +62,8 @@ graph LR
 | Monitoring context (v2) | monitoring-db (PostgreSQL) | Observation, Alert (rules are versioned configuration embedded in the context) | observationId, alertId | Write-heavy ingestion, range query by caseId + time, alert queue in triage order |
 | Coordination context (v2) | coordination-db (PostgreSQL) | CareTask, Appointment | taskId, appointmentId | Tasks created from alert events, work queue by assignee, status and due date, appointments by caseId, scheduled missed-appointment scan |
 | Notifications context (v2) | notifications-db (PostgreSQL) | Notification (in-app inbox entry and e-mail delivery) | notificationId | Written from events, inbox by recipient, mark read |
+| Audit context (v2) | audit-db (PostgreSQL) | Audit record (append-only, SHA-256 hash chain; [audit-log.md](audit-log.md)) | recordId, sequence (unique), eventId (unique) | Appended from every integration event and the BFF's access events, filtered and paged queries, chain verification, CSV export per case |
+| Insights context (v2) | insights-db (PostgreSQL) | Event archive, projections (dashboard, case timeline, alerts per day, task SLA, workload) | eventId | Written from every integration event, read by the dashboard, timeline and chart API, rebuilt from the archive |
 
 In v0.6 all databases were on a shared Azure SQL server using an elastic pool for cost efficiency. Logical isolation is enforced by per-service credentials — each service's managed identity only has access to its own database.
 
@@ -70,8 +72,9 @@ care-management cutover (#68). Unlike the legacy services it stores its data in 
 Wolverine's outbox in the same database. The monitoring context replaced the v0.6 Observation Service
 (`observation-db`) and Care-Gap Engine (`caregap-db`) the same way at the monitoring cutover (#76), and the
 coordination and notifications contexts replaced the v0.6 Task Service (`task-db`), Appointment Service
-(`appointment-db`) and Notification Service (`notification-db`) at the coordination cutover (#83). No legacy service
-has a SQL Server database any more: the remaining Audit and Reporting services keep their state in memory.
+(`appointment-db`) and Notification Service (`notification-db`) at the coordination cutover (#83). The audit and
+insights contexts replaced the in-memory Audit and Reporting services at the last cutover (#89), each with its own
+PostgreSQL database. No v0.6 service or database is left.
 
 ---
 
@@ -421,7 +424,8 @@ the legacy services shown here. The Observation Service and the Care-Gap Engine 
 (#76) the same way: the monitoring context owns observations and alerts, and the Task, Notification, Reporting and
 Audit services no longer receive `ObservationReceived` or `AlertRaised`. The Task and Notification services were
 deleted at the coordination cutover (#83): the coordination and notifications contexts own tasks, appointments and
-notifications, and no legacy service publishes to the Reporting and Audit services any more.
+notifications. The Reporting and Audit services were deleted at the last cutover (#89): the insights and audit
+contexts consume every v2 event from their own subscriptions.
 
 ---
 

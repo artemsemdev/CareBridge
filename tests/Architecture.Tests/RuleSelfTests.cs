@@ -38,8 +38,7 @@ public sealed class RuleSelfTests
             Module("ArchFixture.Beta.Contracts"),
             Module("ArchFixture.Beta.Migrator"),
         ],
-        buildingBlocks: [Load("CareBridge.BuildingBlocks.Contracts"), Load("ArchFixture.BuildingBlocks.Leaky")],
-        legacyNamespaces: RepositoryLayout.LegacyProjectNames()));
+        buildingBlocks: [Load("CareBridge.BuildingBlocks.Contracts"), Load("ArchFixture.BuildingBlocks.Leaky")]));
 
     public static TheoryData<string> ContextRuleNames => [.. ContextRules.Keys];
 
@@ -83,27 +82,6 @@ public sealed class RuleSelfTests
         var failures = Failures(rule);
         failures.ShouldNotBeEmpty();
         failures.ShouldAllBe(failure => !failure.Contains("AlphaWidgetCreated", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void NoLegacyDependencies_CleanAssemblies_HaveNoViolations()
-    {
-        foreach (var assembly in Fixtures.ModulesOf(CleanContext).Select(module => module.Assembly))
-        {
-            var rule = ArchitectureRules.NoLegacyDependencies(Fixtures, assembly);
-
-            rule.ShouldNotBeNull();
-            rule.Check(Fixtures.Architecture);
-        }
-    }
-
-    [Fact]
-    public void NoLegacyDependencies_DeliberateViolation_IsReported()
-    {
-        var rule = ArchitectureRules.NoLegacyDependencies(Fixtures, Fixtures.Assembly("ArchFixture.Beta.Domain"));
-
-        rule.ShouldNotBeNull();
-        ShouldReport(rule, "ArchFixture.Beta.Domain.BetaGadget", "CareBridge.Shared.Contracts.Enums.CaseStatus");
     }
 
     [Fact]

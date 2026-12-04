@@ -23,7 +23,14 @@
 > ([src/Contexts/Coordination](../../src/Contexts/Coordination/README.md)) and notifications by the v2 notifications
 > context ([src/Contexts/Notifications](../../src/Contexts/Notifications/README.md)), each with its own PostgreSQL
 > database, publishing its integration events to the v2 broker. The task, appointment and notification flows below are
-> the v0.6 design. Only the Audit and Reporting services and the gateway remain from v0.6, until M6.
+> the v0.6 design.
+>
+> **Audit and insights cutover (#89):** the last v0.6 code, the gateway, the Audit and Reporting services and the
+> shared libraries, was deleted, and with it RabbitMQ. The audit log is owned by the v2 audit context
+> ([src/Contexts/Audit](../../src/Contexts/Audit/README.md)) and the dashboard and timeline read models by the v2
+> insights context ([src/Contexts/Insights](../../src/Contexts/Insights/README.md)); the browser reaches every context
+> through the v2 BFF ([src/Bff/CareBridge.Bff](../../src/Bff/CareBridge.Bff/README.md)). The gateway, audit and
+> reporting parts of the diagrams and flows below are the v0.6 design; nothing of v0.6 runs any more.
 
 ## Architecture Goals
 
@@ -210,8 +217,8 @@ The service decomposition follows domain-driven design boundaries. Each bounded 
 | **Operational Work** | Task Service (v0.6); coordination context since #83 | Task, Comment, Assignment | Owns task lifecycle independently of what triggered the task |
 | **Scheduling** | Appointment Service (v0.6); coordination context since #83 | Appointment | Owns scheduling state; does not own provider/facility calendars |
 | **Communication** | Notification Service (v0.6); notifications context since #83 | NotificationTemplate, DeliveryAttempt | Owns delivery; does not own business logic for when to notify |
-| **Audit** | Audit Service | AuditEvent | Append-only. No business rules. |
-| **Reporting** | Reporting Service | DashboardView, TimelineView | Read-only projections. Disposable and rebuildable. |
+| **Audit** | Audit Service (v0.6); audit context since #89 | AuditEvent | Append-only. No business rules. |
+| **Reporting** | Reporting Service (v0.6); insights context since #89 | DashboardView, TimelineView | Read-only projections. Disposable and rebuildable. |
 
 **Key boundary rule:** Services do not share databases. Cross-context data needs are satisfied through events or API calls. See [Coding Boundaries](../developer/coding-boundaries.md).
 

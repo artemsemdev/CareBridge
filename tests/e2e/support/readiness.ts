@@ -8,14 +8,12 @@ import { isLoopback } from "./environment.ts";
  *
  * 1. the BFF is live (`/health/live`) and ready (`/health/ready`: its database);
  * 2. the SPA is served (`/` is HTML, from the Vite dev server in Aspire or from wwwroot when deployed);
- * 3. `/bff/login` redirects to the identity provider, and its login page loads (Keycloak has imported the realm);
- * 4. with the legacy stack, `/legacy/` serves the legacy SPA.
+ * 3. `/bff/login` redirects to the identity provider, and its login page loads (Keycloak has imported the realm).
  *
  * Each check is retried until it passes or the deadline passes; the error names the check that did not pass.
  */
 export interface ReadinessOptions {
   baseUrl: string;
-  legacy: boolean;
   timeoutSeconds: number;
   /** Stops waiting early when it returns false (the AppHost process has exited). */
   isAlive?: () => boolean;
@@ -39,8 +37,8 @@ async function expectStatus(
     : `GET ${url} answered ${String(response.status())}, expected ${String(status)}`;
 }
 
-function checks(options: ReadinessOptions): Check[] {
-  const list: Check[] = [
+function checks(): Check[] {
+  return [
     {
       name: "BFF live",
       run: (api) => expectStatus(api, "/health/live", 200),
@@ -76,18 +74,6 @@ function checks(options: ReadinessOptions): Check[] {
       },
     },
   ];
-  if (options.legacy) {
-    list.push({
-      name: "legacy SPA",
-      run: async (api) => {
-        const response = await api.get("/legacy/", { maxRedirects: 0 });
-        return response.status() === 200
-          ? null
-          : `GET /legacy/ answered ${String(response.status())}`;
-      },
-    });
-  }
-  return list;
 }
 
 export async function waitUntilReady(options: ReadinessOptions): Promise<void> {
@@ -101,7 +87,7 @@ export async function waitUntilReady(options: ReadinessOptions): Promise<void> {
       timeout: 15_000,
     });
 
-  for (const check of checks(options)) {
+  for (const check of checks()) {
     let lastProblem = "not checked yet";
     let lastLog = 0;
     for (;;) {

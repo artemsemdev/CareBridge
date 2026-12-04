@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using CareBridge.Bff.Proxy;
 using Microsoft.Extensions.Options;
 
 namespace CareBridge.Bff.Configuration;
@@ -97,28 +96,8 @@ internal sealed partial class BffOptionsValidator : IValidateOptions<BffOptions>
             {
                 failures.Add($"Bff:Contexts:{context}:Address must be an absolute URL.");
             }
-
-            // A legacy path under a context's prefix would be shadowed by the context route: the cutover of that context
-            // removes the legacy path (rewrite plan §4), so both cannot be configured at once.
-            var prefix = ProxyRoutes.ContextPrefix(context);
-            foreach (var legacyPath in options.Legacy.EffectiveApiPaths.Where(path => options.Legacy.GatewayAddress is not null
-                && (string.Equals(path, prefix, StringComparison.OrdinalIgnoreCase)
-                    || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))))
-            {
-                failures.Add($"Bff:Legacy:ApiPaths contains {legacyPath}, which the context '{context}' replaces. Remove it at the cutover.");
-            }
         }
 
-        foreach (var path in options.Legacy.EffectiveApiPaths)
-        {
-            if (!LegacyPath().IsMatch(path))
-            {
-                failures.Add($"Bff:Legacy:ApiPaths: '{path}' must look like /api/<segment>, optionally with more segments and a {{parameter}} between two of them.");
-            }
-        }
-
-        AddAddressFailure(failures, "Bff:Legacy:GatewayAddress", options.Legacy.GatewayAddress);
-        AddAddressFailure(failures, "Bff:Legacy:UiAddress", options.Legacy.UiAddress);
         AddAddressFailure(failures, "Bff:Spa:DevServerAddress", options.Spa.DevServerAddress);
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
@@ -134,9 +113,4 @@ internal sealed partial class BffOptionsValidator : IValidateOptions<BffOptions>
 
     [GeneratedRegex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")]
     private static partial Regex ContextName();
-
-    // Literal segments, optionally with a route parameter between two of them (/api/cases/{caseId}/timeline), never at
-    // the end: a trailing parameter would claim a whole resource (/api/cases/{caseId}) rather than a sub-resource.
-    [GeneratedRegex("^/api/[a-z0-9][a-z0-9-]*(/(\\{[a-z][a-zA-Z0-9]*\\}/)?[a-z0-9][a-z0-9-]*)*$")]
-    private static partial Regex LegacyPath();
 }

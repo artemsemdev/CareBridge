@@ -159,26 +159,3 @@ updates:
     commit-message:
       prefix: build
       include: scope
-
-  # The legacy React SPA (deleted at the frontend cutover).
-  - package-ecosystem: npm
-    directory: "/src/web/carebridge-ui"
-    schedule:
-      interval: weekly
-      day: monday
-    groups:
-      npm-minor-and-patch:
-        update-types: [minor, patch]
-    ignore:
-      # Tailwind CSS 4 replaces the JavaScript config and PostCSS plugin the legacy SPA is built on. The legacy SPA is
-      # frozen until it is deleted at the frontend cutover, so it stays on Tailwind 3.
-      - dependency-name: tailwindcss
-        update-types: ["version-update:semver-major"]
-    cooldown:
-      default-days: 7
-    labels:
-      - dependencies
-      - "ecosystem:npm"
-    commit-message:
-      prefix: build
-      include: scope

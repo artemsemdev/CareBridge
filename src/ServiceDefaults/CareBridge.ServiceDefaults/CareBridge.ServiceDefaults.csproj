@@ -3,8 +3,7 @@
   <!--
     Shared Aspire service defaults for the v2 bounded contexts and the BFF: OpenTelemetry, health checks,
     standard HttpClient resilience and service discovery. Mirrors the Aspire 17 `aspire-servicedefaults`
-    template. Consumers call builder.AddServiceDefaults() and app.MapDefaultEndpoints(). The v0.6 legacy services
-    call only builder.ConfigureOpenTelemetry(), through Shared.Infrastructure, until they are cut over (#42).
+    template. Consumers call builder.AddServiceDefaults() and app.MapDefaultEndpoints().
   -->
   <PropertyGroup>
     <IsAspireSharedProject>true</IsAspireSharedProject>

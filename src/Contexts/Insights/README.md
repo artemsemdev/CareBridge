@@ -5,7 +5,7 @@ side of CareBridge ([#86](https://github.com/artemsemdev/CareBridge/issues/86)).
 other contexts publish, keeps each one in an append-only event archive, and projects it, in the same transaction, into
 read models in PostgreSQL: the dashboard's key figures, the case timeline, alerts per day, task SLA compliance and the
 workload per coordinator. A rebuild replays the archive into shadow tables and swaps them in atomically. Insights reads
-no other context's database and calls no other service (architecture rule 10): everything it knows came as an event.
+no other context's database and calls no other service (architecture rule 9): everything it knows came as an event.
 The dashboard UI ([#87](https://github.com/artemsemdev/CareBridge/issues/87)) and the timeline tab
 ([#88](https://github.com/artemsemdev/CareBridge/issues/88)) are built on its API. The context was scaffolded from the
 `carebridge-context` template ([templates/carebridge-context](../../../templates/carebridge-context/README.md)).
@@ -208,8 +208,8 @@ dotnet test tests/Insights.Integration.Tests    # Docker: PostgreSQL 18 and the 
 
 ### Legacy reporting tests
 
-The legacy `CareBridge.ReportingService.UnitTests` (27 tests) are not ported as an acceptance catalog: they assert
-counters that event handlers increment and decrement in an in-memory store, which v2 replaces with merged per-entity
+The legacy `CareBridge.ReportingService.UnitTests` (27 tests, deleted with the Reporting Service at #89) were not ported
+as an acceptance catalog: they asserted counters that event handlers increment and decrement in an in-memory store, which v2 replaces with merged per-entity
 states and read models computed at query time, so their given/when/then would not run against v2 without a translation
 layer. Their rules are covered by plain tests instead:
 

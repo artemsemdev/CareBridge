@@ -2,11 +2,8 @@
 
 The v2 single-page app ([#51](https://github.com/artemsemdev/CareBridge/issues/51)): React 19 with the React Compiler,
 TypeScript (strict, `noUncheckedIndexedAccess`), Vite 8, Tailwind CSS 4 and pnpm. Stack and version policy:
-[ADR-015](../../docs/decisions/015-technology-stack-and-version-policy.md). The legacy v0.6 SPA in
-`src/web/carebridge-ui` keeps running until the frontend cutover.
-
-The folder is `src/Frontend`, not `src/Web` as the issue says: `src/web` (the legacy SPA) already exists, and on the
-case-insensitive macOS and Windows file systems `src/Web` would be the same folder.
+[ADR-015](../../docs/decisions/015-technology-stack-and-version-policy.md). It is the only UI: the legacy v0.6 SPA was
+deleted at the last cutover ([#89](https://github.com/artemsemdev/CareBridge/issues/89)).
 
 ## Run it
 

@@ -2,17 +2,9 @@
 
   <!--
     Tests for CareBridge.BuildingBlocks.Observability and its wiring (#42, ADR-019):
-    - unit tests of the W3C trace context inject/extract helpers and of the metric conventions (layer 1);
-    - unit tests of the legacy domain metrics: instrument names, units and tags;
-    - export tests: the legacy (AddCareBridgeDefaults) and v2 (AddServiceDefaults) OpenTelemetry pipelines export the
-      CareBridge.* meters, read with an in-memory exporter on the real MeterProvider;
-    - integration tests (Category=Integration, RabbitMQ in Testcontainers) proving that the legacy RabbitMQ consumer span
-      is a child of the producer span, exported through the real ServiceDefaults OpenTelemetry pipeline, and that a
-      poison message is attempted three times, keeps its trace context and is then dead-lettered (#168);
-    - unit tests of the legacy retry and dead-letter headers and of the dead-letter counter (#168);
-    - tests of the legacy error handler on a TestServer: no exception text in any response, a traceId in every problem,
-      in Development and Production (#169).
-    The Legacy/ tests exercise CareBridge.Shared.Infrastructure (v0.6) and are deleted with it at the last cutover (#89).
+    - unit tests of the metric conventions (layer 1);
+    - export tests: the ServiceDefaults (AddServiceDefaults) OpenTelemetry pipeline exports the CareBridge.* meters,
+      read with an in-memory exporter on the real MeterProvider.
   -->
 
   <PropertyGroup>
@@ -21,7 +13,6 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
     <PackageReference Include="Shouldly" />
@@ -36,9 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Observability\CareBridge.BuildingBlocks.Observability.csproj" />
-    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Testing\CareBridge.BuildingBlocks.Testing.csproj" />
     <ProjectReference Include="..\..\src\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
-    <ProjectReference Include="..\..\src\shared\CareBridge.Shared.Infrastructure\CareBridge.Shared.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

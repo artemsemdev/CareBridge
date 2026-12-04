@@ -15,20 +15,13 @@ namespace CareBridge.Bff.Proxy;
 /// <c>/api/{name}/v1/cases/42</c> (<see cref="ContextLocationTransform"/>).
 /// </description></item>
 /// <item><description>
-/// <b>Legacy API:</b> each prefix in <see cref="BffLegacyOptions.EffectiveApiPaths"/> (<c>{prefix}/{**rest}</c>, where a
-/// prefix may hold a route parameter such as <c>{caseId}</c>) to the legacy gateway, unchanged and authenticated, but
-/// with no token and no user identity: the legacy services have no authentication, and the BFF sends them nothing they
-/// could mistake for one. Each cutover removes its prefixes.
-/// </description></item>
-/// <item><description>
-/// <b>Dev servers (Aspire run mode):</b> <c>/legacy/{**rest}</c> to the legacy SPA and every other path to the v2 SPA's
-/// Vite dev server, anonymous, WebSockets (HMR) included, and sessionless (<see cref="SessionlessEndpoints"/>): the
+/// <b>Dev server (Aspire run mode):</b> every other path to the SPA's Vite dev server, anonymous, WebSockets (HMR) included, and sessionless (<see cref="SessionlessEndpoints"/>): the
 /// BFF does not read the session for them.
 /// </description></item>
 /// </list>
 /// Every route drops the browser's <c>Cookie</c> header (the session cookie never leaves the BFF), the
 /// <c>X-CSRF</c> header and any <c>Authorization</c> header the browser sent; API routes also drop <c>Set-Cookie</c>
-/// from the responses. Other headers and bodies pass through unchanged (legacy finding F13).
+/// from the responses. Other headers and bodies pass through unchanged (rewrite plan finding F13).
 /// </summary>
 internal static class ProxyRoutes
 {
@@ -84,38 +77,6 @@ internal static class ProxyRoutes
             clusters.Add(Cluster(clusterId, context.Address ?? $"https+http://{contextName}"));
         }
 
-        if (options.Legacy.GatewayAddress is { } gateway)
-        {
-            const string legacyCluster = "legacy-gateway";
-            foreach (var path in options.Legacy.EffectiveApiPaths)
-            {
-                routes.Add(new RouteConfig
-                {
-                    RouteId = LegacyRouteId(path),
-                    ClusterId = legacyCluster,
-                    Match = new RouteMatch { Path = $"{path}/{{**rest}}" },
-                    AuthorizationPolicy = AuthenticatedPolicy,
-                    Transforms = ApiTransforms,
-                });
-            }
-
-            clusters.Add(Cluster(legacyCluster, gateway));
-        }
-
-        if (options.Legacy.UiAddress is { } legacyUi)
-        {
-            routes.Add(new RouteConfig
-            {
-                RouteId = "legacy-ui",
-                ClusterId = "legacy-ui",
-                Match = new RouteMatch { Path = $"{BffPaths.LegacyUi}/{{**rest}}" },
-                AuthorizationPolicy = AnonymousPolicy,
-                Metadata = DevServerMetadata,
-                Transforms = DevServerTransforms,
-            });
-            clusters.Add(Cluster("legacy-ui", legacyUi));
-        }
-
         if (options.Spa.DevServerAddress is { } devServer)
         {
             routes.Add(new RouteConfig
@@ -147,12 +108,6 @@ internal static class ProxyRoutes
     [
         Transform("RequestHeaderRemove", "Cookie"),
     ];
-
-    /// <summary>Returns the route ID of a legacy path: <c>/api/cases/{caseId}/timeline</c> is <c>legacy-api-cases-caseId-timeline</c>.</summary>
-    /// <param name="path">The legacy path prefix.</param>
-    /// <returns>The route ID.</returns>
-    public static string LegacyRouteId(string path) =>
-        $"legacy{path.Replace('/', '-').Replace("{", string.Empty, StringComparison.Ordinal).Replace("}", string.Empty, StringComparison.Ordinal)}";
 
     private static Dictionary<string, string> Transform(string name, string value) => new() { [name] = value };
 

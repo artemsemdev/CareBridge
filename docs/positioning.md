@@ -4,10 +4,15 @@
 |---|---|
 | **Status** | Draft for review (issue #23, milestone M0 · Discovery & Decisions) |
 | **Last updated** | 2026-12-02 |
-| **Applies to** | `v0.6` legacy codebase + `v2` rewrite in progress |
+| **Applies to** | `v2` rewrite in progress; the `v0.6` codebase it started from is deleted since #89 (tag `v0.6-legacy`) |
 | **Reused in** | GitHub "About" card, README, LinkedIn, CV, recruiter messages |
 
 This document is the single source for how CareBridge describes itself. Every other place that describes the project (README, repo card, profiles) should copy from here, not paraphrase.
+
+> **Snapshot of 2026-12-02 (M0).** Since then the v2 contexts replaced every v0.6 service, and the last cutover
+> ([#89](https://github.com/artemsemdev/CareBridge/issues/89)) deleted the v0.6 code: the gateway, the services, RabbitMQ,
+> Docker Compose and the v0.6 SPA. The "Today (`v0.6`)" column and the topic statuses below describe the code as it
+> was then; refresh them before reusing any of this text.
 
 **Honesty rule:** describe what exists today in the present tense. Describe the v2 target as "in progress" or "planned" until it ships. Never list a capability, cloud service or standard that is not in the code yet without marking it as planned.
 

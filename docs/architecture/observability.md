@@ -136,7 +136,6 @@ OpenTelemetry Tracing SDK → automatic instrumentation for ASP.NET Core, HttpCl
 ### Trace Propagation
 - **W3C TraceContext** standard for HTTP calls (automatic via OpenTelemetry).
 - **Service Bus:** Wolverine writes the W3C trace context into the message's application properties (`parent-id`), and the consumer's handler span continues the producer's trace.
-- **RabbitMQ (v0.6):** the legacy publisher writes `traceparent`/`tracestate` into the AMQP headers and the consumer span is a child of the producer span (#42).
 
 ### Application Map
 Application Insights automatically builds a dependency map showing:

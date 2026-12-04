@@ -334,38 +334,6 @@ jobs:
             echo "Posted the coverage comment."
           fi
 
-  # The legacy v0.6 SPA (src/web/carebridge-ui) is replaced in the frontend milestone (#51, #55), which brings its
-  # own test suite. Until then this job keeps dependency updates honest: a clean install, ESLint and the production
-  # build (tsc -b && vite build) must pass.
-  legacy-web:
-    name: legacy-web
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: src/web/carebridge-ui
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
-          cache: npm
-          cache-dependency-path: src/web/carebridge-ui/package-lock.json
-
-      - name: Install dependencies (npm ci)
-        run: npm ci --no-audit --no-fund
-
-      - name: Lint (ESLint)
-        run: npm run lint
-
-      - name: Build (tsc -b && vite build)
-        run: npm run build
-
   # The release-please configuration (#46). Releases are cut by the maintainer with scripts/release.sh, never by a
   # workflow (docs/developer/releasing.md), so this job only validates and previews: both files against the JSON
   # schemas shipped with the pinned release-please, then a release-please dry run in a throwaway clone where this
@@ -543,8 +511,8 @@ jobs:
       - name: Build
         run: dotnet build CareBridge.slnx --configuration Release
 
-      # Legacy unit tests, acceptance-case catalogs, building-block tests and, once contexts exist,
-      # <Context>.Domain.Tests and <Context>.Api.Tests; everything that does not need Docker.
+      # Acceptance-case catalogs, building-block tests and every <Context>.Domain.Tests and <Context>.Api.Tests;
+      # everything that does not need Docker.
       - name: Run the unit tests (Category!=Integration)
         run: scripts/ci/run-tests.sh unit --no-build
 
@@ -728,7 +696,7 @@ jobs:
             exit 1
           fi
 
-      # Starts the whole AppHost (containers, migrators, legacy services, BFF; no SPA) and checks every resource.
+      # Starts the whole AppHost (containers, migrators, contexts, BFF; no SPA) and checks every resource.
       - name: Run the AppHost smoke test
         run: scripts/ci/run-tests.sh apphost --no-build
 
@@ -747,10 +715,10 @@ jobs:
 
   # The end-to-end smoke tests (#56, test strategy layer 12): Playwright in Chromium signs each persona in through the
   # real Keycloak login page of the running AppHost and checks the shell, the navigation, a forbidden screen, sign-out
-  # and a deep link, with an axe scan of every page. The suite's global setup starts the AppHost with the v2 stack only
-  # (AppHost:IncludeLegacy=false), generated passwords and throwaway containers, and stops it afterwards
-  # (tests/e2e/README.md). The full suite, legacy stack included, runs on demand (e2e-full.yml). The report, the
-  # traces, videos and screenshots of failed tests and the AppHost logs are uploaded as the e2e-smoke artifact.
+  # and a deep link, with an axe scan of every page. The suite's global setup starts the AppHost with generated
+  # passwords and throwaway containers, and stops it afterwards (tests/e2e/README.md). The full suite runs on demand
+  # (e2e-full.yml). The report, the traces, videos and screenshots of failed tests and the AppHost logs are uploaded as
+  # the e2e-smoke artifact.
   e2e-smoke:
     name: e2e-smoke
     runs-on: ubuntu-latest

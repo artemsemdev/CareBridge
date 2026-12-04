@@ -175,7 +175,7 @@ public sealed partial class AppHostNotificationsModelTests
 
     private static Task<IDistributedApplicationTestingBuilder> CreateRunModelAsync() =>
         DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
-            ["--AppHost:IncludeLegacy=false", "--AppHost:IncludeWeb=false"],
+            ["--AppHost:IncludeWeb=false"],
             TestContext.Current.CancellationToken);
 
     // The publish operation renders references as expressions instead of resolving them, so nothing is started.

@@ -25,8 +25,7 @@ internal static class RepositoryLayout
     /// <summary>
     /// Gets the v2 host projects outside the contexts: the BFF and its migrator,
     /// <c>src/Bff/&lt;Project&gt;/&lt;Project&gt;.csproj</c>, and the v2 tools, <c>tools/&lt;Tool&gt;/&lt;Project&gt;.csproj</c>
-    /// (the device simulator, #73). The legacy tools sat one level deeper (<c>tools/db-migrator/CareBridge.DbMigrator</c>,
-    /// deleted at the coordination cutover, #83).
+    /// (the device simulator, #73).
     /// </summary>
     public static IReadOnlyList<ProjectFile> HostProjects() =>
     [
@@ -35,34 +34,33 @@ internal static class RepositoryLayout
     ];
 
     /// <summary>
-    /// Gets the names of the v0.6 legacy projects (services, gateway, shared libraries and tools). Their assembly
-    /// names are also their root namespaces, so the names double as forbidden namespace prefixes.
+    /// Gets the names of every project in the repository, at any depth. Build output, package and hidden folders
+    /// (<c>bin</c>, <c>obj</c>, <c>node_modules</c>, <c>artifacts</c>, <c>.git</c>, <c>.claude</c> with its worktrees, ...)
+    /// are not searched.
     /// </summary>
-    public static IReadOnlyList<string> LegacyProjectNames() =>
+    public static IReadOnlyList<string> AllProjectNames() =>
     [
-        .. FindProjects(Path.Combine(Root, "src", "services"), depth: 2)
-            .Concat(FindProjects(Path.Combine(Root, "src", "gateway"), depth: 1))
-            .Concat(FindProjects(Path.Combine(Root, "src", "shared"), depth: 1))
-            .Concat(FindProjects(Path.Combine(Root, "tools"), depth: 2))
-            .Select(project => project.Name)
+        .. AllProjectFiles("*.csproj")
+            .Select(path => Path.GetFileNameWithoutExtension(path))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal),
     ];
 
     /// <summary>
-    /// Gets the names of every project in the repository, at any depth. Build output, package and hidden folders
-    /// (<c>bin</c>, <c>obj</c>, <c>node_modules</c>, <c>artifacts</c>, <c>.git</c>, <c>.claude</c> with its worktrees, ...)
-    /// are not searched.
+    /// Gets the paths, relative to the root and with forward slashes, of every file matching <paramref name="pattern"/>
+    /// (<c>*.csproj</c>, <c>package.json</c>), skipping the same folders as <see cref="AllProjectNames"/>.
     /// </summary>
-    public static IReadOnlyList<string> AllProjectNames()
+    /// <param name="pattern">The file name pattern.</param>
+    /// <returns>The relative paths, sorted.</returns>
+    public static IReadOnlyList<string> AllProjectFiles(string pattern)
     {
-        var names = new SortedSet<string>(StringComparer.Ordinal);
+        var files = new SortedSet<string>(StringComparer.Ordinal);
         var folders = new Stack<string>([Root]);
         while (folders.TryPop(out var folder))
         {
-            foreach (var project in Directory.EnumerateFiles(folder, "*.csproj"))
+            foreach (var file in Directory.EnumerateFiles(folder, pattern))
             {
-                names.Add(Path.GetFileNameWithoutExtension(project));
+                files.Add(Path.GetRelativePath(Root, file).Replace(Path.DirectorySeparatorChar, '/'));
             }
 
             foreach (var child in Directory.EnumerateDirectories(folder))
@@ -74,7 +72,7 @@ internal static class RepositoryLayout
             }
         }
 
-        return [.. names];
+        return [.. files];
     }
 
     private static List<ProjectFile> FindProjects(string folder, int depth)

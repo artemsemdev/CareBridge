@@ -204,8 +204,6 @@ URL (upper case, `//`, a trailing `/`, a GUID without hyphens, `CASEID=`) does n
   the response body, which it does not do.
 - The audit API itself: its records carry ids and codes, and an auditor reading them is not reading a patient record.
 - Writes: the contexts' own events audit them (`case-opened`, `task-completed`, ...).
-- The legacy routes of the v0.6 SPA (`/api/cases/...`, `/legacy/`), which go with the legacy services at
-  [#89](https://github.com/artemsemdev/CareBridge/issues/89).
 
 ### Aggregation: one record per user, case and five minutes
 

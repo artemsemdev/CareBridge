@@ -28,7 +28,7 @@ public sealed partial class AppHostAzurePublishTests
     }
 
     [Fact]
-    public async Task PublishModel_HasNoSecretParameter_BesidesTheOnesAspireGenerates()
+    public async Task PublishModel_HasNoSecretParameter()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var appHost = await CreatePublishModelAsync(cancellationToken);
@@ -37,7 +37,8 @@ public sealed partial class AppHostAzurePublishTests
         // at deploy time is secret.
         var secrets = appHost.Resources.OfType<ParameterResource>().Where(parameter => parameter.Secret).Select(parameter => parameter.Name);
         Assert.DoesNotContain("bff-oidc-client-secret", secrets);
-        Assert.DoesNotContain(appHost.Resources.OfType<ParameterResource>(), parameter => parameter.Secret && !IsLocalOnly(parameter.Name));
+        // Keycloak and its generated secrets are not in the publish model at all (Entra External ID replaces it, #203).
+        Assert.DoesNotContain(appHost.Resources.OfType<ParameterResource>(), parameter => parameter.Secret);
     }
 
     [Fact]
@@ -147,11 +148,6 @@ public sealed partial class AppHostAzurePublishTests
         Assert.Contains("resource bff 'Microsoft.App/containerApps@", bff, StringComparison.Ordinal);
         Assert.Contains("activeRevisionsMode: 'Multiple'", bff, StringComparison.Ordinal);
     }
-
-    private static bool IsLocalOnly(string parameterName) =>
-        // Generated for the legacy stack, which never goes to Azure (ExcludeFromAzure in the AppHost). Keycloak and its
-        // generated secrets are not in the publish model at all (Entra External ID replaces it, #203).
-        parameterName.StartsWith("legacy-", StringComparison.Ordinal);
 
     [GeneratedRegex(@"Password\s*=|SharedAccessKey|AccountKey|connectionStrings?\s*:\s*'[^']*Key", RegexOptions.IgnoreCase)]
     private static partial Regex CredentialPattern();

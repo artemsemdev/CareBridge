@@ -13,7 +13,7 @@ namespace CareBridge.AppHost.Tests;
 /// <summary>
 /// Starts the real AppHost (containers and services) and checks that every resource becomes healthy,
 /// or, for run-to-completion resources such as the database migrators, finishes with exit code 0; then checks the
-/// legacy gateway, the Keycloak realm, that the BFF starts a sign-in against that realm, that the device simulator's
+/// Keycloak realm, that the BFF starts a sign-in against that realm, that the device simulator's
 /// readings land in monitoring and raise alerts there (#73), that a milestone care-management's scheduler marks missed
 /// raises monitoring's alert through the Service Bus emulator (#71), that coordination turns that alert into a
 /// follow-up task (#77), that completing the task as Cora completes the missed milestone in care-management, through
@@ -53,16 +53,15 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
     };
 
     [Fact]
-    public async Task AppHost_Starts_AllResourcesHealthy_LegacyGatewayServesLists_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_AMissedMilestoneRaisesAnAlert_TheAlertBecomesATask_CompletingItCompletesTheMilestone_And_TheAuditLogVerifies()
+    public async Task AppHost_Starts_AllResourcesHealthy_KeycloakImportsTheRealm_TheBffSignsInThere_DeviceReadingsRaiseAlerts_AMissedMilestoneRaisesAnAlert_TheAlertBecomesATask_CompletingItCompletesTheMilestone_And_TheAuditLogVerifies()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
         var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
             [
-                // The SPAs need `pnpm install` / `npm install`; the smoke test covers the .NET services and containers
-                // only. AppHostModelTests checks how the v2 SPA is wired.
+                // The SPA needs `pnpm install`; the smoke test covers the .NET services and containers only.
+                // AppHostBffModelTests checks how the SPA is wired.
                 "--AppHost:IncludeWeb=false",
-                "--AppHost:IncludeLegacyUi=false",
                 // Throwaway containers: no Docker volumes, so generated passwords never meet stale data.
                 "--AppHost:PersistData=false",
                 // Opt-in otherwise (WithExplicitStart): started here, so its client credentials against the real realm
@@ -93,28 +92,6 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
             Assert.True(app.ResourceNotifications.TryGetCurrentState(name, out var resourceEvent));
             var snapshot = resourceEvent.Snapshot;
             output.WriteLine($"{name,-28} state={snapshot.State?.Text,-10} health={snapshot.HealthStatus?.ToString() ?? "-",-9} exit={snapshot.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "-"}{(snapshot.IsHidden ? " (hidden)" : string.Empty)}");
-        }
-
-        // Legacy UI flows go through the legacy gateway; the list endpoints prove gateway -> service works. Cases and care
-        // plans are no longer there: the care-management context serves them (#68). Neither are observations and alerts:
-        // the monitoring context serves them (#76). Nor tasks and appointments: the coordination context serves them (#83).
-        using var gateway = app.CreateHttpClient("legacy-gateway", "http");
-        foreach (var path in new[] { "/api/dashboard/summary", "/api/audit" })
-        {
-            using var response = await gateway.GetAsync(new Uri(path, UriKind.Relative), startup.Token);
-            output.WriteLine($"GET {path} -> {(int)response.StatusCode}");
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        }
-
-        foreach (var path in new[]
-        {
-            "/api/cases", "/api/alerts", $"/api/cases/{Guid.NewGuid()}/observations",
-            "/api/tasks", $"/api/cases/{Guid.NewGuid()}/tasks", $"/api/cases/{Guid.NewGuid()}/appointments",
-        })
-        {
-            using var retired = await gateway.GetAsync(new Uri(path, UriKind.Relative), startup.Token);
-            output.WriteLine($"GET {path} -> {(int)retired.StatusCode}");
-            Assert.Equal(HttpStatusCode.NotFound, retired.StatusCode);
         }
 
         // Keycloak imported the CareBridge realm (infra/keycloak/carebridge-realm.json, #48): its discovery document

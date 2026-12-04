@@ -55,7 +55,7 @@ Automated checks ([CI/CD Pipeline, "Security workflows"](docs/deployment/ci-cd.m
 
 | Check | Runs on | What it does |
 |---|---|---|
-| [CodeQL](.github/workflows/codeql.yml) | Pull requests, pushes to `master`, weekly | Static analysis of C#, the legacy SPA's JavaScript/TypeScript and the GitHub Actions workflows (`security-extended` queries). Alerts appear in the Security tab. |
+| [CodeQL](.github/workflows/codeql.yml) | Pull requests, pushes to `master`, weekly | Static analysis of C#, the SPA's JavaScript/TypeScript and the GitHub Actions workflows (`security-extended` queries). Alerts appear in the Security tab. |
 | [Dependency review](.github/workflows/dependency-review.yml) | Pull requests | Fails a pull request that adds a dependency with a known high or critical vulnerability, or one under a strong copyleft license (GPL, AGPL, SSPL). |
 | [gitleaks](.github/workflows/gitleaks.yml) | Pull requests (their commits), pushes to `master` (full history) | Secret scan with the repository's rules (`.gitleaks.toml`), the same as the pre-commit hook. |
 | [Trivy](.github/workflows/trivy.yml) | Pull requests, pushes to `master`, weekly | Filesystem scan for vulnerable NuGet and npm packages, secrets and misconfigurations. Fails on high or critical findings; every finding appears in the Security tab. Container images are scanned the same way once they exist. |

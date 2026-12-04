@@ -1,5 +1,0 @@
-<Project>
-  <!-- v0.6 legacy code: root build settings plus the legacy-only analyzer suppressions. -->
-  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
-  <Import Project="../legacy.analyzers.props" />
-</Project>

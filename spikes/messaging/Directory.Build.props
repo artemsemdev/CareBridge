@@ -1,5 +1,5 @@
 <Project>
-  <!-- Self-contained spike: deliberately does NOT import anything from the legacy solution. -->
+  <!-- Self-contained spike: deliberately does NOT import anything from the main solution. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>

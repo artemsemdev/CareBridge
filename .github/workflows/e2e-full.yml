@@ -1,6 +1,6 @@
 # The full end-to-end suite (#56, test strategy layer 12): every Playwright test in tests/e2e, not
 # only the @smoke subset that the e2e-smoke job of ci.yml runs on each pull request. The suite's global setup starts
-# the whole AppHost, the legacy v0.6 stack included (E2E_LEGACY), so the /legacy/ tests run here too.
+# the whole AppHost.
 #
 # It runs on demand only (Actions → "E2E full suite" → Run workflow), for example before a release: CareBridge is a
 # portfolio demo, so there are no scheduled runs. Tests that failed and then passed on the retry are listed as flaky in
@@ -36,8 +36,6 @@ jobs:
     env:
       CAREBRIDGE_REQUIRE_DOCKER: true
       E2E_BUILD_CONFIGURATION: Release
-      # The whole AppHost: the legacy stack runs behind the BFF under /legacy/.
-      E2E_LEGACY: true
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

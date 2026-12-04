@@ -62,9 +62,6 @@ public sealed class BffOptions
     /// </summary>
     public Dictionary<string, BffContextOptions> Contexts { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Gets or sets the routes to the legacy v0.6 stack, kept until each cutover.</summary>
-    public BffLegacyOptions Legacy { get; set; } = new();
-
     /// <summary>Gets or sets how the SPA is served.</summary>
     public BffSpaOptions Spa { get; set; } = new();
 
@@ -158,50 +155,6 @@ public sealed class BffContextOptions
     /// discovery resolves from the AppHost reference.
     /// </summary>
     public string? Address { get; set; }
-}
-
-/// <summary>The legacy v0.6 routes (ADR-013 strangler fig).</summary>
-public sealed class BffLegacyOptions
-{
-    /// <summary>
-    /// The legacy API path prefixes that the legacy SPA calls, each removed from here at the cutover of the context
-    /// that replaces it (rewrite plan §4). The care-management cutover (#68) removed <c>/api/cases</c>: cases and care
-    /// plans are served by the care-management context under <c>/api/care-management</c>, and only the per-case
-    /// sub-resources of the legacy services that are not cut over yet still go to the legacy gateway. The monitoring
-    /// cutover (#76) removed <c>/api/cases/{caseId}/observations</c>, <c>/api/cases/{caseId}/alerts</c> and
-    /// <c>/api/alerts</c>: observations and alerts are served by the monitoring context under <c>/api/monitoring</c>. The
-    /// coordination cutover (#83) removed <c>/api/cases/{caseId}/tasks</c>, <c>/api/cases/{caseId}/appointments</c>,
-    /// <c>/api/tasks</c> and <c>/api/appointments</c>: tasks and appointments are served by the coordination context under
-    /// <c>/api/coordination</c>, and notifications by the notifications context under <c>/api/notifications</c> (the
-    /// legacy gateway never routed the notification service). The audit context (#84) removed <c>/api/audit</c>: its
-    /// route <c>/api/audit/...</c> takes the prefix, so the legacy audit log list is no longer reachable through the BFF
-    /// (the per-case <c>/api/cases/{caseId}/audit</c> still is, until the audit and insights cutover, #89).
-    /// </summary>
-    public static readonly IReadOnlyList<string> DefaultApiPaths =
-    [
-        "/api/cases/{caseId}/timeline",      // insights (reporting service)
-        "/api/cases/{caseId}/audit",         // audit (audit service)
-        "/api/dashboard",                    // insights
-    ];
-
-    /// <summary>
-    /// Gets or sets the address of the legacy gateway. When it is not set, the BFF has no legacy routes.
-    /// </summary>
-    public string? GatewayAddress { get; set; }
-
-    /// <summary>
-    /// Gets or sets the legacy API path prefixes; <see langword="null"/> means <see cref="DefaultApiPaths"/>. A prefix
-    /// is literal segments, optionally with a route parameter between two of them (<c>/api/cases/{caseId}/timeline</c>).
-    /// </summary>
-    public IReadOnlyList<string>? ApiPaths { get; set; }
-
-    /// <summary>
-    /// Gets or sets the address of the legacy SPA's Vite dev server, served under <c>/legacy/</c> in Aspire run mode.
-    /// </summary>
-    public string? UiAddress { get; set; }
-
-    /// <summary>Gets the effective legacy API path prefixes.</summary>
-    public IReadOnlyList<string> EffectiveApiPaths => ApiPaths ?? DefaultApiPaths;
 }
 
 /// <summary>How the BFF serves the SPA.</summary>

@@ -88,15 +88,6 @@
           "Testcontainers": "4.17.0"
         }
       },
-      "Testcontainers.RabbitMq": {
-        "type": "Direct",
-        "requested": "[4.17.0, )",
-        "resolved": "4.17.0",
-        "contentHash": "Zwv0VLdwDTVfu0BiWOnFtTsRi//8NyJXKgBa5SHXJ+j+FF1Qo6eEcS8bEns/5Enj2CGx4bICEiQlOjVEvUGOHg==",
-        "dependencies": {
-          "Testcontainers": "4.17.0"
-        }
-      },
       "Testcontainers.ServiceBus": {
         "type": "Direct",
         "requested": "[4.17.0, )",

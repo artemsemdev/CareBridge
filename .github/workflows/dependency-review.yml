@@ -2,9 +2,8 @@
 # request adds a dependency with a known HIGH or CRITICAL vulnerability, or one under a denied license. The report
 # goes to the job summary only; a pull request comment would need the pull-requests write permission.
 #
-# Coverage: the dependency graph resolves the lockfiles of both SPAs (src/Frontend/pnpm-lock.yaml, which is kept a
-# single YAML document for this, see src/Frontend/pnpm-workspace.yaml; src/web/carebridge-ui/package-lock.json) and
-# the GitHub Actions pins. It lists the NuGet packages but not their versions, because central package management
+# Coverage: the dependency graph resolves the SPA's lockfile (src/Frontend/pnpm-lock.yaml, which is kept a single YAML
+# document for this, see src/Frontend/pnpm-workspace.yaml) and the GitHub Actions pins. It lists the NuGet packages but not their versions, because central package management
 # keeps them in Directory.Packages.props (the graph shows ">= 0"); NuGet vulnerabilities are covered by the Trivy
 # filesystem scan (trivy.yml) instead. See docs/deployment/ci-cd.md, "Security workflows".
 name: Dependency review

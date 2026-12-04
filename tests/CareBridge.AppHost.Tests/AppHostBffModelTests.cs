@@ -4,7 +4,7 @@ namespace CareBridge.AppHost.Tests;
 
 /// <summary>
 /// How the AppHost wires the v2 BFF (#49, ADR-018 §1) in run mode, read from the application model without starting
-/// anything: its fixed HTTPS URL, its database and migrator, Keycloak, the SPA dev server and the legacy stack.
+/// anything: its fixed HTTPS URL, its database and migrator, Keycloak and the SPA dev server.
 /// </summary>
 public sealed class AppHostBffModelTests
 {
@@ -77,41 +77,39 @@ public sealed class AppHostBffModelTests
     }
 
     [Fact]
-    public async Task Bff_ServesTheSpaDevServer_AndRoutesTheLegacyStack()
+    public async Task Bff_ServesTheSpaDevServer()
     {
         var environment = await GetEnvironmentAsync(await GetBffAsync([]));
 
         Assert.Contains("web", environment["Bff__Spa__DevServerAddress"], StringComparison.Ordinal);
-        Assert.Contains("legacy-gateway", environment["Bff__Legacy__GatewayAddress"], StringComparison.Ordinal);
-        Assert.Contains("legacy-ui", environment["Bff__Legacy__UiAddress"], StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Bff_WithoutTheSpas_HasNoDevServerRoutes()
+    public async Task Bff_WithoutTheSpa_HasNoDevServerRoute()
     {
-        var environment = await GetEnvironmentAsync(await GetBffAsync(["--AppHost:IncludeWeb=false", "--AppHost:IncludeLegacyUi=false"]));
+        var environment = await GetEnvironmentAsync(await GetBffAsync(["--AppHost:IncludeWeb=false"]));
 
         Assert.DoesNotContain("Bff__Spa__DevServerAddress", environment.Keys);
-        Assert.DoesNotContain("Bff__Legacy__UiAddress", environment.Keys);
     }
 
     [Fact]
-    public async Task WithoutTheLegacyStack_NoLegacyResourceIsAdded_AndTheBffHasNoLegacyRoutes()
+    public async Task TheAppHost_RunsTheV2StackOnly()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
-            ["--AppHost:IncludeLegacy=false"],
-            cancellationToken);
+        await using var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(cancellationToken);
 
-        // The switch the end-to-end smoke tests use (tests/e2e, #56): RabbitMQ, the services, the gateway and the legacy
-        // SPA are all left out, IncludeLegacyUi notwithstanding.
+        // The legacy cutover (#89) deleted the v0.6 stack: no legacy resource, no RabbitMQ, and no SQL Server but the one
+        // that stores the Service Bus emulator's state. The BFF has no legacy settings.
         Assert.DoesNotContain(appHost.Resources, resource => resource.Name.StartsWith("legacy-", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            appHost.Resources,
+            resource => resource.Annotations.OfType<ContainerImageAnnotation>().Any(image => image.Image.Contains("rabbitmq", StringComparison.OrdinalIgnoreCase)));
+        var sqlServer = Assert.Single(appHost.Resources.OfType<SqlServerServerResource>());
+        Assert.StartsWith("messaging", sqlServer.Name, StringComparison.Ordinal);
 
         var environment = await GetEnvironmentAsync(Assert.Single(appHost.Resources, resource => resource.Name == "bff"));
-        Assert.DoesNotContain("Bff__Legacy__GatewayAddress", environment.Keys);
-        Assert.DoesNotContain("Bff__Legacy__UiAddress", environment.Keys);
+        Assert.DoesNotContain(environment.Keys, key => key.StartsWith("Bff__Legacy__", StringComparison.Ordinal));
 
-        // The v2 stack is unchanged.
         Assert.Contains("web", environment["Bff__Spa__DevServerAddress"], StringComparison.Ordinal);
         Assert.Contains("keycloak", environment["Bff__Authority"], StringComparison.Ordinal);
         string[] v2 =
@@ -125,51 +123,6 @@ public sealed class AppHostBffModelTests
             "insights-db", "insights-migrator", "insights",
         ];
         Assert.All(v2, name => Assert.Contains(appHost.Resources, resource => resource.Name == name));
-    }
-
-    [Fact]
-    public async Task LegacyGateway_HasNoMockUser_AndTheLegacyUiIsServedUnderLegacy()
-    {
-        var cancellationToken = TestContext.Current.CancellationToken;
-        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(cancellationToken);
-
-        var gateway = Assert.Single(appHost.Resources, resource => resource.Name == "legacy-gateway");
-        Assert.Equal("false", (await GetEnvironmentAsync(gateway))["Auth__UseMockAuth"]);
-
-        var legacyUi = Assert.Single(appHost.Resources, resource => resource.Name == "legacy-ui");
-        var legacyEnvironment = await GetEnvironmentAsync(legacyUi);
-        Assert.Equal("/legacy/", legacyEnvironment["CAREBRIDGE_LEGACY_UI_BASE"]);
-        Assert.Equal(string.Empty, legacyEnvironment["VITE_API_URL"]);
-    }
-
-    [Fact]
-    public async Task TheLegacyStack_IsDownToAuditReportingAndTheGateway_AfterTheCoordinationCutover()
-    {
-        var cancellationToken = TestContext.Current.CancellationToken;
-        await using var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
-            ["--AppHost:IncludeLegacyUi=false"],
-            cancellationToken);
-
-        // The coordination cutover (#83) deleted the task, appointment and notification services, the last legacy
-        // services with a database, so their databases, SQL Server and the EF Core migrator went with them. The
-        // remaining services (audit and reporting) keep their state in memory and need only RabbitMQ. Aspire's hidden
-        // "<project>-rebuilder" helpers are left out.
-        string[] legacy = ["legacy-audit", "legacy-gateway", "legacy-rabbitmq", "legacy-reporting"];
-        Assert.Equal(
-            legacy,
-            appHost.Resources
-                .Where(resource => resource is not ParameterResource
-                    && resource.Name.StartsWith("legacy-", StringComparison.Ordinal)
-                    && !resource.Name.EndsWith("-rebuilder", StringComparison.Ordinal))
-                .Select(resource => resource.Name)
-                .Order(StringComparer.Ordinal));
-        Assert.DoesNotContain(appHost.Resources, resource => resource.Name == "legacy-sql-password");
-
-        var gateway = await GetEnvironmentAsync(Assert.Single(appHost.Resources, resource => resource.Name == "legacy-gateway"));
-        Assert.Contains("Services__ReportingService", gateway.Keys);
-        Assert.Contains("Services__AuditService", gateway.Keys);
-        Assert.DoesNotContain("Services__TaskService", gateway.Keys);
-        Assert.DoesNotContain("Services__AppointmentService", gateway.Keys);
     }
 
     private static async Task<IResource> GetBffAsync(string[] args)

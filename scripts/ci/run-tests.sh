@@ -2,7 +2,7 @@
 # Runs one CI test suite with TRX results and coverage (#44). The CI workflow (.github/workflows/ci.yml) calls it
 # once per test job; run it locally to reproduce a job:
 #
-#   scripts/ci/run-tests.sh unit            # legacy unit, acceptance cases, building blocks; Category!=Integration
+#   scripts/ci/run-tests.sh unit            # domain, API, acceptance cases, building blocks; Category!=Integration
 #   scripts/ci/run-tests.sh architecture    # tests/Architecture.Tests
 #   scripts/ci/run-tests.sh contract        # tests/Contracts.Tests
 #   scripts/ci/run-tests.sh integration     # Category=Integration and *.Integration.Tests (needs Docker)
@@ -52,8 +52,7 @@ case "$suite" in
     projects="tests/Contracts.Tests/Contracts.Tests.csproj"
     ;;
   integration)
-    # The legacy unit tests in tests/unit have no integration tests.
-    projects="$(all_test_projects | grep -v -E "$dedicated" | grep -v '^tests/unit/')"
+    projects="$(all_test_projects | grep -v -E "$dedicated")"
     ;;
   apphost)
     projects="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj"
