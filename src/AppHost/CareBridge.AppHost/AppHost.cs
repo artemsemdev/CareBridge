@@ -199,7 +199,7 @@ if (keycloak is not null)
 
 // ------------------------------------------------------------------------------------------------
 // Legacy v0.6 stack (ADR-013 strangler fig). Kept running until the legacy cutover, then deleted.
-// Ports, connection-string names and configuration keys match the v0.6 services unchanged.
+// Ports and configuration keys match the v0.6 services unchanged.
 // ------------------------------------------------------------------------------------------------
 
 // Without it (AppHost:IncludeLegacy=false) the BFF has no legacy routes (the legacy API paths answer 404 and /legacy/

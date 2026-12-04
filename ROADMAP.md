@@ -6,7 +6,7 @@ The backlog lives in GitHub Issues: the pinned [v2 Rewrite Program (#10)](https:
 
 ## Now
 
-- **[M5 · Coordination & Notifications](https://github.com/artemsemdev/CareBridge/milestone/6)**: rewrites tasks, appointments and notifications, with real-time updates in the v2 SPA. It ends with deletion of the legacy Task, Appointment and Notification services.
+- **[M5 · Coordination & Notifications](https://github.com/artemsemdev/CareBridge/milestone/6)**: rewrites tasks, appointments and notifications, with real-time updates in the v2 SPA. The cutover ([#83](https://github.com/artemsemdev/CareBridge/issues/83)) routes tasks and appointments to the coordination context and notifications to the notifications context, and deletes the legacy Task, Appointment and Notification services, their tests, databases, the legacy SQL Server and migrator, and the legacy tasks page.
 
 ## Next
 

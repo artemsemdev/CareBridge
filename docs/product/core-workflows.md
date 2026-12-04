@@ -11,7 +11,7 @@ This document describes the core operational workflows in CareBridge. Each workf
 
 These workflows map directly to the functional requirements in the [PRD](prd.md) (Sections FR-1 through FR-9) and the domain concepts defined in the [Domain Overview](domain-overview.md).
 
-The diagrams and tables name the v0.6 services. Since the care-management cutover (#68) the care-management context does what the Case Service and the Care Plan Service did; both services were deleted. Since the monitoring cutover (#76) the monitoring context does what the Observation Service and the Care-Gap Engine did; both services were deleted too. The monitoring context publishes its alert events to the v2 broker, so the legacy Task, Notification, Reporting and Audit services no longer react to them; the coordination context creates the task from an alert again (#77), and the notification steps return with the notifications context (M5). [Section 3](#v2-missed-milestone-follow-up-event-driven) shows the v2 loop from a missed milestone to its late completion.
+The diagrams and tables name the v0.6 services. Since the care-management cutover (#68) the care-management context does what the Case Service and the Care Plan Service did; both services were deleted. Since the monitoring cutover (#76) the monitoring context does what the Observation Service and the Care-Gap Engine did; both services were deleted too. Since the coordination cutover (#83) the coordination context does what the Task Service and the Appointment Service did, and the notifications context does what the Notification Service did; the three services were deleted. The v2 contexts exchange their events over the v2 broker: coordination creates a task from each `AlertRaised`, and notifications sends in-app notifications and e-mails for `AlertRaised` and `AlertEscalated`. Notifications sends nothing for appointments or task assignments yet, and a missed appointment creates no follow-up task yet. No legacy service publishes to RabbitMQ any more, so the remaining legacy Reporting and Audit services no longer receive any of these events: the legacy timeline and dashboard counts stay empty until the insights and audit contexts (M6). [Section 3](#v2-missed-milestone-follow-up-event-driven) shows the v2 loop from a missed milestone to its late completion.
 
 ---
 
@@ -147,8 +147,8 @@ sequenceDiagram
 | API Gateway | Authentication, routing |
 | Observation Service (since #76: monitoring context) | Validates, deduplicates, stores readings, publishes events |
 | Care-Gap Engine (since #76: monitoring context) | Evaluates observations against threshold rules |
-| Task Service | Creates tasks from alerts |
-| Notification Service | Sends alerts to coordinators |
+| Task Service (since #83: coordination context) | Creates tasks from alerts |
+| Notification Service (since #83: notifications context) | Sends alerts to coordinators |
 | Reporting Service | Updates case timeline and observation history |
 | Audit Service | Records audit events |
 
@@ -227,8 +227,8 @@ flowchart TD
 |---|---|
 | CronJob (AKS) | Triggers the scheduled scan on a configured interval |
 | Care-Gap Engine (since #76: monitoring context) | Queries case and milestone state, evaluates gap rules, publishes alerts |
-| Task Service | Creates tasks from care-gap alerts |
-| Notification Service | Notifies coordinators of detected gaps |
+| Task Service (since #83: coordination context) | Creates tasks from care-gap alerts |
+| Notification Service (since #83: notifications context) | Notifies coordinators of detected gaps |
 | Reporting Service | Updates dashboards with new alerts and care gap indicators |
 | Audit Service | Records alert and task creation events |
 
@@ -326,7 +326,7 @@ flowchart TD
 
 | Service | Role |
 |---|---|
-| Task Service | Owns task lifecycle: creation, assignment, status changes, closure |
+| Task Service (since #83: coordination context) | Owns task lifecycle: creation, assignment, status changes, closure |
 | Case Service (since #68: care-management context) | Receives task completion events to update case status |
 | Care Plan Service (since #68: care-management context) | Evaluates whether a completed task satisfies a milestone. In v2 the task carries the milestone id in `task-completed`, so care-management completes it without a lookup, a missed one too (#79) |
 | Reporting Service | Updates case timeline and dashboard task counts |
@@ -416,10 +416,10 @@ sequenceDiagram
 
 | Service | Role |
 |---|---|
-| Appointment Service | Creates and manages appointment lifecycle |
+| Appointment Service (since #83: coordination context) | Creates and manages appointment lifecycle |
 | Care Plan Service (since #68: care-management context) | Evaluates whether a booked appointment satisfies a milestone |
-| Notification Service | Schedules and sends appointment reminders; notifies on missed appointments |
-| Task Service | Creates follow-up tasks when appointments are missed |
+| Notification Service (since #83: notifications context, which sends no appointment notifications yet) | Schedules and sends appointment reminders; notifies on missed appointments |
+| Task Service (since #83: coordination context, which creates no task from a missed appointment yet) | Creates follow-up tasks when appointments are missed |
 | Reporting Service | Updates case timeline and milestone progress |
 | Audit Service | Records all appointment events |
 

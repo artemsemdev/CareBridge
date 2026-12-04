@@ -1,5 +1,4 @@
 import type {
-  PaginatedResponse, TaskResponse, CreateTaskRequest,
   DashboardSummaryResponse, AuditListResponse, AuditRecordDetail, AuditQueryParams,
 } from './types';
 
@@ -31,44 +30,14 @@ function get<T>(path: string): Promise<T> {
   return send<T>(path);
 }
 
-function post<T>(path: string, body: unknown): Promise<T> {
-  return send<T>(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
-function patch<T>(path: string, body?: unknown): Promise<T> {
-  return send<T>(path, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-}
-
-// Cases and care plans moved to the v2 care-management context (#68), and the per-case calls (tasks, appointments,
-// timeline, audit) went with the legacy case page that made them. The BFF still routes those per-case paths to the
-// legacy gateway until their contexts are cut over. Observations and alerts moved to the v2 monitoring context (#76):
-// the alert calls went with the legacy alerts page, and the BFF no longer routes /api/alerts or a case's observations
-// and alerts to the legacy gateway.
+// Cases and care plans moved to the v2 care-management context (#68), and the per-case calls (timeline, audit) went with
+// the legacy case page that made them. The BFF still routes those per-case paths to the legacy gateway until their
+// contexts are cut over. Observations and alerts moved to the v2 monitoring context (#76): the alert calls went with the
+// legacy alerts page, and the BFF no longer routes /api/alerts or a case's observations and alerts to the legacy
+// gateway. Tasks and appointments moved to the v2 coordination context (#83): the task calls went with the legacy tasks
+// page, and the BFF no longer routes /api/tasks, /api/appointments or a case's tasks and appointments to the legacy
+// gateway. The task calls were the only writes, so this client only reads.
 export const api = {
-  // Tasks
-  getTasks: (params?: { status?: string; priority?: string; caseId?: string; limit?: number; cursor?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.status) qs.set('status', params.status);
-    if (params?.priority) qs.set('priority', params.priority);
-    if (params?.caseId) qs.set('caseId', params.caseId);
-    if (params?.limit) qs.set('limit', String(params.limit));
-    if (params?.cursor) qs.set('cursor', params.cursor);
-    const query = qs.toString() ? `?${qs}` : '';
-    return get<PaginatedResponse<TaskResponse>>(`/api/tasks${query}`);
-  },
-  createTask: (data: CreateTaskRequest) =>
-    post<TaskResponse>('/api/tasks', data),
-  updateTask: (taskId: string, body: { status?: string; assignedTo?: string; priority?: string; completedBy?: string }) =>
-    patch<TaskResponse>(`/api/tasks/${taskId}`, body),
-
   // Audit
   getAuditRecords: (params?: AuditQueryParams) => {
     const qs = new URLSearchParams();

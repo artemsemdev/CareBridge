@@ -21,7 +21,7 @@
     // Aspire CLI (https://aspire.dev) and the Aspire VS Code extension.
     "ghcr.io/microsoft/aspire-devcontainer-feature/aspire:3": {}
   },
-  // About a dozen containers (two SQL Server instances, Keycloak, the Service Bus emulator, ...) plus ten .NET
+  // About a dozen containers (PostgreSQL, Keycloak, the Service Bus emulator and its SQL Server, ...) plus .NET
   // services: pick at least the 4-core / 16 GB Codespaces machine.
   "hostRequirements": {
     "cpus": 4,

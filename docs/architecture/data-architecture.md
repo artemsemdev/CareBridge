@@ -60,15 +60,18 @@ graph LR
 |---|---|---|---|---|
 | Care-management context (v2) | care-management-db (PostgreSQL) | Case, CarePlan, Milestone | caseId, carePlanId, milestoneId | Intake and transitions by caseId, list with filters, care plan by caseId |
 | Monitoring context (v2) | monitoring-db (PostgreSQL) | Observation, Alert (rules are versioned configuration embedded in the context) | observationId, alertId | Write-heavy ingestion, range query by caseId + time, alert queue in triage order |
-| Task Service | task-db | Task, TaskComment | taskId | CRUD by taskId, filtered lists by owner/status |
-| Appointment Service | appointment-db | Appointment | appointmentId | CRUD by appointmentId, query by caseId + date |
+| Coordination context (v2) | coordination-db (PostgreSQL) | CareTask, Appointment | taskId, appointmentId | Tasks created from alert events, work queue by assignee, status and due date, appointments by caseId, scheduled missed-appointment scan |
+| Notifications context (v2) | notifications-db (PostgreSQL) | Notification (in-app inbox entry and e-mail delivery) | notificationId | Written from events, inbox by recipient, mark read |
 
-All databases are on a shared Azure SQL server using an elastic pool for cost efficiency. Logical isolation is enforced by per-service credentials — each service's managed identity only has access to its own database.
+In v0.6 all databases were on a shared Azure SQL server using an elastic pool for cost efficiency. Logical isolation is enforced by per-service credentials — each service's managed identity only has access to its own database.
 
 The care-management context replaced the v0.6 Case Service (`case-db`) and Care Plan Service (`careplan-db`) at the
 care-management cutover (#68). Unlike the legacy services it stores its data in its own PostgreSQL database, with
 Wolverine's outbox in the same database. The monitoring context replaced the v0.6 Observation Service
-(`observation-db`) and Care-Gap Engine (`caregap-db`) the same way at the monitoring cutover (#76).
+(`observation-db`) and Care-Gap Engine (`caregap-db`) the same way at the monitoring cutover (#76), and the
+coordination and notifications contexts replaced the v0.6 Task Service (`task-db`), Appointment Service
+(`appointment-db`) and Notification Service (`notification-db`) at the coordination cutover (#83). No legacy service
+has a SQL Server database any more: the remaining Audit and Reporting services keep their state in memory.
 
 ---
 
@@ -416,7 +419,9 @@ The Case Service and Care Plan Service in this diagram are the v0.6 design. Both
 cutover (#68): the care-management context now owns cases and care plans, and its events go to the v2 broker, not to
 the legacy services shown here. The Observation Service and the Care-Gap Engine were deleted at the monitoring cutover
 (#76) the same way: the monitoring context owns observations and alerts, and the Task, Notification, Reporting and
-Audit services no longer receive `ObservationReceived` or `AlertRaised`.
+Audit services no longer receive `ObservationReceived` or `AlertRaised`. The Task and Notification services were
+deleted at the coordination cutover (#83): the coordination and notifications contexts own tasks, appointments and
+notifications, and no legacy service publishes to the Reporting and Audit services any more.
 
 ---
 
@@ -426,7 +431,7 @@ Audit services no longer receive `ObservationReceived` or `AlertRaised`.
 |---|---|---|---|
 | Care-management context (v2, replaced the Case and Care Plan services at #68) | Cases, care plans, milestones | PostgreSQL | Integration events → v2 broker |
 | Monitoring context (v2, replaced the Observation Service and the Care-Gap Engine at #76) | Vital sign readings, alerts (rules embedded as configuration) | PostgreSQL | Integration events → v2 broker |
-| Task Service | Tasks, comments | Azure SQL | Events → Read Model, Audit |
-| Appointment Service | Appointments | Azure SQL | Events → Read Model, Audit, FHIR |
+| Coordination context (v2, replaced the Task and Appointment services at #83) | Care tasks, appointments | PostgreSQL | Integration events → v2 broker |
+| Notifications context (v2, replaced the Notification Service at #83) | In-app notifications, e-mail deliveries | PostgreSQL | Integration events → v2 broker |
 | Audit Service | Audit events | Cosmos DB | None (terminal) |
 | Reporting Service | Dashboard views, timeline | Cosmos DB | None (serves reads) |

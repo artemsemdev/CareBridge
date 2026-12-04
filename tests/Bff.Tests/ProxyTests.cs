@@ -119,22 +119,19 @@ public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
     {
         using var session = await host.Factory.SignInAsync(Personas.Cora);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/tasks", UriKind.Relative));
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/audit", UriKind.Relative));
         request.Headers.Add("X-CSRF", "1");
-        request.Headers.Add(EchoApi.LocationHeader, "/api/tasks/42");
+        request.Headers.Add(EchoApi.LocationHeader, "/api/audit/42");
         using var response = await session.Browser.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/api/tasks/42");
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe("/api/audit/42");
     }
 
     [Theory]
-    [InlineData("/api/tasks?status=Open")]
-    [InlineData("/api/appointments/7")]
     [InlineData("/api/dashboard/summary")]
     [InlineData("/api/audit?caseId=42")]
-    [InlineData("/api/cases/42/tasks")]
-    [InlineData("/api/cases/42/appointments")]
+    [InlineData("/api/audit/7")]
     [InlineData("/api/cases/42/timeline?category=alert")]
     [InlineData("/api/cases/42/audit")]
     public async Task LegacyPaths_GoToTheLegacyGatewayUnchanged_WithNoTokenAndNoIdentity(string path)
@@ -182,6 +179,27 @@ public sealed class ProxyTests(BffHost host) : IClassFixture<BffHost>
     {
         // The monitoring cutover (#76): observations and alerts are served by the context under /api/monitoring; the
         // legacy observation service and care-gap engine are deleted.
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+
+        using var response = await session.Browser.SendApiAsync(new HttpMethod(method), path);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/tasks")]
+    [InlineData("GET", "/api/tasks?status=Open")]
+    [InlineData("POST", "/api/tasks")]
+    [InlineData("PATCH", "/api/tasks/7")]
+    [InlineData("GET", "/api/cases/42/tasks")]
+    [InlineData("POST", "/api/appointments")]
+    [InlineData("PATCH", "/api/appointments/7")]
+    [InlineData("GET", "/api/cases/42/appointments")]
+    public async Task TasksAndAppointments_AreNoLongerProxiedToTheLegacyGateway(string method, string path)
+    {
+        // The coordination cutover (#83): tasks and appointments are served by the context under /api/coordination; the
+        // legacy task, appointment and notification services are deleted.
         using var session = await host.Factory.SignInAsync(Personas.Cora);
 
         using var response = await session.Browser.SendApiAsync(new HttpMethod(method), path);

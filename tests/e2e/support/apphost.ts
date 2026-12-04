@@ -39,8 +39,7 @@ const infrastructureSecrets = [
   "postgres-password",
   // The SQL Server (Azure SQL Edge on arm64) behind the Service Bus emulator.
   "messaging-sql-pwd",
-  // The legacy stack; unused without it.
-  "legacy-sql-password",
+  // The legacy stack (its RabbitMQ; its SQL Server went at the coordination cutover, #83); unused without it.
   "legacy-rabbitmq-password",
 ] as const;
 

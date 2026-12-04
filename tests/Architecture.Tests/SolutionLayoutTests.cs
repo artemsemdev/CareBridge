@@ -48,6 +48,12 @@ public sealed class SolutionLayoutTests
         ["CareBridge.ObservationService"] = "#76 (monitoring cutover)",
         ["CareBridge.CareGapEngine"] = "#76 (monitoring cutover)",
         ["CareBridge.CareGapEngine.UnitTests"] = "#76 (monitoring cutover)",
+        ["CareBridge.TaskService"] = "#83 (coordination cutover)",
+        ["CareBridge.AppointmentService"] = "#83 (coordination cutover)",
+        ["CareBridge.NotificationService"] = "#83 (coordination cutover)",
+        ["CareBridge.TaskService.UnitTests"] = "#83 (coordination cutover)",
+        ["CareBridge.AppointmentService.UnitTests"] = "#83 (coordination cutover)",
+        ["CareBridge.DbMigrator"] = "#83 (coordination cutover: it migrated only the task, appointment and notification databases)",
     };
 
     public static TheoryData<string> CutOverLegacyProjectNames => [.. CutOverLegacyProjects.Keys];

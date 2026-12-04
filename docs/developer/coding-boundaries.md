@@ -16,7 +16,7 @@ No cross-service SQL queries, no shared connection strings, no "just reading fro
 Each service's domain entities, DbContext, and repositories are private to that service. Never reference `CareManagement.Domain` from another context or service; only `CareManagement.Contracts` is shared.
 
 ### 3. Cross-service data needs MUST be satisfied via events or API calls
-If the Task Service needs the patient name for a task title, it gets it from the `AlertRaised` event payload (which includes case context), not by querying the care-management context's database (which replaced the Case Service, #68).
+If the coordination context (which replaced the Task Service, #83) needs the patient name for a task title, it gets it from the `AlertRaised` event payload (which includes case context), not by querying the care-management context's database (which replaced the Case Service, #68).
 
 ### 4. Shared code MUST live in src/shared/ and be limited to infrastructure concerns
 Shared code is for cross-cutting infrastructure only — not business logic.

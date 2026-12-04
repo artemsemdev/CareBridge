@@ -1,43 +1,10 @@
 // PHI: These types define the shape of patient data displayed in the frontend.
-// The case, care plan, observation, appointment and timeline types went with the legacy case pages (#68).
+// The case, care plan, observation, appointment and timeline types went with the legacy case pages (#68), the task
+// types with the legacy tasks page (#83).
 // Authorization: All data is fetched through the BFF which enforces role-based access.
 
 // The alert types went with the legacy alerts page (#76); the severity stays for the dashboard summary's shape.
 export type AlertSeverity = 'Informational' | 'Medium' | 'High' | 'Critical';
-
-export interface PaginatedResponse<T> {
-  items: T[];
-  nextCursor: string | null;
-  hasMore: boolean;
-}
-
-// Task types
-export type TaskStatus = 'Open' | 'InProgress' | 'Completed' | 'Deferred';
-export type TaskPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
-
-export interface TaskResponse {
-  id: string;
-  caseId: string;
-  alertId: string | null;
-  title: string;
-  description: string;
-  assignedTo: string | null;
-  status: TaskStatus;
-  priority: TaskPriority;
-  createdAt: string;
-  updatedAt: string;
-  completedAt: string | null;
-  completedBy: string | null;
-  age: string;
-}
-
-export interface CreateTaskRequest {
-  caseId: string;
-  title: string;
-  description: string;
-  priority?: TaskPriority;
-  assignedTo?: string;
-}
 
 // Dashboard types
 export interface DashboardSummaryResponse {

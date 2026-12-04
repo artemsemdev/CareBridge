@@ -44,7 +44,7 @@ dotnet test CareBridge.slnx                                                     
 | gitleaks | 8.x | Pre-commit secret scan |
 | lefthook | 2.x | Runs the git hooks in `lefthook.yml` |
 
-Machine resources: 4 CPU cores, **8 GB of memory for Docker** (6 GB is the minimum: SQL Server or SQL Edge runs twice, plus Keycloak and the Service Bus emulator) and about 20 GB of free disk for the images, SDKs and packages. The first `aspire run` pulls about 4 GB of container images.
+Machine resources: 4 CPU cores, **8 GB of memory for Docker** (6 GB is the minimum: PostgreSQL, Keycloak, the Service Bus emulator and its SQL Server or SQL Edge) and about 20 GB of free disk for the images, SDKs and packages. The first `aspire run` pulls about 4 GB of container images.
 
 Install the Aspire CLI on any OS:
 
@@ -182,8 +182,8 @@ Without a trusted ASP.NET Core development certificate, use the HTTP launch prof
 ```bash
 aspire describe                     # every resource with state, health and URLs
 aspire wait bff                     # block until a resource is healthy
-aspire logs legacy-task             # console logs of one resource
-aspire resource legacy-task restart # restart one resource
+aspire logs coordination            # console logs of one resource
+aspire resource coordination restart # restart one resource
 aspire stop                         # stop the running AppHost
 ```
 
@@ -204,7 +204,7 @@ aspire stop                         # stop the running AppHost
 | `bff-db`, `bff-migrator` | The BFF's database on `postgres`, and its migrator | The sessions and the Data Protection key ring. `bff-migrator` applies the migrations and exits with code 0; the BFF waits for it. |
 | `care-management`, `care-management-db`, `care-management-migrator` | The Care Management context (#63): its API, its database on `postgres` and its migrator | Cases and care plans. The migrator applies the migrations, creates the outbox tables and seeds eight synthetic cases (`PT-900001` to `PT-900008`), then exits with code 0; the API waits for it. Call it through the BFF: `/api/care-management/v1/cases` ([its README](../../src/Contexts/CareManagement/README.md#api)). |
 | `monitoring`, `monitoring-db`, `monitoring-migrator` | The Monitoring context (#69 to #72): its API, its database on `postgres` and its migrator | Observations, care-gap rules and alerts; since the monitoring cutover ([#76](https://github.com/artemsemdev/CareBridge/issues/76)) the only service that has them. The migrator applies the migrations, creates the outbox tables and seeds a synthetic week of home readings for three demo patients, then exits with code 0; the API waits for it. Call it through the BFF: `/api/monitoring/v1/observations`, `/api/monitoring/v1/alerts` ([its README](../../src/Contexts/Monitoring/README.md#api)). |
-| `coordination`, `coordination-db`, `coordination-migrator` | The Coordination context (#77): its API, its database on `postgres` and its migrator | Care tasks: one follow-up task per alert monitoring raises (its subscription on `alert-raised`), tasks coordinators create, SLA due dates and assignment. The migrator applies the migrations and creates the outbox tables, seeds nothing and exits with code 0; the API waits for it. Call it through the BFF: `/api/coordination/v1/tasks` ([its README](../../src/Contexts/Coordination/README.md#api)). The legacy Task Service still serves the legacy SPA until the coordination cutover. |
+| `coordination`, `coordination-db`, `coordination-migrator` | The Coordination context (#77): its API, its database on `postgres` and its migrator | Care tasks: one follow-up task per alert monitoring raises (its subscription on `alert-raised`), tasks coordinators create, SLA due dates and assignment. The migrator applies the migrations and creates the outbox tables, seeds nothing and exits with code 0; the API waits for it. Call it through the BFF: `/api/coordination/v1/tasks` ([its README](../../src/Contexts/Coordination/README.md#api)). Since the coordination cutover ([#83](https://github.com/artemsemdev/CareBridge/issues/83)) the only service that has tasks and appointments. |
 | `notifications`, `notifications-db`, `notifications-migrator` | The Notifications context (#80): its API, its database on `postgres` and its migrator | Turns monitoring's `alert-raised` and `alert-escalated` into in-app notifications and e-mails to Mailpit, by configured rules ([its README](../../src/Contexts/Notifications/README.md#routing)). The migrator applies the migrations and creates the outbox tables (no seed), then exits with code 0; the API waits for it and for Mailpit. Call it through the BFF: `/api/notifications/v1/notifications` ([its README](../../src/Contexts/Notifications/README.md#api)). |
 | `device-simulator` | The remote-monitoring device simulator (`tools/DeviceSimulator`, #73) | **Opt-in:** shown as *Not started*; press its Start button in the dashboard, or set `AppHost:StartDeviceSimulator=true`. Plays scripted scenarios for the demo patients (stable, deteriorating heart failure, missed readings) and posts their readings to `monitoring` directly, with its own client credentials token. See [its README](../../tools/DeviceSimulator/README.md) and [Demo data](demo-data.md). |
 
@@ -220,24 +220,21 @@ monitoring, budget), but only for `aspire publish` and `aspire deploy`; `aspire 
 
 | Resource | Port | Notes |
 |---|---|---|
-| `legacy-gateway` | 5000 | API gateway, now behind the BFF: the BFF routes the legacy API paths (`/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit` and the per-case `/api/cases/{caseId}/tasks`, `appointments`, `timeline` and `audit`) to it for signed-in users. Cases and care plans (`/api/cases`, `/api/cases/{caseId}`, `/api/cases/{caseId}/care-plan`) are gone from it: the care-management context serves them under `/api/care-management` ([#68](https://github.com/artemsemdev/CareBridge/issues/68)). So are observations and alerts (`/api/alerts`, `/api/cases/{caseId}/observations`, `/api/cases/{caseId}/alerts`): the monitoring context serves them under `/api/monitoring` ([#76](https://github.com/artemsemdev/CareBridge/issues/76)). Its mock user is switched off (`Auth__UseMockAuth=false`). Its downstream URLs (`Services:*`) are injected by the AppHost. |
-| `legacy-task` | 5050 | |
-| `legacy-appointment` | 5060 | |
-| `legacy-notification` | 5070 | |
-| `legacy-audit` | 5080 | In-memory store, RabbitMQ only |
-| `legacy-reporting` | 5090 | In-memory read models, RabbitMQ only |
+| `legacy-gateway` | 5000 | API gateway, now behind the BFF: the BFF routes the legacy API paths (`/api/dashboard`, `/api/audit` and the per-case `/api/cases/{caseId}/timeline` and `audit`) to it for signed-in users. Cases and care plans (`/api/cases`, `/api/cases/{caseId}`, `/api/cases/{caseId}/care-plan`) are gone from it: the care-management context serves them under `/api/care-management` ([#68](https://github.com/artemsemdev/CareBridge/issues/68)). So are observations and alerts (`/api/alerts`, `/api/cases/{caseId}/observations`, `/api/cases/{caseId}/alerts`): the monitoring context serves them under `/api/monitoring` ([#76](https://github.com/artemsemdev/CareBridge/issues/76)). So are tasks and appointments (`/api/tasks`, `/api/appointments`, `/api/cases/{caseId}/tasks`, `/api/cases/{caseId}/appointments`): the coordination context serves them under `/api/coordination`, and the notifications context serves notifications under `/api/notifications` ([#83](https://github.com/artemsemdev/CareBridge/issues/83)). Its mock user is switched off (`Auth__UseMockAuth=false`). Its downstream URLs (`Services:*`) are injected by the AppHost. |
+| `legacy-audit` | 5080 | In-memory store, RabbitMQ only. No legacy service publishes to RabbitMQ since #83, so it records nothing new. |
+| `legacy-reporting` | 5090 | In-memory read models, RabbitMQ only. Receives no events since #83: the dashboard counts and timelines stay empty. |
 | `legacy-ui` | 3000 | React SPA on the Vite dev server, served by the BFF under https://localhost:7100/legacy/ (Vite `base` `/legacy/`). Its API calls are same-origin and go through the BFF with the session cookie and `X-CSRF: 1`; a `401` sends the browser to `/bff/login`. Installs packages first (`legacy-ui-installer`). |
-| `legacy-sql` | assigned | SQL Server with three databases (`legacy-task-db`, `legacy-appointment-db`, `legacy-notification-db`). Data volume. The case and care plan databases went with their services at the care-management cutover (#68), the observation and care-gap databases at the monitoring cutover (#76). |
 | `legacy-rabbitmq` | assigned | RabbitMQ with the management UI (link in the dashboard). |
-| `legacy-db-migrator` | – | Runs `tools/db-migrator` once per start to apply the EF Core migrations, then exits with code 0. The services wait for it. |
 
-Each service gets the configuration keys it already reads (`ConnectionStrings:TaskDb`, …, `RabbitMQ:Host`, `RabbitMQ:Port`, `RabbitMQ:User`, `RabbitMQ:Password`) as environment variables, so their `appsettings*.json` files keep `Password=PLACEHOLDER`. Their health checks (`/ready`) decide when they show as healthy.
+The legacy stack has no SQL Server, databases or EF Core migrator any more: the last SQL-backed services (task, appointment and notification) and `tools/db-migrator` were deleted at the coordination cutover ([#83](https://github.com/artemsemdev/CareBridge/issues/83)), and the remaining services keep their state in memory.
+
+Each service gets the configuration keys it already reads (`RabbitMQ:Host`, `RabbitMQ:Port`, `RabbitMQ:User`, `RabbitMQ:Password`) as environment variables, so their `appsettings*.json` files keep `PLACEHOLDER`. Their health checks (`/ready`) decide when they show as healthy.
 
 Open https://localhost:7100/legacy/ for the legacy UI and sign in as a persona. Port 3000 still answers, but its API calls only work through the BFF. The gateway itself is still reachable directly, without authentication, for local debugging:
 
 ```bash
-curl http://localhost:5000/api/tasks
 curl http://localhost:5000/api/dashboard/summary
+curl http://localhost:5000/api/audit
 ```
 
 Use synthetic data only (ADR-010).
@@ -277,19 +274,18 @@ Every credential is an Aspire **parameter**. Nothing is stored in the repository
 | `keycloak-bff-secret` | Client secret of `carebridge-bff` in the realm, passed to the BFF as `Bff__ClientSecret` (#49) | Generated on first run |
 | `keycloak-device-simulator-secret` | Client secret of `carebridge-device-simulator` in the realm, passed to the device simulator as `CareBridge__ClientCredentials__ClientSecret` (#73) | Generated on first run |
 | `keycloak-cora-password`, `keycloak-dr-lee-password`, `keycloak-omar-password`, `keycloak-ava-password` | Demo persona passwords in the realm | Generated on first run |
-| `legacy-sql-password` | SQL Server `sa` (services and migrator) | Generated on first run |
 | `legacy-rabbitmq-user` | RabbitMQ user | `carebridge` (not a secret, set in `AppHost.cs`) |
 | `legacy-rabbitmq-password` | RabbitMQ password | Generated on first run |
 
-Generated values are saved outside the repository in the AppHost's secrets store (`UserSecretsId` `carebridge-apphost`; `aspire secret path` shows the file, under `~/.aspire/secrets/`) and reused on every run, which keeps the data volumes usable. To see a value, reveal the parameter in the dashboard or run `aspire secret get Parameters:legacy-sql-password`.
+Generated values are saved outside the repository in the AppHost's secrets store (`UserSecretsId` `carebridge-apphost`; `aspire secret path` shows the file, under `~/.aspire/secrets/`) and reused on every run, which keeps the data volumes usable. To see a value, reveal the parameter in the dashboard or run `aspire secret get Parameters:postgres-password`.
 
 To choose your own value instead, set it before the first run (or after deleting the matching data volume):
 
 ```bash
 aspire secret list
-aspire secret set Parameters:legacy-sql-password '<your-local-password>'
+aspire secret set Parameters:postgres-password '<your-local-password>'
 # or for one run only:
-aspire run -- --Parameters:legacy-sql-password='<your-local-password>'
+aspire run -- --Parameters:postgres-password='<your-local-password>'
 ```
 
 The secret scan (`gitleaks`, see [CONTRIBUTING.md](../../CONTRIBUTING.md#secret-hygiene)) still applies: never paste a generated value into a tracked file.
@@ -301,12 +297,12 @@ The `AppHost` section of `src/AppHost/CareBridge.AppHost/appsettings.json` can b
 | Key | Default | Effect |
 |---|---|---|
 | `AppHost:IncludeWeb` | `true` | Start the v2 SPA, `web` (needs Node.js and pnpm). |
-| `AppHost:IncludeLegacy` | `true` | Start the legacy v0.6 stack: SQL Server, RabbitMQ, the migrator, the services, the gateway and the legacy SPA. Without it the BFF has no legacy routes: the legacy API paths answer 404 and `/legacy/` shows the v2 SPA's 404 page. The E2E smoke tests (`tests/e2e`, #56) turn it off. |
+| `AppHost:IncludeLegacy` | `true` | Start the legacy v0.6 stack: RabbitMQ, the audit and reporting services, the gateway and the legacy SPA. Without it the BFF has no legacy routes: the legacy API paths answer 404 and `/legacy/` shows the v2 SPA's 404 page. The E2E smoke tests (`tests/e2e`, #56) turn it off. |
 | `AppHost:IncludeLegacyUi` | `true` | Start the legacy SPA (needs Node.js). Ignored without `AppHost:IncludeLegacy`. |
-| `AppHost:PersistData` | `true` | Keep PostgreSQL and legacy SQL Server data in Docker volumes. |
+| `AppHost:PersistData` | `true` | Keep PostgreSQL data in Docker volumes. |
 | `AppHost:LegacyGatewayPort` | `5000` | Host port of the legacy gateway (the SPA follows it automatically). |
 | `AppHost:BffUrl` | `https://localhost:7100` | Base URL of the v2 BFF. Sets the redirect URIs of the `carebridge-bff` client in the Keycloak realm. |
-| `AppHost:UseAzureSqlEdge` | `true` on arm64, else `false` | SQL image choice, see below. |
+| `AppHost:UseAzureSqlEdge` | `true` on arm64, else `false` | SQL image of the Service Bus emulator, see below. |
 | `AppHost:StartDeviceSimulator` | `false` | Start `device-simulator` with everything else instead of from its Start button (#73). |
 
 ---
@@ -364,9 +360,9 @@ Names and e-mail addresses (`cora@example.com`, …) are synthetic. The subjects
 
 ## Apple Silicon (arm64)
 
-Microsoft's SQL Server image (`mcr.microsoft.com/mssql/server`) is amd64-only. Without Docker Desktop's Rosetta emulation it runs under QEMU and crashes on start. On arm64 hosts the AppHost therefore uses **Azure SQL Edge** (`mcr.microsoft.com/azure-sql-edge`, native arm64) for both `legacy-sql` and the Service Bus emulator's `messaging-mssql`, and SQL Server 2022 (`mssql/server:2022-latest`) everywhere else. The v0.6 EF Core migrations, the services and the emulator all work on SQL Edge.
+Microsoft's SQL Server image (`mcr.microsoft.com/mssql/server`) is amd64-only. Without Docker Desktop's Rosetta emulation it runs under QEMU and crashes on start. On arm64 hosts the AppHost therefore uses **Azure SQL Edge** (`mcr.microsoft.com/azure-sql-edge`, native arm64) for the Service Bus emulator's `messaging-mssql`, and SQL Server 2022 (`mssql/server:2022-latest`) everywhere else. The emulator works on SQL Edge. (The legacy `legacy-sql` used it too until the coordination cutover, #83, deleted it.)
 
-Azure SQL Edge was retired in September 2025 and receives no fixes. That is acceptable for throwaway local stores, and both uses disappear when the legacy services are cut over and Microsoft ships an arm64 SQL image for the emulator. If you enabled Rosetta in Docker Desktop, you can force SQL Server with `AppHost__UseAzureSqlEdge=false`.
+Azure SQL Edge was retired in September 2025 and receives no fixes. That is acceptable for throwaway local stores, and the remaining use disappears when Microsoft ships an arm64 SQL image for the emulator. If you enabled Rosetta in Docker Desktop, you can force SQL Server with `AppHost__UseAzureSqlEdge=false`.
 
 ---
 
@@ -475,7 +471,7 @@ npx -y @devcontainers/cli up --workspace-folder .
 npx -y @devcontainers/cli exec --workspace-folder . aspire run
 ```
 
-The CLI does not forward ports to the host, so the dashboard and the UI are only reachable from inside the container (`curl http://localhost:5000/api/tasks`); use VS Code when you want them in your browser.
+The CLI does not forward ports to the host, so the dashboard and the UI are only reachable from inside the container (`curl http://localhost:5000/api/dashboard/summary`); use VS Code when you want them in your browser.
 
 Everything runs inside one container, so give Docker Desktop at least 8 GB of memory. The first build creates a 2.5 GB image and takes a few minutes; the first `aspire run` inside the container pulls the AppHost's container images (about 5 GB unpacked) again, into the dev container's own engine.
 
@@ -511,10 +507,10 @@ Run the AppHost and stop the resource you want to debug (dashboard → resource 
 | Problem | Solution |
 |---|---|
 | `C# AppHost requires .NET SDK version 10.0.100 or later` | The Aspire CLI found an older `dotnet` first on `PATH`. Put the .NET 11 SDK first (for example `export PATH="$HOME/.dotnet:$PATH"`) or set `DOTNET_ROOT`. |
-| Container runtime not found / unhealthy | Start Docker Desktop and give it at least 6 GB of memory: SQL Server (or SQL Edge) runs twice, plus Keycloak and the emulator. |
-| `legacy-sql` or `messaging-mssql` keeps restarting on Apple Silicon | Check that `AppHost:UseAzureSqlEdge` is not forced to `false`. The SQL Server image needs Rosetta emulation on arm64. |
-| A service is stuck in **Waiting** | It waits for its database, RabbitMQ and `legacy-db-migrator`. Open the migrator's console logs: a non-zero exit code blocks every SQL-backed service. |
-| Login failed for `sa` / RabbitMQ `ACCESS_REFUSED` after changing a password | The data volume still holds the old password. Delete the volume (`docker volume ls`, then `docker volume rm carebridge.apphost-<hash>-legacy-sql-data`) or restore the old parameter value. |
+| Container runtime not found / unhealthy | Start Docker Desktop and give it at least 6 GB of memory: PostgreSQL, Keycloak, the Service Bus emulator and its SQL Server (or SQL Edge). |
+| `messaging-mssql` keeps restarting on Apple Silicon | Check that `AppHost:UseAzureSqlEdge` is not forced to `false`. The SQL Server image needs Rosetta emulation on arm64. |
+| A service is stuck in **Waiting** | A v2 context waits for its database and its migrator (`coordination-migrator`, …), a legacy service for RabbitMQ. Open the migrator's console logs: a non-zero exit code blocks its API. |
+| PostgreSQL `password authentication failed` / RabbitMQ `ACCESS_REFUSED` after changing a password | The data volume still holds the old password. Delete the volume (`docker volume ls`, then `docker volume rm carebridge.apphost-<hash>-postgres-data`) or restore the old parameter value. |
 | Port 5000 in use | On macOS, the AirPlay Receiver listens on `*:5000`. Aspire binds `localhost:5000` explicitly and wins for local requests, but if the gateway fails to start, turn off AirPlay Receiver (System Settings → General → AirDrop & Handoff) or set `AppHost__LegacyGatewayPort=5100`. |
 | Port 3000 in use | Stop the other process, or let the legacy UI run elsewhere: the BFF reaches it by its Aspire endpoint, and the browser uses https://localhost:7100/legacy/. |
 | Port 7100 in use | Another `aspire run` (or the AppHost smoke test) is running; stop it. To move the BFF, set `AppHost:BffUrl`, for example `aspire run -- --AppHost:BffUrl=https://localhost:7200`; the realm's redirect URIs follow it. |
@@ -537,7 +533,7 @@ Run the AppHost and stop the resource you want to debug (dashboard → resource 
 
 ## Docker Compose (deprecated)
 
-`docker-compose.yml` and `.env.example` still describe the old manual setup (Compose for SQL Server, RabbitMQ and Azurite, then one `dotnet run` per service). They are deprecated and will be deleted with the legacy cutover; use `aspire run` instead.
+`docker-compose.yml` and `.env.example` still describe the old manual setup (Compose for RabbitMQ and Azurite, then one `dotnet run` per service; the SQL Server went with the last SQL-backed services at #83). They are deprecated and will be deleted with the legacy cutover; use `aspire run` instead.
 
 ---
 

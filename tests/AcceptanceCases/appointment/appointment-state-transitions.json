@@ -6,7 +6,7 @@
   "legacySource": "tests/unit/CareBridge.AppointmentService.UnitTests/AppointmentStateTransitionTests.cs",
   "consumedBy": [
     "#78 Coordination appointments: tests/Coordination.Domain.Tests (AppointmentAcceptanceCasesTests) runs every case against Appointment.TargetStatus and the aggregate",
-    "tests/AcceptanceCases.Tests checks the catalog against the legacy test file (one case per legacy test run) until the #83 cutover deletes it"
+    "tests/AcceptanceCases.Tests checks the catalog (case count, IDs, superseded reasons); it checked the catalog against the legacy test file (one case per legacy test run) until the #83 cutover deleted the Appointment Service and its tests"
   ],
   "cases": [
     {

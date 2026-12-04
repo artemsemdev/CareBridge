@@ -13,20 +13,8 @@ builder.AddCareBridgeDefaults();
 // Security: Service URLs loaded from configuration. In production, services communicate
 // within the AKS cluster via ClusterIP — not exposed externally.
 var services = builder.Configuration.GetSection("Services");
-var taskServiceUrl = services["TaskService"] ?? "http://localhost:5050";
-var appointmentServiceUrl = services["AppointmentService"] ?? "http://localhost:5060";
 var reportingServiceUrl = services["ReportingService"] ?? "http://localhost:5090";
 var auditServiceUrl = services["AuditService"] ?? "http://localhost:5080";
-
-builder.Services.AddHttpClient("TaskService", client =>
-{
-    client.BaseAddress = new Uri(taskServiceUrl);
-}).AddHttpMessageHandler<CorrelationIdForwardingHandler>().AddCareBridgeResilience();
-
-builder.Services.AddHttpClient("AppointmentService", client =>
-{
-    client.BaseAddress = new Uri(appointmentServiceUrl);
-}).AddHttpMessageHandler<CorrelationIdForwardingHandler>().AddCareBridgeResilience();
 
 builder.Services.AddHttpClient("ReportingService", client =>
 {
@@ -85,52 +73,10 @@ if (useMockAuth)
 // care-management context through the BFF (/api/care-management, #68); the legacy Case and Care Plan services are
 // deleted. Observations and alerts (/api/cases/{caseId}/observations, /api/cases/{caseId}/alerts, /api/alerts) are
 // served by the v2 monitoring context through the BFF (/api/monitoring, #76); the legacy Observation Service and
-// Care-Gap Engine are deleted. The routes below belong to the legacy services that are not cut over yet.
-
-// --- Task Service endpoints ---
-
-// GET /api/tasks → Task Service GET /api/v1/tasks
-app.MapGet("/api/tasks", async (HttpContext ctx, IHttpClientFactory factory) =>
-{
-    var qs = ctx.Request.QueryString.Value ?? string.Empty;
-    return await ProxyAsync(ctx, factory, "TaskService", HttpMethod.Get, $"/api/v1/tasks{qs}");
-});
-
-// GET /api/cases/{caseId}/tasks → Task Service GET /api/v1/tasks?caseId={caseId}
-app.MapGet("/api/cases/{caseId:guid}/tasks", async (Guid caseId, HttpContext ctx, IHttpClientFactory factory) =>
-{
-    var qs = ctx.Request.QueryString.Value ?? string.Empty;
-    return await ProxyAsync(ctx, factory, "TaskService", HttpMethod.Get,
-        $"/api/v1/tasks?caseId={caseId}{(string.IsNullOrEmpty(qs) ? "" : "&" + qs.TrimStart('?'))}");
-});
-
-// POST /api/tasks → Task Service POST /api/v1/tasks
-app.MapPost("/api/tasks", async (HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "TaskService", HttpMethod.Post, "/api/v1/tasks"));
-
-// PATCH /api/tasks/{taskId} → Task Service PATCH /api/v1/tasks/{taskId}
-app.MapMethods("/api/tasks/{taskId:guid}", ["PATCH"],
-    async (Guid taskId, HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "TaskService", HttpMethod.Patch, $"/api/v1/tasks/{taskId}"));
-
-// --- Appointment Service endpoints ---
-
-// GET /api/cases/{caseId}/appointments → Appointment Service GET /api/v1/appointments?caseId={caseId}
-app.MapGet("/api/cases/{caseId:guid}/appointments", async (Guid caseId, HttpContext ctx, IHttpClientFactory factory) =>
-{
-    var qs = ctx.Request.QueryString.Value ?? string.Empty;
-    return await ProxyAsync(ctx, factory, "AppointmentService", HttpMethod.Get,
-        $"/api/v1/appointments?caseId={caseId}{(string.IsNullOrEmpty(qs) ? "" : "&" + qs.TrimStart('?'))}");
-});
-
-// POST /api/appointments → Appointment Service POST /api/v1/appointments
-app.MapPost("/api/appointments", async (HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "AppointmentService", HttpMethod.Post, "/api/v1/appointments"));
-
-// PATCH /api/appointments/{id} → Appointment Service PATCH /api/v1/appointments/{id}
-app.MapMethods("/api/appointments/{id:guid}", ["PATCH"],
-    async (Guid id, HttpContext ctx, IHttpClientFactory factory) =>
-    await ProxyAsync(ctx, factory, "AppointmentService", HttpMethod.Patch, $"/api/v1/appointments/{id}"));
+// Care-Gap Engine are deleted. Tasks and appointments (/api/tasks, /api/appointments, /api/cases/{caseId}/tasks,
+// /api/cases/{caseId}/appointments) are served by the v2 coordination context through the BFF (/api/coordination, #83),
+// and notifications by the v2 notifications context (/api/notifications); the legacy Task, Appointment and Notification
+// services are deleted. The routes below belong to the legacy services that are not cut over yet.
 
 // --- Reporting Service endpoints ---
 

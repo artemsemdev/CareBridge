@@ -419,13 +419,13 @@ Receives simulated device readings, validates them, stores them, and publishes e
 Evaluates rules and raises alerts based on milestones and observations. (Since #76: the monitoring context.)
 
 #### 6. Task Service
-Owns operational tasks, assignment, comments, due dates, and closure.
+Owns operational tasks, assignment, comments, due dates, and closure. (Since #83: the coordination context.)
 
 #### 7. Appointment Service
-Owns scheduling state and appointment lifecycle.
+Owns scheduling state and appointment lifecycle. (Since #83: the coordination context.)
 
 #### 8. Notification Service
-Owns templates, delivery attempts, retry logic, and provider adapters.
+Owns templates, delivery attempts, retry logic, and provider adapters. (Since #83: the notifications context.)
 
 #### 9. Audit Service
 Stores immutable operational audit events.
@@ -757,9 +757,9 @@ carebridge/
       careplan-service/   # deleted at #68; replaced by src/Contexts/CareManagement (v2)
       observation-service/  # deleted at #76; replaced by src/Contexts/Monitoring (v2)
       caregap-engine/       # deleted at #76; replaced by src/Contexts/Monitoring (v2)
-      task-service/
-      appointment-service/
-      notification-service/
+      task-service/         # deleted at #83; replaced by src/Contexts/Coordination (v2)
+      appointment-service/  # deleted at #83; replaced by src/Contexts/Coordination (v2)
+      notification-service/ # deleted at #83; replaced by src/Contexts/Notifications (v2)
       audit-service/
       reporting-service/
     web/

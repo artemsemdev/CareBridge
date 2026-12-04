@@ -57,7 +57,7 @@ On a warm machine the AppHost is ready in about 35 seconds. The first run on a m
 which takes longer: `E2E_STARTUP_TIMEOUT_SECONDS` (default 600) bounds the wait.
 
 By default the global setup starts the **v2 stack only** (`AppHost:IncludeLegacy=false`): the smoke tests do not need
-the legacy SQL Server, RabbitMQ, services and gateway, and a failing legacy service cannot block them. Set
+the legacy RabbitMQ, services and gateway, and a failing legacy service cannot block them. Set
 `E2E_LEGACY=true` to start the whole AppHost and run the `/legacy/` tests. On macOS, port 5000 (the legacy gateway's) is
 taken by AirPlay Receiver; move the gateway with `E2E_APPHOST_ARGS="--AppHost:LegacyGatewayPort=5100"`.
 

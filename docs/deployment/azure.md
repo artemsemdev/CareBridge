@@ -49,7 +49,7 @@ starts the same containers as before and never contacts Azure. `AppHostRunModeMo
 ### What is deployed, and what is not
 
 Only v2 workloads go to Azure. During the strangler phase the legacy v0.6 services keep running **locally only**,
-on SQL Server and RabbitMQ, until each is deleted at its context's cutover (rewrite plan §4, ADR-013). The landing
+on RabbitMQ (and SQL Server until the coordination cutover, #83), until each is deleted at its context's cutover (rewrite plan §4, ADR-013). The landing
 zone models the v2 walking skeleton of M2 (BFF, identity, SPA shell), not the legacy stack: porting SQL Server and
 RabbitMQ to Azure would add cost for code that is being deleted. `ExcludeFromAzure` therefore
 excludes every resource whose name starts with `legacy-`, plus:

@@ -1,27 +1,8 @@
 # DEPRECATED: use `aspire run` (src/AppHost/CareBridge.AppHost, see docs/developer/local-development.md).
-# The Aspire AppHost starts SQL Server, RabbitMQ, the migrations, the v0.6 services and the UI with generated
-# credentials. This file is kept only until the legacy cutover and will be deleted with it.
+# The Aspire AppHost starts RabbitMQ, the v0.6 services and the UI with generated credentials. This file is kept only
+# until the legacy cutover and will be deleted with it. Its SQL Server went with the last SQL-backed services (task,
+# appointment and notification) at the coordination cutover (#83).
 services:
-  carebridge-sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: carebridge-sqlserver
-    environment:
-      - ACCEPT_EULA=Y
-      - MSSQL_PID=Developer
-      - SA_PASSWORD=${SQL_SA_PASSWORD}
-    ports:
-      - "1433:1433"
-    volumes:
-      - carebridge-sqldata:/var/opt/mssql
-    networks:
-      - carebridge-network
-    healthcheck:
-      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$SA_PASSWORD" -C -Q "SELECT 1" || exit 1
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
   carebridge-rabbitmq:
     image: rabbitmq:3-management
     container_name: carebridge-rabbitmq
@@ -55,7 +36,6 @@ services:
       - carebridge-network
 
 volumes:
-  carebridge-sqldata:
   carebridge-rabbitmqdata:
   carebridge-azuritedata:
 

@@ -25,7 +25,8 @@ internal static class RepositoryLayout
     /// <summary>
     /// Gets the v2 host projects outside the contexts: the BFF and its migrator,
     /// <c>src/Bff/&lt;Project&gt;/&lt;Project&gt;.csproj</c>, and the v2 tools, <c>tools/&lt;Tool&gt;/&lt;Project&gt;.csproj</c>
-    /// (the device simulator, #73). The legacy tools sit one level deeper (<c>tools/db-migrator/CareBridge.DbMigrator</c>).
+    /// (the device simulator, #73). The legacy tools sat one level deeper (<c>tools/db-migrator/CareBridge.DbMigrator</c>,
+    /// deleted at the coordination cutover, #83).
     /// </summary>
     public static IReadOnlyList<ProjectFile> HostProjects() =>
     [

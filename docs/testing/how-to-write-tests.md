@@ -56,7 +56,9 @@ The 7 skipped architecture tests are the per-context rules, which have no data u
 are covered by `CareManagement.Api.Tests` and `CareManagement.Domain.Tests`. `CareBridge.CareGapEngine.UnitTests` was
 deleted with the Care-Gap Engine at the monitoring cutover (#76), and `AcceptanceCases.Tests` lost its 19 legacy
 threshold runs with it; the threshold catalog runs in `Monitoring.Domain.Tests`
-(`ThresholdAcceptanceCasesTests`).
+(`ThresholdAcceptanceCasesTests`). `CareBridge.TaskService.UnitTests` and `CareBridge.AppointmentService.UnitTests`
+were deleted with their services at the coordination cutover (#83); the task and appointment catalogs run in
+`Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`, `AppointmentAcceptanceCasesTests`).
 With `--filter "Category!=Integration"`, `BuildingBlocks.Testing.Tests` runs 76 tests instead of 83.
 
 ### xUnit v3 in VSTest mode
@@ -315,6 +317,7 @@ Behaviors from the v0.6 tests that v2 must keep are stored as data in [`tests/Ac
 | `audit/audit-event-handler` | 7 | No, data only (consumed by #84) |
 | `task/alert-to-task-mapping` | 6 | No, data only; `Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`) runs it (#77) |
 | `task/task-state-transitions` | 12 | No, data only; `Coordination.Domain.Tests` (`TaskAcceptanceCasesTests`) runs it (#77) |
+| `appointment/appointment-state-transitions` | 11 | No, data only; `Coordination.Domain.Tests` (`AppointmentAcceptanceCasesTests`) runs it (#78) |
 
 A v2 test loads a catalog with `AcceptanceCaseCatalog.TheoryData<TCase>("caregap/threshold-evaluator")`. Each case
 becomes its own test, named after its ID and legacy test. Superseded cases (for example `TE-17`, the legacy weight

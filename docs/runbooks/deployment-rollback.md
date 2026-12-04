@@ -41,7 +41,7 @@ Rollback when a deployment causes:
 
 ```bash
 # View deployment history
-helm history task-service -n carebridge-app
+helm history reporting-service -n carebridge-app
 
 # Output:
 # REVISION  STATUS      DESCRIPTION
@@ -53,17 +53,17 @@ helm history task-service -n carebridge-app
 ### Step 2: Execute Rollback
 
 ```bash
-helm rollback task-service 5 -n carebridge-app
+helm rollback reporting-service 5 -n carebridge-app
 ```
 
 ### Step 3: Verify Rollback
 
 ```bash
 # Check pod status
-kubectl get pods -l app=task-service -n carebridge-app
+kubectl get pods -l app=reporting-service -n carebridge-app
 
 # Confirm image version reverted
-kubectl get deployment task-service -n carebridge-app \
+kubectl get deployment reporting-service -n carebridge-app \
   -o jsonpath='{.spec.template.spec.containers[0].image}'
 
 # Check health endpoints
@@ -76,12 +76,12 @@ kubectl exec <pod> -n carebridge-app -- curl -s localhost:8080/ready
 
 ```bash
 # Manual image rollback
-kubectl set image deployment/task-service \
-  task-service=acrcarebridge.azurecr.io/task-service:<previous-tag> \
+kubectl set image deployment/reporting-service \
+  reporting-service=acrcarebridge.azurecr.io/reporting-service:<previous-tag> \
   -n carebridge-app
 
 # Wait for rollout
-kubectl rollout status deployment/task-service -n carebridge-app
+kubectl rollout status deployment/reporting-service -n carebridge-app
 ```
 
 ---

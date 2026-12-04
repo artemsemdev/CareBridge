@@ -128,5 +128,6 @@ These are static maintenance signals, not proof of defects. They feed the v2 SPA
 folders, generated API client, tests), and the v2 "after" diagnosis will be compared against this baseline.
 `CasesPage`, `CaseDetailPage` and `CaseTimeline` were deleted at the care-management cutover (#68);
 the v2 SPA's case list and case detail pages replace them. `AlertsPage` was deleted at the monitoring
-cutover (#76); the v2 SPA's alert queue and the case page's observations tab replace it. The numbers
+cutover (#76); the v2 SPA's alert queue and the case page's observations tab replace it. `TasksPage`
+was deleted at the coordination cutover (#83); the v2 SPA's work queue (#82) replaces it. The numbers
 above are the baseline at `0296234`.

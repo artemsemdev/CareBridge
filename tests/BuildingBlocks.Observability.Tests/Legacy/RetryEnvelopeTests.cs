@@ -21,8 +21,8 @@ public sealed class RetryEnvelopeTests
     [Fact]
     public void Topology_NamesTheRetryAndDeadLetterQueuesAfterTheQueue()
     {
-        EventBusTopology.RetryQueueName("task-service").ShouldBe("task-service.retry");
-        EventBusTopology.DeadLetterQueueName("task-service").ShouldBe("task-service.dlq");
+        EventBusTopology.RetryQueueName("audit-service").ShouldBe("audit-service.retry");
+        EventBusTopology.DeadLetterQueueName("audit-service").ShouldBe("audit-service.dlq");
         EventBusTopology.DeadLetterExchangeName.ShouldBe("carebridge.events.dlx");
     }
 
@@ -74,7 +74,7 @@ public sealed class RetryEnvelopeTests
             [RetryEnvelope.OriginalRoutingKeyHeader] = Encoding.UTF8.GetBytes("CaseCreated"),
         };
 
-        RetryEnvelope.GetOriginalDestination(string.Empty, "task-service", headers)
+        RetryEnvelope.GetOriginalDestination(string.Empty, "audit-service", headers)
             .ShouldBe(("carebridge.events", "CaseCreated"));
     }
 
@@ -109,7 +109,7 @@ public sealed class RetryEnvelopeTests
         var delivery = Delivery(new Dictionary<string, object?>
         {
             ["x-death"] = new List<object?> { new Dictionary<string, object?> { ["count"] = 1L } },
-            ["x-first-death-queue"] = Encoding.UTF8.GetBytes("task-service.retry"),
+            ["x-first-death-queue"] = Encoding.UTF8.GetBytes("audit-service.retry"),
             ["x-last-death-reason"] = Encoding.UTF8.GetBytes("expired"),
             [RetryEnvelope.RetryCountHeader] = 1,
         });
@@ -150,10 +150,10 @@ public sealed class RetryEnvelopeTests
 
         Should.Throw<ArgumentOutOfRangeException>(() => new EventConsumerBackgroundService(
             services, configuration, NullLogger<EventConsumerBackgroundService>.Instance, metrics,
-            new EventConsumerOptions { QueueName = "task-service", MaxAttempts = 0 }));
+            new EventConsumerOptions { QueueName = "audit-service", MaxAttempts = 0 }));
         Should.Throw<ArgumentOutOfRangeException>(() => new EventConsumerBackgroundService(
             services, configuration, NullLogger<EventConsumerBackgroundService>.Instance, metrics,
-            new EventConsumerOptions { QueueName = "task-service", RetryDelay = TimeSpan.FromSeconds(-1) }));
+            new EventConsumerOptions { QueueName = "audit-service", RetryDelay = TimeSpan.FromSeconds(-1) }));
     }
 
     [Fact]

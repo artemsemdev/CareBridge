@@ -52,7 +52,7 @@ CareBridge/
 │   ├── Frontend/                     v2  React SPA: pnpm, Vite, React, TypeScript, Tailwind (#51)
 │   │
 │   ├── gateway/                      legacy  CareBridge.Gateway, now behind the BFF (no mock user)
-│   ├── services/                     legacy  5 CareBridge.*Service projects (task, appointment, notification, audit, reporting)
+│   ├── services/                     legacy  2 CareBridge.*Service projects (audit, reporting); #83 deleted task, appointment and notification
 │   ├── shared/                       legacy  CareBridge.Shared.Contracts, CareBridge.Shared.Infrastructure
 │   └── web/                          legacy  carebridge-ui (React 18)
 │
@@ -79,15 +79,15 @@ CareBridge/
 │   ├── Bff.Integration.Tests/        v2  BFF against real Keycloak and PostgreSQL (Docker, #49)
 │   ├── CareBridge.AppHost.Tests/     v2  AppHost model tests and the smoke test (#37, #49)
 │   ├── DeviceSimulator.Tests/        v2  Device simulator: scenarios, run, clients; batches to the real Monitoring API (#73)
-│   └── unit/                         legacy  5 xUnit v2 projects (7 with 140 tests in v0.6; #68 and #76 deleted two)
+│   └── unit/                         legacy  3 xUnit v2 projects (7 with 140 tests in v0.6; #68, #76 and #83 deleted four)
 │
 ├── scripts/
 │   ├── build-migration-bundles.sh    v2  EF Core migration bundles per context (#38)
 │   └── ci/verify-context-template.sh v2  Generates a context into a throwaway copy and tests it (#174)
 │
 └── tools/
-    ├── DeviceSimulator/              v2  Remote-monitoring device simulator for live demo data (#73); a host under the architecture rules
-    └── db-migrator/                  legacy  Removed with the last legacy service
+    └── DeviceSimulator/              v2  Remote-monitoring device simulator for live demo data (#73); a host under the architecture rules
+                                              (the legacy db-migrator was deleted at #83 with the last SQL-backed services)
 ```
 
 ### Differences from the issue text
