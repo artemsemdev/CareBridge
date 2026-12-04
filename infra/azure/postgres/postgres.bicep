@@ -73,6 +73,11 @@ resource notifications_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2
   parent: postgres
 }
 
+resource audit_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
+  name: 'audit'
+  parent: postgres
+}
+
 resource insights_db 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
   name: 'insights'
   parent: postgres

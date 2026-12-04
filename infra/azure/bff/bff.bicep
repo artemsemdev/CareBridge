@@ -189,6 +189,18 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
               value: 'carebridge-notifications'
             }
             {
+              name: 'AUDIT_HTTP'
+              value: 'https://audit.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'services__audit__http__0'
+              value: 'https://audit.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
+            }
+            {
+              name: 'Bff__Contexts__audit__Audience'
+              value: 'carebridge-audit'
+            }
+            {
               name: 'INSIGHTS_HTTP'
               value: 'https://insights.internal.${aca_outputs_azure_container_apps_environment_default_domain}'
             }

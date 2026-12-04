@@ -368,6 +368,54 @@ module notifications_roles_postgres 'notifications-roles-postgres/notifications-
   }
 }
 
+module audit_migrator_identity 'audit-migrator-identity/audit-migrator-identity.bicep' = {
+  name: 'audit-migrator-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module audit_migrator_roles_postgres 'audit-migrator-roles-postgres/audit-migrator-roles-postgres.bicep' = {
+  name: 'audit-migrator-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: audit_migrator_identity.outputs.principalId
+    principalName: audit_migrator_identity.outputs.principalName
+  }
+}
+
+module audit_identity 'audit-identity/audit-identity.bicep' = {
+  name: 'audit-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module audit_roles_messaging 'audit-roles-messaging/audit-roles-messaging.bicep' = {
+  name: 'audit-roles-messaging'
+  scope: rg
+  params: {
+    location: location
+    messaging_outputs_name: messaging.outputs.name
+    principalId: audit_identity.outputs.principalId
+  }
+}
+
+module audit_roles_postgres 'audit-roles-postgres/audit-roles-postgres.bicep' = {
+  name: 'audit-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: audit_identity.outputs.principalId
+    principalName: audit_identity.outputs.principalName
+  }
+}
+
 module insights_migrator_identity 'insights-migrator-identity/insights-migrator-identity.bicep' = {
   name: 'insights-migrator-identity'
   scope: rg
@@ -481,6 +529,14 @@ output notifications_email_endpoint string = notifications_email.outputs.endpoin
 output notifications_email_senderAddress string = notifications_email.outputs.senderAddress
 
 output notifications_identity_clientId string = notifications_identity.outputs.clientId
+
+output audit_migrator_identity_id string = audit_migrator_identity.outputs.id
+
+output audit_migrator_identity_clientId string = audit_migrator_identity.outputs.clientId
+
+output audit_identity_id string = audit_identity.outputs.id
+
+output audit_identity_clientId string = audit_identity.outputs.clientId
 
 output insights_migrator_identity_id string = insights_migrator_identity.outputs.id
 
