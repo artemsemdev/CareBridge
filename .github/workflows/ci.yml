@@ -123,7 +123,9 @@ jobs:
   web:
     name: web
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Usually 2-4 minutes, but `playwright install --with-deps` waits on the Ubuntu mirror, which has taken more than
+    # 6 minutes on its own and cancelled the job three times (PRs #235, #236, #242) after the tests had passed.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: src/Frontend
