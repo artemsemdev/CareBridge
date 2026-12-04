@@ -126,6 +126,28 @@ every `taskChanged` push, and `api/appointments.ts` (a case's appointments, prop
   appointment's ETag (`appointments/use-appointment-actions.ts`). Book after the start and no-show before it are
   explained, not offered (`appointments/appointment-rules.ts`).
 
+`insights` holds, on the Insights API (#86), the operations dashboard (`dashboard/DashboardPage.tsx`, `/insights`,
+#87), for `insights.read` (Cora, Dr. Lee and Omar; the operations manager lands on it, [README, "Routing and
+session"](../../README.md#routing-and-session)):
+
+- `api/insights.ts`: the keys (`["insights", ...]`; the trends keyed by the range, the dates computed when the query
+  runs), the four reads (`GET dashboard`, `alert-stats`, `task-sla`, `workload`), `invalidateInsights`, which the live
+  updates call 2 and 10 seconds after an alert or task push, and `prefetchDashboard`, which the route's loader calls so
+  the four reads start in parallel while the page's chunk loads. The figures poll every 30 seconds without a live
+  connection and every 60 with one: an overdue task or a missed milestone changes with time alone, without a push.
+- the key figures (`dashboard/KpiCards.tsx`): active cases, open alerts (critical in words and ringed, the escalated
+  count), overdue tasks, missed milestones, upcoming appointments and the 30-day readmission risk proxy, which says it is
+  a proxy over synthetic data, not a prediction. A card links to the filtered screen when the user may open it.
+- the trends (`charts/`): alerts per day by severity and task SLA compliance over 7, 30 or 90 days, the range in the
+  address (`?range=7d`, `dashboard/dashboard-range.ts`; 30 days is the default and left out), and the workload by
+  assignee now. Each chart has a summary in words, a table and a key; the hatching tells neighbouring series apart
+  without colour ([README, "Charts"](../../README.md#charts)). There is no user directory yet: the signed-in user's
+  row is "You", the others the start of their user id.
+- each part loads, fails ("Try again") and refreshes on its own (`dashboard/SectionState.tsx`); the header says when
+  the figures were computed (`asOf`) and whether they are live. `data-dashboard-ready` marks the page once every part
+  has answered (the E2E load timing).
+- `testing/`: the MSW fake (`InsightsApiFake`, with the API's range rules) and the synthetic fixtures.
+
 ## Search params
 
 A screen's filters and sort order live in the address (`/cases?status=active,onHold&patientRef=PT-9000`), so a link,
