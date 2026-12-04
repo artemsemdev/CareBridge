@@ -212,6 +212,11 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
     // persona makes several people's requests. The limit itself is tested in tests/Bff.Tests. The BFF inherits the
     // AppHost's environment.
     Bff__RateLimiting__PermitLimit: "1200",
+    // Care Management's milestone scheduler (CareManagement:MilestoneScheduler:Interval, every 15 minutes) runs every
+    // 5 seconds, so a milestone a test's case has already missed (discharged days ago) is marked missed within seconds
+    // of the intake: the missed-milestone journey (tests/journeys) needs no fake clock. Care Management inherits the
+    // AppHost's environment too; the scheduler itself is tested on a fake clock in tests/CareManagement.Api.Tests.
+    CareManagement__MilestoneScheduler__Interval: "00:00:05",
   };
   for (const [name, value] of Object.entries(parameters)) {
     environment[`Parameters__${name}`] = value;

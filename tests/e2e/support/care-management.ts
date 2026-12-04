@@ -21,7 +21,7 @@ export interface OpenedCase {
   patientRef: string;
   carePlan: {
     templateCode: string;
-    milestones: { id: string; title: string; dueDate: string }[];
+    milestones: { id: string; code: string; title: string; dueDate: string }[];
   };
 }
 
@@ -36,6 +36,59 @@ export function firstMilestone(
     throw new Error(`The care plan of case ${opened.id} has no milestones.`);
   }
   return first;
+}
+
+/** The milestone of the case's plan with this template code (`follow-up-call-48h`). */
+export function milestoneByCode(
+  opened: OpenedCase,
+  code: string,
+): OpenedCase["carePlan"]["milestones"][number] {
+  const found = opened.carePlan.milestones.find(
+    (milestone) => milestone.code === code,
+  );
+  if (found === undefined) {
+    throw new Error(
+      `The care plan of case ${opened.id} has no milestone ${code}.`,
+    );
+  }
+  return found;
+}
+
+/** A milestone's status as the API returns it (`MilestoneStatus` in contracts/openapi/care-management.v1.json). */
+export type MilestoneStatus =
+  "pending" | "due" | "completed" | "skipped" | "missed";
+
+/**
+ * Waits until a milestone of the case's plan has this status (`GET /api/care-management/v1/cases/{id}/care-plan`,
+ * `careplans.read`): the milestone scheduler and the late completion from coordination's task-completed change it
+ * asynchronously. Asks every 2 seconds, within the BFF's rate limit.
+ */
+export async function waitForMilestoneStatus(
+  seed: Seed,
+  caseId: string,
+  milestoneId: string,
+  status: MilestoneStatus,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const response = await seed.api.get(
+          `/api/care-management/v1/cases/${caseId}/care-plan`,
+        );
+        expect(response.status(), await response.text()).toBe(200);
+        const plan = (await response.json()) as {
+          milestones: { id: string; status: MilestoneStatus }[];
+        };
+        return plan.milestones.find((milestone) => milestone.id === milestoneId)
+          ?.status;
+      },
+      {
+        message: `milestone ${milestoneId} of case ${caseId} is ${status}`,
+        timeout: 60_000,
+        intervals: [2_000],
+      },
+    )
+    .toBe(status);
 }
 
 /**

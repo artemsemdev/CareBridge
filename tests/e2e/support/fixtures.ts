@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { test as base, expect } from "@playwright/test";
-import type { APIRequestContext, PlaywrightWorkerArgs } from "@playwright/test";
+import type {
+  APIRequestContext,
+  BrowserContext,
+  Page,
+  PlaywrightWorkerArgs,
+} from "@playwright/test";
 import { AxeScanner } from "./axe.ts";
 import { environment, isLoopback } from "./environment.ts";
 import { AppShell } from "./pages/app-shell.ts";
@@ -37,6 +42,25 @@ export interface E2eFixtures {
    * the test.
    */
   seedAs: (persona: PersonaKey) => Promise<Seed>;
+  /**
+   * A browser page signed in as another persona, with that persona's saved session, next to the test's own `page`: for
+   * a journey in which two people work in their own browsers, such as Cora working a task while Dr. Lee resolves the
+   * alert. Its context takes the project's options (base URL, viewport, locale, reduced motion) and is closed after
+   * the test.
+   */
+  pageAs: (persona: PersonaKey) => Promise<Page>;
+}
+
+/** The saved session of a persona; the "setup" project writes it (tests/auth.setup.ts). */
+function savedSession(persona: Persona): string {
+  const saved = storageStatePath(persona);
+  if (!existsSync(saved)) {
+    throw new Error(
+      `${saved} does not exist: the "setup" project saves it. Run the test without --no-deps, and keep @smoke tests ` +
+        "free of saved sessions (pnpm test:smoke skips the setup project).",
+    );
+  }
+  return saved;
 }
 
 /** An API client on the BFF's origin with a persona's saved session and `X-CSRF: 1`, as the SPA calls the API. */
@@ -61,14 +85,7 @@ export const test = base.extend<E2eOptions & E2eFixtures>({
       await use(storageState);
       return;
     }
-    const saved = storageStatePath(personas[persona]);
-    if (!existsSync(saved)) {
-      throw new Error(
-        `${saved} does not exist: the "setup" project saves it. Run the test without --no-deps, and keep @smoke tests ` +
-          "free of saved sessions (pnpm test:smoke skips the setup project).",
-      );
-    }
-    await use(saved);
+    await use(savedSession(personas[persona]));
   },
 
   axe: async ({}, use, testInfo) => {
@@ -109,6 +126,27 @@ export const test = base.extend<E2eOptions & E2eFixtures>({
     });
     for (const dispose of disposals.reverse()) {
       await dispose();
+    }
+  },
+
+  pageAs: async ({ browser }, use, testInfo) => {
+    const options = testInfo.project.use;
+    const contexts: BrowserContext[] = [];
+    await use(async (key) => {
+      const context = await browser.newContext({
+        baseURL: options.baseURL,
+        viewport: options.viewport,
+        locale: options.locale,
+        timezoneId: options.timezoneId,
+        reducedMotion: options.reducedMotion,
+        ignoreHTTPSErrors: options.ignoreHTTPSErrors,
+        storageState: savedSession(personas[key]),
+      });
+      contexts.push(context);
+      return context.newPage();
+    });
+    for (const context of contexts) {
+      await context.close();
     }
   },
 });
