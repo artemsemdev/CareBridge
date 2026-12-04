@@ -47,6 +47,8 @@ export interface SeededAlert {
   title: string;
   severity: string;
   status: string;
+  /** When the rules raised it (ISO 8601, the Monitoring API's clock). */
+  raisedAt: string;
 }
 
 /**

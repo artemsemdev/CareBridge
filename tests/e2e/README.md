@@ -107,6 +107,8 @@ tests/e2e
 │   ├── axe.ts                 the accessibility check
 │   ├── seed.ts                the seeding contract
 │   ├── care-management.ts     synthetic patient references and dates; openCase(seed)
+│   ├── monitoring.ts          abnormal readings, recordReading(seed, ...), waitForAlerts(seed, ...)
+│   ├── live.ts                the SPA's live connection (#81) and the time an element first appears
 │   └── pages/                 page objects: the app shell, the case list and case page, the Observations tab,
 │                              the sign-in pages
 ├── tests/
@@ -114,7 +116,8 @@ tests/e2e
 │   ├── smoke/                 @smoke: personas (sign-in, navigation, 403, sign-out) and the deep link
 │   ├── care-management/       @smoke: a coordinator opens a case and sees its activated care plan (#66);
 │   │                          full suite: a coordinator completes a milestone (#67) and closes a case (#210)
-│   ├── monitoring/            full suite: a coordinator records an abnormal reading, highlighted at once (#74)
+│   ├── monitoring/            full suite: a coordinator records an abnormal reading, highlighted at once (#74);
+│   │                          an alert raised while the queue is open appears without a reload within 2 s (#81)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
 │   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)
@@ -174,6 +177,10 @@ test.describe("the inbox", () => {
   `expectNotFound`, `expectSignedOut`) runs `axe.check(page)`: WCAG 2.2 A and AA rules, every violation attached to the
   report, and a serious or critical one fails the test. A new page object must do the same. The identity provider's
   pages are not scanned (not CareBridge's markup); the legacy SPA's violations are reported, not enforced.
+- **Live updates:** the SPA receives pushes (#81), so a test also sees what other workers' tests do to the shared
+  environment: an alert another test raises is toasted in every coordinator's browser. Assert on your own data, never
+  on the absence of toasts. The browsers run with `prefers-reduced-motion: reduce` (`playwright.config.ts`): a toast
+  then appears and closes without a fade, so an axe check never meets one half transparent.
 - **Data:** each test creates what it reads through the `seed` fixture (`support/seed.ts`): `seed.api` is a request
   context on the BFF with the persona's session and `X-CSRF: 1`, so data goes through the same API, and the same
   authorization, as the SPA's. Data is synthetic only (ADR-010). A context's seeders take the seed:

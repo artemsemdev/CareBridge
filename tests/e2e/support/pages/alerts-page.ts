@@ -107,7 +107,7 @@ export class AlertsPage {
    * out (partial opacity fails the colour-contrast rule). The pointer moves away first: Sonner keeps a toast under it
    * open.
    */
-  async expectToast(text: string): Promise<void> {
+  async expectToast(text: string | RegExp): Promise<void> {
     const toast = this.page.getByRole("listitem").filter({ hasText: text });
     await expect(toast.first()).toBeVisible();
     await this.page.mouse.move(0, 0);
