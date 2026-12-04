@@ -12,9 +12,8 @@ namespace CareBridge.Hosting;
 
 /// <summary>
 /// AppHost helpers for the v2 BFF (#49, ADR-018 §1): its database and migrator on the shared PostgreSQL server, the BFF
-/// project on the browser-facing URL, and the references that give it the identity provider, the SPA dev server, the
-/// context APIs and, until the cutovers, the legacy stack. Every setting is an environment variable in the BFF's
-/// <c>Bff</c> configuration section.
+/// project on the browser-facing URL, and the references that give it the identity provider, the SPA dev server and the
+/// context APIs. Every setting is an environment variable in the BFF's <c>Bff</c> configuration section.
 /// </summary>
 public static class CareBridgeBffHostingExtensions
 {
@@ -333,34 +332,6 @@ public static class CareBridgeBffHostingExtensions
         ArgumentNullException.ThrowIfNull(devServer);
 
         return bff.WithEnvironment("Bff__Spa__DevServerAddress", devServer.GetEndpoint(endpointName));
-    }
-
-    /// <summary>Routes the legacy API paths through the BFF to the legacy gateway, until each cutover.</summary>
-    /// <param name="bff">The BFF.</param>
-    /// <param name="gateway">The legacy gateway.</param>
-    /// <returns>The BFF.</returns>
-    public static IResourceBuilder<DotnetProjectResource> WithLegacyGateway(
-        this IResourceBuilder<DotnetProjectResource> bff,
-        IResourceBuilder<IResourceWithEndpoints> gateway)
-    {
-        ArgumentNullException.ThrowIfNull(bff);
-        ArgumentNullException.ThrowIfNull(gateway);
-
-        return bff.WithEnvironment("Bff__Legacy__GatewayAddress", gateway.GetEndpoint("http"));
-    }
-
-    /// <summary>Serves the legacy SPA's Vite dev server under <c>/legacy/</c> through the BFF.</summary>
-    /// <param name="bff">The BFF.</param>
-    /// <param name="legacyUi">The legacy Vite app resource, started with base path <c>/legacy/</c>.</param>
-    /// <returns>The BFF.</returns>
-    public static IResourceBuilder<DotnetProjectResource> WithLegacyUi(
-        this IResourceBuilder<DotnetProjectResource> bff,
-        IResourceBuilder<IResourceWithEndpoints> legacyUi)
-    {
-        ArgumentNullException.ThrowIfNull(bff);
-        ArgumentNullException.ThrowIfNull(legacyUi);
-
-        return bff.WithEnvironment("Bff__Legacy__UiAddress", legacyUi.GetEndpoint("http"));
     }
 
     private static void ExcludeLaunchProfile(ProjectResourceOptions options) => options.ExcludeLaunchProfile = true;

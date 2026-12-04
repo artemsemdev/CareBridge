@@ -98,7 +98,7 @@ public sealed class AppHostDeviceSimulatorModelTests
 
     private static Task<IDistributedApplicationTestingBuilder> CreateRunModelAsync(params string[] arguments) =>
         DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
-            ["--AppHost:IncludeLegacy=false", "--AppHost:IncludeWeb=false", .. arguments],
+            ["--AppHost:IncludeWeb=false", .. arguments],
             TestContext.Current.CancellationToken);
 
     // The publish operation renders references as expressions ({keycloak.bindings.http.url}, {monitoring.bindings.http.url})

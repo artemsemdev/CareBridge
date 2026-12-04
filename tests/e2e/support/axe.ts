@@ -15,14 +15,6 @@ const wcagTags = [
 /** The impacts that fail a test (test strategy layer 11: zero at serious or critical). */
 const blockingImpacts = new Set(["serious", "critical"]);
 
-export interface AxeCheckOptions {
-  /**
-   * Fail the test on serious and critical violations (default). Off only for pages CareBridge does not own the markup
-   * of: the legacy v0.6 SPA, frozen until its cutover. Their violations are still attached to the report.
-   */
-  enforce?: boolean;
-}
-
 /**
  * The accessibility check of every page a test visits (test strategy layer 11, `@axe-core/playwright`): the page
  * objects call `check` once a page has rendered. Every violation, of any impact, is attached to the test's report;
@@ -38,7 +30,7 @@ export class AxeScanner {
     this.origin = new URL(baseUrl).origin;
   }
 
-  async check(page: Page, options: AxeCheckOptions = {}): Promise<void> {
+  async check(page: Page): Promise<void> {
     const url = new URL(page.url());
     if (url.origin !== this.origin) {
       return;
@@ -61,15 +53,6 @@ export class AxeScanner {
             .map((node) => node.target.join(" "))
             .join(", ")})`,
       );
-    if (options.enforce === false) {
-      if (blocking.length > 0) {
-        this.testInfo.annotations.push({
-          type: "axe (not enforced)",
-          description: `${address}: ${blocking.join("; ")}`,
-        });
-      }
-      return;
-    }
     expect(
       blocking,
       `serious or critical axe violations on ${address}`,

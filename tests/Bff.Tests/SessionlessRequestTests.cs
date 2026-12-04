@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Bff.Tests;
 
 /// <summary>
-/// Aspire run mode: the SPA's Vite dev server and the legacy SPA's behind the BFF, with the session reads counted.
+/// Aspire run mode: the SPA's Vite dev server behind the BFF, with the session reads counted.
 /// </summary>
 public sealed class DevServerBffHost : BffHost
 {
@@ -20,7 +20,6 @@ public sealed class DevServerBffHost : BffHost
     protected override IReadOnlyDictionary<string, string?> Settings => new Dictionary<string, string?>
     {
         ["Bff:Spa:DevServerAddress"] = Echo.Address.ToString(),
-        ["Bff:Legacy:UiAddress"] = Echo.Address.ToString(),
     };
 
     /// <inheritdoc />
@@ -58,8 +57,6 @@ public sealed class SessionlessRequestTests(DevServerBffHost host) : IClassFixtu
     [InlineData("/@react-refresh")]
     [InlineData("/src/main.tsx")]
     [InlineData("/node_modules/.vite/deps/react.js?v=0a1b2c3d")]
-    [InlineData("/legacy/")]
-    [InlineData("/legacy/src/main.tsx")]
     public async Task DevServerRequests_OfASignedInBrowser_NeverReadTheSession(string path)
     {
         using var session = await host.Factory.SignInAsync(Personas.Cora);

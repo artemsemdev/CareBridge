@@ -5,27 +5,17 @@ namespace CareBridge.AppHost;
 
 /// <summary>
 /// Switches for the AppHost, read from the <c>AppHost</c> configuration section (appsettings.json,
-/// user secrets, environment variables such as <c>AppHost__LegacyGatewayPort</c>, or command-line arguments).
+/// user secrets, environment variables such as <c>AppHost__StartDeviceSimulator</c>, or command-line arguments).
 /// </summary>
 /// <param name="IncludeWeb">Run the v2 React SPA, resource <c>web</c> (needs Node.js and pnpm). Default <see langword="true"/>.</param>
-/// <param name="IncludeLegacy">
-/// Run the legacy v0.6 stack: RabbitMQ, the services, the gateway and, with
-/// <paramref name="IncludeLegacyUi"/>, the legacy SPA. Without it the BFF has no legacy routes. Default
-/// <see langword="true"/>; the end-to-end smoke tests (tests/e2e, #56) switch it off to start faster.
-/// </param>
-/// <param name="IncludeLegacyUi">
-/// Run the legacy React SPA (needs Node.js and npm). Default <see langword="true"/>; ignored without
-/// <paramref name="IncludeLegacy"/>.
-/// </param>
 /// <param name="PersistData">Keep PostgreSQL data in Docker volumes between runs. Default <see langword="true"/>.</param>
-/// <param name="LegacyGatewayPort">Host port of the legacy gateway. Default 5000, the v0.6 port.</param>
 /// <param name="BffUrl">
 /// Base URL of the v2 BFF as the browser sees it (#49). It sets the redirect URIs of the <c>carebridge-bff</c> client in
 /// the Keycloak realm. Default <c>https://localhost:7100</c>.
 /// </param>
 /// <param name="UseAzureSqlEdge">
-/// Use Azure SQL Edge instead of SQL Server 2022 for every SQL Server container. Defaults to <see langword="true"/>
-/// on arm64 hosts, where the amd64-only SQL Server image crashes under QEMU emulation.
+/// Use Azure SQL Edge instead of SQL Server 2022 for the SQL Server behind the Service Bus emulator. Defaults to
+/// <see langword="true"/> on arm64 hosts, where the amd64-only SQL Server image crashes under QEMU emulation.
 /// </param>
 /// <param name="StartDeviceSimulator">
 /// Start the device simulator (#73, resource <c>device-simulator</c>) with the AppHost. Default <see langword="false"/>:
@@ -33,10 +23,7 @@ namespace CareBridge.AppHost;
 /// </param>
 internal sealed record AppHostOptions(
     bool IncludeWeb,
-    bool IncludeLegacy,
-    bool IncludeLegacyUi,
     bool PersistData,
-    int LegacyGatewayPort,
     Uri BffUrl,
     bool UseAzureSqlEdge,
     bool StartDeviceSimulator)
@@ -51,31 +38,9 @@ internal sealed record AppHostOptions(
 
         return new AppHostOptions(
             IncludeWeb: section.GetValue(nameof(IncludeWeb), true),
-            IncludeLegacy: section.GetValue(nameof(IncludeLegacy), true),
-            IncludeLegacyUi: section.GetValue(nameof(IncludeLegacyUi), true),
             PersistData: section.GetValue(nameof(PersistData), true),
-            LegacyGatewayPort: section.GetValue(nameof(LegacyGatewayPort), LegacyPorts.Gateway),
             BffUrl: section.GetValue(nameof(BffUrl), DefaultBffUrl) ?? DefaultBffUrl,
             UseAzureSqlEdge: section.GetValue(nameof(UseAzureSqlEdge), RuntimeInformation.OSArchitecture == Architecture.Arm64),
             StartDeviceSimulator: section.GetValue(nameof(StartDeviceSimulator), false));
     }
-}
-
-/// <summary>
-/// Host ports of the v0.6 stack (CLAUDE.md, docs/developer/local-development.md). 5010 and 5020 were the case and care
-/// plan services, deleted at the care-management cutover (#68); 5030 and 5040 the observation service and the care-gap
-/// engine, deleted at the monitoring cutover (#76); 5050, 5060 and 5070 the task, appointment and notification services,
-/// deleted at the coordination cutover (#83).
-/// </summary>
-internal static class LegacyPorts
-{
-    public const int Gateway = 5000;
-    public const int Audit = 5080;
-    public const int Reporting = 5090;
-
-    /// <summary>The legacy Vite dev server port. The browser reaches it through the BFF only.</summary>
-    public const int Ui = 3000;
-
-    /// <summary>The path under which the BFF serves the legacy SPA.</summary>
-    public const string UiPathBase = "/legacy";
 }

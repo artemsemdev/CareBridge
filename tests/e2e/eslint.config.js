@@ -32,8 +32,8 @@ export default defineConfig([
       "playwright/no-wait-for-timeout": "error",
       "playwright/no-networkidle": "error",
       "playwright/no-force-option": "error",
-      // A skipped test hides a gap. Skips that depend on the environment (legacy stack not running) say why, with
-      // test.skip(condition, reason), which this rule allows.
+      // A skipped test hides a gap. Skips that depend on the environment say why, with test.skip(condition, reason),
+      // which this rule allows.
       "playwright/no-skipped-test": ["error", { allowConditional: true }],
       // Page objects (support/pages) hold the assertions; the tests call them.
       "playwright/expect-expect": [

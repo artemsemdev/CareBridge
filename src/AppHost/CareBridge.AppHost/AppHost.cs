@@ -22,7 +22,7 @@ var postgres = builder.AddCareBridgePostgres(options.PersistData);
 // Topics and subscriptions are declared here as the contexts that publish and consume them are built.
 var messaging = builder.AddAzureServiceBus("messaging")
     .RunAsEmulator(emulator => emulator
-        // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (see below).
+        // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (SqlServerImageExtensions).
         .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)));
 
 // Mailpit: local SMTP server with a web inbox, for notification e-mails (#80). Azure Communication Services in Azure.
@@ -39,9 +39,9 @@ if (options.IncludeWeb)
         .WithPnpm(install: true, installArgs: ["--frozen-lockfile"]);
 }
 
-// BFF (#49, ADR-018 §1): OIDC session with the identity provider below, YARP to the context APIs (each context adds
-// bff.WithContextRoute(context.Api) when it ships) and, until each cutover, to the legacy gateway below. Its
-// sessions and Data Protection keys live in its own database, "bff-db", migrated by "bff-migrator".
+// BFF (#49, ADR-018 §1): OIDC session with the identity provider below and YARP to the context APIs (each context adds
+// bff.WithContextRoute(context.Api)). Its sessions and Data Protection keys live in its own database, "bff-db", migrated
+// by "bff-migrator".
 var bff = builder.AddCareBridgeBff(
     "../../Bff/CareBridge.Bff/CareBridge.Bff.csproj",
     "../../Bff/CareBridge.Bff.Migrator/CareBridge.Bff.Migrator.csproj",
@@ -234,29 +234,14 @@ if (keycloak is not null)
 }
 
 // ------------------------------------------------------------------------------------------------
-// Legacy v0.6 stack (ADR-013 strangler fig). Kept running until the legacy cutover, then deleted.
-// Ports and configuration keys match the v0.6 services unchanged.
-// ------------------------------------------------------------------------------------------------
-
-// Without it (AppHost:IncludeLegacy=false) the BFF has no legacy routes (the legacy API paths answer 404 and /legacy/
-// is the v2 SPA's 404 page): the end-to-end smoke tests (tests/e2e, #56) start the v2 stack only.
-if (options.IncludeLegacy)
-{
-    builder.AddLegacyStack(options, bff);
-}
-
-// ------------------------------------------------------------------------------------------------
 // Azure landing zone (ADR-017, #57). Only `aspire publish` and `aspire deploy` see this block; `aspire run` is
 // unchanged. The generated Bicep for the dev environment is committed in infra/azure (docs/deployment/azure.md).
 // ------------------------------------------------------------------------------------------------
 
-// Local-only resources never go to Azure: the legacy v0.6 stack (deleted at its cutovers, rewrite plan §4) and Mailpit.
-// Keycloak is not even in the publish model (Entra External ID replaces it in Azure, ADR-018). The v2 SPA ("web") stays
-// in the model because the BFF consumes it (PublishWithContainerFiles above): Aspire builds it only to copy its output
-// into the BFF's image and deploys no app for it.
-builder.ExcludeFromAzure(resource =>
-    resource.Name.StartsWith("legacy-", StringComparison.Ordinal)
-    || resource.Name is "mailpit");
+// Local-only resources never go to Azure: Mailpit. Keycloak is not even in the publish model (Entra External ID replaces
+// it in Azure, ADR-018). The v2 SPA ("web") stays in the model because the BFF consumes it (PublishWithContainerFiles
+// above): Aspire builds it only to copy its output into the BFF's image and deploys no app for it.
+builder.ExcludeFromAzure(resource => resource.Name is "mailpit");
 
 builder.AddCareBridgeAzureLandingZone(postgres, messaging);
 

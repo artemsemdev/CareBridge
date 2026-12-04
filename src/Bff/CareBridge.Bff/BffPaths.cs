@@ -39,9 +39,6 @@ public static class BffPaths
     /// <summary>The OIDC post-logout redirect URI (the handler's default, registered in the realm).</summary>
     public const string SignOutCallback = "/signout-callback-oidc";
 
-    /// <summary>The legacy SPA's path base in Aspire run mode.</summary>
-    public const string LegacyUi = "/legacy";
-
     /// <summary>The health probes that ServiceDefaults maps.</summary>
     public const string Health = "/health";
 

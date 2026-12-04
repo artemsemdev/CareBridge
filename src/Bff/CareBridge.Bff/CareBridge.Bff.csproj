@@ -4,7 +4,7 @@
     The v2 Backend-for-Frontend (#49, ADR-018 §1 and §3): OIDC confidential client with an HTTP-only __Host- session
     cookie and a server-side ticket store in its own PostgreSQL database, the X-CSRF header requirement, security
     headers, request size and per-user rate limits, YARP routes to the v2 context APIs (one token per audience through
-    token exchange) and, until each cutover, to the legacy gateway, and same-origin hosting of the SPA. See README.md.
+    token exchange), and same-origin hosting of the SPA. See README.md.
   -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>

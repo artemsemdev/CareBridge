@@ -32,7 +32,6 @@ export default async function globalSetup(): Promise<
     );
     await waitUntilReady({
       baseUrl: environment.baseUrl,
-      legacy: environment.legacy,
       timeoutSeconds: environment.startupTimeoutSeconds,
       log,
     });
@@ -43,12 +42,9 @@ export default async function globalSetup(): Promise<
   const extraArguments = (process.env.E2E_APPHOST_ARGS ?? "")
     .split(/\s+/)
     .filter((argument) => argument !== "");
-  log(
-    `starting the AppHost (${environment.buildConfiguration}, legacy stack ${environment.legacy ? "on" : "off"})`,
-  );
+  log(`starting the AppHost (${environment.buildConfiguration})`);
   const appHost = startAppHost({
     baseUrl: environment.baseUrl,
-    legacy: environment.legacy,
     configuration: environment.buildConfiguration,
     extraArguments,
   });
@@ -59,7 +55,6 @@ export default async function globalSetup(): Promise<
   try {
     await waitUntilReady({
       baseUrl: environment.baseUrl,
-      legacy: environment.legacy,
       timeoutSeconds: environment.startupTimeoutSeconds,
       isAlive: () => appHost.isRunning(),
       log,

@@ -39,8 +39,6 @@ const infrastructureSecrets = [
   "postgres-password",
   // The SQL Server (Azure SQL Edge on arm64) behind the Service Bus emulator.
   "messaging-sql-pwd",
-  // The legacy stack (its RabbitMQ; its SQL Server went at the coordination cutover, #83); unused without it.
-  "legacy-rabbitmq-password",
 ] as const;
 
 /** The parameter that holds the BFF's client secret (CareBridgeIdentityHostingExtensions.BffClientSecretParameterName). */
@@ -68,11 +66,9 @@ function generateSecret(length = 24): string {
 export interface AppHostOptions {
   /** The BFF's URL (AppHost:BffUrl); the readiness checks probe it. */
   baseUrl: string;
-  /** Start the legacy v0.6 stack too (AppHost:IncludeLegacy), for the /legacy/ tests. */
-  legacy: boolean;
   /** The build configuration of the AppHost (`dotnet run --no-build -c`). */
   configuration: string;
-  /** Extra AppHost arguments from E2E_APPHOST_ARGS, for example `--AppHost:LegacyGatewayPort=5100`. */
+  /** Extra AppHost arguments from E2E_APPHOST_ARGS, for example `--AppHost:StartDeviceSimulator=true`. */
   extraArguments: readonly string[];
 }
 
@@ -224,8 +220,6 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
   const appHostArguments = [
     // Throwaway containers: no Docker volumes, so generated passwords never meet data from another run.
     "--AppHost:PersistData=false",
-    `--AppHost:IncludeLegacy=${String(options.legacy)}`,
-    `--AppHost:IncludeLegacyUi=${String(options.legacy)}`,
     `--AppHost:BffUrl=${options.baseUrl}`,
     ...options.extraArguments,
   ];

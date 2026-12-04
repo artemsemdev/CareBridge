@@ -14,7 +14,7 @@ public sealed class AppHostRunModeModelTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
-            ["--AppHost:IncludeLegacyUi=false", "--AppHost:PersistData=false"],
+            ["--AppHost:PersistData=false"],
             cancellationToken);
 
         // PostgreSQL: the postgres:18 container that RunAsContainer puts in place of the Flexible Server.

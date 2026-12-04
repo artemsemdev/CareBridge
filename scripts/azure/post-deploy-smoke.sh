@@ -93,7 +93,7 @@ if [ -z "$vault" ] || [ "$vault" = "None" ]; then
 fi
 
 # Exported, not passed as arguments, so that no password appears on a command line.
-export E2E_BASE_URL="$bff_url" E2E_IDENTITY_PROVIDER=entra E2E_LEGACY=false CI=true
+export E2E_BASE_URL="$bff_url" E2E_IDENTITY_PROVIDER=entra CI=true
 while IFS= read -r user; do
   [ -n "$user" ] || continue
   secret="persona-$(printf '%s' "$user" | tr -c 'a-z0-9' '-')-password"

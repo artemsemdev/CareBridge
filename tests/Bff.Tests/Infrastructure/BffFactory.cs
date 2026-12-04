@@ -16,7 +16,7 @@ namespace Bff.Tests.Infrastructure;
 
 /// <summary>
 /// The real BFF host (Production environment) in front of a <see cref="FakeOidcProvider"/> and an <see cref="EchoApi"/>
-/// that stands in for both a v2 context API and the legacy gateway. Sessions and Data Protection keys live in an EF
+/// that stands in for the v2 context APIs. Sessions and Data Protection keys live in an EF
 /// Core InMemory database of their own; everything else is the production composition. Settings can be overridden per
 /// factory, for example a small rate limit.
 /// </summary>
@@ -120,7 +120,6 @@ public sealed class BffFactory : WebApplicationFactory<Program>
             [$"Bff:Contexts:{ContextName}:Address"] = _echo.Address.ToString(),
             [$"Bff:Contexts:{SecondContextName}:Address"] = _echo.Address.ToString(),
             [$"Bff:Contexts:{SecondContextName}:Audience"] = SecondContextAudience,
-            ["Bff:Legacy:GatewayAddress"] = _echo.Address.ToString(),
             ["Bff:Spa:RootPath"] = Path.Combine(AppContext.BaseDirectory, "no-spa-build"),
             // Never opened: the tests replace the PostgreSQL DbContext with InMemory.
             [$"ConnectionStrings:{BffDbContext.ConnectionName}"] = "Host=localhost;Database=bff-tests-unused",

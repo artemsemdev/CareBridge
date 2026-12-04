@@ -61,12 +61,6 @@ export const environment = {
   managesAppHost: externalBaseUrl === "",
 
   /**
-   * Whether the legacy v0.6 stack runs behind the BFF (`/legacy/`). The global setup sets it from `E2E_LEGACY` (default
-   * false: the smoke run starts the v2 stack only). Against an external environment, set it to what runs there.
-   */
-  legacy: flag("E2E_LEGACY", false),
-
-  /**
    * The identity provider whose sign-in form the tests fill in: Keycloak (the AppHost, default) or Microsoft Entra
    * External ID (a deployed environment, #59 and #60). With `entra`, the personas sign in with their e-mail addresses.
    */
