@@ -85,8 +85,8 @@ public sealed class ConfigurationTests
     [InlineData("/api")]
     [InlineData("/cases")]
     [InlineData("/api/cases/{id}")]
-    [InlineData("/api/{id}/tasks")]
-    [InlineData("/api/cases/{id}/{other}/tasks")]
+    [InlineData("/api/{id}/timeline")]
+    [InlineData("/api/cases/{id}/{other}/timeline")]
     [InlineData("/api/cases/{**rest}")]
     public void AMalformedLegacyPath_Fails(string path)
     {
@@ -97,9 +97,9 @@ public sealed class ConfigurationTests
     }
 
     [Theory]
-    [InlineData("/api/tasks")]
+    [InlineData("/api/audit")]
     [InlineData("/api/dashboard/summary")]
-    [InlineData("/api/cases/{caseId}/tasks")]
+    [InlineData("/api/cases/{caseId}/timeline")]
     public void ALegacyPath_MayHaveARouteParameterBetweenTwoSegments(string path)
     {
         var options = ValidOptions();
@@ -152,8 +152,8 @@ public sealed class ConfigurationTests
         routes.ShouldAllBe(route => route.AuthorizationPolicy == "default" && route.Metadata == null);
         routes.ShouldAllBe(route => route.Transforms!.All(transform => !transform.ContainsKey(ContextLocationTransform.Key)));
         routes.Select(route => route.RouteId).ShouldBeUnique();
-        var tasksOfACase = routes.Single(route => route.Match.Path == "/api/cases/{caseId}/tasks/{**rest}");
-        tasksOfACase.RouteId.ShouldBe("legacy-api-cases-caseId-tasks");
+        var timelineOfACase = routes.Single(route => route.Match.Path == "/api/cases/{caseId}/timeline/{**rest}");
+        timelineOfACase.RouteId.ShouldBe("legacy-api-cases-caseId-timeline");
     }
 
     [Fact]
@@ -170,18 +170,25 @@ public sealed class ConfigurationTests
     [Fact]
     public void TheLegacyDefaults_HaveNoObservationOrAlertRoute_AfterTheMonitoringCutover()
     {
-        // #76: observations and alerts moved to /api/monitoring. The legacy defaults keep only the paths of the legacy
-        // services that are not cut over yet: tasks, appointments, the dashboard and audit.
+        // #76: observations and alerts moved to /api/monitoring.
         BffLegacyOptions.DefaultApiPaths.ShouldAllBe(path =>
             !path.Contains("observations", StringComparison.Ordinal) && !path.Contains("alerts", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheLegacyDefaults_HaveNoTaskOrAppointmentRoute_AfterTheCoordinationCutover()
+    {
+        // #83: tasks and appointments moved to /api/coordination (notifications, which the legacy gateway never routed,
+        // are served under /api/notifications). The legacy defaults keep only the paths of the legacy services that are
+        // not cut over yet: the reporting service's dashboard and timelines, and audit.
+        BffLegacyOptions.DefaultApiPaths.ShouldAllBe(path =>
+            !path.Contains("tasks", StringComparison.Ordinal)
+            && !path.Contains("appointments", StringComparison.Ordinal)
+            && !path.Contains("notifications", StringComparison.Ordinal));
         BffLegacyOptions.DefaultApiPaths.ShouldBe(
         [
-            "/api/cases/{caseId}/tasks",
-            "/api/cases/{caseId}/appointments",
             "/api/cases/{caseId}/timeline",
             "/api/cases/{caseId}/audit",
-            "/api/tasks",
-            "/api/appointments",
             "/api/dashboard",
             "/api/audit",
         ]);

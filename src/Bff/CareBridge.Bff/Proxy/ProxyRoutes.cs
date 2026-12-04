@@ -142,7 +142,7 @@ internal static class ProxyRoutes
         Transform("RequestHeaderRemove", "Cookie"),
     ];
 
-    /// <summary>Returns the route ID of a legacy path: <c>/api/cases/{caseId}/tasks</c> is <c>legacy-api-cases-caseId-tasks</c>.</summary>
+    /// <summary>Returns the route ID of a legacy path: <c>/api/cases/{caseId}/timeline</c> is <c>legacy-api-cases-caseId-timeline</c>.</summary>
     /// <param name="path">The legacy path prefix.</param>
     /// <returns>The route ID.</returns>
     public static string LegacyRouteId(string path) =>

@@ -31,7 +31,7 @@ public sealed class SessionTests(BffHost host) : IClassFixture<BffHost>
 
     [Theory]
     [InlineData("/bff/user")]
-    [InlineData("/api/tasks")]
+    [InlineData("/api/audit")]
     public async Task AnonymousCalls_ToBffAndLegacyApi_Get401(string path)
     {
         using var browser = Factory.CreateBrowser();

@@ -141,16 +141,16 @@ public sealed class BffLegacyOptions
     /// plans are served by the care-management context under <c>/api/care-management</c>, and only the per-case
     /// sub-resources of the legacy services that are not cut over yet still go to the legacy gateway. The monitoring
     /// cutover (#76) removed <c>/api/cases/{caseId}/observations</c>, <c>/api/cases/{caseId}/alerts</c> and
-    /// <c>/api/alerts</c>: observations and alerts are served by the monitoring context under <c>/api/monitoring</c>.
+    /// <c>/api/alerts</c>: observations and alerts are served by the monitoring context under <c>/api/monitoring</c>. The
+    /// coordination cutover (#83) removed <c>/api/cases/{caseId}/tasks</c>, <c>/api/cases/{caseId}/appointments</c>,
+    /// <c>/api/tasks</c> and <c>/api/appointments</c>: tasks and appointments are served by the coordination context under
+    /// <c>/api/coordination</c>, and notifications by the notifications context under <c>/api/notifications</c> (the
+    /// legacy gateway never routed the notification service).
     /// </summary>
     public static readonly IReadOnlyList<string> DefaultApiPaths =
     [
-        "/api/cases/{caseId}/tasks",         // coordination (task service)
-        "/api/cases/{caseId}/appointments",  // coordination (appointment service)
         "/api/cases/{caseId}/timeline",      // insights (reporting service)
         "/api/cases/{caseId}/audit",         // audit (audit service)
-        "/api/tasks",                        // coordination
-        "/api/appointments",                 // coordination
         "/api/dashboard",                    // insights
         "/api/audit",                        // audit
     ];
@@ -162,7 +162,7 @@ public sealed class BffLegacyOptions
 
     /// <summary>
     /// Gets or sets the legacy API path prefixes; <see langword="null"/> means <see cref="DefaultApiPaths"/>. A prefix
-    /// is literal segments, optionally with a route parameter between two of them (<c>/api/cases/{caseId}/tasks</c>).
+    /// is literal segments, optionally with a route parameter between two of them (<c>/api/cases/{caseId}/timeline</c>).
     /// </summary>
     public IReadOnlyList<string>? ApiPaths { get; set; }
 
