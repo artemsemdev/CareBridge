@@ -158,10 +158,33 @@ everything as environment variables; there is no secret in `appsettings.json`.
 | `Spa:RootPath` | `wwwroot` | |
 | `RateLimiting:PermitLimit`, `:Window` | `300`, `00:01:00` | |
 | `MaxRequestBodySize` | `1048576` | |
+| `AccessAudit:Window`, `:QueueCapacity` | `00:05:00` (at most an hour; `00:00:00` audits every read), `10000` | |
 
 `ConnectionStrings:bff-db` comes from the AppHost's database reference. `ConnectionStrings:messaging` comes from
-`bff.WithLiveUpdates(messaging)`: the emulator's connection string locally, the namespace's endpoint in Azure (the BFF's
-managed identity, Data Receiver only). Without it the hub runs but nothing feeds it (the component tests).
+`bff.WithLiveUpdates(messaging)` and `bff.WithAccessAuditing(messaging)`: the emulator's connection string locally, the
+namespace's endpoint in Azure (the BFF's managed identity: Data Receiver for the live feed, Data Sender for the access
+events). Without it the hub runs but nothing feeds it, and access auditing is off with a warning (the component tests).
+
+## Access auditing
+
+The BFF records who read which patient case (#85, [audit-log.md](../../../docs/architecture/audit-log.md), section 7).
+`AccessAudit/PatientRecordAccessMiddleware` runs in the proxy pipeline, before the token exchange: when a `GET` matches
+one of the case-scoped routes in `AccessAudit/AuditedReads.cs` and the API answers `2xx`, it publishes
+`PatientRecordAccessed` with the reader's user id (`SubjectUserIds.FromSubject(sub)`), the case id, the route template
+(never the URL as sent), a purpose code from the role (`AccessPurposes`) and the time.
+
+- **One per user and case per window** (`AccessWindow`, `Bff:AccessAudit:Window`, 5 minutes): a case page's many reads
+  are one record. In memory, per replica.
+- **Not audited:** lists without a case, reads of one item by its own id, the audit API, writes, the legacy routes.
+- **Delivery** (`AccessEventPublisher.cs`): the request only queues the event in a bounded channel
+  (`Bff:AccessAudit:QueueCapacity`); a background service sends batches to the topic
+  `carebridge.audit.patient-record-accessed.v1` in the wire format of the contexts' outboxes, retries with back-off and
+  flushes on shutdown. It shares the BFF's one Service Bus client, and so its one AMQP connection, with the live feed
+  (`BffServiceBus`): the emulator refuses connections beyond a small quota. No outbox: a crash loses the queue, a full queue drops (counted, and logged at most once a
+  minute). The counter `carebridge.bff.access_audit.events` (meter `CareBridge.Bff.AccessAudit`) counts events by
+  outcome: `published`, `aggregated`, `dropped`, `failed`.
+- **The contract** is `Audit.Contracts.PatientRecordAccessed`; the BFF may not reference it, so `AccessAudit/AccessEvents.cs`
+  holds a copy, and `tests/Bff.Tests` compares the two field by field and the route table with the OpenAPI contracts.
 
 ## Live updates
 
@@ -218,14 +241,17 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
   validator, the `EndpointAuthorizationAudit` allow-list and the Entra External ID mode (`EntraExternalIdTests`: a refresh
   token redeemed per API scope, `offline_access`, the Key Vault-wrapped key ring). The live hub: the event routing on
   the real contracts (`LiveEventRouterTests`) and the hub with the .NET SignalR client over long polling and WebSockets
-  (`LiveHubTests`: session, `X-CSRF`, `Origin`, groups, no client invocations).
+  (`LiveHubTests`: session, `X-CSRF`, `Origin`, groups, no client invocations). Access auditing: which proxied reads
+  publish what (`AccessAuditTests`), the window (`AccessWindowTests`), the wire format against the contract
+  (`AccessEventWireFormatTests`) and the route table against the OpenAPI contracts (`AuditedReadsTests`).
 - `tests/Bff.Integration.Tests` (Docker): the BFF against the real Keycloak realm and PostgreSQL. Every persona signs
   in through the Keycloak login form; it checks `/bff/user`, a token exchanged per context audience, the logout at
   Keycloak, and that sessions and Data Protection keys are in the database. `LiveHubKeycloakTests`: anonymous callers
   are refused, each persona joins its own user groups and its role's group only, a user receives only their own
   notifications, and the auditor (no `alerts.read`) receives no alert.
 - `tests/e2e/tests/monitoring/live-alerts.spec.ts`: an alert raised while the queue is open appears without a reload
-  within 2 seconds, through the whole system.
+  within 2 seconds, through the whole system. `tests/e2e/tests/audit/access-audit.spec.ts`: Dr. Lee opens a case and
+  Ava finds the one access record in the audit log.
 - `tests/CareBridge.AppHost.Tests`: how the AppHost wires the BFF (`AppHostBffModelTests`) and, in the smoke test,
   that `/bff/login` on the running AppHost redirects to the realm.
 

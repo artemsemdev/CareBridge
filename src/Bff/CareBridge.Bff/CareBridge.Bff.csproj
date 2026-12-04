@@ -44,6 +44,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+    <!-- The integration event wire format of the access events it publishes (#85, AccessAudit/AccessEvents.cs). -->
+    <ProjectReference Include="..\..\BuildingBlocks\CareBridge.BuildingBlocks.Contracts\CareBridge.BuildingBlocks.Contracts.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\CareBridge.BuildingBlocks.Data\CareBridge.BuildingBlocks.Data.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\CareBridge.BuildingBlocks.Security\CareBridge.BuildingBlocks.Security.csproj" />
   </ItemGroup>

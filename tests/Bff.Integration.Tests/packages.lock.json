@@ -1443,6 +1443,7 @@
         "dependencies": {
           "Azure.Extensions.AspNetCore.DataProtection.Keys": "[1.6.5, )",
           "Azure.Messaging.ServiceBus": "[7.21.0, )",
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
           "CareBridge.ServiceDefaults": "[1.0.0, )",

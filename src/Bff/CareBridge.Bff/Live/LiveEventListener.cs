@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Azure.Core;
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -23,42 +22,36 @@ namespace CareBridge.Bff.Live;
 /// One message at a time per topic keeps the pushes of one topic in order.
 /// </para>
 /// <para>
-/// <c>ConnectionStrings:messaging</c> decides how to connect, as in the messaging building block: a connection string
-/// (the emulator) as it is, a namespace (Azure) with the host's <see cref="TokenCredential"/>, the BFF's managed identity
-/// with the Azure Service Bus Data Receiver role only. Without the setting the BFF runs without live updates (the
-/// component tests): the hub works, nothing feeds it.
+/// The processors use the BFF's one Service Bus connection (<see cref="BffServiceBus"/>). Without
+/// <c>ConnectionStrings:messaging</c> the BFF runs without live updates (the component tests): the hub works, nothing
+/// feeds it.
 /// </para>
 /// </remarks>
-/// <param name="services">The services, for the credential.</param>
-/// <param name="configuration">The configuration.</param>
+/// <param name="serviceBus">The BFF's Service Bus connection.</param>
 /// <param name="dispatcher">The dispatcher.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class LiveEventListener(
-    IServiceProvider services,
-    IConfiguration configuration,
+    BffServiceBus serviceBus,
     LiveEventDispatcher dispatcher,
     ILogger<LiveEventListener> logger) : IHostedService, IAsyncDisposable
 {
     /// <summary>The connection name of the Service Bus namespace: the AppHost resource name.</summary>
-    public const string ConnectionName = "messaging";
+    public const string ConnectionName = BffServiceBus.ConnectionName;
 
     private readonly List<ServiceBusProcessor> _processors = [];
-    private ServiceBusClient? _client;
 
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var connection = configuration.GetConnectionString(ConnectionName);
-        if (string.IsNullOrWhiteSpace(connection))
+        if (serviceBus.Client is not { } client)
         {
             LogDisabled(logger, ConnectionName);
             return;
         }
 
-        _client = CreateClient(connection);
         foreach (var topic in LiveEventTopics.All)
         {
-            var processor = _client.CreateProcessor(topic, LiveEventTopics.Subscription, new ServiceBusProcessorOptions
+            var processor = client.CreateProcessor(topic, LiveEventTopics.Subscription, new ServiceBusProcessorOptions
             {
                 AutoCompleteMessages = true,
                 MaxConcurrentCalls = 1,
@@ -96,14 +89,10 @@ internal sealed partial class LiveEventListener(
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        // The processors only: the client is the BFF's shared connection, which the container disposes.
         foreach (var processor in _processors)
         {
             await processor.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_client is not null)
-        {
-            await _client.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -122,21 +111,6 @@ internal sealed partial class LiveEventListener(
                 deadLetterErrorDescription: "The BFF could not read the fields it pushes.",
                 cancellationToken: args.CancellationToken).ConfigureAwait(false);
         }
-    }
-
-    private ServiceBusClient CreateClient(string connection)
-    {
-        var options = new ServiceBusClientOptions { TransportType = ServiceBusTransportType.AmqpTcp };
-        if (connection.Contains("Endpoint=", StringComparison.OrdinalIgnoreCase))
-        {
-            return new ServiceBusClient(connection, options);
-        }
-
-        // Azure: what Aspire publishes is the namespace's endpoint, https://<name>.servicebus.windows.net:443/.
-        var host = Uri.TryCreate(connection, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
-            ? uri.Host
-            : connection.Trim().TrimEnd('/');
-        return new ServiceBusClient(host, services.GetRequiredService<TokenCredential>(), options);
     }
 
     [LoggerMessage(EventId = 61, Level = LogLevel.Information, Message = "Live updates are off: ConnectionStrings:{ConnectionName} is not set.")]

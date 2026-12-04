@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CareBridge.Bff.Live;
 
@@ -21,6 +22,7 @@ internal static class LiveUpdatesExtensions
             // The SPA's payload schemas leave absent fields out rather than null.
             options.PayloadSerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
 
+        services.TryAddSingleton<BffServiceBus>();
         services.AddSingleton<LiveEventDispatcher>();
         services.AddHostedService<LiveEventListener>();
         return services;

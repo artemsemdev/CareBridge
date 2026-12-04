@@ -444,6 +444,7 @@
         "dependencies": {
           "Azure.Extensions.AspNetCore.DataProtection.Keys": "[1.6.5, )",
           "Azure.Messaging.ServiceBus": "[7.21.0, )",
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
           "CareBridge.ServiceDefaults": "[1.0.0, )",
@@ -452,6 +453,9 @@
           "Microsoft.Extensions.ServiceDiscovery.Yarp": "[11.0.1, )",
           "Yarp.ReverseProxy": "[2.3.0, )"
         }
+      },
+      "carebridge.buildingblocks.contracts": {
+        "type": "Project"
       },
       "carebridge.buildingblocks.data": {
         "type": "Project",
