@@ -27,7 +27,7 @@ for (const persona of allPersonas) {
 
         await test.step("signing out ends the session", async () => {
           await shell.page.goto("/");
-          await shell.expectScreen(screen("Home"), persona);
+          await shell.expectScreen(persona.landing, persona);
           await shell.signOut(persona);
           // A guarded screen now needs a new sign-in: the identity provider's session has ended too, so its login
           // form appears instead of an automatic sign-in.

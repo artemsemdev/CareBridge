@@ -106,8 +106,9 @@ tests/e2e
 │   ├── environment.ts         the environment variables above
 │   ├── apphost.ts             starting and stopping the AppHost
 │   ├── readiness.ts           what "ready" means
-│   ├── personas.ts            the four personas: name, role, navigation, a forbidden screen, password variable
-│   ├── expected-navigation.json   the screens and each persona's navigation (see "Personas")
+│   ├── personas.ts            the four personas: name, role, navigation, landing screen, a forbidden screen,
+│   │                          password variable
+│   ├── expected-navigation.json   the screens, each persona's navigation and landing screen (see "Personas")
 │   ├── fixtures.ts            `test` with the persona, axe, page object and seed fixtures
 │   ├── flows.ts               sign-in from the home page; the access check per persona
 │   ├── axe.ts                 the accessibility check
@@ -118,7 +119,8 @@ tests/e2e
 │   ├── live.ts                the SPA's live connection (#81) and the time an element first appears
 │   ├── audit.ts               userIdOf(sub): a user's id in events and audit records; waitForAccessRecord(seed, ...)
 │   └── pages/                 page objects: the app shell, the case list and case page, the Observations tab,
-│                              the work queue, the Appointments tab, the notification center, the sign-in pages
+│                              the work queue, the Appointments tab, the notification center, the dashboard,
+│                              the sign-in pages
 ├── tests/
 │   ├── auth.setup.ts          the setup project: signs each persona in once, saves .auth/<persona>.json
 │   ├── smoke/                 @smoke: personas (sign-in, navigation, 403, sign-out) and the deep link
@@ -130,6 +132,9 @@ tests/e2e
 │   │                          queue, and the case's Tasks tab; an appointment proposed, booked and completed (#82)
 │   ├── notifications/         full suite: an alert's notification under the bell and in the inbox, marked read (#82)
 │   ├── audit/                 full suite: Dr. Lee opens a case and Ava finds the access record in the audit log (#85)
+│   ├── insights/              full suite: the dashboard's open-alert figure grows after a reading, without a reload,
+│   │                          and its load time, p50 and p95 over 20 loads: p95 under 1.5 s with
+│   │                          E2E_ENFORCE_PERF_BUDGET=true, else under 5 s (a shared CI runner) (#87)
 │   ├── shell/                 every screen per persona; the 404 page
 │   ├── session/               a session that ends while the app is open
 │   ├── legacy/                the legacy SPA under /legacy/ (E2E_LEGACY only)
@@ -147,6 +152,10 @@ so his smoke test opens the screens the others are denied instead).
 The expected navigation is in `support/expected-navigation.json`, not imported from the SPA: the tests run outside the
 SPA's build. The SPA's unit tests (`src/Frontend/src/shared/layout/navigation.test.ts`) compare the file with
 `navigation.ts` and the personas' permissions, so the two cannot drift apart. When a screen is added, update both.
+
+The file also has each persona's landing screen, which `/` shows once signed in (`landingByRole` in `navigation.ts`):
+Home for Cora, Dr. Lee and Ava, the dashboard (Insights) for Omar (#87). `signInFromHome` and the specs that open `/`
+expect `persona.landing`; `screenShown(screen, persona)` gives the screen a navigation link really shows.
 
 There are two ways to be signed in:
 

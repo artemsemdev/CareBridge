@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { invalidateNewTask, invalidateTasks } from "@/features/coordination";
+import { invalidateInsights } from "@/features/insights";
 import { invalidateAlerts, isOwnObservation } from "@/features/monitoring";
 import {
   invalidateNotifications,
@@ -47,6 +48,14 @@ export function alertToastId(alertId: string): string {
  */
 export const liveRefetchWindowMs = 1_000;
 
+/**
+ * After an alert or task push, the dashboard's figures (insights, #87) are read again after each of these delays.
+ * Insights consumes the same event on its own subscription and projects it, so it may count the change a moment after
+ * the BFF pushed it: the first read catches the usual case, the second a slower projection. Pushes while a read is
+ * pending join it, so a burst costs two reads at most.
+ */
+export const insightsRefreshDelaysMs = [2_000, 10_000] as const;
+
 /** The severities whose new alerts are toasted; the others only update the lists and counters. */
 const toastedSeverities: ReadonlySet<AlertChangedEvent["severity"]> = new Set([
   "critical",
@@ -59,7 +68,8 @@ const toastedSeverities: ReadonlySet<AlertChangedEvent["severity"]> = new Set([
  * - Every push invalidates its feature's queries through the feature's own helper (`alertChanged` the alerts,
  *   `notificationReceived` the notifications, `taskChanged` the tasks), and the screens refetch what they show. The
  *   pushes carry ids only; the data always comes from the APIs. A burst of one feature's pushes refetches twice, not
- *   once per push (`liveRefetchWindowMs`).
+ *   once per push (`liveRefetchWindowMs`). Alert and task pushes also invalidate the dashboard's figures (insights,
+ *   #87) a moment later, twice (`insightsRefreshDelaysMs`): insights may count the change after the push arrives.
  * - After a reconnect, or a start that follows a failure, everything is invalidated: pushes sent while the
  *   connection was down are lost.
  * - The first start, and a restart after the server closed the connection, are retried with the same back-off as
@@ -109,16 +119,40 @@ export function startLiveUpdates({
     };
   }
 
+  /** `invalidate` after each of `delays` ms from a push; a push while a delay is pending joins it. */
+  function delayed(
+    invalidate: (client: QueryClient) => Promise<void>,
+    delays: readonly number[],
+  ) {
+    const pending = new Set<number>();
+    return () => {
+      for (const delay of delays) {
+        if (pending.has(delay)) {
+          continue;
+        }
+        pending.add(delay);
+        const cancel = schedule(() => {
+          cancelTrailing.delete(cancel);
+          pending.delete(delay);
+          void invalidate(queryClient);
+        }, delay);
+        cancelTrailing.add(cancel);
+      }
+    };
+  }
+
   const refetchAlerts = coalesced(invalidateAlerts);
   const refetchNotifications = coalesced(invalidateNotifications);
   const refetchTasks = coalesced(invalidateTasks);
   const refetchNewTask = coalesced(invalidateNewTask);
+  const refetchInsights = delayed(invalidateInsights, insightsRefreshDelaysMs);
 
   const refreshAll = () =>
     Promise.all([
       invalidateAlerts(queryClient),
       invalidateNotifications(queryClient),
       invalidateTasks(queryClient),
+      invalidateInsights(queryClient),
     ]);
 
   function onAlertChanged(payload: unknown) {
@@ -127,6 +161,7 @@ export function startLiveUpdates({
       return;
     }
     refetchAlerts();
+    refetchInsights();
     if (event.change !== "raised") {
       return;
     }
@@ -207,6 +242,7 @@ export function startLiveUpdates({
     } else {
       refetchTasks();
     }
+    refetchInsights();
   }
 
   function connectionLost() {

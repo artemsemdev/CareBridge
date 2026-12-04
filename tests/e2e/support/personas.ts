@@ -10,6 +10,7 @@ export interface Screen {
 interface ExpectedNavigation {
   screens: Screen[];
   personas: Record<string, string[]>;
+  landing: Record<string, string>;
 }
 
 // The expectations live in a JSON file so that the SPA's own unit tests can check them against navigation.ts and the
@@ -55,6 +56,11 @@ export interface Persona {
   /** The navigation labels the persona sees, in order (support/expected-navigation.json). */
   navigation: readonly string[];
   /**
+   * The screen the persona lands on at `/`, so after signing in and from the Home link: Home, or the role's default
+   * screen (the operations manager's dashboard, #87; `landingByRole` in the SPA's navigation.ts).
+   */
+  landing: Screen;
+  /**
    * A screen the persona's role does not grant, which shows the 403 page, or `null` when the role grants every screen
    * (Omar, the operations manager, until a later milestone adds a screen his role lacks).
    */
@@ -74,6 +80,12 @@ function persona(
       `support/expected-navigation.json has no navigation for "${userName}".`,
     );
   }
+  const landing = expectedNavigation.landing[userName];
+  if (landing === undefined) {
+    throw new Error(
+      `support/expected-navigation.json has no landing screen for "${userName}".`,
+    );
+  }
   const variableSuffix = userName.replace(/\W/g, "_").toUpperCase();
   return {
     key,
@@ -84,6 +96,7 @@ function persona(
     passwordParameter: `keycloak-${userName.replace(/\W/g, "-")}-password`,
     passwordVariable: `E2E_PASSWORD_${variableSuffix}`,
     navigation,
+    landing: screen(landing),
     forbidden: forbiddenScreen === null ? null : screen(forbiddenScreen),
   };
 }
@@ -97,6 +110,11 @@ export const personas: Record<PersonaKey, Persona> = {
 };
 
 export const allPersonas: readonly Persona[] = Object.values(personas);
+
+/** The screen the persona sees at the target's address: its landing screen for Home (`/`), the target otherwise. */
+export function screenShown(target: Screen, persona: Persona): Screen {
+  return target.href === "/" ? persona.landing : target;
+}
 
 /** The persona's password, from its environment variable (set by the global setup, or by hand for E2E_BASE_URL). */
 export function passwordOf(persona: Persona): string {

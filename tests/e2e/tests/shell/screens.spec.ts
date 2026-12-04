@@ -1,8 +1,9 @@
 import { test } from "../../support/fixtures.ts";
-import { allPersonas, screen } from "../../support/personas.ts";
+import { allPersonas, screen, screenShown } from "../../support/personas.ts";
 
 // Every screen a persona's navigation offers opens from the navigation and from its address, renders in the shell and
-// passes the axe check. Starts from the session the setup project saved.
+// passes the axe check. Starts from the session the setup project saved. Home (`/`) shows the persona's landing screen:
+// Omar's is the dashboard (#87).
 for (const persona of allPersonas) {
   test.describe(persona.displayName, () => {
     test.use({ persona: persona.key });
@@ -12,16 +13,17 @@ for (const persona of allPersonas) {
       shell,
     }) => {
       await page.goto("/");
-      await shell.expectScreen(screen("Home"), persona);
+      await shell.expectScreen(persona.landing, persona);
       await shell.expectNavigation(persona.navigation);
 
       for (const label of persona.navigation) {
         await test.step(label, async () => {
+          const shown = screenShown(screen(label), persona);
           await shell.openFromNavigation(screen(label));
-          await shell.expectScreen(screen(label), persona);
+          await shell.expectScreen(shown, persona);
           // A reload is a full page load of the same address: the BFF serves index.html for the client-side route.
           await page.reload();
-          await shell.expectScreen(screen(label), persona);
+          await shell.expectScreen(shown, persona);
         });
       }
     });

@@ -6,7 +6,8 @@ import type { Persona } from "./personas.ts";
 
 /**
  * Signs the persona in the way a person does: the signed-out home page, its "Sign in" button, the BFF's /bff/login,
- * the identity provider's sign-in form, and back to the SPA's home page, signed in.
+ * the identity provider's sign-in form, and back to `/`, signed in, which shows the persona's landing screen (Home, or
+ * the operations manager's dashboard).
  */
 export async function signInFromHome(
   shell: AppShell,
@@ -17,7 +18,7 @@ export async function signInFromHome(
   await shell.expectSignedOut();
   await shell.signInButton.click();
   await login.signIn(persona);
-  await shell.expectScreen(screen("Home"), persona);
+  await shell.expectScreen(persona.landing, persona);
 }
 
 /**

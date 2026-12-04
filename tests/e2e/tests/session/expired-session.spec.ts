@@ -33,7 +33,7 @@ test.describe("a session that ends while the app is open", () => {
     });
     const otherShell = new AppShell(await other.newPage(), axe);
     await otherShell.page.goto("/");
-    await otherShell.expectScreen(screen("Home"), persona);
+    await otherShell.expectScreen(persona.landing, persona);
     await otherShell.signOut(persona);
     await other.close();
 
