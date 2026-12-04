@@ -9,7 +9,9 @@ The v2 Backend-for-Frontend ([#49](https://github.com/artemsemdev/CareBridge/iss
   context's audience;
 - until each cutover, it routes the legacy API paths to the legacy gateway;
 - it serves the v2 SPA (`src/Frontend`): the Vite dev server behind it in Aspire, the `pnpm build` output from
-  `wwwroot` when published.
+  `wwwroot` when published;
+- it pushes live updates to the SPA over SignalR (#81, [ADR-020](../../../docs/decisions/020-live-updates-signalr-in-the-bff.md)),
+  fed by its own Service Bus subscription `bff` (see [Live updates](#live-updates)).
 
 `CareBridge.Bff.Migrator` (next to this project) applies the BFF's EF Core migrations to its own PostgreSQL database
 (`bff`) and exits; the AppHost starts the BFF after it has finished. The BFF may reference only the building blocks and
@@ -24,6 +26,7 @@ ServiceDefaults, never a context (`tests/Architecture.Tests`).
 | `GET /bff/user` | Session, `X-CSRF: 1` | `{ sub, name, roles, permissions }`. `permissions` come from `RolePermissions.For(user)` in `CareBridge.BuildingBlocks.Security`, the same matrix the services enforce; the SPA uses them only to show or hide actions. Never a token. `Cache-Control: no-store`. |
 | `POST /bff/logout` | Anonymous (succeeds with an expired session too), `X-CSRF: 1` | Revokes the refresh token, deletes the session and the cookie, and returns `{ logoutUrl }`. |
 | `GET /bff/logout/end-session?handle=...` | Anonymous, browser navigation | Redeems the single-use handle (valid 2 minutes) that `POST /bff/logout` returned and redirects to the identity provider's end-session endpoint with the `id_token_hint` (RP-initiated logout), which returns to `/signout-callback-oidc` and then `/`. The ID token never reaches the browser. |
+| `/bff/hubs/live` (SignalR: `POST .../negotiate`, then the WebSocket or long polling) | Session; `X-CSRF: 1` on negotiate and long polling, the BFF's own `Origin` on the WebSocket upgrade | Server-to-client pushes of PHI-free ids; see [Live updates](#live-updates). |
 | `/api/{context}/{**rest}` | Session, `X-CSRF: 1` | Proxied to the context's `/api/{rest}` with `Authorization: Bearer <token for carebridge-{context}>`. |
 | Legacy API paths (`/api/tasks`, `/api/appointments`, `/api/dashboard`, `/api/audit`, and per case `/api/cases/{caseId}/tasks`, `appointments`, `timeline`, `audit`; `BffLegacyOptions.DefaultApiPaths`) | Session, `X-CSRF: 1` | Proxied unchanged to the legacy gateway, with no token and no user header. Aspire run mode only. Cases and care plans left at the care-management cutover (#68): `/api/cases`, `/api/cases/{id}` and `/api/cases/{id}/care-plan` are `404`; the SPA uses `/api/care-management/...`. Observations and alerts left at the monitoring cutover (#76): `/api/alerts`, `/api/cases/{id}/observations` and `/api/cases/{id}/alerts` are `404`; the SPA uses `/api/monitoring/...`. |
 | `/health/live`, `/health/ready` | Anonymous | ServiceDefaults probes. |
@@ -80,7 +83,9 @@ cache is the same.
 - **`X-CSRF: 1`** is required on every request to `/api` and `/bff`, except the browser navigations `/bff/login` and
   `/bff/logout/end-session` and the OIDC callbacks. A missing header is `401` ProblemDetails (ADR-018 §1). A cross-site
   page cannot send the header without a CORS preflight, which the BFF never grants; `SameSite=Strict` is the second
-  layer.
+  layer. The one other exception is the live hub's WebSocket upgrade, which a browser cannot give a header: it must
+  carry the BFF's own `Origin` instead (`403` otherwise), and it needs the connection token of a negotiate request that
+  did carry the header.
 - **No redirects for API calls.** An unauthenticated request to `/api` or `/bff` gets `401` ProblemDetails, an
   authenticated one without access `403`. Only page navigations are redirected to the sign-in.
 - **What the proxy forwards** (legacy finding F13): method, path, query, body and the other request headers pass
@@ -145,7 +150,41 @@ everything as environment variables; there is no secret in `appsettings.json`.
 | `RateLimiting:PermitLimit`, `:Window` | `300`, `00:01:00` | |
 | `MaxRequestBodySize` | `1048576` | |
 
-`ConnectionStrings:bff-db` comes from the AppHost's database reference.
+`ConnectionStrings:bff-db` comes from the AppHost's database reference. `ConnectionStrings:messaging` comes from
+`bff.WithLiveUpdates(messaging)`: the emulator's connection string locally, the namespace's endpoint in Azure (the BFF's
+managed identity, Data Receiver only). Without it the hub runs but nothing feeds it (the component tests).
+
+## Live updates
+
+The SignalR hub `/bff/hubs/live` (`Live/`, #81, [ADR-020](../../../docs/decisions/020-live-updates-signalr-in-the-bff.md))
+tells the SPA that something changed, and the SPA re-reads it through the APIs. Pushes carry ids, a change name and a
+severity or priority, never PHI. The hub has no hub methods: clients cannot invoke anything or send to a group.
+
+- **Who connects:** a session (the cookie), like every `/bff` endpoint; `401` without. The negotiate and long-polling
+  requests carry `X-CSRF: 1`; the WebSocket upgrade carries the BFF's own `Origin`. Server-sent events are off. A
+  connection ends when its session ticket expires, and the SPA reconnects through a new, authenticated negotiate.
+- **Groups** (`Live/LiveGroups.cs`), joined when the user connects: `user:<sub>`, `user-id:<id>` (the id integration
+  events carry for a user, `SubjectUserIds.FromSubject(sub)`) and `role:<Role>` for each role.
+- **Routing** (`Live/LiveEventRouter.cs`), by permission through `RolePermissions.RolesWith`, never a role list:
+
+  | Event | Client method | To |
+  |---|---|---|
+  | alert raised, acknowledged, resolved, escalated | `alertChanged` `{ change, alertId, caseId, severity, observationId? }` | roles with `alerts.read` |
+  | notification sent, in-app | `notificationReceived` `{ notificationId, alertId?, caseId? }` | `user:<recipientUserKey>` |
+  | notification sent, e-mail | (none) | |
+  | task created, status changed | `taskChanged` `{ change, taskId, caseId, priority?, status? }` | roles with `coordination.read` |
+  | task assigned | `taskChanged` `{ change, taskId, caseId, priority }`, and with `assignedToYou: true` | roles with `coordination.read`; `user-id:<assigneeUserId>` |
+
+  Severity, priority and status are written as the context APIs write them (`critical`, `inProgress`); absent fields are
+  left out, never `null`.
+- **The feed** (`Live/LiveEventListener.cs`): one `ServiceBusProcessor` per topic on the subscription `bff`, which the
+  AppHost declares. No Wolverine and no inbox: a lost push is repaired by the SPA, which invalidates everything when it
+  reconnects and keeps a safety-net poll. Peek-lock with auto-complete; a malformed body is dead-lettered. The BFF may
+  not reference a context's Contracts project, so it reads only the fields it pushes, and `tests/Bff.Tests` checks the
+  topics and fields against the real contracts. The counter `carebridge.bff.live.pushes` (meter `CareBridge.Bff.Live`)
+  counts pushes by client method.
+- **One replica in Azure** (`maxReplicas: 1`): connections and events must meet in one process until Azure SignalR
+  Service replaces self-hosting (ADR-020 says when and how).
 
 ### Adding a context
 
@@ -168,17 +207,21 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
   covers the cookie, login and callback, `/bff/user`, logout, refresh, the ticket store, CSRF, the proxy and the
   headers it forwards, security headers, body and rate limits, SPA hosting and the dev-server proxy, the options
   validator, the `EndpointAuthorizationAudit` allow-list and the Entra External ID mode (`EntraExternalIdTests`: a refresh
-  token redeemed per API scope, `offline_access`, the Key Vault-wrapped key ring).
+  token redeemed per API scope, `offline_access`, the Key Vault-wrapped key ring). The live hub: the event routing on
+  the real contracts (`LiveEventRouterTests`) and the hub with the .NET SignalR client over long polling and WebSockets
+  (`LiveHubTests`: session, `X-CSRF`, `Origin`, groups, no client invocations).
 - `tests/Bff.Integration.Tests` (Docker): the BFF against the real Keycloak realm and PostgreSQL. Every persona signs
   in through the Keycloak login form; it checks `/bff/user`, a token exchanged per context audience, the logout at
-  Keycloak, and that sessions and Data Protection keys are in the database.
+  Keycloak, and that sessions and Data Protection keys are in the database. `LiveHubKeycloakTests`: anonymous callers
+  are refused, each persona joins its own user groups and its role's group only, a user receives only their own
+  notifications, and the auditor (no `alerts.read`) receives no alert.
+- `tests/e2e/tests/monitoring/live-alerts.spec.ts`: an alert raised while the queue is open appears without a reload
+  within 2 seconds, through the whole system.
 - `tests/CareBridge.AppHost.Tests`: how the AppHost wires the BFF (`AppHostBffModelTests`) and, in the smoke test,
   that `/bff/login` on the running AppHost redirects to the realm.
 
 ## Not done here
 
-- **SignalR** (ADR-018 §1 lists it under the BFF) arrives with the first real-time feature; it will need the same
-  session and an equivalent of the CSRF header for the WebSocket handshake.
 - **Entra External ID in a real tenant**: the code path and `infra/entra` exist (#60) as a reference and are verified
   locally; this project does not deploy to Azure, so they have not run against a real tenant (out of scope); see
   [identity](../../../docs/architecture/identity.md#not-verified-against-real-azure-out-of-scope).

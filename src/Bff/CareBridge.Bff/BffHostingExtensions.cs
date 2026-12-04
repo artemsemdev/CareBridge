@@ -2,6 +2,7 @@ using Azure.Core;
 using CareBridge.Bff.Authentication;
 using CareBridge.Bff.Configuration;
 using CareBridge.Bff.Endpoints;
+using CareBridge.Bff.Live;
 using CareBridge.Bff.Persistence;
 using CareBridge.Bff.Proxy;
 using CareBridge.Bff.Security;
@@ -83,6 +84,9 @@ public static class BffHostingExtensions
 
         services.AddBffRateLimiting();
 
+        // Live updates (#81): the SignalR hub and the Service Bus subscriptions that feed it.
+        services.AddBffLiveUpdates();
+
         services.AddSingleton<IProxyConfigProvider, BffProxyConfigProvider>();
         services.AddReverseProxy()
             .AddTransformFactory<ContextLocationTransform>()
@@ -118,14 +122,16 @@ public static class BffHostingExtensions
         app.UseRouting();
 
         app.UseMiddleware<RequestSizeLimitMiddleware>(options.MaxRequestBodySize);
+        // Before the CSRF check, which recognizes the live hub's WebSocket upgrade through it (#81).
+        app.UseWebSockets();
         app.UseMiddleware<CsrfHeaderMiddleware>();
         app.UseAuthentication();
         app.UseRateLimiter();
         app.UseAuthorization();
-        app.UseWebSockets();
 
         app.MapDefaultEndpoints();
         app.MapBffEndpoints();
+        app.MapBffLiveHub();
         app.MapReverseProxy(proxy =>
         {
             proxy.UseMiddleware<AccessTokenMiddleware>();

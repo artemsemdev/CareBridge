@@ -26,6 +26,13 @@ public static class BffPaths
     /// <summary>The signed-in user's display claims and permissions.</summary>
     public const string User = "/bff/user";
 
+    /// <summary>
+    /// The live hub (#81): SignalR, server-to-client pushes. <c>{hub}/negotiate</c> and long polling carry
+    /// <see cref="CsrfHeader"/>; the WebSocket upgrade, which a browser cannot give a header, must come from the BFF's
+    /// own origin.
+    /// </summary>
+    public const string LiveHub = "/bff/hubs/live";
+
     /// <summary>The OIDC redirect URI (the handler's default, registered in the realm).</summary>
     public const string SignInCallback = "/signin-oidc";
 
@@ -73,6 +80,32 @@ public static class BffPaths
         return (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
             && (request.Path.Equals(Login, StringComparison.OrdinalIgnoreCase)
                 || request.Path.Equals(EndSession, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Returns whether the request is for the live hub or one of its sub-paths (<c>/negotiate</c>).</summary>
+    /// <param name="request">The request.</param>
+    /// <returns><see langword="true"/> under <see cref="LiveHub"/>.</returns>
+    public static bool IsLiveHub(HttpRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return request.Path.StartsWithSegments(LiveHub, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Returns whether the request's <c>Origin</c> is the BFF's own origin, <c>{scheme}://{host}</c> of the request (after
+    /// the forwarded headers in Azure). A request without <c>Origin</c> is not same-origin: every browser sends it on a
+    /// WebSocket handshake.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <returns><see langword="true"/> for exactly one <c>Origin</c> equal to the request's origin.</returns>
+    public static bool IsSameOrigin(HttpRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var origins = request.Headers.Origin;
+        return origins.Count == 1
+            && string.Equals(origins[0], $"{request.Scheme}://{request.Host.Value}", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
