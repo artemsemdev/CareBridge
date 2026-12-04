@@ -34,7 +34,9 @@ public sealed class IntegrationEventMapperTests
 
         JsonElement.Parse(json).EnumerateObject().Select(property => property.Name)
             .ShouldBe(["observationId", "caseId", "observationCode", "effectiveAt", "recordedAt"]);
-        json.ShouldNotContain("187");
+        // The reading's own text, not just its digits: a random id or timestamp can contain "187", but never "187.5"
+        // (ids have no dot, and a timestamp has at most two digits before one).
+        json.ShouldNotContain("187.5");
         json.ShouldNotContain("mg/dL");
     }
 
