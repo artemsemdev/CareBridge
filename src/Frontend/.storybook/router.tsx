@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { waitFor } from "storybook/test";
 
 interface StoryRouterProps {
   path: string;
@@ -26,6 +27,18 @@ function StoryRouter({ path, children }: StoryRouterProps) {
     });
   });
   return <RouterProvider router={router} />;
+}
+
+/**
+ * Waits until a story decorated with `withRouter` has rendered: the router renders its route after its first load,
+ * which may come after the play function starts. Call it first in such a play function.
+ */
+export async function waitForStory(canvasElement: HTMLElement): Promise<void> {
+  await waitFor(() => {
+    if (canvasElement.textContent === "") {
+      throw new Error("The story's route has not rendered yet.");
+    }
+  });
 }
 
 /**

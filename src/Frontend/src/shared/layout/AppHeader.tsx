@@ -1,4 +1,5 @@
 import { LogInIcon, SearchIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import type { CurrentUser } from "@/shared/auth/types";
 import { AppBreadcrumbs } from "@/shared/layout/AppBreadcrumbs";
 import type { BreadcrumbEntry } from "@/shared/layout/AppBreadcrumbs";
@@ -12,6 +13,8 @@ import { SidebarTrigger } from "@/shared/ui/sidebar";
 interface AppHeaderProps {
   user: CurrentUser | null;
   breadcrumbs: readonly BreadcrumbEntry[];
+  /** Shown before the command palette button while a user is signed in (the notification bell). */
+  actions?: ReactNode;
   onNavigate: ((href: string) => void) | undefined;
   onOpenCommandPalette: () => void;
   onSignIn: (() => void) | undefined;
@@ -23,10 +26,12 @@ function isApplePlatform(): boolean {
   return /Mac|iPhone|iPad/.test(navigator.userAgent);
 }
 
-/** The header (banner landmark): sidebar toggle, breadcrumbs, the command palette button and the user menu. */
+/** The header (banner landmark): sidebar toggle, breadcrumbs, the app's header actions (the
+ * notification bell), the command palette button and the user menu. */
 export function AppHeader({
   user,
   breadcrumbs,
+  actions,
   onNavigate,
   onOpenCommandPalette,
   onSignIn,
@@ -61,6 +66,7 @@ export function AppHeader({
           </>
         ) : (
           <>
+            {actions}
             <Button
               variant="outline"
               size="sm"
