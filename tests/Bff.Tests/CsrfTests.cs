@@ -17,7 +17,7 @@ public sealed class CsrfTests(BffHost host) : IClassFixture<BffHost>
     [InlineData("GET", "/bff/user")]
     [InlineData("GET", "/api/care-management/items")]
     [InlineData("POST", "/api/care-management/items")]
-    [InlineData("GET", "/api/audit")]
+    [InlineData("GET", "/api/dashboard")]
     [InlineData("POST", "/bff/logout")]
     public async Task ARequestWithoutTheHeader_Gets401_EvenWithAValidSession(string method, string path)
     {
