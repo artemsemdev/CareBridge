@@ -88,6 +88,36 @@ export async function waitForAccessRecord(
   return record;
 }
 
+/**
+ * Waits until the audit log holds a record of each of these event types for the case (`GET
+ * /api/audit/v1/audit-records?caseId=`, `audit.read`): the audit context records the contexts' events asynchronously.
+ * Returns the case's records, newest first.
+ */
+export async function waitForCaseRecords(
+  seed: Seed,
+  caseId: string,
+  eventTypes: readonly string[],
+): Promise<AuditRecordSummary[]> {
+  let records: AuditRecordSummary[] = [];
+  await expect
+    .poll(
+      async () => {
+        const response = await seed.api.get(
+          `/api/audit/v1/audit-records?caseId=${caseId}&pageSize=100`,
+        );
+        expect(response.status(), await response.text()).toBe(200);
+        records = ((await response.json()) as { items: AuditRecordSummary[] })
+          .items;
+        return eventTypes.filter(
+          (type) => !records.some((record) => record.eventType === type),
+        );
+      },
+      { timeout: 60_000, intervals: [1_000] },
+    )
+    .toEqual([]);
+  return records;
+}
+
 /** Reads one audit record with its payload (`GET /api/audit/v1/audit-records/{id}`). */
 export async function auditRecord(
   seed: Seed,
