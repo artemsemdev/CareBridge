@@ -1,0 +1,223 @@
+# The documentation site (#108, ADR-021): Zensical renders docs/ to https://artemsemdev.github.io/CareBridge/.
+# Build it with `python3 scripts/docs/build-site.py` (or `--serve`), not with `zensical build` directly: the script
+# stages docs/ in docs_dir below, with the links that only work on GitHub rewritten, and checks that every page is in
+# `nav`. The workflow is .github/workflows/docs-site.yml; docs/deployment/ci-cd.md "Documentation site" has the details.
+
+[project]
+site_name = "CareBridge"
+site_description = "Post-discharge care coordination: a reference implementation on .NET 11, Aspire and React. Synthetic data only."
+site_url = "https://artemsemdev.github.io/CareBridge/"
+repo_url = "https://github.com/artemsemdev/CareBridge"
+repo_name = "artemsemdev/CareBridge"
+edit_uri = "edit/master/docs/"
+copyright = "CareBridge documentation · synthetic data only, no real patient data (ADR-010)"
+# Written by scripts/docs/build-site.py from docs/ (artifacts/ is gitignored).
+docs_dir = "artifacts/docs-site/docs"
+site_dir = "artifacts/docs-site/site"
+strict = true
+# Fail on a link to a page or an anchor that does not exist (with strict, a warning fails the build).
+validation = { invalid_links = true, invalid_link_anchors = true }
+
+# Every Markdown file of docs/ must be listed here: scripts/docs/build-site.py fails on a page that is not.
+nav = [
+  { "Overview" = [
+    "README.md",
+    { "Positioning" = "positioning.md" },
+    { "v2 rewrite plan" = "v2/rewrite-plan.md" },
+  ] },
+  { "Product" = [
+    { "Domain overview" = "product/domain-overview.md" },
+    { "Observation reference" = "domain/observation-reference.md" },
+    { "Accessibility (WCAG 2.2 AA)" = "accessibility.md" },
+  ] },
+  { "Architecture" = [
+    "architecture/README.md",
+    { "01 · System context" = "architecture/01-system-context.md" },
+    { "02 · Containers" = "architecture/02-containers.md" },
+    { "03 · Components" = "architecture/03-components.md" },
+    { "04 · Runtime sequences" = "architecture/04-runtime-sequences.md" },
+    { "05 · Quality attributes" = "architecture/05-quality-attributes.md" },
+    { "Service catalog" = "architecture/service-catalog.md" },
+    { "API and event contracts" = "architecture/api-and-event-contracts.md" },
+    { "Event contract policy" = "architecture/event-contract-policy.md" },
+    { "Identity and access" = "architecture/identity.md" },
+    { "Audit log" = "architecture/audit-log.md" },
+    { "Observability" = "architecture/observability.md" },
+    { "Security and compliance" = "architecture/security-and-compliance.md" },
+  ] },
+  { "Decisions" = [
+    "decisions/README.md",
+    { "v2" = [
+      "decisions/013-strangler-fig-rewrite.md",
+      "decisions/014-right-sized-service-decomposition.md",
+      "decisions/015-technology-stack-and-version-policy.md",
+      "decisions/016-messaging-wolverine-outbox.md",
+      "decisions/017-azure-container-apps-hosting.md",
+      "decisions/018-identity-oidc-bff.md",
+      "decisions/019-test-strategy-and-quality-gates.md",
+      "decisions/020-live-updates-signalr-in-the-bff.md",
+      "decisions/021-documentation-site-zensical.md",
+    ] },
+    { "v0.6" = [
+      "decisions/001-microservices-architecture.md",
+      "decisions/002-azure-kubernetes-service.md",
+      "decisions/003-azure-health-data-services-fhir.md",
+      "decisions/004-azure-service-bus.md",
+      "decisions/005-azure-sql-for-transactional-data.md",
+      "decisions/006-read-models-cosmos-db.md",
+      "decisions/007-workload-identity.md",
+      "decisions/008-opentelemetry-azure-monitor.md",
+      "decisions/009-react-bff-frontend.md",
+      "decisions/010-synthetic-data-only.md",
+      "decisions/011-playwright-e2e-testing.md",
+      "decisions/012-hardening-observability-patterns.md",
+    ] },
+  ] },
+  { "Diagrams" = [
+    "diagrams/README.md",
+    { "Gallery" = "diagrams/gallery.md" },
+  ] },
+  { "Security" = [
+    { "Threat model (STRIDE)" = "security/threat-model.md" },
+    { "OWASP ASVS 5.0 Level 2" = "security/asvs-l2.md" },
+    { "Secret scan, December 2026" = "security/secret-scan-2026-12.md" },
+  ] },
+  { "Operations" = [
+    { "Runbooks" = [
+      "runbooks/README.md",
+      { "Incident response" = "runbooks/incident-response.md" },
+      { "Service degradation" = "runbooks/service-degradation.md" },
+      { "High alert volume" = "runbooks/high-alert-volume.md" },
+      { "Dead-letter replay" = "runbooks/dead-letter-replay.md" },
+      { "Deployment rollback" = "runbooks/deployment-rollback.md" },
+      { "Game day: insights database unavailable" = "runbooks/game-days/2026-12-05-insights-database-unavailable.md" },
+      { "Game day template" = "runbooks/game-days/TEMPLATE.md" },
+    ] },
+    { "Deployment" = [
+      { "CI/CD pipeline" = "deployment/ci-cd.md" },
+      { "Azure landing zone" = "deployment/azure.md" },
+      { "Container images" = "deployment/container-images.md" },
+    ] },
+  ] },
+  { "Developer" = [
+    { "Local development" = "developer/local-development.md" },
+    { "Solution structure" = "developer/solution-structure.md" },
+    { "API conventions" = "developer/api-conventions.md" },
+    { "Data access" = "developer/data-access.md" },
+    { "Messaging" = "developer/messaging.md" },
+    { "Observability" = "developer/observability.md" },
+    { "Service authentication" = "developer/security.md" },
+    { "Demo data" = "developer/demo-data.md" },
+    { "Releasing" = "developer/releasing.md" },
+  ] },
+  { "Testing" = [
+    { "Test strategy" = "testing/test-strategy.md" },
+    { "How to write tests" = "testing/how-to-write-tests.md" },
+  ] },
+  { "Archive (v0.6)" = [
+    "archive/v0.6/README.md",
+    { "Architecture" = [
+      "archive/v0.6/architecture/solution-architecture.md",
+      "archive/v0.6/architecture/service-catalog.md",
+      "archive/v0.6/architecture/data-architecture.md",
+      "archive/v0.6/architecture/api-and-event-contracts.md",
+      "archive/v0.6/architecture/azure-architecture.md",
+      "archive/v0.6/architecture/kubernetes-architecture.md",
+      "archive/v0.6/architecture/observability.md",
+    ] },
+    { "Product" = [
+      { "PRD" = "archive/v0.6/product/prd.md" },
+      "archive/v0.6/product/core-workflows.md",
+      "archive/v0.6/product/non-functional-requirements.md",
+      "archive/v0.6/product/user-personas.md",
+    ] },
+    { "Developer" = [
+      "archive/v0.6/developer/architecture-overview-for-developers.md",
+      "archive/v0.6/developer/coding-boundaries.md",
+    ] },
+    { "Deployment" = [
+      "archive/v0.6/deployment/deployment-strategy.md",
+      "archive/v0.6/deployment/environments.md",
+    ] },
+    { "Delivery" = [
+      "archive/v0.6/delivery/README.md",
+      "archive/v0.6/delivery/delivery-plan.md",
+      "archive/v0.6/delivery/how-to-add-new-scope.md",
+      "archive/v0.6/delivery/epics/epic-1-foundation.md",
+      "archive/v0.6/delivery/epics/epic-2-case-intake-pipeline.md",
+      "archive/v0.6/delivery/epics/epic-3-monitoring-alerting.md",
+      "archive/v0.6/delivery/epics/epic-4-coordinator-workflows.md",
+      "archive/v0.6/delivery/epics/epic-5-dashboard-reporting.md",
+      "archive/v0.6/delivery/epics/epic-6-audit.md",
+      "archive/v0.6/delivery/epics/epic-7-infrastructure.md",
+    ] },
+  ] },
+]
+
+[project.theme]
+language = "en"
+# System fonts: the pages load no fonts from Google Fonts (ADR-021).
+font = false
+features = [
+  "content.action.edit",
+  "content.action.view",
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "teal"
+accent = "teal"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "teal"
+accent = "teal"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+# The Markdown is written for GitHub, so the site renders it the same way: GitHub's heading anchors (the links between
+# pages use them, and scripts/docs/check-links.py checks them), tables, raw HTML, mermaid code blocks, lists right
+# after a paragraph (github_lists, scripts/docs/github_lists.py) and lists nested by two or three spaces.
+[project.markdown_extensions]
+github_lists = {}
+mdx_truly_sane_lists = { nested_indent = 2, truly_sane = true }
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+toc.slugify = { object = "pymdownx.slugs.slugify", kwds = { case = "lower" } }
+pymdownx.betterem = {}
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.magiclink = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tilde = {}

@@ -70,3 +70,6 @@ dist-ssr/
 
 # Archify scratch and review output (docs/diagrams/README.md); the installed skills live in .claude/skills
 .archify/
+
+# Python bytecode (the scripts in scripts/docs; the documentation site builds into artifacts/docs-site, ADR-021)
+__pycache__/

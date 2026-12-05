@@ -7,6 +7,9 @@ the source files that back them, pinned to a specific commit, so a reader can ve
 [`diagrams` workflow](#ci-the-diagrams-workflow) re-renders every source on each change and fails when a committed
 render or export is out of date.
 
+**To browse the diagrams, open the [gallery](gallery.md)**: a preview of each one, linked to its interactive page.
+This page is about how they are made and checked; its [index](#index) links every source, render and export.
+
 ## Tooling
 
 | Item | Value |
@@ -43,6 +46,7 @@ An upgrade is a deliberate pull request, because Archify's version decides the b
 ```text
 docs/diagrams/
   README.md                                this file, with the index
+  gallery.md                               a preview of each diagram, linked to its render (docs site: Diagrams)
   <area>/<name>.<type>.json                Archify source (type: architecture, workflow, sequence, dataflow,
                                            lifecycle, erd, tree, class, timeline, waterfall)
   <area>/<name>.<type>.html                its render: self-contained viewer, light and dark theme, source links
@@ -127,11 +131,14 @@ Follow these steps in order. Run every command from the repository root.
    | <What it shows> | <type> | [json](<area>/<name>.<type>.json), [story](<area>/<name>.<type>.story.json) | [html](<area>/<name>.<type>.html), [story](<area>/<name>.<type>.story.html) | [png](../images/<area>/<name>.png), [dark png](../images/<area>/<name>-dark.png), [webp](../images/<area>/<name>.webp), [dark webp](../images/<area>/<name>-dark.webp) | `<first 7 characters of the pinned SHA>` |
    ```
 
-9. **Verify:** `scripts/ci/verify-diagrams.sh` must pass. Commit the source, the render, the story files, the
-   exports and this README together; never commit `.archify/` or the receipts (both gitignored).
+9. **Add it to the [gallery](gallery.md)**: a row in its area's table with the WebP preview linked to the render.
+   The [documentation site](../deployment/ci-cd.md#documentation-site) build fails when a render under
+   `docs/diagrams` has no link in the gallery.
+10. **Verify:** `scripts/ci/verify-diagrams.sh` must pass. Commit the source, the render, the story files, the
+    exports, the gallery and this README together; never commit `.archify/` or the receipts (both gitignored).
 
 To change a diagram later, edit its source, move `meta.repository.revision` to the current `origin/master` when
-the cited code changed (recheck every cited range at that commit), and repeat steps 5 to 9.
+the cited code changed (recheck every cited range at that commit), and repeat steps 5 to 10.
 
 **Code Analysis reports** (`<name>-diagnosis.html`) are not rendered from a source: `archify code-analysis prepare
 src/Frontend --out .archify/spa-analysis --language ts --locale en` analyzes the working tree, so run it in a clean
