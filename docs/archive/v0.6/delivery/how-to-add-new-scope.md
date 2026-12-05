@@ -170,8 +170,8 @@ Update these only after the new scope has a clear home. The dashboard should sum
 
 If the new work changes service responsibilities, APIs, events, storage, security posture, or deployment assumptions, also update the relevant architecture docs, such as:
 
-- [`docs/architecture/solution-architecture.md`](../../../architecture/solution-architecture.md)
-- [`docs/architecture/service-catalog.md`](../../../architecture/service-catalog.md)
+- [`docs/architecture/solution-architecture.md`](../architecture/solution-architecture.md)
+- [`docs/architecture/service-catalog.md`](../architecture/service-catalog.md)
 - ADRs in [`docs/decisions/`](../../../decisions/)
 
 ### Step 7: Implement and verify

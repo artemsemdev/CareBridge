@@ -1,19 +1,38 @@
-# Quality Attributes
+# 05 · Quality Attributes
 
 **Document type:** Architecture: quality attributes
-**Status:** Living document
+**Status:** Living document, checked against the code of v2.0.0
 **Last updated:** 2026-12-05
 
 How CareBridge v2 states and checks its quality attributes. Each section is self-contained:
 
+- [At a glance](#at-a-glance): each quality, the mechanism that provides it and what checks it.
 - [Performance budgets](#performance-budgets): what k6 checks on every run of the performance tests
   ([#91](https://github.com/artemsemdev/CareBridge/issues/91)), on a CI runner; a regression gate.
 - [Service level objectives](#service-level-objectives): the objectives of the demo in Azure
   ([#96](https://github.com/artemsemdev/CareBridge/issues/96)), with burn-rate alerts; they spend an error budget.
 - [Trace waterfall](#trace-waterfall): one recorded trace of an abnormal reading through every context.
 
-The product requirements behind them are in [Non-Functional Requirements](../product/non-functional-requirements.md);
-the test layers and gates are in the [test strategy](../testing/test-strategy.md) (layer 14, §4.3).
+Two budgets (ingestion acknowledgment, the alert latency) keep the targets of the v0.6
+[non-functional requirements](../archive/v0.6/product/non-functional-requirements.md), which are archived with the
+v0.6 product documents; the others come from the issues named in the tables. The test layers and gates are in the
+[test strategy](../testing/test-strategy.md) (layer 14, §4.3).
+
+---
+
+## At a glance
+
+| Quality | How v2 provides it | What checks it |
+|---|---|---|
+| **Latency and throughput** | Ingestion stores and acknowledges without waiting for the rules (durable local queue); reads are indexed, cursor-paged and served from each context's own database or insights' read models | The k6 [performance budgets](#performance-budgets) (`performance.yml`, manual dispatch) |
+| **Availability** | Contexts are independent processes; a failing context is cut off by the BFF's circuit breaker and the others keep serving; a stopped consumer delays only its own subscription ([04 · Runtime sequences §2](04-runtime-sequences.md#2-a-home-reading-to-the-dashboard)) | The [SLOs](#service-level-objectives) and their burn-rate alerts in the Azure templates; the AppHost smoke test |
+| **Consistency** | Transactional outbox and durable inbox: an event is published if and only if its change is stored, and applied at most once by each consumer; idempotent handlers and unique indexes; insights' merges are order-independent ([03 · Components](03-components.md#outbox-inbox-and-local-queues)) | Integration tests per context (Testcontainers), the contract tests, the insights rebuild checksum |
+| **Recoverability** | Retries, then `wolverine_dead_letters` with a monitor, a health check and alerts; replay by runbook; projections rebuilt from the event archive | [Dead-letter alerts](#dead-letter-alerts), [dead-letter replay](../runbooks/dead-letter-replay.md) |
+| **Security and privacy** | The SPA holds no token; a token per context audience; permissions per endpoint; PHI-free events in pushes and notifications; synthetic data only ([ADR-010](../decisions/010-synthetic-data-only.md)) | [ASVS L2](../security/asvs-l2.md), the [threat model](../security/threat-model.md), the authorization matrix tests |
+| **Auditability** | Every integration event and every case read is recorded in the append-only, hash-chained audit log | Chain verification ([audit log](audit-log.md)) |
+| **Observability** | OpenTelemetry in every process, W3C trace context across HTTP and messages, a meter per context | The [trace waterfall](#trace-waterfall), the Aspire dashboard, the workbook ([observability](observability.md)) |
+| **Modifiability** | Bounded contexts that share only their `*.Contracts`; vertical slices; a context template | `tests/Architecture.Tests`, the [event contract policy](event-contract-policy.md) and its snapshot tests |
+| **Cost** | Context APIs scale to zero in the Azure templates; Burstable PostgreSQL; a budget and optional stop schedules | [Cost guardrails](../deployment/azure.md#cost-guardrails-97), [what the SLOs cost](#what-the-slos-cost) |
 
 ---
 
@@ -55,10 +74,10 @@ BFF hop and are stricter than the services' own server time.
 |---|---|---|---|
 | Observation batch ingestion: **200 observations/s sustained** | every batch the arrival rate asks for is sent (`dropped_iterations == 0`) and ≥ 99 % of 200/s × the duration is stored | `observation_ingestion`: 10 batches of 20 readings a second on monitoring's batch API, with the device client's token | #91 |
 | Ingestion error rate **< 1 %** | `http_req_failed < 0.01` | `observation_ingestion` | #91 |
-| Ingestion acknowledgment **p95 < 200 ms** | `p(95) < 200` | `observation_ingestion` | [NFRs](../product/non-functional-requirements.md) |
+| Ingestion acknowledgment **p95 < 200 ms** | `p(95) < 200` | `observation_ingestion` | [NFRs](../archive/v0.6/product/non-functional-requirements.md) |
 | Dashboard read **p95 < 300 ms** | `p(95) < 300` over the dashboard screen's four insights reads, errors < 1 % | `dashboard`: Omar, 2 views a second through the BFF | #91 |
 | Case list **p95 < 200 ms** | `p(95) < 200`, errors < 1 % | `case_list`: Cora, 10 first pages a second through the BFF | #91 |
-| Abnormal observation → alert raised **p95 < 30 s**, every probe alerts | `p(95) < 30000`, `alert_raised == 1`; and `min >= 0`, the probe's own check: a negative latency means it measured another alert (#286) | `alert_latency`: one abnormal reading every 10 s, during the load above, each probe waiting for its own alert | [NFRs](../product/non-functional-requirements.md), [ADR-014](../decisions/014-right-sized-service-decomposition.md) |
+| Abnormal observation → alert raised **p95 < 30 s**, every probe alerts | `p(95) < 30000`, `alert_raised == 1`; and `min >= 0`, the probe's own check: a negative latency means it measured another alert (#286) | `alert_latency`: one abnormal reading every 10 s, during the load above, each probe waiting for its own alert | [NFRs](../archive/v0.6/product/non-functional-requirements.md), [ADR-014](../decisions/014-right-sized-service-decomposition.md) |
 
 ### Measured
 
@@ -239,7 +258,7 @@ are Bicep that whoever applies `infra/azure` gets, compiled, linted and tested o
   scaled to zero answers its first request after a cold start, which counts against the budget like any slow request.
 - Not objectives (yet): alert freshness, event-processing lag and notification delivery. Their signals exist
   (`carebridge.alerts.raised`, the Wolverine handler metrics, `carebridge.delivery_attempts.failed`) and the workbook
-  shows them; see [observability](observability.md#slislo-suggestions).
+  shows them; see the [metric catalog](observability.md#metric-catalog-what-the-workbook-charts).
 
 ### Where the data comes from
 

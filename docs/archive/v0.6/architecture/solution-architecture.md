@@ -1,3 +1,7 @@
+> **Archived: describes the deleted v0.6 code.** This document is the v0.6 design record. The v2 rewrite deleted
+> the code it describes ([#89](https://github.com/artemsemdev/CareBridge/issues/89)), which remains
+> at the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). This copy is kept for history and is not maintained. The current architecture is in [docs/architecture](../../../architecture/README.md); see the [archive index](../README.md).
+
 # Solution Architecture
 
 **Document type:** Architecture overview
@@ -8,35 +12,35 @@
 
 > **Care-management cutover (#68):** this document describes the v0.6 design. The v0.6 Case Service and Care Plan
 > Service were deleted at the care-management cutover and replaced by the v2 care-management context
-> ([src/Contexts/CareManagement](../../src/Contexts/CareManagement/README.md)), which owns cases, care plans and
+> ([src/Contexts/CareManagement](../../../../src/Contexts/CareManagement/README.md)), which owns cases, care plans and
 > milestones in its own PostgreSQL database and publishes its integration events to the v2 broker. The diagrams and
 > flows below that show the two services are the v0.6 design; the v2 decomposition is in the
-> [rewrite plan, section 3.1](../v2/rewrite-plan.md#31-service-decomposition-from-10-deployables-to-7).
+> [rewrite plan, section 3.1](../../../v2/rewrite-plan.md#31-service-decomposition-from-10-deployables-to-7).
 >
 > **Monitoring cutover (#76):** the v0.6 Observation Service and Care-Gap Engine were deleted the same way and replaced
-> by the v2 monitoring context ([src/Contexts/Monitoring](../../src/Contexts/Monitoring/README.md)), which owns
+> by the v2 monitoring context ([src/Contexts/Monitoring](../../../../src/Contexts/Monitoring/README.md)), which owns
 > observations, the care-gap rules and alerts in its own PostgreSQL database and publishes its integration events to
 > the v2 broker. The observation alerting and care-gap detection flows below are the v0.6 design.
 >
 > **Coordination cutover (#83):** the v0.6 Task, Appointment and Notification services were deleted the same way.
 > Care tasks and appointments are owned by the v2 coordination context
-> ([src/Contexts/Coordination](../../src/Contexts/Coordination/README.md)) and notifications by the v2 notifications
-> context ([src/Contexts/Notifications](../../src/Contexts/Notifications/README.md)), each with its own PostgreSQL
+> ([src/Contexts/Coordination](../../../../src/Contexts/Coordination/README.md)) and notifications by the v2 notifications
+> context ([src/Contexts/Notifications](../../../../src/Contexts/Notifications/README.md)), each with its own PostgreSQL
 > database, publishing its integration events to the v2 broker. The task, appointment and notification flows below are
 > the v0.6 design.
 >
 > **Audit and insights cutover (#89):** the last v0.6 code, the gateway, the Audit and Reporting services and the
 > shared libraries, was deleted, and with it RabbitMQ. The audit log is owned by the v2 audit context
-> ([src/Contexts/Audit](../../src/Contexts/Audit/README.md)) and the dashboard and timeline read models by the v2
-> insights context ([src/Contexts/Insights](../../src/Contexts/Insights/README.md)); the browser reaches every context
-> through the v2 BFF ([src/Bff/CareBridge.Bff](../../src/Bff/CareBridge.Bff/README.md)). The gateway, audit and
+> ([src/Contexts/Audit](../../../../src/Contexts/Audit/README.md)) and the dashboard and timeline read models by the v2
+> insights context ([src/Contexts/Insights](../../../../src/Contexts/Insights/README.md)); the browser reaches every context
+> through the v2 BFF ([src/Bff/CareBridge.Bff](../../../../src/Bff/CareBridge.Bff/README.md)). The gateway, audit and
 > reporting parts of the diagrams and flows below are the v0.6 design; nothing of v0.6 runs any more.
 
 ## Architecture Goals
 
 1. **Demonstrate domain-oriented microservices** with clear bounded contexts, not arbitrary service splitting.
 2. **Implement event-driven workflows** where asynchronous processing is the natural fit — discharge intake triggers a cascade of coordination actions, not a synchronous call chain.
-3. **Use Azure services for defensible architectural reasons**, documented in [ADRs](../decisions/).
+3. **Use Azure services for defensible architectural reasons**, documented in [ADRs](../../../decisions/).
 4. **Design for operational visibility** — every service emits structured logs, metrics, and traces. The system's internal state is observable without SSH access.
 5. **Apply healthcare-grade patterns** — audit trails, access control, data sensitivity awareness, FHIR alignment — without making misleading compliance claims.
 6. **Keep the architecture honest** — this is a portfolio reference implementation, not an enterprise deployment. Scope boundaries and trade-offs are explicit.
@@ -384,7 +388,7 @@ CareBridge uses **Azure Health Data Services (FHIR R4)** as an **interoperabilit
 | Care plan | CarePlan | CarePlanActivated |
 | Follow-up appointment | Appointment | AppointmentBooked |
 
-See [ADR-003](../decisions/003-azure-health-data-services-fhir.md) for the decision rationale.
+See [ADR-003](../../../decisions/003-azure-health-data-services-fhir.md) for the decision rationale.
 
 ---
 
@@ -435,7 +439,7 @@ Every meaningful state change produces an audit event. The Audit Service is a **
 - No updates or deletes — the container is append-only by application convention.
 - Audit events flow through Service Bus, not direct writes, to decouple audit from transaction performance.
 
-See [Security and Compliance](security-and-compliance.md) for the full audit logging design.
+See [Security and Compliance](../../../architecture/security-and-compliance.md) for the full audit logging design.
 
 ---
 
@@ -510,7 +514,7 @@ See [Azure Architecture](azure-architecture.md) and [Kubernetes Architecture](ku
 | **Audit** | Immutable append-only audit log in Cosmos DB |
 | **Network** | Private endpoints for PaaS services, NSGs, no public database endpoints |
 
-See [Security and Compliance](security-and-compliance.md) for the full security architecture and threat model.
+See [Security and Compliance](../../../architecture/security-and-compliance.md) for the full security architecture and threat model.
 
 ---
 
@@ -527,7 +531,7 @@ See [Security and Compliance](security-and-compliance.md) for the full security 
 
 **Correlation ID propagation:** A correlation ID is generated at the BFF for every incoming request. It propagates through synchronous HTTP calls (via header) and asynchronous Service Bus messages (via message property). Audit events store the correlation ID. This enables end-to-end tracing from discharge intake to notification delivery.
 
-See [Observability](observability.md) for SLIs, SLOs, dashboards, and troubleshooting flows.
+See [Observability](../../../architecture/observability.md) for SLIs, SLOs, dashboards, and troubleshooting flows.
 
 ---
 
@@ -580,4 +584,4 @@ See [Observability](observability.md) for SLIs, SLOs, dashboards, and troublesho
 | **Azure SQL over PostgreSQL** | Vendor alignment over open-source preference | Stronger EF Core integration, native Azure ecosystem alignment for a portfolio showcasing Azure skills |
 | **Synthetic data only** | Cannot demonstrate real-world data volumes or edge cases | Eliminates compliance burden for a public repository; patterns are PHI-ready even if data is not |
 
-Each of these decisions has a corresponding [ADR](../decisions/) with full context, alternatives, and consequences.
+Each of these decisions has a corresponding [ADR](../../../decisions/) with full context, alternatives, and consequences.

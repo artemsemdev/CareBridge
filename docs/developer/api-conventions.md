@@ -255,7 +255,7 @@ A listing that offers more than one order takes a `sort` query parameter
   leading `-` for descending (`-dischargeDate`). One key per request, no comma lists, no `+`. The match is exact.
   This is the JSON:API spelling: one short token that needs no escaping in a URL and reads well in the SPA's address
   bar. It replaces the `?sort=field:asc|desc` form of the v0.6 conventions
-  ([API and event contracts](../architecture/api-and-event-contracts.md)), as `pageSize` replaced `limit`.
+  ([API and event contracts](../archive/v0.6/architecture/api-and-event-contracts.md)), as `pageSize` replaced `limit`.
 - **A fixed set.** The listing accepts only the orders it documents and has an index for. The OpenAPI parameter lists
   them as a string `enum` with the `default`, so the generated SPA client types `sort` as a union. Anything else is a
   `400` validation problem on `sort` that lists the accepted values.

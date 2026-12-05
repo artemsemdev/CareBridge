@@ -513,7 +513,7 @@ when its case is closed or readmitted, which `case-status-changed` says. Each ca
 
 **Consumed.** The context subscribes (subscription `care-management`) to coordination's
 `carebridge.coordination.task-completed` and `carebridge.coordination.appointment-completed`. Their contracts are in
-`Coordination.Contracts`, a contracts-first project of the coordination context ([its README](../../Coordination/README.md)):
+`Coordination.Contracts`, a contracts-first project of the coordination context ([its README](../Coordination/README.md)):
 the producer owns the contract, and coordination's Api (#77, #78) will publish exactly these types. When either event
 carries a `milestoneId`, `Features/CompleteMilestoneFromCoordination` completes the milestone through the domain
 (`CarePlan.CompleteMilestone` with `MilestoneSource.FromTask` or `FromAppointment`) and cascades `milestone-completed`.

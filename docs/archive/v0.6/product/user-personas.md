@@ -1,3 +1,7 @@
+> **Archived: describes the deleted v0.6 code.** This document is the v0.6 design record. The v2 rewrite deleted
+> the code it describes ([#89](https://github.com/artemsemdev/CareBridge/issues/89)), which remains
+> at the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). This copy is kept for history and is not maintained. The current architecture is in [docs/architecture](../../../architecture/README.md); see the [archive index](../README.md).
+
 # User Personas
 
 **Document type:** Product reference
@@ -261,6 +265,6 @@ flowchart TB
 ## Cross-References
 
 - [Product Requirements Document](prd.md) — target users (Section 7) and UX requirements (Section 18)
-- [Domain Overview](domain-overview.md) — the domain concepts each persona interacts with
+- [Domain Overview](../../../product/domain-overview.md) — the domain concepts each persona interacts with
 - [Core Workflows](core-workflows.md) — the operational workflows these personas execute
 - [Non-Functional Requirements](non-functional-requirements.md) — performance and availability expectations that affect user experience

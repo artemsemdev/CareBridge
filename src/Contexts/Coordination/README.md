@@ -2,7 +2,7 @@
 
 The coordination bounded context ([ADR-014](../../../docs/decisions/014-right-sized-service-decomposition.md)): the
 coordinators' tasks ([#77](https://github.com/artemsemdev/CareBridge/issues/77)) and the patients' appointments
-([#78](https://github.com/artemsemdev/CareBridge/issues/78)) (M5). It will replace the v0.6 Task Service and Appointment
+([#78](https://github.com/artemsemdev/CareBridge/issues/78)) (M5). It replaced the v0.6 Task Service and Appointment
 Service at the coordination cutover.
 
 The context was built **contracts-first**. Care-management consumes `task-completed` and `appointment-completed` since
@@ -202,14 +202,14 @@ maps a token subject to a stable UUID, the same in every context. The appointmen
 
 | Event | Payload | Published when | Consumed by |
 |---|---|---|---|
-| `carebridge.coordination.task-created` v1 | `taskId`, `caseId`, `taskTypeCode`, `priority`, `dueAt`, `createdAt`, `alertId`?, `milestoneId`? | A task is created (alert or coordinator) | audit; notifications (M6) |
-| `carebridge.coordination.task-assigned` v1 | `taskId`, `caseId`, `assigneeUserId`, `priority`, `dueAt`, `assignedAt`, `previousAssigneeUserId`? | `:assign` changes the assignee, or `:start` assigns the caller | audit; notifications (M6) |
-| `carebridge.coordination.task-status-changed` v1 | `taskId`, `caseId`, `status`, `previousStatus`, `changedAt` | Every transition | audit |
-| `carebridge.coordination.task-completed` v1 | `taskId`, `caseId`, `completedByUserId`, `completedAt`, `alertId`?, `milestoneId`? | `:complete` (after its `task-status-changed`) | care-management: completes the milestone; audit |
-| `carebridge.coordination.appointment-booked` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `durationMinutes`, `bookedAt`, `milestoneId`? | `:book` (after its `appointment-status-changed`) | audit; notifications (M6) |
-| `carebridge.coordination.appointment-status-changed` v1 | `appointmentId`, `caseId`, `status`, `previousStatus`, `changedAt` | Every transition (a proposal publishes nothing) | audit |
-| `carebridge.coordination.appointment-completed` v1 | `appointmentId`, `caseId`, `appointmentType`, `completedAt`, `milestoneId`? | `:complete` (after its `appointment-status-changed`) | care-management: completes the milestone; audit |
-| `carebridge.coordination.appointment-missed` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `missedAt`, `reasonCode` (`no-show`, `not-completed`), `milestoneId`? | `:markNoShow`, or the missed-appointment check; at most once per appointment | notifications: tells the case's coordinators in the app (#269); audit |
+| `carebridge.coordination.task-created` v1 | `taskId`, `caseId`, `taskTypeCode`, `priority`, `dueAt`, `createdAt`, `alertId`?, `milestoneId`? | A task is created (alert or coordinator) | audit; insights; BFF (live update) |
+| `carebridge.coordination.task-assigned` v1 | `taskId`, `caseId`, `assigneeUserId`, `priority`, `dueAt`, `assignedAt`, `previousAssigneeUserId`? | `:assign` changes the assignee, or `:start` assigns the caller | audit; insights; BFF (live update) |
+| `carebridge.coordination.task-status-changed` v1 | `taskId`, `caseId`, `status`, `previousStatus`, `changedAt` | Every transition | audit; insights; BFF (live update) |
+| `carebridge.coordination.task-completed` v1 | `taskId`, `caseId`, `completedByUserId`, `completedAt`, `alertId`?, `milestoneId`? | `:complete` (after its `task-status-changed`) | care-management: completes the milestone; audit; insights |
+| `carebridge.coordination.appointment-booked` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `durationMinutes`, `bookedAt`, `milestoneId`? | `:book` (after its `appointment-status-changed`) | audit; insights |
+| `carebridge.coordination.appointment-status-changed` v1 | `appointmentId`, `caseId`, `status`, `previousStatus`, `changedAt` | Every transition (a proposal publishes nothing) | audit; insights |
+| `carebridge.coordination.appointment-completed` v1 | `appointmentId`, `caseId`, `appointmentType`, `completedAt`, `milestoneId`? | `:complete` (after its `appointment-status-changed`) | care-management: completes the milestone; audit; insights |
+| `carebridge.coordination.appointment-missed` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `missedAt`, `reasonCode` (`no-show`, `not-completed`), `milestoneId`? | `:markNoShow`, or the missed-appointment check; at most once per appointment | notifications: tells the case's coordinators in the app (#269); audit; insights |
 
 The context consumes monitoring's `carebridge.monitoring.alert-raised` v1 on its subscription `coordination`. The
 schemas are in [contracts/events](../../../contracts/events/README.md).
