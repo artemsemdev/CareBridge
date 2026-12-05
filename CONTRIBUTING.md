@@ -77,7 +77,7 @@ The same applies to a new project: its first restore writes its lock file, which
 Two details to know:
 
 - The projects that EF Core migration bundles are built from (`src/Contexts`, `src/BuildingBlocks`, `src/ServiceDefaults` and `tests/Data.Sample/Data.Sample.Persistence`) declare the bundle runtimes (`CareBridgeBundleRuntimeIdentifiers` in [`Directory.Build.props`](Directory.Build.props)), so their lock files also hold one section per runtime. `scripts/build-migration-bundles.sh` builds only for those runtimes.
-- The lock files do not depend on the operating system or the processor (checked on macOS arm64, Linux arm64 and Linux x64): a restore on any machine must leave them unchanged. Never make a package reference conditional on the platform. The spikes under `spikes/` have their own build settings and no lock files.
+- The lock files do not depend on the operating system or the processor (checked on macOS arm64, Linux arm64 and Linux x64): a restore on any machine must leave them unchanged. Never make a package reference conditional on the platform.
 
 Dependabot's NuGet updates change `Directory.Packages.props` and the lock files in the same pull request.
 
@@ -187,7 +187,7 @@ The subjects on `master` become the [changelog and the release notes](docs/devel
 
 ### 7. Releases
 
-Each milestone ends with a GitHub pre-release (`v2.0.0-alpha.N`, later `-beta.N`, `-rc.N` and `v2.0.0`) whose notes come from the Conventional Commit subjects on `master`, plus the milestone's known limitations. The maintainer cuts releases with `scripts/release.sh` (release-please); see [docs/developer/releasing.md](docs/developer/releasing.md). Contributors do nothing beyond good pull request titles; [`CHANGELOG.md`](CHANGELOG.md) is generated, so do not edit it by hand.
+Releases are GitHub releases (the pre-releases `v2.0.0-alpha.1` to `v2.0.0-alpha.7` for milestones M1 to M7, then `v2.0.0`) whose notes come from the Conventional Commit subjects on `master`, plus the release's known limitations. The maintainer cuts releases with `scripts/release.sh` (release-please); see [docs/developer/releasing.md](docs/developer/releasing.md). Contributors do nothing beyond good pull request titles; [`CHANGELOG.md`](CHANGELOG.md) is generated, so do not edit it by hand.
 
 ## Continuous integration
 

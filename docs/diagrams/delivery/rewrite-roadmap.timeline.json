@@ -3,7 +3,7 @@
   "diagram_type": "timeline",
   "meta": {
     "title": "CareBridge rewrite roadmap: v0.6 to v2.0",
-    "subtitle": "Observed from git tags, commits and GitHub milestones (UTC). M0 to M7 are released; M8 is in progress and M9 is planned, as of the pinned commit on 2026-12-05.",
+    "subtitle": "Observed from git tags, commits and GitHub milestones (UTC). M0 to M8 are done: M1 to M7 released as alphas, M8 as v2.0.0 on 2026-12-05. M9 is planned.",
     "output": "docs/diagrams/delivery/rewrite-roadmap.timeline.html",
     "locale": "en",
     "quality_profile": "showcase",
@@ -13,7 +13,7 @@
       "url": "https://github.com/artemsemdev/CareBridge.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "21003e11d52f60dc274e6d638e59f9046b6af48f"
+      "revision": "6feed9bd14eb5b08ec0d1c00141635d9d5485d38"
     },
     "legend": {
       "mode": "hidden"
@@ -62,9 +62,9 @@
           "label": "v0.6 inventory"
         },
         {
-          "path": "docs/product/prd.md",
-          "line": 1,
-          "end_line": 8,
+          "path": "docs/archive/v0.6/product/prd.md",
+          "line": 5,
+          "end_line": 12,
           "label": "PRD"
         }
       ]
@@ -350,28 +350,29 @@
     },
     {
       "id": "m8",
-      "at": "2026-12-05T14:05:45Z",
-      "title": "M8 Portfolio Launch in progress (6 of 16 closed)",
-      "detail": "Status at the pinned commit (21003e1, 2026-12-05): 6 of 16 milestone issues closed. Remaining: demo data, final diagrams and story video, docs, README, case study and the v2.0.0 release. Not finished.",
+      "at": "2026-12-05T18:00:00Z",
+      "title": "M8 Portfolio Launch: v2.0.0",
+      "detail": "The final release of the rewrite, set with Release-As: 2.0.0, without a beta or release-candidate phase: synthetic demo data with an on-demand reset, one-click persona sign-in and a product tour, Archify diagrams with a guided story, the C4 docs rewritten and v0.6 archived, the README, a case study and the documentation site. The milestone closed and v2.0.0 was released on 2026-12-05, after the pinned commit (6feed9b).",
       "lane": "release",
       "sources": [
         {
           "path": "ROADMAP.md",
           "line": 9,
-          "label": "Now: M8"
+          "label": "M8 scope"
         },
         {
           "path": "docs/v2/rewrite-plan.md",
           "line": 212,
           "label": "M8 plan"
         }
-      ]
+      ],
+      "kind": "recovery"
     },
     {
       "id": "m9",
-      "at": "2026-12-05T14:05:45Z",
-      "title": "M9 Stretch planned (0 of 4 closed)",
-      "detail": "Status at the pinned commit: not started. FHIR R4 intake and export, Kubernetes deployment validated on kind. First to be cut if the schedule slips.",
+      "at": "2026-12-05T18:00:00Z",
+      "title": "M9 Stretch planned, not started",
+      "detail": "Open after v2.0.0: FHIR R4 intake (#114) and export (#115), and a Kubernetes deployment validated on kind (#116). First to be cut if the schedule slips.",
       "lane": "plan",
       "sources": [
         {
@@ -397,19 +398,19 @@
       "dot": "cyan",
       "title": "Where the times come from",
       "items": [
-        "Releases: the creation time of each git tag v2.0.0-alpha.N; the GitHub release and the milestone closed within two minutes of it.",
+        "Releases M1 to M7: the creation time of each git tag v2.0.0-alpha.N; the GitHub release and the milestone closed within two minutes of it.",
         "M0: the time its GitHub milestone closed. Cutovers: the merge commit of each cutover PR on master.",
         "v0.6: the commit the v0.6-legacy tag points to, and the time the tag was created.",
-        "M8 and M9: their state at the pinned commit (2026-12-05 14:05 UTC), not a completion."
+        "M8 and v2.0.0: released on 2026-12-05 after the pinned commit (17:26 UTC). This diagram was rendered before the tag existed, so the event marks the day at 18:00 UTC, not the tag's time. M9: its state at the release."
       ]
     },
     {
       "dot": "amber",
       "title": "Plan against actual",
       "items": [
-        "The rewrite plan forecast M0 for 2026-12-18 and M7 for 2027-07-16, at about four focused days a week.",
-        "M0 to M7 closed between 2026-12-02 and 2026-12-05.",
-        "The plan's due dates for M8 (2027-08-20) and M9 (2027-09-10) are unchanged."
+        "The rewrite plan forecast M0 for 2026-12-18, M7 for 2027-07-16 and M8 for 2027-08-20, at about four focused days a week.",
+        "M0 to M8 closed between 2026-12-02 and 2026-12-05.",
+        "The plan's due date for M9 (2027-09-10) is unchanged."
       ]
     },
     {

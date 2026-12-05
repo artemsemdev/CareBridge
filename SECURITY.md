@@ -2,11 +2,12 @@
 
 ## Supported Versions
 
-CareBridge is maintained as a reference implementation. Security fixes go to the default branch (`master`) and to the latest v2 release.
+CareBridge is maintained as a reference implementation. Security fixes go to the default branch (`master`) and to the latest 2.0.x release.
 
 | Version | Supported |
 |---|---|
-| `master` and the latest `v2.x` release (or the latest `v2.0.0-*` pre-release until v2.0.0 ships) | Yes |
+| `master` and the latest `v2.0.x` release | Yes |
+| `v2.0.0-alpha.1` to `v2.0.0-alpha.7` (the pre-releases of the rewrite) | No |
 | `v0.6-legacy` (archived .NET 9 baseline; .NET 9 is out of support) | No |
 | Older commits and snapshots | No |
 

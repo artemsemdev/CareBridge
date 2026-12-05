@@ -167,8 +167,7 @@ it and to the OpenSSL trust folder (`SSL_CERT_DIR`) that .NET uses. Both jobs ne
 Central package management pins the direct package versions in `Directory.Packages.props`. The transitive graph is
 pinned by the NuGet lock files (#172): `RestorePackagesWithLockFile` in
 [`Directory.Build.props`](../../Directory.Build.props) gives every project under the repository root a committed
-`packages.lock.json` with the resolved version and the content hash of every package, transitive ones included. The
-spikes under `spikes/` have their own `Directory.Build.props`, are not built by CI and have no lock files.
+`packages.lock.json` with the resolved version and the content hash of every package, transitive ones included.
 
 - **Locked mode in CI.** `Directory.Build.props` sets `RestoreLockedMode` when `CI` or `GITHUB_ACTIONS` is `true`,
   so every restore on a runner, explicit or implicit (`dotnet build`, `dotnet test`, `dotnet format`, the CodeQL

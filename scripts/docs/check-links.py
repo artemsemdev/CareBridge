@@ -6,7 +6,8 @@
     python3 scripts/docs/check-links.py --self-test
 
 For each Markdown file that git tracks (or that is new and not ignored), it reads the inline links and images
-(`[text](target)`, `![alt](target)`), the reference definitions (`[id]: target`) and the `href`/`src` attributes of
+(`[text](target)`, `![alt](target)`, and an image inside a link's text, `[![alt](image)](target)`, both targets), the
+reference definitions (`[id]: target`) and the `href`/`src` attributes of
 inline HTML, outside fenced code blocks, inline code and HTML comments. A relative target must name a file or folder
 that git tracks or that is new and not ignored, so a link to a build output that exists only on one machine fails
 here as it would on GitHub. A `#fragment` on a Markdown target (or on the file itself) must name a heading anchor as
@@ -111,6 +112,21 @@ def anchors_of(path: Path, cache: dict[Path, set[str]]) -> set[str]:
     return anchors
 
 
+def inline_links(text: str, pos: int = 0, endpos: int | None = None) -> list[re.Match[str]]:
+    """Returns the inline links and images of a line, outer before inner: a link's text can hold an image
+    (`[![alt](image.png)](target)`), whose target is a link of its own. Group 1 of each match is its target, with
+    positions in the whole line."""
+    end = len(text) if endpos is None else endpos
+    result: list[re.Match[str]] = []
+    for match in INLINE_LINK.finditer(text, pos, end):
+        result.append(match)
+        text_start = match.start() + (2 if match.group(0).startswith("!") else 1)
+        text_end = text.rfind("](", text_start, match.start(1))
+        if text_end > text_start:
+            result += inline_links(text, text_start, text_end)
+    return result
+
+
 def links_of(path: Path) -> list[tuple[int, str]]:
     """Returns the link targets of a Markdown file with their line numbers."""
     result: list[tuple[int, str]] = []
@@ -118,7 +134,7 @@ def links_of(path: Path) -> list[tuple[int, str]]:
     # continuations line by line, and the repository's code samples are fenced.
     for number, line in markdown_lines(path.read_text(encoding="utf-8")):
         code_free = INLINE_CODE.sub("", line)
-        for match in INLINE_LINK.finditer(code_free):
+        for match in inline_links(code_free):
             result.append((number, match.group(1).strip("<>")))
         definition = REFERENCE_DEFINITION.match(code_free)
         if definition:
@@ -238,12 +254,13 @@ def self_test() -> int:
         "C4 · Level 2: Containers": "c4--level-2-containers",
     }
     failures = [f"{text!r}: expected {expected!r}, got {github_slug(text)!r}" for text, expected in cases.items() if github_slug(text) != expected]
-    sample = "[a](b.md)\n```\n[skip](missing.md)\n```\n`[skip](code.md)` [c](d.md#e \"title\")\n[ref]: f.md\n<img src=\"g.png\">\n"
+    sample = ("[a](b.md)\n```\n[skip](missing.md)\n```\n`[skip](code.md)` [c](d.md#e \"title\")\n[ref]: f.md\n<img src=\"g.png\">\n"
+              "[![badge](h.svg)](i.md) [![alt](<j k.png> \"t\")](https://example.com)\n")
     with tempfile.TemporaryDirectory() as folder:
         temporary = Path(folder) / "sample.md"
         temporary.write_text(sample, encoding="utf-8")
         found = [target for _, target in links_of(temporary)]
-    if found != ["b.md", "d.md#e", "f.md", "g.png"]:
+    if found != ["b.md", "d.md#e", "f.md", "g.png", "i.md", "h.svg", "https://example.com", "j k.png"]:
         failures.append(f"links_of: got {found}")
     for failure in failures:
         print(f"self-test failed: {failure}", file=sys.stderr)

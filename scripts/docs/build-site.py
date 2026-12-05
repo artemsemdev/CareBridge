@@ -64,7 +64,7 @@ def link_spans(line: str) -> list[tuple[int, int]]:
     definitions and href/src attributes, not those inside inline code."""
     masked = _mask(line, links.INLINE_CODE)
     spans: dict[int, int] = {}
-    for match in links.INLINE_LINK.finditer(masked):
+    for match in links.inline_links(masked):
         spans[match.start(1)] = match.end(1)
     definition = links.REFERENCE_DEFINITION.match(masked)
     if definition:
