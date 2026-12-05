@@ -5,7 +5,7 @@ import { CaseDetailPage } from "../../support/pages/cases-page.ts";
 // A milestone change through the whole system (#67): the SPA reads the care plan with its ETag and sends it back in
 // If-Match through the BFF, Care Management completes the milestone over that version, and the page shows the answer
 // at once and after a reload. The case is seeded through the API as Cora (support/care-management.ts), so the test
-// starts on the case page; the intake form has its own test (case-intake.spec.ts).
+// starts on the case page; the intake form has its own test (journeys/intake-to-plan-activated.spec.ts).
 //
 // Not @smoke: it needs the saved session of the setup project, which `pnpm test:smoke` skips, and the smoke tests
 // already cover the case page through the BFF. It runs in the full suite (`pnpm test`, e2e-full.yml).

@@ -661,6 +661,9 @@ pnpm test:smoke                  # @smoke, the pull request gate; `pnpm test` ru
   violations fail the test, and every violation is attached to the report.
 - **Data.** A test seeds what it reads through the `seed` fixture: the BFF's API with the persona's session and
   `X-CSRF: 1`. The first seeders arrive with the first context API (M3).
+- **Journeys.** The five core journeys of the demo (#90) are in `tests/e2e/tests/journeys`, one spec each, across the
+  contexts and personas; a focused spec per screen stays in its context's folder. A persona who works in a browser next
+  to the test's own takes `pageAs` (README, "Several personas").
 - **Tags.** `@smoke` for the few tests every pull request runs (at most three minutes in total), `@quarantine` for a
   quarantined flaky test (test strategy §6). Everything else runs in the on-demand full suite (`e2e-full.yml`).
 - **Failures.** The HTML report (`pnpm report`), and per failed test a trace, a video and a screenshot in

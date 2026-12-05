@@ -51,6 +51,28 @@ export class AppointmentsTab {
     return this.panel.locator("li[data-appointment-id]");
   }
 
+  /** The appointment whose list item shows this text, such as its unique location. */
+  item(text: string): Locator {
+    return this.items().filter({ hasText: text });
+  }
+
+  /**
+   * Waits until the appointment offers an action, reading the list again while it does not: the list decides some
+   * actions on the clock ("Mark no-show" once the start has passed), and that clock ticks once a minute.
+   */
+  async waitForAction(item: Locator, action: string): Promise<void> {
+    const button = item.getByRole("button", {
+      name: new RegExp(`^${action}:`),
+    });
+    await expect(async () => {
+      if ((await button.count()) === 0) {
+        await this.page.reload();
+      }
+      await expect(button).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000, intervals: [2_000] });
+    await this.axe.check(this.page);
+  }
+
   /** Proposes an appointment through the form; it then shows in the list as Proposed. */
   async propose(appointment: ProposedAppointment): Promise<Locator> {
     await this.panel

@@ -45,7 +45,9 @@ Without `E2E_BASE_URL`, `global-setup.ts` brings the system up and down for the 
    It also raises the BFF's rate limit per user from 300 to 1200 requests a minute
    (`Bff__RateLimiting__PermitLimit`): four browsers at once, nearly all signed in as Cora, plus the seeding through
    the BFF as her, make several people's requests under one user. `tests/Bff.Tests` tests the limit itself. Against
-   `E2E_BASE_URL` the environment's own limit applies.
+   `E2E_BASE_URL` the environment's own limit applies. It also runs Care Management's milestone scheduler every 5
+   seconds instead of every 15 minutes (`CareManagement__MilestoneScheduler__Interval`), so the missed-milestone
+   journey sees a milestone missed seconds after its intake; against `E2E_BASE_URL` that journey is skipped.
 2. It waits until a sign-in can work (`support/readiness.ts`): `/health/live` and `/health/ready` of the BFF, the SPA's
    `index.html` at `/`, `/bff/login` redirecting to Keycloak and Keycloak's login page loading.
 3. It hands the persona passwords to the test workers as environment variables (`E2E_PASSWORD_CORA`, ...).
@@ -116,9 +118,10 @@ tests/e2e
 │                              the Timeline tab, the audit explorer, the sign-in pages
 ├── tests/
 │   ├── auth.setup.ts          the setup project: signs each persona in once, saves .auth/<persona>.json
+│   ├── journeys/              the five core journeys of the demo (#90), each across contexts and personas; see
+│   │                          "The core journeys"
 │   ├── smoke/                 @smoke: personas (sign-in, navigation, 403, sign-out) and the deep link
-│   ├── care-management/       @smoke: a coordinator opens a case and sees its activated care plan (#66);
-│   │                          full suite: a coordinator completes a milestone (#67) and closes a case (#210)
+│   ├── care-management/       full suite: a coordinator completes a milestone (#67) and closes a case (#210)
 │   ├── monitoring/            full suite: a coordinator records an abnormal reading, highlighted at once (#74);
 │   │                          an alert raised while the queue is open appears without a reload within 2 s (#81)
 │   ├── coordination/          full suite: an abnormal reading's task worked from unassigned to done in the work
@@ -133,8 +136,43 @@ tests/e2e
 │   ├── shell/                 every screen per persona; the 404 page; WCAG 2.2 AA checks (accessibility.spec.ts)
 │   ├── session/               a session that ends while the app is open
 │   └── harness/               the seed fixture's contract
-└── scripts/summary.ts         the CI job summary, from results/results.json
+└── scripts/
+    ├── summary.ts             the CI job summary, from results/results.json, with the run's flake rate
+    ├── flake-rate.ts          the flake rate over a window of e2e-full runs (see "Flake rate")
+    └── results.ts             Playwright's JSON results and the flake rate, shared by the two
 ```
+
+## The core journeys
+
+`tests/journeys/` holds the five journeys of #90: each one spec that walks the UI the way the demo shows it, across the
+contexts, with its own synthetic data (so they run in parallel with everything else). The focused specs in the other
+folders cover each screen's details; a journey covers the path through them, and asserts each context's part where the
+user sees it, usually the case's timeline (Insights) or the audit trail.
+
+- **`intake-to-plan-activated.spec.ts`** (`@smoke`; Cora): signed in through the form, Cora takes a patient in
+  (diagnosis `J441`); the case opens Active with the COPD plan activated (the Location rewritten to the BFF's path), the
+  Care plan tab lists the template's six milestones as upcoming, the timeline records the intake and the activation, and
+  the caseload lists the case as Active.
+- **`abnormal-observation-to-resolved.spec.ts`** (Cora, Dr. Lee): Cora records an abnormal heart rate on the
+  Observations tab and the alert appears without a reload; she starts and completes its follow-up task in the work
+  queue; Dr. Lee, in his own browser (`pageAs`), acknowledges and resolves the alert; the case has no open alert, and its
+  timeline holds the reading, the alert, the in-app notification, the task's completion and the resolution.
+- **`missed-milestone-to-satisfied.spec.ts`** (Cora): a case discharged five days ago. The milestone scheduler marks the
+  48-hour call missed (Care plan tab), Monitoring raises a High missed-milestone alert (alert queue), Coordination
+  creates "Follow up on missed milestone", Cora completes it, and the task's completion completes the milestone late;
+  the timeline keeps both facts. It needs the 5-second scheduler of the global setup, so it is skipped against
+  `E2E_BASE_URL`.
+- **`appointment-no-show.spec.ts`** (Cora, Ava): a follow-up visit booked to start seconds later (through the API: the
+  form takes whole minutes); once the start has passed, Cora marks it a no-show, and the missed appointment reaches the
+  timeline and the audit trail. No context turns `appointment-missed` into a notification yet (the event contract policy
+  names Notifications as a consumer; Notifications consumes alerts only), so the journey stops there.
+- **`auditor-verifies-and-exports.spec.ts`** (Ava, Cora, Dr. Lee): Cora's case and abnormal reading, its alert and task,
+  and Dr. Lee's read of the case (his own access record) all reach the audit log; Ava sees the chain verified and every
+  context's records of the case, reads an access record in full, and exports the trail as CSV: every awaited record, in
+  sequence order, each with its hash.
+
+Only the first is `@smoke`: it guards the first write through the whole system and takes seconds, while the others wait
+for asynchronous work in several contexts (up to a minute each) and need the setup project's saved sessions.
 
 ## Personas
 
@@ -180,8 +218,9 @@ test.describe("the inbox", () => {
 });
 ```
 
-- One spec per journey or area (#90 adds the five core journeys). Tag a test `@smoke` only when it guards something a
-  pull request must never break and it is fast; the smoke run must stay under three minutes. `@quarantine` marks a
+- One spec per journey or area: a journey across contexts goes in `tests/journeys/`, a screen's details in its
+  context's folder. Tag a test `@smoke` only when it guards something a pull request must never break and it is fast;
+  the smoke run must stay under three minutes. `@quarantine` marks a
   quarantined flaky test (test strategy §6).
 - Import `test` and `expect` from `support/fixtures.ts`, never from `@playwright/test`.
 - Find elements by role and accessible name (`getByRole`, `getByLabel`); put locators and assertions for a page in its
@@ -203,7 +242,15 @@ test.describe("the inbox", () => {
   answer. The case intake test creates its case through the form itself, since the intake is what it tests.
 - **Several personas:** a test in which one persona acts and another seeds or checks the outcome takes `seedAs`:
   `await seedAs("ava")` is a seed with Ava's saved session, disposed after the test. The access audit test opens its
-  case as Cora, reads it in the browser as Dr. Lee and reads the audit log as Ava.
+  case as Cora, reads it in the browser as Dr. Lee and reads the audit log as Ava. When the other persona works in a
+  browser too, `await pageAs("drLee")` is a page in a browser context of its own with Dr. Lee's saved session and the
+  project's options, closed after the test: in the abnormal-observation journey Cora works the task in `page` while
+  Dr. Lee resolves the alert in his.
+- **Waiting for another context:** when a step waits for work another context does asynchronously (an alert, a task, a
+  milestone the scheduler moves, an audit record), wait for it through that context's API first (`waitForAlerts`,
+  `waitForTasks`, `waitForMilestoneStatus`, `waitForCaseRecords`), every one or two seconds, then open the page: a
+  failure then names the context that did not do its part, and the page is not reloaded in a loop (every persona's
+  requests share the BFF's rate limit).
 
 ## Debugging a failure
 
@@ -232,10 +279,28 @@ login form. In CI and locally that password is generated for the run and dies wi
 - **`e2e-full.yml`**, on demand only (Actions → Run workflow): the whole suite.
 
 Both run with `CI=true`: one retry (a test that passes on it is reported as flaky, never as passed), `forbidOnly`, and
-the JUnit and JSON results in `results/`. The certificate: `dotnet dev-certs https --trust` puts the development
-certificate in the OpenSSL trust folder (`SSL_CERT_DIR`, for .NET) and in every NSS database it finds with `certutil`;
-the action creates Chromium's, `~/.pki/nssdb`, first. The browser then trusts the certificate without
-`ignoreHTTPSErrors`.
+the JUnit and JSON results in `results/`. The job summary (`scripts/summary.ts`) lists the failed and the flaky tests
+and the run's flake rate. The certificate: `dotnet dev-certs https --trust` puts the development certificate in the
+OpenSSL trust folder (`SSL_CERT_DIR`, for .NET) and in every NSS database it finds with `certutil`; the action creates
+Chromium's, `~/.pki/nssdb`, first. The browser then trusts the certificate without `ignoreHTTPSErrors`.
+
+### Flake rate
+
+The acceptance criterion of #90 is a flake rate under 2 % over two weeks (test strategy §6). It is measured over the
+`e2e-full` runs of the window (the full suite, on manual dispatch and before each release; the smoke runs of pull
+requests do not count):
+
+- **Flake rate** = the tests that passed only on the retry (Playwright's `flaky`) ÷ the tests that ran (passed, failed
+  or flaky; skipped tests did not run), summed over the runs. A test that failed on both attempts is a failure, not a
+  flake: it fails the run and is triaged as such (test strategy §7).
+- **Per run**, the job summary prints it: "Flake rate: 1.25 % (1 flaky of 80 run)".
+- **Over the window**, `node scripts/flake-rate.ts` (default: the last 14 days; `--days`, `--branch master`) lists the
+  runs through the GitHub CLI (`gh run list --workflow e2e-full.yml`), downloads each run's `e2e-full` artifact
+  (`gh run download`, kept 14 days, the length of the window), reads its `results/results.json` and prints a Markdown
+  table per run with the total and whether it is under the target (`pnpm flake-rate` runs the same). Given files
+  (`node scripts/flake-rate.ts a/results.json b/results.json`), it reads those instead. Run it before a release and put
+  its output in the release checklist; a run without results (cancelled, or failed before the tests) is listed and left
+  out.
 
 ## Supply chain
 

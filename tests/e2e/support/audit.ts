@@ -89,6 +89,42 @@ export async function waitForAccessRecord(
 }
 
 /**
+ * Waits until the audit log holds an access record of the case by this user (`actorId`, see `userIdOf`): a case that
+ * several people read has one access record per reader. Returns it.
+ */
+export async function waitForAccessRecordBy(
+  seed: Seed,
+  caseId: string,
+  actorId: string,
+): Promise<AuditRecordSummary> {
+  let records: AuditRecordSummary[] = [];
+  await expect
+    .poll(
+      async () => {
+        const response = await seed.api.get(
+          `/api/audit/v1/audit-records?caseId=${caseId}&eventType=${patientRecordAccessed}`,
+        );
+        expect(response.status(), await response.text()).toBe(200);
+        records = (
+          (await response.json()) as { items: AuditRecordSummary[] }
+        ).items.filter((item) => item.actorId === actorId);
+        return records.length;
+      },
+      {
+        message: `an access record of case ${caseId} by ${actorId}`,
+        timeout: 60_000,
+        intervals: [1_000],
+      },
+    )
+    .toBeGreaterThan(0);
+  const [record] = records;
+  if (record === undefined) {
+    throw new Error(`No access record of case ${caseId} by ${actorId}.`);
+  }
+  return record;
+}
+
+/**
  * Waits until the audit log holds a record of each of these event types for the case (`GET
  * /api/audit/v1/audit-records?caseId=`, `audit.read`): the audit context records the contexts' events asynchronously.
  * Returns the case's records, newest first.

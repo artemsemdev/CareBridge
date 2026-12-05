@@ -20,7 +20,7 @@ is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 | [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; the Playwright E2E smoke tests; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#56](https://github.com/artemsemdev/CareBridge/issues/56), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
 | [`images.yml`](../../.github/workflows/images.yml) | Every pull request, every push to `master`, manual dispatch | Container images with SDK container publishing (chiseled, non-root, linux/amd64): size, user and label gates, a smoke test on a read-only root filesystem, Trivy image scan, SPDX SBOM. On `master`: push to GHCR with build provenance and SBOM attestations ([container images](container-images.md)) | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
 | [`deploy.yml`](../../.github/workflows/deploy.yml) | Every push to `master` (→ `dev`), manual dispatch (`dev` or `demo`); no scheduled runs | Continuous deployment to Azure Container Apps: GitHub OIDC sign-in, migration jobs, `aspire deploy`, health probes, Playwright `@smoke` against the environment, automatic rollback. Skipped (green) until the Azure repository variables exist ([Deploy workflow](#deploy-workflow)) | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
-| [`e2e-full.yml`](../../.github/workflows/e2e-full.yml) | Manual dispatch only (no scheduled runs) | `e2e-full`: the whole Playwright suite in `tests/e2e` against the whole AppHost; flaky tests in the job summary; report and failure artifacts as `e2e-full` ([E2E tests](#end-to-end-tests)) | [#56](https://github.com/artemsemdev/CareBridge/issues/56) |
+| [`e2e-full.yml`](../../.github/workflows/e2e-full.yml) | Manual dispatch only (no scheduled runs) | `e2e-full`: the whole Playwright suite in `tests/e2e`, the five core journeys included, against the whole AppHost, before each release; the flaky tests and the run's flake rate in the job summary; report and failure artifacts as `e2e-full` ([E2E tests](#end-to-end-tests)) | [#56](https://github.com/artemsemdev/CareBridge/issues/56) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -102,11 +102,14 @@ the test jobs, and `web-coverage-comment` for `web`. The workflow targets **unde
 The Playwright tests of [`tests/e2e`](../../tests/e2e/README.md) (#56, test strategy layer 12) run in two places:
 
 - **`e2e-smoke`** (`ci.yml`, every pull request and push to `master`): the `@smoke` tests, which sign each persona in
-  through the real Keycloak login page and check the navigation, a 403 screen, sign-out and a deep link. The suite's
+  through the real Keycloak login page and check the navigation, a 403 screen, sign-out and a deep link, and the
+  intake journey (#90: a case taken in through the form opens with its care plan activated). The suite's
   global setup starts the AppHost from the Release build with throwaway containers and
   passwords generated for the run, and stops it afterwards. The 3-minute budget of the test strategy applies to the
   tests; the job also builds the solution and pulls the container images.
-- **`e2e-full`** (`e2e-full.yml`, on demand): every test, against the same AppHost.
+- **`e2e-full`** (`e2e-full.yml`, on demand and before each release): every test, the five core journeys of #90
+  included, against the same AppHost. Its flake rate over two weeks of runs must stay under 2 %
+  ([tests/e2e README, "Flake rate"](../../tests/e2e/README.md#flake-rate)).
 
 Both retry a failed test once (`CI=true`): a test that passes on the retry counts as flaky, never as passed, and the
 job summary lists it. Whatever the outcome, the job uploads one artifact (`e2e-smoke` or `e2e-full`, 14 days) with

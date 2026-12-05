@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import type { Seed } from "./seed.ts";
 
@@ -35,4 +36,54 @@ export async function waitForTasks(
     )
     .toBe(count);
   return tasks;
+}
+
+/** What a test reads of an appointment (`AppointmentResponse` in contracts/openapi/coordination.v1.json). */
+export interface SeededAppointment {
+  id: string;
+  caseId: string;
+  status: string;
+  scheduledAt: string;
+  location: string | null;
+  /** The appointment's version, also its `ETag` header: the `If-Match` of its commands. */
+  etag: string;
+}
+
+/**
+ * Proposes a follow-up visit through the BFF as the seed's persona (`POST /api/coordination/v1/appointments`,
+ * `coordination.write`), starting `startsInSeconds` from now: the API takes any start in the future, the form only
+ * whole minutes. Appointments are never deleted (the API has no delete); the case is the test's own.
+ */
+export async function proposeAppointment(
+  seed: Seed,
+  caseId: string,
+  appointment: { startsInSeconds: number; location: string },
+): Promise<SeededAppointment> {
+  const response = await seed.api.post("/api/coordination/v1/appointments", {
+    data: {
+      caseId,
+      type: "followUp",
+      scheduledAt: new Date(
+        Date.now() + appointment.startsInSeconds * 1000,
+      ).toISOString(),
+      durationMinutes: 30,
+      location: appointment.location,
+    },
+    headers: { "Idempotency-Key": randomUUID() },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return (await response.json()) as SeededAppointment;
+}
+
+/** Books a proposed appointment (`POST /api/coordination/v1/appointments/{id}:book`, with its ETag). */
+export async function bookAppointment(
+  seed: Seed,
+  appointment: SeededAppointment,
+): Promise<SeededAppointment> {
+  const response = await seed.api.post(
+    `/api/coordination/v1/appointments/${appointment.id}:book`,
+    { headers: { "If-Match": appointment.etag } },
+  );
+  expect(response.status(), await response.text()).toBe(200);
+  return (await response.json()) as SeededAppointment;
 }
