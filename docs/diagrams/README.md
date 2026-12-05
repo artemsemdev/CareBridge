@@ -388,4 +388,6 @@ Export menu (1080p WebM or MP4).
 
 The 1080p video export is too large for git; it is attached to the v2.0.0 GitHub release instead. To export it
 again, run `scripts/diagrams/render.sh docs/diagrams/architecture/containers.architecture.json` and use the story
-page's Export menu, or call `Archify.story.exportVideo({ format: "mp4" })` in its page.
+page's Export menu, or call `Archify.story.exportVideo({ format: "mp4" })` in its page. The export carries a
+background music track and the release asset has none: drop the track before uploading, without re-encoding the
+video, with `ffmpeg -i in.mp4 -map 0:v -c:v copy -an -movflags +faststart carebridge-v2-story.mp4`.
