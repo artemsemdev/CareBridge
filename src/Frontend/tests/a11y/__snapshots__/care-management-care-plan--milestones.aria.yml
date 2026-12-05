@@ -1,0 +1,57 @@
+- region "Care plan":
+    - heading "Care plan" [level=2]
+    - paragraph: Active plan from the template heart-failure, version 1.
+    - paragraph: 3 of 6 milestones resolved
+    - progressbar "Care plan progress"
+    - list "Milestones by status":
+        - listitem: Completed 1
+        - listitem: Skipped 1
+        - listitem: Missed 1
+        - listitem: Due 2
+        - listitem: Upcoming 1
+    - list "Milestones by due date":
+        - listitem:
+            - heading /Follow-up phone call within \d+ hours of discharge/ [level=3]
+            - text: Completed
+            - paragraph:
+                - text: Phone call · due
+                - time: /\d+ Nov \d+/
+            - paragraph: /Completed on \d+ Nov \d+ by a coordinator\./
+        - listitem:
+            - heading "Medication reconciliation" [level=3]
+            - text: Missed
+            - paragraph:
+                - text: Medication review · due
+                - time: /\d+ Nov \d+/
+            - paragraph: "/Missed on 1 Dec \\d+: not completed within the grace period\\./"
+        - listitem:
+            - heading "Heart-failure education session" [level=3]
+            - text: Skipped
+            - paragraph:
+                - text: Education · due
+                - time: /\d+ Nov \d+/
+            - paragraph: "/Skipped on \\d+ Nov \\d+: Attended the education class before discharge\\./"
+        - listitem:
+            - heading "Cardiology or primary care follow-up appointment" [level=3]
+            - text: Overdue
+            - paragraph:
+                - text: Appointment · due
+                - time: /1 Dec \d+/
+            - button "Complete Cardiology or primary care follow-up appointment"
+            - button "Skip Cardiology or primary care follow-up appointment"
+        - listitem:
+            - heading "Daily weight log reviewed" [level=3]
+            - text: Due
+            - paragraph:
+                - text: Self-monitoring · due
+                - time: /3 Dec \d+/
+            - button "Complete Daily weight log reviewed"
+            - button "Skip Daily weight log reviewed"
+        - listitem:
+            - heading "Thirty-day care review" [level=3]
+            - text: Upcoming
+            - paragraph:
+                - text: Other · due
+                - time: /\d+ Dec \d+/
+            - button "Complete Thirty-day care review"
+            - button "Skip Thirty-day care review"

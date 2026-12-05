@@ -1,0 +1,94 @@
+- table "Tasks, earliest due first, then most urgent.":
+    - caption: Tasks, earliest due first, then most urgent.
+    - rowgroup:
+        - row "Priority Task Status Due Assignee Case Actions":
+            - columnheader "Priority"
+            - columnheader "Task"
+            - columnheader "Status"
+            - columnheader "Due"
+            - columnheader "Assignee"
+            - columnheader "Case"
+            - columnheader "Actions"
+    - rowgroup:
+        - 'row /Urgent Review Critical threshold alert: threshold\.oxygen-saturation Alert follow-up In progress Overdue by \d+ min You View case: Review Critical threshold alert: threshold\.oxygen-saturation Complete: Review Critical threshold alert: threshold\.oxygen-saturation Reopen: Review Critical threshold alert: threshold\.oxygen-saturation/':
+            - cell "Urgent"
+            - 'cell "Review Critical threshold alert: threshold.oxygen-saturation Alert follow-up"':
+                - 'link "Review Critical threshold alert: threshold.oxygen-saturation"':
+                    - /url: /tasks?view=team&layout=list&task=019ae1b0-0000-7000-8000-000000000001
+                - text: ""
+            - cell "In progress"
+            - cell /Overdue by \d+ min/:
+                - time: /Overdue by \d+ min/
+            - cell "You"
+            - 'cell "View case: Review Critical threshold alert: threshold.oxygen-saturation"':
+                - 'link "View case: Review Critical threshold alert: threshold.oxygen-saturation"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=tasks
+                    - text: ""
+            - 'cell "Complete: Review Critical threshold alert: threshold.oxygen-saturation Reopen: Review Critical threshold alert: threshold.oxygen-saturation"':
+                - 'button "Complete: Review Critical threshold alert: threshold.oxygen-saturation"'
+                - 'button "Reopen: Review Critical threshold alert: threshold.oxygen-saturation"'
+        - 'row "High Review High threshold alert: threshold.heart-rate Alert follow-up Open Due in 2 h You View case: Review High threshold alert: threshold.heart-rate Start: Review High threshold alert: threshold.heart-rate"':
+            - cell "High"
+            - 'cell "Review High threshold alert: threshold.heart-rate Alert follow-up"':
+                - 'link "Review High threshold alert: threshold.heart-rate"':
+                    - /url: /tasks?view=team&layout=list&task=019ae1b0-0000-7000-8000-000000000002
+                - text: ""
+            - cell "Open"
+            - cell "Due in 2 h":
+                - time: Due in 2 h
+            - cell "You"
+            - 'cell "View case: Review High threshold alert: threshold.heart-rate"':
+                - 'link "View case: Review High threshold alert: threshold.heart-rate"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=tasks
+                    - text: ""
+            - 'cell "Start: Review High threshold alert: threshold.heart-rate"':
+                - 'button "Start: Review High threshold alert: threshold.heart-rate"'
+        - 'row /Medium Follow up on missed milestone Missed milestone Open Due in \d+ h Unassigned View case: Follow up on missed milestone Start: Follow up on missed milestone Assign to me: Follow up on missed milestone/':
+            - cell "Medium"
+            - cell "Follow up on missed milestone Missed milestone":
+                - link "Follow up on missed milestone":
+                    - /url: /tasks?view=team&layout=list&task=019ae1b0-0000-7000-8000-000000000003
+                - text: ""
+            - cell "Open"
+            - cell /Due in \d+ h/:
+                - time: /Due in \d+ h/
+            - cell "Unassigned"
+            - 'cell "View case: Follow up on missed milestone"':
+                - 'link "View case: Follow up on missed milestone"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=tasks
+                    - text: ""
+            - 'cell "Start: Follow up on missed milestone Assign to me: Follow up on missed milestone"':
+                - 'button "Start: Follow up on missed milestone"'
+                - 'button "Assign to me: Follow up on missed milestone"'
+        - 'row "Low Review Low threshold alert: threshold.heart-rate Alert follow-up Deferred Due in 2 days You View case: Review Low threshold alert: threshold.heart-rate Reopen: Review Low threshold alert: threshold.heart-rate"':
+            - cell "Low"
+            - 'cell "Review Low threshold alert: threshold.heart-rate Alert follow-up"':
+                - 'link "Review Low threshold alert: threshold.heart-rate"':
+                    - /url: /tasks?view=team&layout=list&task=019ae1b0-0000-7000-8000-000000000004
+                - text: ""
+            - cell "Deferred"
+            - cell "Due in 2 days":
+                - time: Due in 2 days
+            - cell "You"
+            - 'cell "View case: Review Low threshold alert: threshold.heart-rate"':
+                - 'link "View case: Review Low threshold alert: threshold.heart-rate"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=tasks
+                    - text: ""
+            - 'cell "Reopen: Review Low threshold alert: threshold.heart-rate"':
+                - 'button "Reopen: Review Low threshold alert: threshold.heart-rate"'
+        - 'row "Low Call the patient about the weight log Manual Open Due in 2 days synthetic-persona-omar View case: Call the patient about the weight log Assign to me: Call the patient about the weight log"':
+            - cell "Low"
+            - cell "Call the patient about the weight log Manual":
+                - link "Call the patient about the weight log":
+                    - /url: /tasks?view=team&layout=list&task=019ae1b0-0000-7000-8000-000000000005
+                - text: ""
+            - cell "Open"
+            - cell "Due in 2 days":
+                - time: Due in 2 days
+            - cell "synthetic-persona-omar"
+            - 'cell "View case: Call the patient about the weight log"':
+                - 'link "View case: Call the patient about the weight log"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=tasks
+                    - text: ""
+            - 'cell "Assign to me: Call the patient about the weight log"':
+                - 'button "Assign to me: Call the patient about the weight log"'

@@ -1,0 +1,36 @@
+- list:
+    - listitem:
+        - heading "Lab work" [level=3]
+        - text: Completed
+        - paragraph:
+            - time: /2 Dec \d+, \d+:\d+ UTC/
+            - text: /\(\d+ h ago, \d+ min\)/
+        - text: Lab, ground floor
+    - listitem:
+        - heading "Follow-up visit" [level=3]
+        - text: "Booked Needs attention: Missed: nobody completed it, overdue by 2 h"
+        - paragraph:
+            - time: /3 Dec \d+, \d+:\d+ UTC/
+            - text: /\(6 h ago, \d+ min\)/
+        - text: Home visit
+        - 'button /Complete: Follow-up visit on 3 Dec \d+, \d+:\d+ UTC/'
+        - 'button /Mark no-show: Follow-up visit on 3 Dec \d+, \d+:\d+ UTC/'
+        - 'button /Cancel appointment: Follow-up visit on 3 Dec \d+, \d+:\d+ UTC/'
+    - listitem:
+        - heading "Follow-up visit" [level=3]
+        - text: Booked
+        - paragraph:
+            - time: /4 Dec \d+, \d+:\d+ UTC/
+            - text: /\(in \d+ h, \d+ min\)/
+        - text: "Cardiology clinic, room 2 Fulfils: Cardiology or primary care follow-up appointment"
+        - 'button /Complete: Follow-up visit on 4 Dec \d+, \d+:\d+ UTC/'
+        - 'button /Cancel appointment: Follow-up visit on 4 Dec \d+, \d+:\d+ UTC/'
+    - listitem:
+        - heading "Specialist visit" [level=3]
+        - text: Proposed
+        - paragraph:
+            - time: /\d+ Dec \d+, \d+:\d+ UTC/
+            - text: /\(in 7 days, \d+ min\)/
+        - text: No location yet
+        - 'button /Book: Specialist visit on \d+ Dec \d+, \d+:\d+ UTC/'
+        - 'button /Cancel appointment: Specialist visit on \d+ Dec \d+, \d+:\d+ UTC/'

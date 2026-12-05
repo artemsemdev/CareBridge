@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Button } from "@/shared/ui/button";
+import { useReturnFocus } from "@/shared/ui/return-focus";
 import { XIcon } from "lucide-react";
 
 function Dialog({
@@ -49,10 +50,14 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  // CareBridge: the focus returns to what opened the dialog, with or without a DialogTrigger (return-focus.ts).
+  const returnFocus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -63,6 +68,7 @@ function DialogContent({
           className,
         )}
         {...props}
+        {...returnFocus}
       >
         {children}
         {showCloseButton && (

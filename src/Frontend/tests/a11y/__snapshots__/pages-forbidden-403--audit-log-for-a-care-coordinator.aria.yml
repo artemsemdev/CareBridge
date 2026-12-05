@@ -1,0 +1,4 @@
+- heading "You do not have access to this page" [level=1]
+- text: /Your role does not include Audit log\. If you need it for your work, ask your operations manager for access\. \(Error \d+\)/
+- link "Go to Home":
+    - /url: /

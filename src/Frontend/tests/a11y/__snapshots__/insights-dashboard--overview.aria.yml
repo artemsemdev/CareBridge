@@ -1,0 +1,81 @@
+- banner:
+    - heading "Insights" [level=1]
+    - paragraph: "The operations dashboard: caseload, alerts, tasks and their trends, computed from the events of every context. All data is synthetic."
+    - button "Refresh"
+    - paragraph:
+        - text: Updated
+        - time: /\d+:\d+:\d+ UTC/
+    - paragraph: "Live: alert and task changes refresh the figures."
+- region "Key figures":
+    - heading "Key figures" [level=2]
+    - article "Active cases":
+        - heading "Active cases" [level=3]
+        - paragraph: "7"
+        - paragraph: Open, active or on hold.
+        - link "View active cases":
+            - /url: /cases?status=open%2Cactive%2ConHold
+    - article "Open alerts":
+        - heading "Open alerts" [level=3]
+        - paragraph: "4"
+        - paragraph: 1 high, 2 medium, 0 low; 1 escalated.
+        - paragraph: 1 critical
+        - link "View critical alerts":
+            - /url: /alerts?severity=critical
+        - link "View escalated alerts":
+            - /url: /alerts?escalated=true
+    - article "Overdue tasks":
+        - heading "Overdue tasks" [level=3]
+        - paragraph: "2"
+        - paragraph: Past their due time, of 9 open tasks; 3 unassigned.
+        - link "View overdue tasks":
+            - /url: /tasks?view=overdue
+        - link "View unassigned tasks":
+            - /url: /tasks?view=unassigned
+    - article "Missed milestones":
+        - heading "Missed milestones" [level=3]
+        - paragraph: "1"
+        - paragraph: Care plan milestones that passed their due date without being completed or skipped.
+    - article "Upcoming appointments":
+        - heading "Upcoming appointments" [level=3]
+        - paragraph: "3"
+        - paragraph: Booked in the next 7 days.
+    - article /Readmission risk \(\d+-day proxy\)/:
+        - heading /Readmission risk \(\d+-day proxy\)/ [level=3]
+        - paragraph: 2 of 6
+        - paragraph: /Active cases discharged in the last \d+ days that show a warning sign; 1 readmitted within \d+ days of discharge\./
+        - paragraph: "/A proxy, not a prediction: a case counts as at risk when it has an open high or critical alert, a missed milestone or an appointment missed in the last \\d+ days\\. The data is synthetic; this is not clinical advice\\./"
+- region /Trends over the last \d+ days/:
+    - heading /Trends over the last \d+ days/ [level=2]
+    - group "Date range":
+        - button "7 days"
+        - button /\d+ days/ [pressed]
+        - button /\d+ days/
+    - figure "Alerts per day":
+        - heading "Alerts per day" [level=3]
+        - paragraph: "/\\d+ alerts raised in the last \\d+ days: 2 critical, 4 high, 4 medium, 2 low\\. Busiest day: 2 Dec \\d+, with 5\\. Over the same days, 5 acknowledged, 1 escalated and 6 resolved\\./"
+        - img "Alerts per day": /0 2 4 6 9 Nov \d+ Nov \d+ Nov \d+ Nov \d+ Nov 4 Dec/
+        - list "Alerts per day chart key":
+            - listitem: Critical
+            - listitem: High
+            - listitem: Medium
+            - listitem: Low
+        - button "Show table of alerts per day"
+    - figure "Task SLA compliance":
+        - heading "Task SLA compliance" [level=3]
+        - paragraph: /\d+ % on time/
+        - paragraph: "/\\d+ % of the \\d+ tasks completed in the last \\d+ days met their due time: \\d+ on time, 2 late\\. Most late in a day: 2, on 3 Dec \\d+\\./"
+        - img "Task SLA compliance": /0 2 4 6 9 Nov \d+ Nov \d+ Nov \d+ Nov \d+ Nov 4 Dec/
+        - list "Task SLA chart key":
+            - listitem: Completed on time
+            - listitem: Completed late
+        - button "Show table of tasks completed per day"
+- region "Workload now":
+    - heading "Workload now" [level=2]
+    - figure "Workload by coordinator":
+        - heading "Workload by coordinator" [level=3]
+        - paragraph: /\d+ open tasks, 4 overdue\. 3 assignees; the busiest is User fd58f362…, with 5 open and 2 overdue\. 3 unassigned, 1 of them overdue\./
+        - img "Workload by coordinator": User fd58f362… 5 open, 2 overdue You 4 open, 1 overdue User 9b906d13… 2 open Unassigned 3 open, 1 overdue
+        - list "Workload chart key":
+            - listitem: Overdue
+            - listitem: Not overdue
+        - button "Show table of open tasks per assignee"

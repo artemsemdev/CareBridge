@@ -216,11 +216,12 @@ jobs:
   # tagged "visual", light and dark, compared pixel for pixel with the committed baselines (tests/visual/__screenshots__)
   # in the official Playwright container (scripts/visual-tests.ts). Chromium's rendering can differ between CPU
   # architectures, so the baselines, the container and this runner are all linux/arm64: the platform Apple silicon
-  # runs natively (src/Frontend/README.md, "Visual regression tests").
+  # runs natively (src/Frontend/README.md, "Visual regression tests"). The accessibility checks of the static Storybook
+  # run here too, in the same container (#94, src/Frontend/README.md, "Accessibility checks").
   web-visual:
     name: web-visual
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: src/Frontend
@@ -257,10 +258,19 @@ jobs:
           retention-days: 14
 
       - name: Visual regression tests (Playwright container)
+        id: visual
         run: pnpm test:visual
 
-      # The HTML report and, for each failed story, the expected, actual and diff images.
-      - name: Upload the visual test report
+      # The WCAG 2.2 AA checks that need a real browser (#94, docs/accessibility.md): every story at 320 and 640 px
+      # (reflow, axe), keyboard journeys and visible focus, reduced motion, live regions and the accessibility-tree
+      # snapshots. They take no screenshot, so they could run anywhere; the container is already pulled here. They
+      # run when the visual tests failed too, so one run reports both.
+      - name: Accessibility checks (Playwright container)
+        if: ${{ !cancelled() && hashFiles('src/Frontend/storybook-static/index.json') != '' }}
+        run: node scripts/visual-tests.ts --project=a11y
+
+      # The HTML report and, for each failed story, the expected, actual and diff images (visual), or the trace (a11y).
+      - name: Upload the visual and accessibility test report
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -275,11 +285,11 @@ jobs:
       # different, download the visual-baselines artifact, review every image and commit them to
       # src/Frontend/tests/visual/__screenshots__: the way to update the baselines without an arm64 machine.
       - name: Write new baselines
-        if: ${{ failure() && hashFiles('src/Frontend/storybook-static/index.json') != '' }}
+        if: ${{ failure() && steps.visual.outcome == 'failure' }}
         run: pnpm test:visual:update
 
       - name: Upload the new baselines
-        if: ${{ failure() && hashFiles('src/Frontend/storybook-static/index.json') != '' }}
+        if: ${{ failure() && steps.visual.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-baselines

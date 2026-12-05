@@ -36,14 +36,16 @@ through the BFF at https://localhost:7100, which proxies the dev server (hot rel
 | `pnpm test:storybook`               | Every story as a test in headless Chromium, light and dark: render, play function, axe (see "Storybook")                                             |
 | `pnpm test:visual`                  | The visual regression tests in the Playwright container, against `storybook-static/` (see "Visual regression tests")                                 |
 | `pnpm test:visual:update`           | Writes new visual baselines; review them before committing                                                                                           |
+| `pnpm test:a11y`                    | The accessibility checks against `storybook-static/`: reflow, keyboard, reduced motion, ARIA snapshots (see "Accessibility checks")                  |
+| `pnpm test:a11y:update`             | Writes new ARIA snapshots; review them before committing                                                                                             |
 | `pnpm format` / `pnpm format:check` | Prettier (with the Tailwind CSS class sorter) writes / checks every file                                                                             |
 | `pnpm api:generate`                 | Regenerates the typed API client and its MSW handlers from the OpenAPI documents in `openapi.config.ts` (see "API client")                           |
 | `pnpm api:check`                    | Regenerates into a temporary folder and fails if the committed client is out of date                                                                 |
 
 CI runs `pnpm install --frozen-lockfile`, `api:check`, `lint`, `typecheck`, `format:check`, `test:coverage`,
 `test:storybook` and `build` in the `web` job, a required check, then checks that the generated route tree is
-committed (see "Routing"). `build-storybook` and `test:visual` run in the `web-visual` job, also required, on an arm64
-runner.
+committed (see "Routing"). `build-storybook`, `test:visual` and the accessibility checks run in the `web-visual` job,
+also required, on an arm64 runner.
 
 ## Layout
 
@@ -536,7 +538,7 @@ How to write stories: [how to write tests, "Stories and visual tests"](../../doc
 
 ## Visual regression tests
 
-`pnpm test:visual` takes a Playwright screenshot of every story tagged `visual` (`tags: ["visual"]`), in the light and
+`pnpm test:visual` (the `visual` project of `playwright.config.ts`) takes a Playwright screenshot of every story tagged `visual` (`tags: ["visual"]`), in the light and
 the dark theme, and compares it pixel for pixel with its baseline in `tests/visual/__screenshots__`
 (`playwright.config.ts`, `tests/visual/stories.spec.ts`). It tests the static Storybook, so build it first.
 
@@ -562,6 +564,26 @@ A failed run writes the expected, actual and diff images to `test-results/` and 
 (CI uploads both as `visual-test-report`). Keep the set small: tag a story `visual` only when it shows something no
 other visual story does (one overview per component family, the shell per persona). An update of Playwright changes
 the image, so expect to update the baselines with it.
+
+## Accessibility checks
+
+The SPA targets WCAG 2.2 AA; the audit, its results and the manual screen-reader checklist are in
+[docs/accessibility.md](../../docs/accessibility.md). Besides axe on every story (`pnpm test:storybook`) and in the
+component tests, `tests/a11y` checks in Chromium what needs a real browser and a layout, against the static Storybook
+(build it first; no AppHost):
+
+| Spec                     | What it checks                                                                                                                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reflow.spec.ts`         | Every story at 320 px (400 % zoom) and 640 px (200 %): no horizontal scrolling of the page, and axe at 320 px (WCAG 1.4.10)                                                                                                                                                           |
+| `keyboard.spec.ts`       | In both themes: every Tab stop shows an opaque focus indicator that nothing covers, Tab leaves the story, the skip link, the shell's Tab order, and dialogs, sheets, menus, the command palette and the notification popover from the keyboard (closed with Escape, focus given back) |
+| `motion.spec.ts`         | With `prefers-reduced-motion: reduce`, dialogs, sheets, skeletons and the sidebar do not animate; without it they do                                                                                                                                                                  |
+| `aria-snapshots.spec.ts` | The accessibility tree (roles, names, states) of 22 stories, against the YAML in `tests/a11y/__snapshots__`                                                                                                                                                                           |
+
+`playwright.config.ts` has two projects, `visual` and `a11y`. `pnpm test:a11y` runs the second on the host's
+Chromium; CI runs it in the Playwright container after the visual tests, as `node scripts/visual-tests.ts
+--project=a11y` (the specs do not compare pixels, so the host is fine locally). When a name or a role changes on
+purpose, update the snapshots with `pnpm test:a11y:update` and review the YAML diff. A failed run's report is in
+`playwright-report/` (CI uploads it with the visual report).
 
 ## TypeScript 7 and typescript-eslint
 

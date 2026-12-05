@@ -5,6 +5,10 @@ import {
   manyAlerts,
   sampleAlerts,
 } from "@/features/monitoring/testing/alert-fixtures";
+import {
+  characterShortcutsEnabled,
+  setCharacterShortcutsEnabled,
+} from "@/features/monitoring/alerts/shortcut-preference";
 import { AlertApiFake } from "@/features/monitoring/testing/alert-handlers";
 import {
   fixtureCaseId,
@@ -57,6 +61,7 @@ describe("triaging the alert queue", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    setCharacterShortcutsEnabled(true);
   });
 
   it("acknowledges one alert with its version, and reads the queue again", async () => {
@@ -387,6 +392,42 @@ describe("the queue's keyboard shortcuts", () => {
     ).toBeVisible();
     expect(within(dialog).getByText("Next alert")).toBeVisible();
     expect(await axe(dialog)).toHaveNoViolations();
+  });
+
+  it("turns the single-key shortcuts off and on again, keeping the arrow keys (WCAG 2.1.4)", async () => {
+    const fake = serve();
+    const { user } = await renderQueue();
+
+    await user.click(
+      screen.getByRole("button", { name: "Keyboard shortcuts" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Keyboard shortcuts",
+    });
+    const option = within(dialog).getByRole("checkbox", {
+      name: "Single-key shortcuts",
+    });
+    expect(option).toBeChecked();
+    await user.click(option);
+    expect(option).not.toBeChecked();
+    expect(characterShortcutsEnabled()).toBe(false);
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    // Letters and ? do nothing now; the arrow keys still move through the rows.
+    await user.keyboard("j?");
+    expect(document.querySelector("tr[data-alert-id]:focus")).toBeNull();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    row(alertId(1)).focus();
+    await user.keyboard("a{ArrowDown}");
+    expect(row(alertId(2))).toHaveFocus();
+    expect(fake.acknowledgeCalls).toHaveLength(0);
+
+    setCharacterShortcutsEnabled(true);
+    await user.keyboard("j");
+    expect(row(alertId(3))).toHaveFocus();
   });
 
   it("lists and runs no triage shortcut for a read-only role", async () => {

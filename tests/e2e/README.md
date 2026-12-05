@@ -130,7 +130,7 @@ tests/e2e
 │   │                          and its load time, p50 and p95 over 20 loads: p95 under 1.5 s with
 │   │                          E2E_ENFORCE_PERF_BUDGET=true, else under 5 s (a shared CI runner) (#87); a case's
 │   │                          timeline shows its alert and task, filtered by category in the address (#88)
-│   ├── shell/                 every screen per persona; the 404 page
+│   ├── shell/                 every screen per persona; the 404 page; WCAG 2.2 AA checks (accessibility.spec.ts)
 │   ├── session/               a session that ends while the app is open
 │   └── harness/               the seed fixture's contract
 └── scripts/summary.ts         the CI job summary, from results/results.json

@@ -1,0 +1,10 @@
+- figure "Systolic blood pressure (mm[Hg])":
+    - heading "Systolic blood pressure (mm[Hg])" [level=3]
+    - paragraph: "/Latest: \\d+ mm\\[Hg\\] on 3 Dec \\d+, \\d+:\\d+ UTC\\. 7 readings in the last 7 days, from \\d+ to \\d+ mm\\[Hg\\]\\. 3 abnormal: 1 critical, 1 high, 1 medium\\./"
+    - img "Systolic blood pressure (mm[Hg])": /Medium > \d+ High > \d+ Critical > \d+ \d+ \d+ \d+ \d+ \d+ Nov \d+ Nov \d+ Nov \d+ Nov 1 Dec 2 Dec 3 Dec/
+    - list "Systolic blood pressure chart key":
+        - listitem: Normal reading
+        - listitem: "/Medium: above \\d+ mm\\[Hg\\]/"
+        - listitem: "/High: above \\d+ mm\\[Hg\\]/"
+        - listitem: "/Critical: above \\d+ mm\\[Hg\\]/"
+    - button "Show table of Systolic blood pressure readings"

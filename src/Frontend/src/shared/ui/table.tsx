@@ -1,11 +1,54 @@
 import * as React from "react";
 import { cn } from "cn";
 
+/**
+ * CareBridge: whether the table is wider than its container (a narrow window, or 400 % zoom: WCAG 1.4.10 lets a data
+ * table scroll sideways). While it is, the container is a region named after the caption, in the tab order, so it can
+ * be scrolled with the keyboard even when the table holds no link or button (WCAG 2.1.1, axe's
+ * scrollable-region-focusable). Returns the region's name, or `undefined` while the table fits.
+ */
+function useScrollRegion(): [
+  (node: HTMLDivElement | null) => (() => void) | undefined,
+  string | undefined,
+] {
+  const [label, setLabel] = React.useState<string>();
+  const ref = React.useCallback((node: HTMLDivElement | null) => {
+    if (node === null || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const check = () => {
+      if (node.scrollWidth > node.clientWidth) {
+        const caption = node.querySelector("caption")?.textContent.trim();
+        setLabel(
+          `${caption === undefined || caption === "" ? "Table" : caption} (scrolls sideways)`,
+        );
+      } else {
+        setLabel(undefined);
+      }
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(node);
+    if (node.firstElementChild !== null) {
+      observer.observe(node.firstElementChild);
+    }
+    check();
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return [ref, label];
+}
+
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+  const [ref, scrollLabel] = useScrollRegion();
   return (
     <div
+      ref={ref}
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
+      {...(scrollLabel === undefined
+        ? {}
+        : { tabIndex: 0, role: "region", "aria-label": scrollLabel })}
     >
       <table
         data-slot="table"

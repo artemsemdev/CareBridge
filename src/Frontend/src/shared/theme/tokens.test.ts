@@ -40,8 +40,13 @@ const pairs: readonly (readonly [string, string, number])[] = [
         [`status-${status}-foreground`, `status-${status}`, TEXT],
       ] as const,
   ),
+  // The focus ring is opaque (#94): it must stand out from every surface a focusable element sits on (WCAG 1.4.11).
   ["ring", "background", NON_TEXT],
+  ["ring", "card", NON_TEXT],
+  ["ring", "popover", NON_TEXT],
+  ["ring", "muted", NON_TEXT],
   ["input", "background", NON_TEXT],
+  ["input", "card", NON_TEXT],
   ["sidebar-ring", "sidebar", NON_TEXT],
   ...[1, 2, 3, 4, 5].flatMap(
     (chart) =>

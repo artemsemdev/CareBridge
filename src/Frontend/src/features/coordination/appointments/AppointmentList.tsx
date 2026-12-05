@@ -112,8 +112,12 @@ export function AppointmentList({
                 <StatusIcon aria-hidden="true" />
                 {appointmentStatusLabels[appointment.status]}
               </Badge>
+              {/* The attention text wraps in a 320 px window (WCAG 1.4.10, reflow) instead of sticking out. */}
               {attention !== undefined && (
-                <StatusBadge tone="critical">
+                <StatusBadge
+                  tone="critical"
+                  className="h-auto min-h-5 whitespace-normal"
+                >
                   <span className="sr-only">Needs attention: </span>
                   {attention.text}
                 </StatusBadge>

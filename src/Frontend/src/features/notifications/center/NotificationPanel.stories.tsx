@@ -16,7 +16,7 @@ const meta = {
   component: NotificationPanel,
   decorators: [
     (Story) => (
-      <div className="w-96 rounded-md border bg-popover text-popover-foreground shadow-md">
+      <div className="w-96 max-w-full rounded-md border bg-popover text-popover-foreground shadow-md">
         <Story />
       </div>
     ),

@@ -1,0 +1,6 @@
+- heading "Page not found" [level=1]
+- text: There is no page at
+- code: /\/cases\/CB-\d+\/care-plan\/archive/
+- text: /\. Check the address, or go back to Home\. \(Error \d+\)/
+- link "Go to Home":
+    - /url: /

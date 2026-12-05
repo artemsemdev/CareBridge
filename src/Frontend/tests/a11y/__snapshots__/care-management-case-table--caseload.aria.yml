@@ -1,0 +1,73 @@
+- table "Cases, newest discharge first":
+    - caption: Cases, newest discharge first
+    - rowgroup:
+        - row "Patient Diagnosis Discharged Opened Status":
+            - columnheader "Patient"
+            - columnheader "Diagnosis"
+            - columnheader "Discharged":
+                - button "Discharged"
+            - columnheader "Opened":
+                - button "Opened"
+            - columnheader "Status":
+                - button "Status"
+    - rowgroup:
+        - row /PT-\d+ J44\.1 \d+ Nov \d+ \d+ Nov \d+ Active/:
+            - cell /PT-\d+/:
+                - link /PT-\d+/:
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001
+            - cell "J44.1"
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell "Active"
+        - row /PT-\d+ E11\.9 \d+ Nov \d+ \d+ Nov \d+ On hold/:
+            - cell /PT-\d+/:
+                - link /PT-\d+/:
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000002
+            - cell "E11.9"
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell "On hold"
+        - row /PT-\d+ N18\.3 \d+ Nov \d+ \d+ Nov \d+ Active/:
+            - cell /PT-\d+/:
+                - link /PT-\d+/:
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000003
+            - cell "N18.3"
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell "Active"
+        - row /PT-\d+ I50\.9 \d+ Nov \d+ \d+ Nov \d+ Readmitted/:
+            - cell /PT-\d+/:
+                - link /PT-\d+/:
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000004
+            - cell "I50.9"
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell "Readmitted"
+        - row /PT-\d+ J44\.1 \d+ Nov \d+ \d+ Nov \d+ Closed/:
+            - cell /PT-\d+/:
+                - link /PT-\d+/:
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000005
+            - cell "J44.1"
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell "Closed"
+        - row /PT-\d+ E11\.9 \d+ Nov \d+ \d+ Nov \d+ Open/:
+            - cell /PT-\d+/:
+                - link /PT-\d+/:
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000006
+            - cell "E11.9"
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell /\d+ Nov \d+/:
+                - time: /\d+ Nov \d+/
+            - cell "Open"

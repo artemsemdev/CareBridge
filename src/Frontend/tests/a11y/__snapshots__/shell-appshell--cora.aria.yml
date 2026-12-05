@@ -1,0 +1,47 @@
+- link "Skip to content":
+    - /url: "#main-content"
+- list:
+    - listitem:
+        - link "CareBridge Care coordination":
+            - /url: /
+- navigation "Main":
+    - text: Workspace
+    - list:
+        - listitem:
+            - link "Home":
+                - /url: /
+        - listitem:
+            - link "Inbox (3)":
+                - /url: /inbox
+    - text: Care
+    - list:
+        - listitem:
+            - link "Cases":
+                - /url: /cases
+        - listitem:
+            - link "Alerts (4)":
+                - /url: /alerts
+        - listitem:
+            - link /Tasks \(\d+\)/:
+                - /url: /tasks
+        - listitem:
+            - link "Appointments":
+                - /url: /appointments
+    - text: Oversight
+    - list:
+        - listitem:
+            - link "Insights":
+                - /url: /insights
+- paragraph: Synthetic data only
+- banner:
+    - button "Toggle Sidebar"
+    - navigation "Breadcrumb":
+        - list:
+            - listitem: Alerts
+    - button "Go to…"
+    - button "Cora Care coordinator"
+- main:
+    - heading "Alerts" [level=1]
+    - paragraph: Synthetic page content. The screens arrive with the care coordination milestones.
+    - text: Critical High Medium Informational
+- region "Notifications alt+T"

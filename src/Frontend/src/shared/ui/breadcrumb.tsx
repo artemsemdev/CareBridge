@@ -55,12 +55,12 @@ function BreadcrumbLink({
   );
 }
 
+// CareBridge: shadcn/ui gives the current page role="link" with aria-disabled, so screen readers announced a dimmed
+// link that is none (WCAG 4.1.2). It is text, marked as the current page.
 function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="breadcrumb-page"
-      role="link"
-      aria-disabled="true"
       aria-current="page"
       className={cn("font-normal text-foreground", className)}
       {...props}

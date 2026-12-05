@@ -273,6 +273,9 @@ function SidebarTrigger({
   );
 }
 
+// CareBridge: the rail is a pointer shortcut for the header's "Toggle Sidebar" button (and ⌘B / Ctrl+B); it is out
+// of the tab order already, and aria-hidden keeps screen readers from finding a second, unlabelled-by-position copy
+// of that button outside every landmark.
 function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   const { toggleSidebar } = useSidebar();
 
@@ -281,6 +284,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       data-sidebar="rail"
       data-slot="sidebar-rail"
       aria-label="Toggle Sidebar"
+      aria-hidden="true"
       tabIndex={-1}
       onClick={toggleSidebar}
       title="Toggle Sidebar"
