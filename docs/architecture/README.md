@@ -36,6 +36,8 @@ diagrams are Archify diagrams with a light PNG, a dark PNG and an interactive HT
 
 - [Architecture decision records](../decisions/README.md). ADR-013 to ADR-020 are the v2 decisions; the earlier ones
   record the v0.6 design and are marked superseded where a v2 ADR replaced them.
+- [The case study: v0.6 to v2](../case-study.md): the findings, the decisions, the delivery and the before/after
+  architecture and metrics.
 - [The v2 rewrite plan](../v2/rewrite-plan.md), the historical plan of milestones M0 to M9.
 - [The v0.6 archive](../archive/v0.6/README.md): the design documents of the deleted v0.6 code (tag `v0.6-legacy`).
 
