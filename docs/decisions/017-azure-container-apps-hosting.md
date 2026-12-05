@@ -27,7 +27,7 @@ Host CareBridge v2 on **Azure Container Apps**, provisioned and deployed with **
 
 | Concern | Choice |
 |---|---|
-| Compute | One ACA environment (workload profiles, **Consumption profile only**). One container app per bounded context plus the BFF. `minReplicas: 0` wherever possible; HTTP apps scale on requests, message consumers scale on queue/subscription depth through the KEDA `azure-servicebus` scale rule authenticated with managed identity. |
+| Compute | One ACA environment (workload profiles, **Consumption profile only**). One container app per bounded context plus the BFF. `minReplicas: 0` wherever possible; HTTP apps scale on requests. *Amended in #97:* message consumers do **not** scale on subscription depth, because the KEDA `azure-servicebus` scaler needs Manage rights (Azure Service Bus Data Owner) that the apps' identities do not get (#60); the context APIs scale on HTTP requests, optionally with a KEDA `cron` rule that keeps them warm during demo hours, and the BFF keeps one replica ([cost guardrails](../deployment/azure.md#cost-guardrails-97)). |
 | Jobs | Each context's migrator runs as an **ACA job** (manual trigger) before a new revision receives traffic (#59). The job runs the migrator image, not a bare EF Core bundle, because the migrator also creates the Wolverine tables (amended in #59). Periodic work that must run while everything is scaled to zero uses scheduled ACA jobs. |
 | Images | Built with .NET SDK container publishing (no Dockerfiles) on the chiseled Ubuntu ASP.NET Core image, running as a non-root user and compatible with a read-only root filesystem; CI scans each image and publishes it to GitHub Container Registry with signed build provenance and SBOM attestations (#58, [container images](../deployment/container-images.md)). The container apps pull from **Azure Container Registry, Basic**, with managed identity and no admin user; #59 promotes the attested images there. |
 | Data | **Azure Database for PostgreSQL Flexible Server**, Burstable **B1ms**, PostgreSQL 18, 32 GiB storage, one server with a database per context. **Microsoft Entra authentication only**; no password-bearing connection strings (#60). |
@@ -84,13 +84,59 @@ Added with the landing zone (#57). Same source and assumptions as above: region 
 
 With the #97 stop schedule (PostgreSQL stopped 12 hours a day) the typical case drops to **≈ $25**, and a torn-down `dev` costs nothing. The `dev` budget defaults to **$50/month** (`budget-monthly-usd`), above the typical case and below the upper bound, so a runaway log volume or a forgotten warm replica triggers the 80 % or 100 % alert well before the month ends. If `dev` and `demo` share a subscription, the Service Bus base charge, the ACA free grant and the free 5 GB of Log Analytics are shared, so the second environment adds less than its table suggests (see the caveats of the `demo` estimate).
 
+### Revised estimate with scale to zero (#97)
+
+Added in #97, which built the scale-to-zero and stop-schedule guardrails, and after #96, which added the monitoring.
+Same method: region **East US** (`eastus`), pay-as-you-go retail prices in USD from the
+[Azure Retail Prices API](https://prices.azure.com/api/retail/prices), retrieved **2026-12-05**; same app sizes (six
+contexts at 0.25 vCPU / 0.5 GiB, BFF at 0.5 vCPU / 1 GiB). What changed in the assumptions:
+
+- **Scale to zero, as built:** the six context APIs have `minReplicas: 0` and run only while they receive requests,
+  plus the platform's 5-minute cool-down. The BFF keeps **one replica around the clock** (it cannot go to zero, see
+  [cost guardrails](../deployment/azure.md#cost-guardrails-97)), billed at the idle rate while it does nothing. Idle
+  billing applies only to a replica at a `minReplicas` above zero; any replica above the minimum is billed active.
+- **Low:** the demo is used about 1 hour on each weekday (21.7 a month), every context wakes for it, and the PostgreSQL
+  stop schedule is on (`postgres-auto-stop=true`: running 07:45–20:00 on weekdays, 266 hours).
+- **High:** about 3 active hours every day (30.4 a month), PostgreSQL always on (the default), Log Analytics at about
+  8 GB a month.
+- The ACA free grant (180,000 vCPU-s, 360,000 GiB-s, 2 M requests per subscription) is applied to the active seconds.
+
+| Resource | Retail meter and unit price | Low | High |
+|---|---|---|---|
+| Container Apps, six context APIs (scale to zero) | "Standard vCPU Active Usage" $0.000024/s; "Standard Memory Active Usage" $0.000003/GiB-s; free grant first | in the free grant: 1 h 5 min × 21.7 days × 1.5 vCPU ≈ 127,000 vCPU-s | with the BFF's active hours, 670,000 vCPU-s less the grant |
+| Container Apps, BFF (one replica, idle when unused) | "Standard vCPU Idle Usage" $0.000003/s; memory $0.000003/GiB-s at either rate | together with the line above: **$11.39** | together with the line above: **$25.06** |
+| PostgreSQL Flexible Server B1ms | "B1MS" $0.017/hour; "Storage Data Stored" $0.115/GB-month × 32 GB = $3.68 | $8.20 (266 h) | $16.09 (730 h) |
+| Service Bus Standard | "Standard Base Unit" $10/month; then $0.80 per million operations above 13 M | $10.00 | $11.00 |
+| Container Registry Basic | "Basic Registry Unit" $0.1666/day | $5.07 | $5.07 |
+| Log Analytics + Application Insights ingestion | First 5 GB/month free, then $2.30/GB; daily cap 0.5 GB | $0 | $7.00 |
+| Monitoring of #96: availability test (13,133 runs), six log alert rules | "Standard Web Test Execution" $0.0005/run; "Alerts System Log Monitored at 5 Minute Frequency" $1.50, "... at 15 Minute Frequency" $0.50 ([quality attributes](../architecture/05-quality-attributes.md#what-the-slos-cost)) | $11.57 | $11.57 |
+| PostgreSQL schedule (two Logic Apps, about 90 runs a month) | "Consumption Built-in Actions": first 4,000 a month free | $0 | $0 |
+| Key Vault, managed identities, action group e-mails, budget, workbook | "Operations" $0.03 per 10,000; e-mails: first 1,000 free; the rest no charge | < $0.01 | < $0.01 |
+| Outbound data transfer | Within the free 100 GB/month | $0 | $1.00 |
+| **Total** | | **≈ $46** | **≈ $77** |
+
+**Revised range: $46–77/month**, up from $25–65. The difference is not the compute: the contexts cost almost nothing
+when they scale to zero. It is the monitoring of #96 ($11.57, a fixed cost), the BFF's one replica that the low case
+of the original estimate let scale to zero (about $10 at the idle rate), and, in the high case, the BFF's active hours.
+Two options move it:
+
+- `AzureLandingZone:WarmContextsDuringDemoHours=true` keeps every context warm during weekday demo hours, so
+  integration events are consumed at once instead of when a context next wakes: **+$42/month** (6 × 0.25 vCPU
+  × 12 h × 21.7 days at the active rate, because a replica held above `minReplicas: 0` is never idle).
+- If the BFF's replica does not qualify for idle billing (below 0.01 vCPU and 1,000 bytes/s, which its Service Bus
+  listener may exceed), the high case rises by about **$24**.
+
+The `demo` budget is therefore **$80/month** (guardrail 1). The `dev` estimate above predates #96 and #97: the same
+changes add about $22 to its typical case (monitoring and the BFF's replica) and the stop schedule, when turned on,
+takes about $8 off.
+
 **Cost guardrails** (implemented in #57 and #97, verified in M7):
 
-1. **Budgets** per resource group with alerts at 50 %, 80 % and 100 % of actual spend and 100 % of forecast. The amount is the AppHost parameter `budget-monthly-usd` (default $50, used for `dev`); the `demo` budget is set to **$75/month**, just above the high estimate. Budgets alert; they do not stop spending. Implemented in #57 (`budget/` module in `infra/azure`).
-2. **Scale to zero by default.** Any `minReplicas > 0` needs a comment justifying it.
-3. **Stop schedule.** A scheduled GitHub Actions workflow (OIDC) stops PostgreSQL outside demo hours and starts it again. Azure restarts a stopped server automatically after 7 days, so the schedule must keep re-stopping it.
+1. **Budgets** per resource group with alerts at 50 %, 80 % and 100 % of actual spend and 100 % of forecast. The amount is the AppHost parameter `budget-monthly-usd` (default $50, used for `dev`); the `demo` budget is set to **$80/month**, just above the revised high estimate (it was $75 before #96 added the monitoring). Budgets alert; they do not stop spending. Implemented in #57 (`budget/` module in `infra/azure`); since #97 the alerts go to the environment's action group, the same `alert-email` as the SLO alerts, and to the resource group's Owners.
+2. **Scale to zero by default.** Any `minReplicas > 0` needs a comment justifying it. Since #97 the six context APIs have `minReplicas: 0`; the BFF keeps 1, justified in `ConfigureScaleToZero` and in [cost guardrails](../deployment/azure.md#cost-guardrails-97).
+3. **Stop schedule.** *Amended in #97:* not a scheduled GitHub Actions workflow (the project runs no scheduled workflows) but two Logic Apps in the environment's resource group (`postgres-schedule/`) that stop PostgreSQL when demo hours end and start it before they begin, with their own managed identities. Off by default (`postgres-auto-stop`), because a stopped server makes the demo and any deployment fail outside demo hours; `deploy.yml` and `spin-up.sh` start a stopped server first. Azure restarts a server stopped for 7 days; the weekday schedule re-stops it every evening.
 4. **Log Analytics daily cap** and sampling in ServiceDefaults, so a noisy loop cannot run up ingestion charges.
-5. **Teardown.** `scripts/azure/teardown.sh <env>` (#57) deletes the environment's resource group (`az group delete`, after force-deleting the Log Analytics workspace and the budget), then purges the soft-deleted Key Vault; `scripts/azure/deploy.sh <env>` recreates it with `aspire deploy`. #97 wraps both in manual `teardown.yml` and `spin-up.yml` workflows. The demo data is synthetic and reseeded, so teardown loses nothing (ADR-013).
+5. **Teardown.** `scripts/azure/teardown.sh <env>` (#57) deletes the environment's resource group (`az group delete`, after force-deleting the Log Analytics workspace and the budget), then purges the soft-deleted Key Vault; `scripts/azure/deploy.sh <env>` recreates it with `aspire deploy`. #97 wraps both in manual `teardown.yml` (with a typed confirmation of the resource group) and `spin-up.yml` workflows, and adds `scripts/azure/spin-up.sh`, which starts PostgreSQL, checks the Key Vault and redeploys. The demo data is synthetic and reseeded, so teardown loses nothing (ADR-013).
 
 ### Kubernetes readiness (stretch, M9)
 

@@ -336,8 +336,9 @@ For a fork or copy that deploys to its own subscription; this repository does no
 5. **Environment variables** of `dev` and of `demo` (each environment has its own Entra apps and Key Vault):
    `CAREBRIDGE_BFF_OIDC_AUTHORITY`, `CAREBRIDGE_BFF_OIDC_CLIENT_ID`, `CAREBRIDGE_ENTRA_TENANT_ID` and one
    `CAREBRIDGE_<CONTEXT>_API_CLIENT_ID` per context API, today `CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID` (printed by
-   `setup-entra.ps1`), `CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID`, `CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME`,
-   `CAREBRIDGE_BUDGET_ALERT_EMAIL`, and optionally `CAREBRIDGE_BUDGET_MONTHLY_USD`. An environment variable with the
+   `setup-entra.ps1`), `CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID`, `CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME`, and
+   optionally `CAREBRIDGE_BUDGET_MONTHLY_USD`, `CAREBRIDGE_ALERT_EMAIL` (SLO and budget alerts, #96, #97) and
+   `CAREBRIDGE_POSTGRES_AUTO_STOP` (#97). The `Spin up` workflow reads the same variables. An environment variable with the
    name of a repository variable overrides it in the deploy job, for example another `AZURE_SUBSCRIPTION_ID` for
    `demo`.
 6. **Key Vault access for the smoke tests:** the deployment identity needs **Key Vault Secrets User** on each
@@ -362,10 +363,13 @@ that each test writes, and against fake `aspire`, `curl` and `pnpm`. It covers t
 timeout, dry run), the capture (traffic on `latest`, a split, an app without ingress, the first deployment), the
 switch, the health wait, the clean-up, the rollback's commands and their order (activate, traffic, deactivate; a
 split; an app without ingress; a new app; dry run; a missing capture file), the smoke script (probes, the Key Vault
-secret names, the `E2E_*` variables handed to Playwright, masking), `deploy.sh --migration-jobs`, and `teardown.sh`
-(`--dry-run` deletes nothing; without `--yes` and without a terminal it refuses; with `--yes` the exact delete and purge
-commands, their order and the subscription on every call; a missing resource group; a custom resource group; not signed
-in; invalid arguments). The `azure-infra` job runs it after ShellCheck on every pull request:
+secret names, the `E2E_*` variables handed to Playwright, masking), `deploy.sh --migration-jobs` and its inputs,
+`teardown.sh` (`--dry-run` deletes nothing; without `--yes` or `--confirm` and without a terminal it refuses; a
+`--confirm` that is not the resource group stops it before any `az` call; with `--yes` or a matching `--confirm` the
+exact delete and purge commands, their order and the subscription on every call; a missing resource group; a custom
+resource group; not signed in; invalid arguments), `postgres-power.sh` (start, stop, status, dry run, no resource group)
+and `spin-up.sh` (the order of its steps, exit status 3 without the BFF's client secret, `--smoke`, a torn-down
+environment, the URL in `GITHUB_OUTPUT`, invalid arguments, #97). The `azure-infra` job runs it after ShellCheck on every pull request:
 
 ```bash
 shellcheck scripts/azure/*.sh scripts/azure/tests/*

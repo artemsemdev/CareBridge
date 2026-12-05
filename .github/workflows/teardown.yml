@@ -1,0 +1,143 @@
+# Deletes one CareBridge environment from Azure (#97, ADR-017 cost guardrail 5) with scripts/azure/teardown.sh: the
+# budget, the Log Analytics workspace, the resource group with everything in it, then the soft-deleted Key Vault, which
+# is purged. spin-up.yml brings the environment back. See docs/deployment/azure.md, "Tear down".
+#
+# A reference, not used by this project: CareBridge is never deployed to Azure from this repository and its Azure
+# variables are never set, so every run stops at "Azure not configured". The script is verified locally and in CI against
+# a fake Azure CLI (scripts/azure/tests/cd-scripts.test.sh).
+#
+#   config     checks that the typed confirmation is the resource group this run deletes, before anything else, and
+#              whether Azure is configured at all (repository variables AZURE_CLIENT_ID, AZURE_TENANT_ID,
+#              AZURE_SUBSCRIPTION_ID); without them the teardown job is skipped
+#   teardown   in the GitHub Environment of that name (demo requires a reviewer's approval): signs in with OpenID
+#              Connect (a federated credential, no secret) and runs teardown.sh with the same confirmation, which the
+#              script checks again before it calls Azure
+#
+# Manual only (no schedule, no push trigger). No secrets. Every action is pinned to a full commit SHA.
+name: Teardown
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to delete (demo waits for a reviewer's approval)
+        type: choice
+        options: [dev, demo]
+        default: dev
+      confirm:
+        description: >-
+          Type the resource group to delete, cb-<environment>-rg (or the AZURE_RESOURCE_GROUP variable when it is set).
+          Anything else deletes nothing.
+        type: string
+        required: true
+      dry-run:
+        description: List what would be deleted and delete nothing
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One deployment, spin-up or teardown per environment at a time (deploy.yml and spin-up.yml use the same group).
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  config:
+    name: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check the confirmation and the Azure configuration
+        id: check
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          CONFIRM: ${{ inputs.confirm }}
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || format('cb-{0}-rg', inputs.environment) }}
+          HAS_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID != '' }}
+          HAS_TENANT_ID: ${{ vars.AZURE_TENANT_ID != '' }}
+          HAS_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID != '' }}
+        run: |
+          set -euo pipefail
+          case "$ENVIRONMENT" in
+            dev | demo) ;;
+            *) echo "::error::Unknown environment '$ENVIRONMENT'."; exit 1 ;;
+          esac
+          if [ "$CONFIRM" != "$RESOURCE_GROUP" ]; then
+            echo "::error::The confirmation is not the resource group of $ENVIRONMENT ($RESOURCE_GROUP); nothing was deleted."
+            exit 1
+          fi
+          missing=()
+          [ "$HAS_CLIENT_ID" = true ] || missing+=(AZURE_CLIENT_ID)
+          [ "$HAS_TENANT_ID" = true ] || missing+=(AZURE_TENANT_ID)
+          [ "$HAS_SUBSCRIPTION_ID" = true ] || missing+=(AZURE_SUBSCRIPTION_ID)
+          if [ ${#missing[@]} -eq 0 ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Azure not configured, teardown skipped (missing repository variables: ${missing[*]})."
+            {
+              echo "### Azure not configured, teardown skipped"
+              echo
+              echo "The repository variables ${missing[*]} are not set, so there is nothing to delete."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  teardown:
+    name: teardown (${{ inputs.environment }})
+    needs: config
+    if: ${{ needs.config.outputs.configured == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write # the OIDC token that azure/login exchanges for an Entra token (federated credential, no secret)
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      CONFIRM: ${{ inputs.confirm }}
+      DRY_RUN: ${{ inputs.dry-run }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign in to Azure (OpenID Connect)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Tear down the environment
+        run: |
+          set -euo pipefail
+          arguments=("$ENVIRONMENT" --confirm "$CONFIRM")
+          if [ "$DRY_RUN" = true ]; then
+            arguments+=(--dry-run)
+          fi
+          scripts/azure/teardown.sh "${arguments[@]}"
+
+      - name: Write the summary
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "### Teardown of \`$ENVIRONMENT\`"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Resource group | \`$CONFIRM\` |"
+            echo "| Dry run | $DRY_RUN |"
+            echo "| Result | $OUTCOME |"
+            echo
+            echo "Bring it back with the Spin up workflow (spin-up.yml)."
+          } >> "$GITHUB_STEP_SUMMARY"

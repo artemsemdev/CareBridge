@@ -12,6 +12,7 @@
 #   <app>.active            'containerapp revision list': the active revisions, one per line
 #   <job>.status            'containerapp job execution show': one status per call, the last one repeats
 #   vault                   'keyvault list': the vault name
+#   missing-secrets         'keyvault secret show' fails (SecretNotFound) for the secret names listed, one per line
 #
 # and, for teardown.sh:
 #
@@ -22,8 +23,12 @@
 #   workspaces              'monitor log-analytics workspace list': one workspace name per line
 #   deleted-vaults          'keyvault list-deleted': name and location per line (tab-separated)
 #
+# and, for postgres-power.sh and spin-up.sh (#97):
+#
+#   postgres-servers        'postgres flexible-server list': name and state per line (tab-separated)
+#
 # Calls that change something (revision activate/deactivate, ingress traffic set, budget, workspace and resource group
-# delete, Key Vault purge) are only recorded. Anything else fails, so a script cannot call something the tests do not
+# delete, Key Vault purge, PostgreSQL start and stop) are only recorded. Anything else fails, so a script cannot call something the tests do not
 # know about.
 set -euo pipefail
 
@@ -88,7 +93,17 @@ case "$1 $2 ${3:-}" in
   "containerapp job start") echo "$name-execution-1" ;;
   "containerapp job execution") next_line "$name.status" ;;
   "keyvault list "*) state vault ;;
-  "keyvault secret show") echo "synthetic-password-$name" ;;
+  "keyvault secret show")
+    if [ -f "$FAKE_AZ_STATE/missing-secrets" ] && grep -q -x -F -- "$name" "$FAKE_AZ_STATE/missing-secrets"; then
+      echo "ERROR: (SecretNotFound) A secret with (name/id) $name was not found in this key vault." >&2
+      exit 3
+    fi
+    if [ "$query" = id ]; then
+      echo "https://vault.example/secrets/$name/0123456789"
+    else
+      echo "synthetic-password-$name"
+    fi
+    ;;
   "account show "*)
     [ -f "$FAKE_AZ_STATE/subscription" ] || { echo "ERROR: Please run 'az login' to setup account." >&2; exit 1; }
     state subscription
@@ -107,6 +122,13 @@ case "$1 $2 ${3:-}" in
   "group delete "*) ;;
   "keyvault list-deleted "*) state deleted-vaults ;;
   "keyvault purge "*) ;;
+  "postgres flexible-server "*)
+    case "${3:-}" in
+      list) state postgres-servers ;;
+      start | stop) ;;
+      *) echo "fake-az: unexpected call: $*" >&2; exit 1 ;;
+    esac
+    ;;
   *)
     echo "fake-az: unexpected call: $*" >&2
     exit 1

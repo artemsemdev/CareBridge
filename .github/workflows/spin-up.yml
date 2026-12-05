@@ -1,0 +1,185 @@
+# Brings one CareBridge environment up again (#97, ADR-017 cost guardrail 5) with scripts/azure/spin-up.sh, which reuses
+# deploy.sh: it starts PostgreSQL if the stop schedule has stopped it, provisions the Key Vault, checks that it holds the
+# BFF's client secret, deploys and runs the migration jobs, deploys everything, sends the traffic to the new revisions,
+# waits until they are healthy and probes the BFF (and runs the Playwright @smoke tests when asked). teardown.yml is the
+# reverse. See docs/deployment/azure.md, "Spin up".
+#
+# After a teardown the environment's Key Vault is new and empty, so the first run stops at the client-secret check (exit
+# 3) and says what to run: infra/entra/setup-entra.ps1, which needs Microsoft Graph rights this workflow does not have.
+# Run the workflow again afterwards.
+#
+# A reference, not used by this project: CareBridge is never deployed to Azure from this repository and its Azure
+# variables are never set, so every run stops at "Azure not configured". The script is verified locally and in CI against
+# a fake Azure CLI and a fake Aspire CLI (scripts/azure/tests/cd-scripts.test.sh).
+#
+# Manual only (no schedule, no push trigger). No secrets: the deployment inputs are the same repository or environment
+# variables as deploy.yml (none is a secret, #60). Every action is pinned to a full commit SHA.
+name: Spin up
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to bring up (demo waits for a reviewer's approval)
+        type: choice
+        options: [dev, demo]
+        default: dev
+      smoke-tests:
+        description: >-
+          Run the Playwright @smoke tests after the health probes. Needs the BFF's redirect URIs registered by
+          infra/entra/setup-entra.ps1 -BffUrl.
+        type: boolean
+        default: true
+
+permissions: {}
+
+# One deployment, spin-up or teardown per environment at a time (deploy.yml and teardown.yml use the same group).
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  config:
+    name: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check the Azure configuration
+        id: check
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          HAS_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID != '' }}
+          HAS_TENANT_ID: ${{ vars.AZURE_TENANT_ID != '' }}
+          HAS_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID != '' }}
+        run: |
+          set -euo pipefail
+          case "$ENVIRONMENT" in
+            dev | demo) ;;
+            *) echo "::error::Unknown environment '$ENVIRONMENT'."; exit 1 ;;
+          esac
+          missing=()
+          [ "$HAS_CLIENT_ID" = true ] || missing+=(AZURE_CLIENT_ID)
+          [ "$HAS_TENANT_ID" = true ] || missing+=(AZURE_TENANT_ID)
+          [ "$HAS_SUBSCRIPTION_ID" = true ] || missing+=(AZURE_SUBSCRIPTION_ID)
+          if [ ${#missing[@]} -eq 0 ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Azure not configured, spin-up skipped (missing repository variables: ${missing[*]})."
+            {
+              echo "### Azure not configured, spin-up skipped"
+              echo
+              echo "The repository variables ${missing[*]} are not set, so nothing was deployed."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  spin-up:
+    name: spin-up (${{ inputs.environment }})
+    needs: config
+    if: ${{ needs.config.outputs.configured == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.spin-up.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write # the OIDC token that azure/login exchanges for an Entra token (federated credential, no secret)
+    env:
+      CI: true
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      ASPIRE_CLI_TELEMETRY_OPTOUT: true
+      ENVIRONMENT: ${{ inputs.environment }}
+      SMOKE: ${{ inputs.smoke-tests }}
+      # scripts/azure/deploy.sh turns these into Azure__* and Parameters__* for the AppHost. None is a secret (#60).
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      CAREBRIDGE_BUDGET_MONTHLY_USD: ${{ vars.CAREBRIDGE_BUDGET_MONTHLY_USD }}
+      CAREBRIDGE_ALERT_EMAIL: ${{ vars.CAREBRIDGE_ALERT_EMAIL }}
+      CAREBRIDGE_POSTGRES_AUTO_STOP: ${{ vars.CAREBRIDGE_POSTGRES_AUTO_STOP }}
+      CAREBRIDGE_BFF_OIDC_AUTHORITY: ${{ vars.CAREBRIDGE_BFF_OIDC_AUTHORITY }}
+      CAREBRIDGE_BFF_OIDC_CLIENT_ID: ${{ vars.CAREBRIDGE_BFF_OIDC_CLIENT_ID }}
+      CAREBRIDGE_ENTRA_TENANT_ID: ${{ vars.CAREBRIDGE_ENTRA_TENANT_ID }}
+      CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID: ${{ vars.CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID }}
+      CAREBRIDGE_MONITORING_API_CLIENT_ID: ${{ vars.CAREBRIDGE_MONITORING_API_CLIENT_ID }}
+      CAREBRIDGE_COORDINATION_API_CLIENT_ID: ${{ vars.CAREBRIDGE_COORDINATION_API_CLIENT_ID }}
+      CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID: ${{ vars.CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID }}
+      CAREBRIDGE_AUDIT_API_CLIENT_ID: ${{ vars.CAREBRIDGE_AUDIT_API_CLIENT_ID }}
+      CAREBRIDGE_INSIGHTS_API_CLIENT_ID: ${{ vars.CAREBRIDGE_INSIGHTS_API_CLIENT_ID }}
+      CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID: ${{ vars.CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID }}
+      CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME: ${{ vars.CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The .NET SDK and the Aspire CLI that 'aspire deploy' runs; Docker (preinstalled) builds the images.
+      - name: Prepare .NET and the Aspire CLI
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Prepare the end-to-end tests (pnpm, Chromium)
+        if: ${{ inputs.smoke-tests }}
+        uses: ./.github/actions/prepare-e2e
+
+      - name: Sign in to Azure (OpenID Connect)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Spin up the environment
+        id: spin-up
+        run: |
+          set -euo pipefail
+          arguments=("$ENVIRONMENT")
+          if [ "$SMOKE" = true ]; then
+            arguments+=(--smoke)
+          fi
+          status=0
+          scripts/azure/spin-up.sh "${arguments[@]}" || status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "::error::The Key Vault has no BFF client secret yet: run infra/entra/setup-entra.ps1 as the log above shows, then run this workflow again."
+            {
+              echo "### Waiting for infra/entra/setup-entra.ps1"
+              echo
+              echo "The environment's Key Vault is provisioned but has no \`bff-oidc-client-secret\` (a new vault, for example after a teardown)."
+              echo "Run \`infra/entra/setup-entra.ps1\` with the vault name from the log, then run Spin up again."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+
+      - name: Write the summary
+        if: ${{ !cancelled() }}
+        env:
+          BFF_URL: ${{ steps.spin-up.outputs.url }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "### Spin-up of \`$ENVIRONMENT\`"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| BFF | ${BFF_URL:-not deployed} |"
+            echo "| Smoke tests | $SMOKE |"
+            echo "| Result | $OUTCOME |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the smoke test report
+        if: ${{ !cancelled() && inputs.smoke-tests }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spin-up-${{ inputs.environment }}
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+            tests/e2e/results
+          if-no-files-found: ignore
+          retention-days: 14

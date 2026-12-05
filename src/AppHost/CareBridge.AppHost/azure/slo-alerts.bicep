@@ -14,7 +14,7 @@
 //
 // Every rule is a scheduled query rule on the Log Analytics workspace that holds Application Insights' tables (AppRequests,
 // AppAvailabilityResults), where the services' OpenTelemetry spans land through the Azure Monitor exporter (ServiceDefaults).
-// Only events inside demo hours count, so the night, when the demo is not meant to be up (#97 stops PostgreSQL then),
+// Only events inside demo hours count, so the night, when the demo is not meant to be up (#97 can stop PostgreSQL then),
 // never burns the budget. A long window needs a minimum number of events, so one failed request on an idle demo does not
 // page anyone. The rules notify the action group of alert-routing.bicep.
 //

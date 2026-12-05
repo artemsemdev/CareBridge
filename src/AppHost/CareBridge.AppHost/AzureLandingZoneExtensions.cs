@@ -3,10 +3,12 @@ using System.Text.Json;
 using Aspire.Hosting.Azure;
 using Aspire.Hosting.Azure.AppContainers;
 using Azure.Provisioning;
+using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.Expressions;
 using Azure.Provisioning.KeyVault;
 using Azure.Provisioning.OperationalInsights;
 using Azure.Provisioning.PostgreSql;
+using CareBridge.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CareBridge.AppHost;
@@ -22,9 +24,6 @@ internal static class AzureLandingZoneExtensions
 {
     /// <summary>The Aspire parameter with the monthly budget in whole US dollars.</summary>
     public const string BudgetParameterName = "budget-monthly-usd";
-
-    /// <summary>The Aspire parameter with the e-mail address that receives the budget alerts.</summary>
-    public const string BudgetEmailParameterName = "budget-alert-email";
 
     /// <summary>
     /// The Aspire parameter with the e-mail address that receives the environment's alerts (#96): the action group of
@@ -47,6 +46,20 @@ internal static class AzureLandingZoneExtensions
 
     /// <summary>The resource name of the module with the operations workbook (azure/workbook.bicep).</summary>
     public const string WorkbookResourceName = "workbook";
+
+    /// <summary>
+    /// The Aspire parameter that turns on the PostgreSQL stop schedule (#97): <c>true</c> or <c>false</c>, the default.
+    /// </summary>
+    public const string PostgresAutoStopParameterName = "postgres-auto-stop";
+
+    /// <summary>The resource name of the module with the PostgreSQL stop schedule (azure/postgres-schedule.bicep).</summary>
+    public const string PostgresScheduleResourceName = "postgres-schedule";
+
+    /// <summary>
+    /// Concurrent HTTP requests per replica at which a context API adds a replica; with none, it scales to zero after the
+    /// platform's cool-down period (300 seconds).
+    /// </summary>
+    public const string HttpConcurrentRequests = "10";
 
     /// <summary>The resource name of the workspace-based Application Insights component.</summary>
     public const string ApplicationInsightsResourceName = "appinsights";
@@ -201,14 +214,18 @@ internal static class AzureLandingZoneExtensions
             sku.Value = "Standard";
         });
 
-        AddBudget(builder, options);
-
         // Observability in Azure (#96): every app exports to Application Insights, alerts go to one action group, and the
         // SLOs, the availability test and the operations workbook read the workspace.
         AddAzureMonitorExport(builder, appInsights);
         var actionGroupId = AddAlertRouting(builder, options);
         AddServiceLevelObjectives(builder, options, logs, appInsights, containerApps, actionGroupId);
         AddWorkbook(builder, options, logs);
+
+        // Cost guardrails (#97, ADR-017): the budget alerts through the same action group, the context APIs scale to zero,
+        // and PostgreSQL can stop outside demo hours.
+        AddBudget(builder, options, actionGroupId);
+        ConfigureScaleToZero(builder, options);
+        AddPostgresSchedule(builder, options, postgres);
 
         return builder;
     }
@@ -283,16 +300,97 @@ internal static class AzureLandingZoneExtensions
 
     /// <summary>
     /// A monthly cost budget on the environment's resource group with alerts at 50, 80 and 100 % of actual spend and
-    /// 100 % of forecast spend (ADR-017). Budgets alert; they never stop resources.
+    /// 100 % of forecast spend (ADR-017). They go to the action group, whose e-mail receiver is <c>alert-email</c>, and to
+    /// the resource group's owners (#97). Budgets alert; they never stop resources.
     /// </summary>
-    private static void AddBudget(IDistributedApplicationBuilder builder, AzureLandingZoneOptions options)
+    private static void AddBudget(IDistributedApplicationBuilder builder, AzureLandingZoneOptions options, BicepOutputReference actionGroupId)
     {
         var monthlyBudget = builder.AddParameter(BudgetParameterName, DefaultMonthlyBudgetUsd, publishValueAsDefault: true);
-        var alertEmail = builder.AddParameter(BudgetEmailParameterName);
 
         builder.AddBicepTemplate("budget", "azure/budget.bicep")
             .WithParameter("budgetName", $"{AzureLandingZoneOptions.NamePrefix}-{options.Environment}-budget")
             .WithParameter("monthlyBudgetUsd", monthlyBudget)
-            .WithParameter("alertEmail", alertEmail);
+            .WithParameter("actionGroupId", actionGroupId);
+    }
+
+    /// <summary>
+    /// Scale to zero (#97, ADR-017 cost guardrail 2). Every context API gets <c>minReplicas: 0</c> and an HTTP scale rule,
+    /// so it runs only while it receives requests; with <c>AzureLandingZone:WarmContextsDuringDemoHours</c> a KEDA
+    /// <c>cron</c> rule also holds one replica during demo hours, so integration events are consumed as they arrive.
+    /// Service Bus scale rules are not used: KEDA's <c>azure-servicebus</c> scaler reads subscription lengths with Manage
+    /// rights (Azure Service Bus Data Owner), which the apps' identities do not get (#60).
+    /// <para>
+    /// The BFF is the one app that keeps <c>minReplicas: 1</c> (and <c>maxReplicas: 1</c>, <c>WithLiveUpdates</c>): it is
+    /// the public entry point, which the availability test (#96) calls every few minutes, so it would not stay at zero
+    /// anyway; its SignalR connections and the Service Bus listener behind them need a running replica; and a replica at
+    /// its minimum count that does nothing is billed at the idle rate.
+    /// </para>
+    /// </summary>
+    private static void ConfigureScaleToZero(IDistributedApplicationBuilder builder, AzureLandingZoneOptions options)
+    {
+        // The apps already carry PublishAsAzureContainerApp customizations (PublishWithRevisionRollback); one more runs
+        // after them. The annotation is added directly because PublishAsAzureContainerApp is typed per resource kind.
+        var contextApis = builder.Resources
+            .Where(app => app.HasAnnotationOfType<AzureContainerAppCustomizationAnnotation>()
+                && !string.Equals(app.Name, CareBridgeBffHostingExtensions.BffResourceName, StringComparison.Ordinal))
+            .ToList();
+        foreach (var app in contextApis)
+        {
+            app.Annotations.Add(new AzureContainerAppCustomizationAnnotation((_, containerApp) => ScaleToZero(containerApp, options)));
+        }
+    }
+
+    private static void ScaleToZero(ContainerApp app, AzureLandingZoneOptions options)
+    {
+        var scale = app.Template.Scale;
+        scale.MinReplicas = 0;
+        scale.Rules.Add(new ContainerAppScaleRule
+        {
+            Name = "http",
+            Http = new ContainerAppHttpScaleRule { Metadata = { ["concurrentRequests"] = HttpConcurrentRequests } },
+        });
+
+        if (!options.WarmContextsDuringDemoHours)
+        {
+            return;
+        }
+
+        // KEDA's cron scaler: one replica from the start to the end of demo hours. Demo hours ending at 24 end at 00:00.
+        var days = options.DemoWeekdaysOnly ? "1-5" : "*";
+        scale.Rules.Add(new ContainerAppScaleRule
+        {
+            Name = "demo-hours",
+            Custom = new ContainerAppCustomScaleRule
+            {
+                CustomScaleRuleType = "cron",
+                Metadata =
+                {
+                    ["timezone"] = "Etc/UTC",
+                    ["start"] = string.Create(CultureInfo.InvariantCulture, $"0 {options.DemoHoursStartUtc} * * {days}"),
+                    ["end"] = string.Create(CultureInfo.InvariantCulture, $"0 {options.DemoHoursEndUtc % 24} * * {days}"),
+                    ["desiredReplicas"] = "1",
+                },
+            },
+        });
+    }
+
+    /// <summary>
+    /// The PostgreSQL stop schedule (#97, ADR-017 cost guardrail 3, azure/postgres-schedule.bicep): Logic Apps that stop
+    /// the server after demo hours and start it before them, deployed disabled unless <c>postgres-auto-stop</c> is
+    /// <c>true</c>.
+    /// </summary>
+    private static void AddPostgresSchedule(
+        IDistributedApplicationBuilder builder,
+        AzureLandingZoneOptions options,
+        IResourceBuilder<AzurePostgresFlexibleServerResource> postgres)
+    {
+        var autoStop = builder.AddParameter(PostgresAutoStopParameterName, "false", publishValueAsDefault: true);
+
+        builder.AddBicepTemplate(PostgresScheduleResourceName, "azure/postgres-schedule.bicep")
+            .WithParameter("namePrefix", options.ResourceNamePrefix)
+            .WithParameter("postgresServerName", new BicepOutputReference("name", postgres.Resource))
+            .WithParameter("autoStop", autoStop)
+            .WithDemoHours(options)
+            .WithParameter("tagsJson", JsonSerializer.Serialize(options.Tags));
     }
 }

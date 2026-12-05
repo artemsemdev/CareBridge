@@ -21,6 +21,11 @@ namespace CareBridge.AppHost;
 /// </param>
 /// <param name="DemoHoursEndUtc">Hour (UTC, exclusive) at which the demo hours end.</param>
 /// <param name="DemoWeekdaysOnly">Demo hours are on Monday to Friday only; otherwise every day.</param>
+/// <param name="WarmContextsDuringDemoHours">
+/// Keep one replica of every context API running during demo hours (a KEDA cron scale rule, #97), so integration events
+/// are consumed as they are published. Off by default: the context APIs then run only while they receive requests, and
+/// events wait in their Service Bus subscriptions until then (ADR-017, "Scale to zero").
+/// </param>
 internal sealed partial record AzureLandingZoneOptions(
     string Environment,
     string Owner,
@@ -28,7 +33,8 @@ internal sealed partial record AzureLandingZoneOptions(
     double LogDailyCapGb,
     int DemoHoursStartUtc = AzureLandingZoneOptions.DefaultDemoHoursStartUtc,
     int DemoHoursEndUtc = AzureLandingZoneOptions.DefaultDemoHoursEndUtc,
-    bool DemoWeekdaysOnly = true)
+    bool DemoWeekdaysOnly = true,
+    bool WarmContextsDuringDemoHours = false)
 {
     /// <summary>The default start of the demo hours, 08:00 UTC.</summary>
     public const int DefaultDemoHoursStartUtc = 8;
@@ -80,7 +86,8 @@ internal sealed partial record AzureLandingZoneOptions(
             LogDailyCapGb: section.GetValue(nameof(LogDailyCapGb), 0.5),
             DemoHoursStartUtc: demoHoursStart,
             DemoHoursEndUtc: demoHoursEnd,
-            DemoWeekdaysOnly: section.GetValue(nameof(DemoWeekdaysOnly), true));
+            DemoWeekdaysOnly: section.GetValue(nameof(DemoWeekdaysOnly), true),
+            WarmContextsDuringDemoHours: section.GetValue(nameof(WarmContextsDuringDemoHours), false));
     }
 
     /// <summary>The tags of every resource: <c>app</c>, <c>env</c>, <c>owner</c> and <c>cost-center</c>.</summary>
