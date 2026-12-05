@@ -55,7 +55,7 @@ Prerequisites per OS (macOS, Windows with WSL2, Linux), ports, parameters, the A
 
 ## Architecture At a Glance
 
-Architecture details: [Solution Architecture](docs/architecture/solution-architecture.md), [Service Catalog](docs/architecture/service-catalog.md), and [API and Event Contracts](docs/architecture/api-and-event-contracts.md).
+Architecture details: [Architecture](docs/architecture/README.md) (C4: [system context](docs/architecture/01-system-context.md), [containers](docs/architecture/02-containers.md), [components](docs/architecture/03-components.md), [runtime sequences](docs/architecture/04-runtime-sequences.md), [quality attributes](docs/architecture/05-quality-attributes.md)), [Service Catalog](docs/architecture/service-catalog.md), and [API and Event Contracts](docs/architecture/api-and-event-contracts.md).
 
 ## Technology Stack
 
@@ -70,13 +70,13 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 
 | Need | Document |
 |---|---|
-| Product intent and scope | [PRD](docs/product/prd.md), [Domain Overview](docs/product/domain-overview.md), [Core Workflows](docs/product/core-workflows.md), [Observation Reference](docs/domain/observation-reference.md) (LOINC codes, UCUM units, ranges and alert thresholds) |
-| Architecture | [Solution Architecture](docs/architecture/solution-architecture.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md), [Quality Attributes](docs/architecture/05-quality-attributes.md) (performance budgets, SLOs) |
+| Product intent and scope | [Domain Overview](docs/product/domain-overview.md), [System Context](docs/architecture/01-system-context.md), [Observation Reference](docs/domain/observation-reference.md) (LOINC codes, UCUM units, ranges and alert thresholds); v0.6 (historical): [PRD](docs/archive/v0.6/product/prd.md), [Core Workflows](docs/archive/v0.6/product/core-workflows.md) |
+| Architecture | [Architecture (C4 01–05)](docs/architecture/README.md), [Service Catalog](docs/architecture/service-catalog.md), [API and Event Contracts](docs/architecture/api-and-event-contracts.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md), [Quality Attributes](docs/architecture/05-quality-attributes.md) (performance budgets, SLOs) |
 | Security | [Threat Model (STRIDE)](docs/security/threat-model.md), [OWASP ASVS 5.0 Level 2 Checklist](docs/security/asvs-l2.md), the authenticated [ZAP baseline scan](docs/security/threat-model.md#7-zap-baseline-scan), [Security Policy](SECURITY.md) |
 | Accessibility | [WCAG 2.2 AA audit of the SPA](docs/accessibility.md): scope, method, results per criterion and screen, the manual screen-reader checklist and the conformance statement |
 | Delivery status | [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [Releases](https://github.com/artemsemdev/CareBridge/releases), [Rewrite plan](docs/v2/rewrite-plan.md), [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10), [v0.6 archive](docs/archive/v0.6/) |
-| Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Releasing](docs/developer/releasing.md), [Architecture Overview for Developers](docs/developer/architecture-overview-for-developers.md), [Coding Boundaries](docs/developer/coding-boundaries.md), [Solution Structure (v2)](docs/developer/solution-structure.md) |
-| Deployment design | [Azure Landing Zone](docs/deployment/azure.md) (a reference; this project is not deployed to Azure), [CI/CD Pipeline](docs/deployment/ci-cd.md); v0.6 (historical): [Deployment Strategy](docs/deployment/deployment-strategy.md), [Environment Strategy](docs/deployment/environments.md) |
+| Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Releasing](docs/developer/releasing.md), [Solution Structure](docs/developer/solution-structure.md), [Components](docs/architecture/03-components.md), [API Conventions](docs/developer/api-conventions.md), [Messaging](docs/developer/messaging.md) |
+| Deployment design | [Azure Landing Zone](docs/deployment/azure.md) (a reference; this project is not deployed to Azure), [CI/CD Pipeline](docs/deployment/ci-cd.md); v0.6 (historical): [Deployment Strategy](docs/archive/v0.6/deployment/deployment-strategy.md), [Environment Strategy](docs/archive/v0.6/deployment/environments.md) |
 | Decisions and operations | [ADRs](docs/decisions/), [Runbooks](docs/runbooks/) |
 
 ## Roadmap

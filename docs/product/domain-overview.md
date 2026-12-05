@@ -1,7 +1,10 @@
 # Domain Overview
 
 **Document type:** Domain reference
-**Last updated:** 2026-03-27
+**Last updated:** 2026-12-05
+
+The domain CareBridge v2 implements, in the words the code uses. Which context owns each concept, and how they talk, is
+in the [architecture documents](../architecture/README.md); the state machines are in each context's README.
 
 ---
 
@@ -11,25 +14,29 @@ The 30 days following hospital discharge are among the most dangerous in a patie
 
 Structured post-discharge care coordination — timely outreach, remote monitoring, milestone tracking, and proactive escalation — has been shown to materially reduce readmission risk. The challenge is operational: most provider organizations lack a unified system to orchestrate these activities across patients, staff, and time windows.
 
-CareBridge addresses this gap as a reference implementation using synthetic data only.
+CareBridge addresses this gap as a reference implementation using synthetic data only ([ADR-010](../decisions/010-synthetic-data-only.md)).
 
 ---
 
 ## CareBridge Domain Focus
 
-CareBridge covers a **narrow, well-defined operational scope**: the workflow from hospital discharge event through 30-day follow-up completion.
+CareBridge covers a **narrow, well-defined operational scope**: the workflow from a patient's discharge through the
+follow-up of their care plan.
 
-The platform begins when a patient is discharged and ends when their post-discharge care plan is complete (all milestones satisfied, follow-up appointments attended, and no outstanding alerts). Everything inside this window — case tracking, care plan execution, observation intake, alerting, task management, appointment scheduling, notifications, and audit logging — is CareBridge's domain.
+A case starts when a care coordinator takes a discharged patient in (intake) and ends when it is closed or the patient
+is readmitted. Everything inside this window — case tracking, care plan execution, observation intake, alerting, task
+management, appointment coordination, notifications, the audit trail and the operational dashboard — is CareBridge's
+domain.
 
 ### What CareBridge is not
 
 | Not this | Why |
 |---|---|
-| An EHR (Electronic Health Record) | CareBridge does not manage the clinical record of truth. It receives discharge data from an external EHR. |
+| An EHR (Electronic Health Record) | CareBridge does not manage the clinical record of truth. A case holds an opaque patient reference, the primary diagnosis code and the discharge date, entered at intake. |
 | A billing or claims system | No reimbursement, coding, or financial workflows. |
-| A patient portal | The MVP targets internal operational users (coordinators, clinicians, managers, admins), not patients directly. |
-| A medical device or diagnostic tool | CareBridge ingests readings and applies rules. It does not generate clinical diagnoses or treatment recommendations. |
-| A general-purpose scheduling system | Appointment coordination is scoped to post-discharge follow-ups only. |
+| A patient portal | The users are internal operational staff: the four personas of [ADR-018 §4](../decisions/018-identity-oidc-bff.md) (care coordinator, clinician, operations manager, compliance auditor), not patients. |
+| A medical device or diagnostic tool | CareBridge ingests readings and grades them with configured rules. It does not generate clinical diagnoses or treatment recommendations. |
+| A general-purpose scheduling system | Appointments are post-discharge follow-ups of a case only. |
 
 CareBridge is a **coordination layer**. It connects the dots between discharge, monitoring, outreach, and follow-up — surfacing risk and driving action for operational teams.
 
@@ -37,49 +44,48 @@ CareBridge is a **coordination layer**. It connects the dots between discharge, 
 
 ## Key Domain Concepts
 
-| Concept | Definition |
-|---|---|
-| **Discharge Event** | The trigger that initiates the care coordination workflow. Represents a patient leaving the hospital after an inpatient encounter. Contains patient identity, discharge date, primary conditions, and follow-up recommendations. Received as a synthetic FHIR-aligned bundle from an external system. |
-| **Case** | The primary operational unit in CareBridge. A case tracks a single patient's post-discharge period from intake through 30-day completion (or closure). Every observation, alert, task, appointment, and notification is associated with a case. Cases have a lifecycle: `created`, `active`, `at-risk`, `completed`, `closed`. |
-| **Care Plan** | A structured set of milestones and actions activated for a specific case based on diagnosis pathway or discharge type. Care plans are instantiated from configurable templates. They define what should happen and when during the post-discharge window. |
-| **Milestone** | A specific checkpoint within a care plan that must be completed within a defined timeframe. Examples: initial outreach within 48 hours, medication review within 72 hours, follow-up appointment within 7 days. Milestones have states: `pending`, `active`, `completed`, `overdue`, `skipped`. |
-| **Observation** | A remote patient monitoring reading submitted by a simulated home device. Includes vital signs such as blood pressure, heart rate, SpO2, temperature, blood glucose, and weight. Each observation carries a patient ID, timestamp, type, value, and source identifier. The [observation reference](../domain/observation-reference.md) lists the types v2 accepts: LOINC codes, UCUM units, plausible ranges and alert thresholds. |
-| **Alert** | A system-detected issue that requires attention. Alerts are raised by the Care-Gap Engine when an abnormal observation is received, a milestone is overdue, or a care gap is detected. Severity levels: `informational`, `medium`, `high`, `critical`. States: `open`, `acknowledged`, `resolved`, `dismissed`. |
-| **Task** | An assigned work item for a care coordinator. Tasks are created automatically (from alerts or milestone deadlines) or manually by staff. Each task has an owner, patient context, priority, due date, status, and comments. Tasks drive the day-to-day operational work of coordination. |
-| **Appointment** | A scheduled follow-up visit tied to a case. States: `proposed`, `booked`, `completed`, `canceled`, `no-show`. Booking an appointment can satisfy a care plan milestone. Missed appointments trigger new tasks and alerts. |
-| **Notification** | A message sent to a patient or staff member. Types include reminders (appointment, medication), escalations (clinician alert), and operational notices (admin alert). Channels for MVP: email, in-app, simulated SMS. Each notification attempt is logged with delivery status. |
-| **Audit Event** | An immutable record of a system or user action. Every significant operation — case creation, care plan change, alert raised, task assigned, notification sent, configuration change — generates an audit event with timestamp, actor, action, entity type, entity ID, and correlation ID. |
+| Concept | Owner | Definition |
+|---|---|---|
+| **Case** | care-management | The primary operational unit: one patient's post-discharge follow-up, opened at intake with a patient reference, a primary diagnosis (ICD-10) and a discharge date. Every observation, alert, task, appointment and notification names its case. Statuses: `Open`, `Active`, `OnHold`, `Closed` (with an outcome), `Readmitted`. Intake opens the case and activates its plan in one step, so a new case is `Active`. |
+| **Care Plan** | care-management | The milestones of one care-plan template version for one case. The template is chosen from the primary diagnosis (`heart-failure`, `copd`, `post-surgical`, else `general`) and is data, not code. Statuses: `Draft`, `Active`, `Completed`, `Canceled` (when its case is closed or readmitted). |
+| **Milestone** | care-management | A checkpoint of a care plan with a due date (discharge date plus the template's offset) and a kind (`PhoneCall`, `Appointment`, `MedicationReview`, `Education`, `SelfMonitoring`, `Other`). Statuses: `Pending`, `Due` (from its due date), `Missed` (past a grace period, by the milestone scheduler), `Completed` (by a coordinator, a task or an appointment), `Skipped` (with a reason). |
+| **Observation** | monitoring | A reading for a case, recorded by a member of the care team or sent by a (simulated) home device: heart rate, systolic and diastolic blood pressure, oxygen saturation, body weight, blood glucose or body temperature, each a LOINC code with a fixed unit and range. The [observation reference](../domain/observation-reference.md) lists the types: LOINC codes, UCUM units, plausible ranges and alert thresholds. |
+| **Alert** | monitoring | Something about a case that needs a person: a reading a threshold rule graded abnormal (`Threshold`), a weight-gain trend (`Trend`) or a missed milestone (`MissedMilestone`). Severities: `Low`, `Medium`, `High`, `Critical`. Statuses: `Open`, `Acknowledged`, `Resolved` (with a note; dismissing is resolving from `Open`). An unacknowledged `Critical` alert is escalated after its SLA. |
+| **Task** | coordination | A work item for a care coordinator: created from every raised alert (`AlertFollowUp`, `MissedMilestoneFollowUp`) or by a coordinator (`Manual`), with a priority (`Low`, `Medium`, `High`, `Urgent`), an SLA due time and an assignee. Statuses: `Open`, `InProgress`, `Deferred`, `Completed`, `Canceled`. Completing a task linked to a milestone completes the milestone. |
+| **Appointment** | coordination | A follow-up visit of a case (`followUp`, `labWork`, `specialist`). Statuses: `Proposed`, `Booked`, `Completed`, `Canceled`, `NoShow`. Completing it can complete a milestone; a booked appointment that is not completed in time, or a no-show, is reported missed once. |
+| **Notification** | notifications | A message to a staff member about a raised or escalated alert or a missed appointment, routed by configured rules to roles, on the `InApp` channel (the user's inbox, pushed live) and, for some rules, `Email`. |
+| **Audit record** | audit | An append-only, hash-chained record of every integration event and of every read of a patient's case through the BFF: what happened, to which case, by whom and when. |
+| **Read model** | insights | The dashboard's key figures, the case timeline, alerts per day, task SLA compliance and the workload per coordinator, projected from the events. |
 
 ---
 
 ## Domain Boundaries
 
-CareBridge operates within clearly defined boundaries. The following diagram and table clarify what is inside the CareBridge domain versus what is treated as external.
-
 ### Inside CareBridge (owned)
 
-- Case lifecycle management
-- Care plan template instantiation and milestone tracking
-- Observation ingestion, validation, and storage
-- Care-gap detection and alert generation
-- Task creation, assignment, and lifecycle
-- Appointment scheduling and follow-up tracking
-- Notification templating, delivery, and logging
-- Audit event capture and storage
-- Dashboard and timeline read models
-- API gateway and BFF for the web UI
+- Case lifecycle management (care-management)
+- Care plan template instantiation and milestone tracking (care-management)
+- Observation ingestion, validation, and rule evaluation (monitoring)
+- Alert raising, de-duplication, triage and escalation (monitoring)
+- Task creation, assignment, and lifecycle (coordination)
+- Appointment coordination and missed-appointment detection (coordination)
+- Notification routing, templating, delivery, and the in-app inbox (notifications)
+- The tamper-evident audit trail (audit)
+- Dashboard and timeline read models (insights)
+- The Backend-for-Frontend that serves the web UI (BFF)
 
 ### External to CareBridge (integrated but not owned)
 
 | External System | Relationship to CareBridge |
 |---|---|
-| **EHR / Hospital System** | Source of the discharge event bundle. CareBridge receives data but does not write back to the EHR. |
-| **Patient Identity Source** | Patient demographics and identifiers originate externally. CareBridge stores a local operational reference but is not the identity system of record. |
-| **Pharmacy Systems** | Medication lists come from discharge data. CareBridge tracks medication review milestones but does not interact with pharmacy dispensing. |
-| **Insurance / Payer Systems** | Out of scope entirely. No billing, claims, or eligibility checks. |
-| **Device / RPM Vendors** | Simulated in the reference implementation. In a production scenario, device readings would arrive via vendor APIs or integration gateways. |
-| **Microsoft Entra ID** | Provides workforce authentication and identity for internal users. CareBridge delegates authentication but owns authorization (role-based access). |
-| **Azure Infrastructure** | Compute, messaging, and storage are provided by Azure services. CareBridge services run on AKS and integrate with Service Bus, SQL, Cosmos DB, and Key Vault. |
+| **EHR / Hospital System** | Not integrated. Discharge data is entered at intake by a care coordinator; CareBridge never writes back. |
+| **Patient Identity Source** | CareBridge stores only an opaque patient reference (`PT-0001`), never demographics. |
+| **Device / RPM Vendors** | Simulated: the device simulator (`tools/DeviceSimulator`) posts readings to monitoring's batch API with its own client credentials. |
+| **Identity provider** | Keycloak locally, Microsoft Entra External ID in the Azure templates ([ADR-018](../decisions/018-identity-oidc-bff.md)). CareBridge delegates authentication and owns authorization (roles to permissions). |
+| **E-mail** | Mailpit locally, Azure Communication Services in the Azure templates. |
+| **Azure Infrastructure** | The Azure templates in `infra/azure` (generated, never deployed by this project) run each context in Azure Container Apps on PostgreSQL Flexible Server and Service Bus ([ADR-017](../decisions/017-azure-container-apps-hosting.md)). |
+
+Pharmacy, insurance and payer systems are out of scope entirely.
 
 ---
 
@@ -87,40 +93,38 @@ CareBridge operates within clearly defined boundaries. The following diagram and
 
 ```mermaid
 erDiagram
-    DISCHARGE_EVENT ||--|| CASE : triggers
-    CASE ||--|| CARE_PLAN : activates
+    CASE ||--o| CARE_PLAN : "has (activated at intake)"
     CARE_PLAN ||--|{ MILESTONE : contains
     CASE ||--o{ OBSERVATION : receives
-    CASE ||--o{ ALERT : generates
-    CASE ||--o{ TASK : produces
+    CASE ||--o{ ALERT : "is about"
+    CASE ||--o{ TASK : "is about"
     CASE ||--o{ APPOINTMENT : schedules
-    CASE ||--o{ NOTIFICATION : sends
-    CASE ||--o{ AUDIT_EVENT : records
+    CASE ||--o{ NOTIFICATION : "is about"
+    CASE ||--o{ AUDIT_RECORD : "is recorded in"
 
-    OBSERVATION ||--o{ ALERT : "may trigger"
-    MILESTONE ||--o{ ALERT : "overdue creates"
-    ALERT ||--o{ TASK : "creates"
-    ALERT ||--o{ NOTIFICATION : "triggers"
-    TASK }o--|| MILESTONE : "may satisfy"
-    APPOINTMENT }o--|| MILESTONE : "may satisfy"
-    APPOINTMENT ||--o{ NOTIFICATION : "triggers reminders"
-    APPOINTMENT ||--o{ TASK : "missed creates"
-    TASK ||--o{ AUDIT_EVENT : "logs"
-    ALERT ||--o{ AUDIT_EVENT : "logs"
-    NOTIFICATION ||--o{ AUDIT_EVENT : "logs"
+    OBSERVATION }o--o{ ALERT : "raises or repeats"
+    MILESTONE ||--o| ALERT : "missed raises"
+    ALERT ||--o| TASK : "creates one"
+    ALERT ||--o{ NOTIFICATION : "raised or escalated triggers"
+    TASK }o--o| MILESTONE : "completion completes"
+    APPOINTMENT }o--o| MILESTONE : "completion completes"
+    APPOINTMENT ||--o{ NOTIFICATION : "missed triggers"
 ```
+
+Each relationship that crosses a context is carried by an integration event, never by a shared table or a call between
+contexts ([ADR-014](../decisions/014-right-sized-service-decomposition.md)).
 
 ### Concept flow (simplified)
 
 ```mermaid
 flowchart LR
-    A[Discharge Event] --> B[Case]
+    A[Intake] --> B[Case]
     B --> C[Care Plan]
     C --> D[Milestones]
 
     B --> E[Observations]
-    E --> F{Care-Gap Engine}
-    D --> F
+    E --> F{Rules}
+    D -- missed --> F
 
     F --> G[Alerts]
     G --> H[Tasks]
@@ -128,21 +132,18 @@ flowchart LR
 
     H --> J[Coordinator Action]
     J --> K[Appointments]
-    K --> D
+    H -- completed --> D
+    K -- completed --> D
+    K -- missed --> I
 
-    B --> L[Audit Trail]
-    G --> L
-    H --> L
-    K --> L
-    I --> L
-    L --> M[Case Timeline]
+    B & G & H & K & I --> L[Audit Trail]
+    B & G & H & K & I --> M[Dashboard and Case Timeline]
 ```
 
 ---
 
 ## Cross-References
 
-- [Product Requirements Document](prd.md) — full product scope, functional requirements, and delivery milestones
-- [Solution Architecture](../architecture/solution-architecture.md) — how domain concepts map to services and infrastructure
-- [Core Workflows](core-workflows.md) — operational workflows that connect these concepts in practice
-- [User Personas](user-personas.md) — who interacts with these domain concepts and how
+- [Architecture](../architecture/README.md) — the contexts, containers and flows that implement these concepts
+- [Service catalog](../architecture/service-catalog.md) — each context's API and events
+- The v0.6 [PRD](../archive/v0.6/product/prd.md) (archived; its functional requirements FR-1 to FR-10 are still cited by number), [core workflows](../archive/v0.6/product/core-workflows.md) and [user personas](../archive/v0.6/product/user-personas.md)

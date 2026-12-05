@@ -1,3 +1,7 @@
+> **Archived: describes the deleted v0.6 code.** This document is the v0.6 design record. The v2 rewrite deleted
+> the code it describes ([#89](https://github.com/artemsemdev/CareBridge/issues/89)), which remains
+> at the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). This copy is kept for history and is not maintained. The current architecture is in [docs/architecture](../../../architecture/README.md); see the [archive index](../README.md).
+
 # Core Workflows
 
 **Document type:** Workflow reference
@@ -9,7 +13,7 @@
 
 This document describes the core operational workflows in CareBridge. Each workflow specifies the trigger, the services involved, the events exchanged, and what the user sees. Mermaid diagrams illustrate the sequence or flow of each workflow.
 
-These workflows map directly to the functional requirements in the [PRD](prd.md) (Sections FR-1 through FR-9) and the domain concepts defined in the [Domain Overview](domain-overview.md).
+These workflows map directly to the functional requirements in the [PRD](prd.md) (Sections FR-1 through FR-9) and the domain concepts defined in the [Domain Overview](../../../product/domain-overview.md).
 
 The diagrams and tables name the v0.6 services. Since the care-management cutover (#68) the care-management context does what the Case Service and the Care Plan Service did; both services were deleted. Since the monitoring cutover (#76) the monitoring context does what the Observation Service and the Care-Gap Engine did; both services were deleted too. Since the coordination cutover (#83) the coordination context does what the Task Service and the Appointment Service did, and the notifications context does what the Notification Service did; the three services were deleted. The v2 contexts exchange their events over the v2 broker: coordination creates a task from each `AlertRaised`, and notifications sends in-app notifications and e-mails for `AlertRaised` and `AlertEscalated`. Notifications tells the case's coordinators about a missed appointment in the app (#269), but sends nothing for booked appointments or task assignments yet, and a missed appointment creates no follow-up task yet. Since the last cutover (#89) the insights context does what the Reporting Service did (the dashboard and the case timelines) and the audit context does what the Audit Service did, each from its own subscription to every v2 event; both legacy services were deleted, and no v0.6 service is left. [Section 3](#v2-missed-milestone-follow-up-event-driven) shows the v2 loop from a missed milestone to its late completion.
 
@@ -271,8 +275,8 @@ sequenceDiagram
     CM->>SB: milestone-completed
 ```
 
-- **Late completion.** A missed milestone is completed late only by its follow-up task or an appointment, never directly by a coordinator, and also when its miss completed the care plan; the plan then stays completed. A skipped milestone is never completed ([care-management README](../../src/Contexts/CareManagement/README.md#late-completion)).
-- **The alert stays for the coordinator.** Monitoring does not resolve the missed-milestone alert on `milestone-completed`; the coordinator resolves it with a note ([monitoring README](../../src/Contexts/Monitoring/README.md#missed-milestones)).
+- **Late completion.** A missed milestone is completed late only by its follow-up task or an appointment, never directly by a coordinator, and also when its miss completed the care plan; the plan then stays completed. A skipped milestone is never completed ([care-management README](../../../../src/Contexts/CareManagement/README.md#late-completion)).
+- **The alert stays for the coordinator.** Monitoring does not resolve the missed-milestone alert on `milestone-completed`; the coordinator resolves it with a note ([monitoring README](../../../../src/Contexts/Monitoring/README.md#missed-milestones)).
 - The AppHost smoke test (`tests/CareBridge.AppHost.Tests`) runs the whole loop on the demo caseload: it signs in as Cora through the BFF, completes the follow-up task and waits for care-management to report the milestone completed.
 
 ---
@@ -547,7 +551,7 @@ flowchart LR
 ## Cross-References
 
 - [Product Requirements Document](prd.md) — functional requirements FR-1 through FR-9
-- [Domain Overview](domain-overview.md) — domain concepts referenced in these workflows
+- [Domain Overview](../../../product/domain-overview.md) — domain concepts referenced in these workflows
 - [User Personas](user-personas.md) — who executes and benefits from each workflow
 - [Solution Architecture](../architecture/solution-architecture.md) — service design and infrastructure supporting these workflows
 - [Non-Functional Requirements](non-functional-requirements.md) — performance and reliability constraints on these workflows

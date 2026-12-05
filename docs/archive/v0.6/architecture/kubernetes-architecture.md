@@ -1,3 +1,7 @@
+> **Archived: describes the deleted v0.6 code.** This document is the v0.6 design record. The v2 rewrite deleted
+> the code it describes ([#89](https://github.com/artemsemdev/CareBridge/issues/89)), which remains
+> at the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). This copy is kept for history and is not maintained. The current architecture is in [docs/architecture](../../../architecture/README.md); see the [archive index](../README.md).
+
 # Kubernetes Architecture
 
 **Document type:** Runtime architecture
@@ -8,7 +12,7 @@ This document describes how CareBridge services run on Azure Kubernetes Service.
 
 ---
 
-> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
+> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../../../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../../../infra/azure). The current landing zone is described in [Azure landing zone](../../../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
 
 ## Namespace Strategy
 
@@ -378,7 +382,7 @@ helm rollback case-service <revision> -n carebridge-app
 kubectl rollout status deployment/case-service -n carebridge-app
 ```
 
-The v2 procedure (Container Apps revisions, no Helm) is the [deployment rollback runbook](../runbooks/deployment-rollback.md).
+The v2 procedure (Container Apps revisions, no Helm) is the [deployment rollback runbook](../../../runbooks/deployment-rollback.md).
 
 ---
 
@@ -515,7 +519,7 @@ CareBridge uses **GitHub Actions for CI/CD** — not a full GitOps model (no Arg
 5. Run smoke tests
 6. Notify on success/failure
 
-See [CI/CD Pipeline](../deployment/ci-cd.md) for full pipeline design.
+See [CI/CD Pipeline](../../../deployment/ci-cd.md) for full pipeline design.
 
 ---
 

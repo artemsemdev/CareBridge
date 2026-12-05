@@ -1,3 +1,7 @@
+> **Archived: describes the deleted v0.6 code.** This document is the v0.6 design record. The v2 rewrite deleted
+> the code it describes ([#89](https://github.com/artemsemdev/CareBridge/issues/89)), which remains
+> at the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). This copy is kept for history and is not maintained. The current architecture is in [docs/architecture](../../../architecture/README.md); see the [archive index](../README.md).
+
 # Non-Functional Requirements
 
 **Document type:** Quality attributes reference
@@ -112,7 +116,7 @@ Security is a first-class concern for CareBridge given its healthcare context. D
 | **Audit trail** | All user and system actions are logged to the Audit Service with actor, action, entity, timestamp, and correlation ID. Audit records are immutable. |
 | **Log sanitization** | Sensitive-looking fields (patient identifiers, names) are masked in application logs. Full data is available only in designated views with appropriate authorization. |
 
-**Full reference:** [Security and Compliance](../architecture/security-and-compliance.md)
+**Full reference:** [Security and Compliance](../../../architecture/security-and-compliance.md)
 
 ---
 
@@ -132,7 +136,7 @@ Every service in CareBridge emits structured telemetry. The observability stack 
 | **Alerting** | Azure Monitor alert rules for error rate spikes, latency threshold breaches, dead-letter queue growth, and pod restart loops. |
 | **Correlation** | Every request and message carries a correlation ID that threads through all services. This enables end-to-end tracing of a single discharge event through case creation, care plan activation, observation processing, alerting, and task completion. |
 
-**Full reference:** [Observability](../architecture/observability.md)
+**Full reference:** [Observability](../../../architecture/observability.md)
 
 ---
 
@@ -196,8 +200,8 @@ The following table maps non-functional requirements back to PRD sections and ar
 | Scalability | Section 17 (Scalability targets) | [Solution Architecture](../architecture/solution-architecture.md) — autoscaling, Service Bus partitioning |
 | Reliability | Section 17 (Reliability) | [Solution Architecture](../architecture/solution-architecture.md) — messaging patterns, circuit breakers |
 | Availability | Section 17 (Availability) | [Solution Architecture](../architecture/solution-architecture.md) — AKS zone redundancy, rolling deployments |
-| Security | Section 15 (Security Requirements) | [Security and Compliance](../architecture/security-and-compliance.md) |
-| Observability | Section 17 (Observability) | [Observability](../architecture/observability.md) |
+| Security | Section 15 (Security Requirements) | [Security and Compliance](../../../architecture/security-and-compliance.md) |
+| Observability | Section 17 (Observability) | [Observability](../../../architecture/observability.md) |
 | Maintainability | Section 17 (Maintainability) | [Solution Architecture](../architecture/solution-architecture.md) — service boundaries, CI/CD |
 | UX Performance | Section 18 (UX Requirements) | [Solution Architecture](../architecture/solution-architecture.md) — BFF pattern, read models |
 
@@ -207,7 +211,7 @@ The following table maps non-functional requirements back to PRD sections and ar
 
 - [Product Requirements Document](prd.md) — Sections 15, 17, and 18
 - [Solution Architecture](../architecture/solution-architecture.md) — infrastructure and service design supporting these requirements
-- [Security and Compliance](../architecture/security-and-compliance.md) — detailed security architecture
-- [Observability](../architecture/observability.md) — detailed observability architecture
+- [Security and Compliance](../../../architecture/security-and-compliance.md) — detailed security architecture
+- [Observability](../../../architecture/observability.md) — detailed observability architecture
 - [Core Workflows](core-workflows.md) — workflows constrained by these requirements
-- [Domain Overview](domain-overview.md) — domain concepts and boundaries
+- [Domain Overview](../../../product/domain-overview.md) — domain concepts and boundaries

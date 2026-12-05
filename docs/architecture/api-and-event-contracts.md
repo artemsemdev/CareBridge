@@ -1,577 +1,388 @@
 # API and Event Contracts
 
-**Document type:** Contract conventions
-**Status:** Living document
-**Last updated:** 2026-03-27
+**Document type:** Contract reference
+**Status:** Living document. The [event catalog](#event-catalog) and the [event payloads](#event-payloads) are
+generated from the committed contracts; the rest is written by hand.
+**Last updated:** 2026-12-05
 
-This document defines the conventions for HTTP APIs and Service Bus events across CareBridge. For per-service API details, see [Service Catalog](service-catalog.md). For data flow, see [Data Architecture](data-architecture.md).
-
----
-
-## API Style
-
-All services expose RESTful HTTP APIs using ASP.NET Core Minimal APIs.
-
-- **JSON** request and response bodies (`Content-Type: application/json`).
-- **Standard HTTP methods:** GET (read), POST (create), PUT (full replace), PATCH (partial update), DELETE (soft delete).
-- **Resource-oriented URLs.** No RPC-style verb endpoints.
-- **Consistent pluralization.** Collections use plural nouns: `/cases`, `/tasks`, `/observations`.
+The two kinds of contract between CareBridge's deployables: the HTTP APIs that the BFF calls on the SPA's behalf, and
+the integration events that the contexts exchange through Azure Service Bus. No context calls another context's API
+([ADR-014](../decisions/014-right-sized-service-decomposition.md), communication rule 1): the HTTP contracts have one
+client, the SPA through the BFF (and the device simulator, which posts readings to monitoring); the events are the only
+way contexts talk to each other. Each context's endpoints are listed in the [service catalog](service-catalog.md). The
+v0.6 version of this page is [archived](../archive/v0.6/architecture/api-and-event-contracts.md).
 
 ---
 
-## Versioning Approach
+## HTTP APIs
 
-- **URL path versioning:** `/api/v1/cases`, `/api/v1/tasks`.
-- Major version in the URL path. Minor/patch changes are backward-compatible within a major version.
-- Breaking changes (field removal, type changes, semantic changes) require a new major version.
-- For portfolio scope, only `v1` exists. The versioning structure is in place for extensibility.
+The rules every context API follows, and the building block that implements them
+(`src/BuildingBlocks/CareBridge.BuildingBlocks.Api`), are in the developer guide
+[API conventions](../developer/api-conventions.md). In short:
 
----
-
-## Error Response Conventions
-
-All error responses use **RFC 7807 Problem Details** format:
-
-```json
-{
-  "type": "https://carebridge.example.com/errors/validation-error",
-  "title": "Validation Error",
-  "status": 400,
-  "detail": "One or more fields failed validation.",
-  "instance": "/api/v1/cases",
-  "errors": [
-    { "field": "dischargeDate", "message": "Discharge date must not be in the future." },
-    { "field": "patientId", "message": "Patient ID is required." }
-  ]
-}
-```
-
-### Standard Error Codes
-
-| Status | Meaning | When Used |
+| Concern | Rule | Guide |
 |---|---|---|
-| 400 | Bad Request | Malformed JSON, missing required fields |
-| 401 | Unauthorized | Missing or invalid JWT |
-| 403 | Forbidden | Valid JWT but insufficient role/permissions |
-| 404 | Not Found | Resource does not exist |
-| 409 | Conflict | Duplicate resource (e.g., idempotency key collision) |
-| 422 | Unprocessable Entity | Semantically invalid (e.g., blood pressure value of 999) |
-| 500 | Internal Server Error | Unexpected failure |
-| 503 | Service Unavailable | Downstream dependency failure |
+| Versioning | URL version route groups, `/api/v1/...`; a breaking change is a new `/api/v2` group and OpenAPI document next to v1 | [§3](../developer/api-conventions.md#3-versioning-apivn-route-groups) |
+| Routes | Resources and their custom methods, `POST /api/v1/alerts/{id}:acknowledge` (AIP-136), never a `PATCH` of a status | [§2](../developer/api-conventions.md#2-endpoint-groups-and-vertical-slices) |
+| Errors | RFC 9457 problem details: `400` validation with `errors`, `404`, `409` for a transition the state machine refuses, `412`/`428` for `If-Match`, `422` for a reused `Idempotency-Key`, `500` with a trace id; `503` with `Retry-After` while the database is unreachable | [§5](../developer/api-conventions.md#5-problemdetails-for-every-error) |
+| Concurrency | Every command on an existing resource requires `If-Match` with the resource's `ETag` (PostgreSQL's `xmin`) | [§9](../developer/api-conventions.md#9-entity-tags-and-if-match) |
+| Retries | Creates take an `Idempotency-Key` (optional for intake, required by the observation, task and appointment creates); a repeat replays the first response | [§8](../developer/api-conventions.md#8-idempotency-key) |
+| Lists | Cursor pagination with an opaque, protected cursor; `pageSize + 1` rows read to detect a next page | [§7](../developer/api-conventions.md#7-cursor-pagination) |
+| JSON | camelCase properties, enums as camelCase names (`onHold`), UTC instants | [§6](../developer/api-conventions.md#6-openapi-and-scalar) |
+| Authorization | A token for the context's audience and exactly one permission per endpoint | [security guide](../developer/security.md) |
+
+**OpenAPI.** Each context API's OpenAPI 3.1 document is generated at build time into `artifacts/openapi/` and committed
+as `contracts/openapi/<context>.v1.json`. Each context's `OpenApiSnapshotTests` fails when the API and the committed
+document differ, and the SPA generates its typed clients from the committed documents (`pnpm api:generate`,
+[`src/Frontend/openapi.config.ts`](../../src/Frontend/openapi.config.ts); `pnpm api:check` in CI). Through the BFF a
+context's `/api/v1/...` is `/api/<context>/v1/...`, and a `Location` header is rewritten to match
+([BFF README](../../src/Bff/CareBridge.Bff/README.md#csrf-redirects-and-headers)).
 
 ---
 
-## Idempotency Expectations
+## Integration events
 
-- **POST** endpoints accept an optional `Idempotency-Key` header. The service deduplicates on this key within a 24-hour window.
-- **GET**, **PUT**, **DELETE** are naturally idempotent.
-- Critical for observation ingestion (device retries) and task creation (event replay).
+The rules every event follows are in the [event contract policy](event-contract-policy.md); how a context publishes and
+consumes them is in the developer guide [messaging](../developer/messaging.md). In short:
 
-```
-POST /api/v1/observations
-Idempotency-Key: device-001-2026-03-27T08:15:00Z-bp
-Content-Type: application/json
+| Concern | Rule | Where |
+|---|---|---|
+| Identity | CloudEvents type `carebridge.<context>.<event>` and an integer version on the C# record (`[IntegrationEvent("...", version: 1)]`) in the producer's `<Context>.Contracts` project, the only project another context may reference | [policy §2, §5](event-contract-policy.md#2-envelope) |
+| Topology | One Service Bus topic per type and version (`<type>.v<version>`), one subscription per consuming context, named after it, declared in the AppHost and rendered into the emulator's configuration and the Bicep; services never create entities | [messaging §5](../developer/messaging.md#5-topology) |
+| Delivery | Transactional outbox in the producer's database, durable inbox keyed by message id in the consumer's; at least once, de-duplicated | [messaging §6](../developer/messaging.md#6-storage-outbox-and-inbox) |
+| Wire format | JSON body, CloudEvents attributes as application properties, the W3C `traceparent` in `parent-id` | [messaging §9](../developer/messaging.md#9-wire-format-scheduling-and-tracing) |
+| Versioning | Within a version only additive changes; a breaking change is a new type version on a new topic. `tests/Contracts.Tests` compares every schema with the committed one in `contracts/events` | [policy §3](event-contract-policy.md#3-versioning) |
+| PHI | Identifiers, codes, statuses and instants only: no names, free text, readings or contact details. `tests/Contracts.Tests` rejects a field that could carry PHI | [policy §4](event-contract-policy.md#4-phi-policy) |
+| Failures | Retried in process, then dead-lettered into the consumer's `wolverine_dead_letters` table; a malformed payload is dead-lettered at once | [messaging §7–8](../developer/messaging.md#7-error-policy) |
 
-{ ... }
-```
+Two subscribers are not contexts: the BFF reads its own subscription `bff` on the alert, task and notification topics
+with plain Service Bus processors and no inbox, to push live updates to browsers
+([ADR-020](../decisions/020-live-updates-signalr-in-the-bff.md)); and audit's `patient-record-accessed` is published by
+the BFF, from an in-memory queue without an outbox ([audit log §7](audit-log.md)).
 
-If the same `Idempotency-Key` is sent again within 24 hours, the service returns the original 201 response without creating a duplicate.
+### Event catalog
 
----
+Every topic, the process that publishes it and the subscriptions the AppHost declares on it. The contract column links
+the committed JSON Schema; which v0.6 event each one replaces is in the
+[policy, section 7](event-contract-policy.md#7-v2-event-catalog-and-its-v06-lineage).
 
-## Pagination and Filtering Conventions
+<!-- BEGIN GENERATED: event-catalog -->
+<!-- Generated by scripts/docs/generate-contract-docs.py from contracts/ and the AppHost; do not edit. -->
 
-### Cursor-Based Pagination
-
-```
-GET /api/v1/tasks?limit=20&cursor=eyJpZCI6MTAwfQ
-```
-
-**Response:**
-```json
-{
-  "items": [ ... ],
-  "nextCursor": "eyJpZCI6MTIwfQ",
-  "hasMore": true
-}
-```
-
-| Parameter | Default | Max | Description |
+| Topic (event type and version) | Contract | Published by | Subscriptions |
 |---|---|---|---|
-| `limit` | 20 | 100 | Items per page |
-| `cursor` | (none) | - | Opaque cursor from previous response |
+| `carebridge.care-management.care-plan-activated.v1` | [care-management](../../contracts/events/carebridge.care-management.care-plan-activated.v1.schema.json) | care-management | `audit`, `insights` |
+| `carebridge.care-management.case-opened.v1` | [care-management](../../contracts/events/carebridge.care-management.case-opened.v1.schema.json) | care-management | `audit`, `insights` |
+| `carebridge.care-management.case-status-changed.v1` | [care-management](../../contracts/events/carebridge.care-management.case-status-changed.v1.schema.json) | care-management | `audit`, `insights` |
+| `carebridge.care-management.milestone-completed.v1` | [care-management](../../contracts/events/carebridge.care-management.milestone-completed.v1.schema.json) | care-management | `audit`, `insights` |
+| `carebridge.care-management.milestone-missed.v1` | [care-management](../../contracts/events/carebridge.care-management.milestone-missed.v1.schema.json) | care-management | `monitoring`, `audit`, `insights` |
+| `carebridge.care-management.milestone-skipped.v1` | [care-management](../../contracts/events/carebridge.care-management.milestone-skipped.v1.schema.json) | care-management | `audit`, `insights` |
+| `carebridge.monitoring.alert-acknowledged.v1` | [monitoring](../../contracts/events/carebridge.monitoring.alert-acknowledged.v1.schema.json) | monitoring | `audit`, `bff`, `insights` |
+| `carebridge.monitoring.alert-escalated.v1` | [monitoring](../../contracts/events/carebridge.monitoring.alert-escalated.v1.schema.json) | monitoring | `notifications`, `audit`, `bff`, `insights` |
+| `carebridge.monitoring.alert-raised.v1` | [monitoring](../../contracts/events/carebridge.monitoring.alert-raised.v1.schema.json) | monitoring | `audit`, `coordination`, `notifications`, `bff`, `insights` |
+| `carebridge.monitoring.alert-resolved.v1` | [monitoring](../../contracts/events/carebridge.monitoring.alert-resolved.v1.schema.json) | monitoring | `audit`, `bff`, `insights` |
+| `carebridge.monitoring.observation-recorded.v1` | [monitoring](../../contracts/events/carebridge.monitoring.observation-recorded.v1.schema.json) | monitoring | `audit`, `insights` |
+| `carebridge.coordination.appointment-booked.v1` | [coordination](../../contracts/events/carebridge.coordination.appointment-booked.v1.schema.json) | coordination | `audit`, `insights` |
+| `carebridge.coordination.appointment-completed.v1` | [coordination](../../contracts/events/carebridge.coordination.appointment-completed.v1.schema.json) | coordination | `care-management`, `audit`, `insights` |
+| `carebridge.coordination.appointment-missed.v1` | [coordination](../../contracts/events/carebridge.coordination.appointment-missed.v1.schema.json) | coordination | `audit`, `notifications`, `insights` |
+| `carebridge.coordination.appointment-status-changed.v1` | [coordination](../../contracts/events/carebridge.coordination.appointment-status-changed.v1.schema.json) | coordination | `audit`, `insights` |
+| `carebridge.coordination.task-assigned.v1` | [coordination](../../contracts/events/carebridge.coordination.task-assigned.v1.schema.json) | coordination | `audit`, `bff`, `insights` |
+| `carebridge.coordination.task-completed.v1` | [coordination](../../contracts/events/carebridge.coordination.task-completed.v1.schema.json) | coordination | `care-management`, `audit`, `insights` |
+| `carebridge.coordination.task-created.v1` | [coordination](../../contracts/events/carebridge.coordination.task-created.v1.schema.json) | coordination | `audit`, `bff`, `insights` |
+| `carebridge.coordination.task-status-changed.v1` | [coordination](../../contracts/events/carebridge.coordination.task-status-changed.v1.schema.json) | coordination | `audit`, `bff`, `insights` |
+| `carebridge.notifications.notification-sent.v1` | [notifications](../../contracts/events/carebridge.notifications.notification-sent.v1.schema.json) | notifications | `audit`, `bff`, `insights` |
+| `carebridge.audit.patient-record-accessed.v1` | [audit](../../contracts/events/carebridge.audit.patient-record-accessed.v1.schema.json) | bff | `audit` |
 
-### Filtering
+<!-- END GENERATED: event-catalog -->
 
-Filtering uses query parameters:
+### Event payloads
 
-```
-GET /api/v1/tasks?status=open&priority=high&assignedTo=sarah.chen@contoso.com
-GET /api/v1/observations?caseId=case-5678&type=blood-pressure&from=2026-03-20&to=2026-03-27
-GET /api/v1/cases?status=active&sort=createdAt:desc
-```
+The `data` of each event, from its committed schema. Instants are UTC (`date-time`), dates are calendar dates (`date`),
+and enums travel as their names.
 
-| Convention | Format |
-|---|---|
-| Equality filter | `?status=active` |
-| Date range | `?from=2026-03-20&to=2026-03-27` |
-| Sorting | `?sort=field:asc` or `?sort=field:desc` |
-| Multiple values | `?status=open,in-progress` (comma-separated) |
+<!-- BEGIN GENERATED: event-payloads -->
+<!-- Generated by scripts/docs/generate-contract-docs.py from contracts/ and the AppHost; do not edit. -->
 
----
+#### `carebridge.care-management.care-plan-activated.v1`
 
-## Standard Request/Response Headers
+Published by care-management; subscriptions `audit`, `insights`. Schema: [`carebridge.care-management.care-plan-activated.v1.schema.json`](../../contracts/events/carebridge.care-management.care-plan-activated.v1.schema.json).
 
-### Request Headers
-
-| Header | Required | Description |
+| Field | Type | Required |
 |---|---|---|
-| `Authorization` | Yes | `Bearer {JWT}` from Entra ID |
-| `Content-Type` | Yes (POST/PUT/PATCH) | `application/json` |
-| `X-Correlation-ID` | Recommended | Client-generated correlation ID. BFF generates one if absent. |
-| `Idempotency-Key` | Optional (POST) | Deduplication key for create operations |
+| `carePlanId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `templateCode` | string | yes |
+| `templateVersion` | integer | yes |
+| `milestones` | array of objects (`milestoneId` uuid, `milestoneCode` string, `kind` enum: `PhoneCall`, `Appointment`, `MedicationReview`, `Education`, `SelfMonitoring`, `Other`, `dueOn` date) | yes |
+| `activatedAt` | date-time | yes |
 
-### Response Headers
+#### `carebridge.care-management.case-opened.v1`
 
-| Header | Description |
-|---|---|
-| `X-Correlation-ID` | Echoed from request (or BFF-generated) |
-| `X-Request-ID` | Unique ID for this specific request (server-generated) |
-| `Content-Type` | `application/json` |
+Published by care-management; subscriptions `audit`, `insights`. Schema: [`carebridge.care-management.case-opened.v1.schema.json`](../../contracts/events/carebridge.care-management.case-opened.v1.schema.json).
 
----
-
-## Sample REST Endpoints
-
-### Create Case from Discharge Bundle
-
-**Request:**
-```http
-POST /api/v1/cases
-Authorization: Bearer eyJ...
-Content-Type: application/json
-X-Correlation-ID: corr-001
-Idempotency-Key: discharge-enc-12345
-
-{
-  "patient": {
-    "firstName": "Jane",
-    "lastName": "Doe",
-    "mrn": "MRN-12345",
-    "dateOfBirth": "1958-04-15",
-    "phone": "+15551234567",
-    "email": "jane.doe@example.com"
-  },
-  "discharge": {
-    "encounterRef": "enc-12345",
-    "dischargeDate": "2026-03-20T14:00:00Z",
-    "facility": "General Hospital",
-    "primaryConditions": ["I50.9", "E11.65"],
-    "followUpRecommendations": ["Cardiology follow-up within 7 days", "Daily weight monitoring"]
-  }
-}
-```
-
-**Response (201 Created):**
-```json
-{
-  "caseId": "case-5678",
-  "status": "active",
-  "patientId": "pat-1234",
-  "dischargeDate": "2026-03-20T14:00:00Z",
-  "assignedCoordinator": null,
-  "createdAt": "2026-03-20T14:01:00Z",
-  "carePlanId": null
-}
-```
-
-### Get Case Detail
-
-**Request:**
-```http
-GET /api/v1/cases/case-5678
-Authorization: Bearer eyJ...
-X-Correlation-ID: corr-002
-```
-
-**Response (200 OK):**
-```json
-{
-  "caseId": "case-5678",
-  "status": "active",
-  "patient": {
-    "patientId": "pat-1234",
-    "firstName": "Jane",
-    "lastName": "Doe",
-    "mrn": "MRN-12345"
-  },
-  "dischargeDate": "2026-03-20T14:00:00Z",
-  "assignedCoordinator": "sarah.chen@contoso.com",
-  "primaryConditions": ["I50.9", "E11.65"],
-  "createdAt": "2026-03-20T14:01:00Z",
-  "updatedAt": "2026-03-21T09:00:00Z"
-}
-```
-
-### Submit Observation
-
-**Request:**
-```http
-POST /api/v1/observations
-Authorization: Bearer eyJ...
-Idempotency-Key: device-001-2026-03-27T08:15:00Z-bp
-
-{
-  "caseId": "case-5678",
-  "patientId": "pat-1234",
-  "type": "blood-pressure",
-  "value": {
-    "systolic": 158,
-    "diastolic": 95
-  },
-  "unit": "mmHg",
-  "measuredAt": "2026-03-27T08:15:00Z",
-  "source": "device-simulator"
-}
-```
-
-**Response (201 Created):**
-```json
-{
-  "observationId": "obs-7890",
-  "caseId": "case-5678",
-  "type": "blood-pressure",
-  "status": "accepted",
-  "processedAt": "2026-03-27T08:15:01Z"
-}
-```
-
-### List Tasks with Filtering
-
-**Request:**
-```http
-GET /api/v1/tasks?status=open&priority=high&limit=10&sort=dueDate:asc
-Authorization: Bearer eyJ...
-```
-
-**Response (200 OK):**
-```json
-{
-  "items": [
-    {
-      "taskId": "task-1234",
-      "caseId": "case-5678",
-      "title": "Follow up on high blood pressure alert",
-      "priority": "high",
-      "status": "open",
-      "assignedTo": "sarah.chen@contoso.com",
-      "dueDate": "2026-03-28T17:00:00Z",
-      "createdAt": "2026-03-27T08:16:00Z",
-      "correlationId": "corr-001"
-    }
-  ],
-  "nextCursor": "eyJpZCI6MTIzNH0",
-  "hasMore": false
-}
-```
-
----
-
-## Event Naming Conventions
-
-**Pattern:** `{Entity}{PastTenseVerb}` in PascalCase.
-
-| Event | Publisher | Description |
+| Field | Type | Required |
 |---|---|---|
-| `CaseCreated` | Case Service | New case from discharge intake |
-| `CaseStatusChanged` | Case Service | Case status transition |
-| `CarePlanActivated` | Care Plan Service | Plan instantiated from template |
-| `MilestoneCompleted` | Care Plan Service | Milestone marked as done |
-| `MilestoneOverdue` | Care Plan Service | Milestone past due date |
-| `ObservationReceived` | Observation Service | Valid observation stored |
-| `AlertRaised` | Care-Gap Engine | New alert detected |
-| `AlertAcknowledged` | Care-Gap Engine | Alert acknowledged by user |
-| `AlertResolved` | Care-Gap Engine | Alert resolved/dismissed |
-| `TaskCreated` | Task Service | New task assigned |
-| `TaskCompleted` | Task Service | Task marked as done |
-| `TaskReassigned` | Task Service | Task reassigned |
-| `AppointmentBooked` | Appointment Service | Appointment confirmed |
-| `AppointmentCompleted` | Appointment Service | Appointment attended |
-| `AppointmentMissed` | Appointment Service | No-show detected |
-| `NotificationSent` | Notification Service | Notification delivered |
-| `NotificationFailed` | Notification Service | Delivery permanently failed |
+| `caseId` | uuid | yes |
+| `dischargedOn` | date | yes |
+| `openedAt` | date-time | yes |
 
-The Case Service and Care Plan Service rows are v0.6 events. Both services were deleted at the care-management
-cutover (#68). The care-management context publishes v2 integration events instead (`CaseOpened`,
-`CaseStatusChanged`, `CarePlanActivated`, `MilestoneCompleted`, `MilestoneSkipped`, `MilestoneMissed`), named and
-versioned by the [integration event contract policy](event-contract-policy.md), with their JSON Schemas in
-`contracts/events/`.
+#### `carebridge.care-management.case-status-changed.v1`
 
-The Observation Service and Care-Gap Engine rows are v0.6 events too. Both services were deleted at the monitoring
-cutover (#76). The monitoring context publishes `ObservationRecorded` (no reading in the payload), `AlertRaised`,
-`AlertAcknowledged`, `AlertResolved` and `AlertEscalated` instead, under the same policy.
+Published by care-management; subscriptions `audit`, `insights`. Schema: [`carebridge.care-management.case-status-changed.v1.schema.json`](../../contracts/events/carebridge.care-management.case-status-changed.v1.schema.json).
 
-The Task, Appointment and Notification Service rows are v0.6 events as well. The three services were deleted at the
-coordination cutover (#83). The coordination context publishes `TaskCreated`, `TaskAssigned`, `TaskStatusChanged`,
-`TaskCompleted`, `AppointmentBooked`, `AppointmentStatusChanged`, `AppointmentCompleted` and `AppointmentMissed`, and
-the notifications context publishes `NotificationSent`, under the same policy. The last legacy consumers, the
-Reporting and Audit services, were deleted at the audit and insights cutover (#89); the audit and insights contexts
-consume the v2 events instead. Every row of this table is therefore a v0.6 record.
-
----
-
-## Message Envelope Convention
-
-Every Service Bus message uses a standard envelope:
-
-```json
-{
-  "messageId": "msg-uuid-1234",
-  "eventType": "CaseCreated",
-  "timestamp": "2026-03-20T14:01:00Z",
-  "correlationId": "corr-001",
-  "causationId": null,
-  "source": "case-service",
-  "version": "1.0",
-  "data": {
-    "caseId": "case-5678",
-    "patientId": "pat-1234",
-    "status": "active",
-    "dischargeDate": "2026-03-20T14:00:00Z",
-    "primaryConditions": ["I50.9", "E11.65"]
-  }
-}
-```
-
-### Service Bus Message Properties
-In addition to the JSON body, key metadata is set as **Service Bus application properties** for routing and filtering:
-
-| Property | Value | Purpose |
+| Field | Type | Required |
 |---|---|---|
-| `eventType` | `CaseCreated` | Subscription filter matching |
-| `correlationId` | `corr-001` | Cross-service tracing |
-| `source` | `case-service` | Origin identification |
-| `version` | `1.0` | Schema version for compatibility |
+| `caseId` | uuid | yes |
+| `status` | enum: `Open`, `Active`, `OnHold`, `Closed`, `Readmitted` | yes |
+| `previousStatus` | enum: `Open`, `Active`, `OnHold`, `Closed`, `Readmitted` | yes |
+| `changedAt` | date-time | yes |
 
----
+#### `carebridge.care-management.milestone-completed.v1`
 
-## Correlation Metadata
+Published by care-management; subscriptions `audit`, `insights`. Schema: [`carebridge.care-management.milestone-completed.v1.schema.json`](../../contracts/events/carebridge.care-management.milestone-completed.v1.schema.json).
 
-| Field | Description | Set By |
+| Field | Type | Required |
 |---|---|---|
-| `messageId` | Unique ID for this specific message | Publisher (UUID) |
-| `correlationId` | Business-level trace through the entire workflow | BFF (originated at intake) |
-| `causationId` | The `messageId` of the event that caused this event | Publisher |
-| `source` | Service that published this event | Publisher |
+| `milestoneId` | uuid | yes |
+| `carePlanId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `milestoneCode` | string | yes |
+| `source` | enum: `Manual`, `Task`, `Appointment` | yes |
+| `completedAt` | date-time | yes |
+| `taskId` | uuid or null | no |
+| `appointmentId` | uuid or null | no |
 
-**Event genealogy example:**
-1. `CaseCreated` (messageId: msg-001, correlationId: corr-001, causationId: null)
-2. `CarePlanActivated` (messageId: msg-002, correlationId: corr-001, causationId: msg-001)
-3. `MilestoneOverdue` (messageId: msg-003, correlationId: corr-001, causationId: msg-002)
-4. `AlertRaised` (messageId: msg-004, correlationId: corr-001, causationId: msg-003)
-5. `TaskCreated` (messageId: msg-005, correlationId: corr-001, causationId: msg-004)
+#### `carebridge.care-management.milestone-missed.v1`
 
-This chain enables full traceability: "this task was created because this milestone went overdue because this care plan was activated because this case was created."
+Published by care-management; subscriptions `monitoring`, `audit`, `insights`. Schema: [`carebridge.care-management.milestone-missed.v1.schema.json`](../../contracts/events/carebridge.care-management.milestone-missed.v1.schema.json).
 
----
-
-## Retry Semantics
-
-| Setting | Value | Rationale |
+| Field | Type | Required |
 |---|---|---|
-| Max delivery count | 5 | Enough for transient failures, not infinite |
-| Retry delay pattern | 1s, 5s, 30s, 2min, 10min (exponential) | Increasing backoff for persistent issues |
-| After max retries | Dead-letter queue | Preserves message for investigation |
-| Lock duration | 60 seconds | Enough for processing + DB write |
-| Session lock renewal | Every 30 seconds (if sessions enabled) | Prevents lock expiry during long processing |
+| `milestoneId` | uuid | yes |
+| `carePlanId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `milestoneCode` | string | yes |
+| `dueOn` | date | yes |
+| `missedAt` | date-time | yes |
 
-Consumers **must** be idempotent. Retries may deliver the same message multiple times.
+#### `carebridge.care-management.milestone-skipped.v1`
 
----
+Published by care-management; subscriptions `audit`, `insights`. Schema: [`carebridge.care-management.milestone-skipped.v1.schema.json`](../../contracts/events/carebridge.care-management.milestone-skipped.v1.schema.json).
 
-## Dead-Letter Semantics
+| Field | Type | Required |
+|---|---|---|
+| `milestoneId` | uuid | yes |
+| `carePlanId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `milestoneCode` | string | yes |
+| `skippedAt` | date-time | yes |
 
-Every Service Bus subscription has a dead-letter queue (DLQ).
+#### `carebridge.monitoring.alert-acknowledged.v1`
 
-**When messages go to DLQ:**
-- Processing fails after max delivery count (5 retries exhausted)
-- Message TTL expires (7 days)
-- Consumer explicitly dead-letters a poison message
+Published by monitoring; subscriptions `audit`, `bff`, `insights`. Schema: [`carebridge.monitoring.alert-acknowledged.v1.schema.json`](../../contracts/events/carebridge.monitoring.alert-acknowledged.v1.schema.json).
 
-**DLQ message retention:**
-- DLQ messages retain all original properties plus:
-  - `DeadLetterReason` — why the message was dead-lettered
-  - `DeadLetterErrorDescription` — error details from the last processing attempt
+| Field | Type | Required |
+|---|---|---|
+| `alertId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `alertType` | enum: `Threshold`, `Trend`, `MissedMilestone` | yes |
+| `severity` | enum: `Low`, `Medium`, `High`, `Critical` | yes |
+| `raisedAt` | date-time | yes |
+| `acknowledgedAt` | date-time | yes |
+| `ruleCode` | string or null | no |
+| `milestoneId` | uuid or null | no |
+| `escalatedAt` | date-time or null | no |
 
-**Operations:**
-- **Monitoring:** Grafana dashboard panel shows DLQ count per subscription. Alert fires on DLQ > 0.
-- **Inspection:** Azure Portal Service Bus Explorer or Azure CLI to peek/receive DLQ messages.
-- **Replay:** Manual replay after root cause is fixed. Verify consumer idempotency before replaying.
-- **No automatic DLQ replay** in MVP. Automatic replay risks reprocessing poison messages in a loop.
+#### `carebridge.monitoring.alert-escalated.v1`
 
-See the [dead-letter replay runbook](../runbooks/dead-letter-replay.md) and the dead-letter tool (`tools/DeadLetters`, #92).
+Published by monitoring; subscriptions `notifications`, `audit`, `bff`, `insights`. Schema: [`carebridge.monitoring.alert-escalated.v1.schema.json`](../../contracts/events/carebridge.monitoring.alert-escalated.v1.schema.json).
 
----
+| Field | Type | Required |
+|---|---|---|
+| `alertId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `alertType` | enum: `Threshold`, `Trend`, `MissedMilestone` | yes |
+| `severity` | enum: `Low`, `Medium`, `High`, `Critical` | yes |
+| `raisedAt` | date-time | yes |
+| `escalatedAt` | date-time | yes |
+| `ruleCode` | string or null | no |
+| `milestoneId` | uuid or null | no |
 
-## Schema Evolution Principles
+#### `carebridge.monitoring.alert-raised.v1`
 
-1. **Additive changes are safe.** Adding a new optional field to an event or API response is backward-compatible.
-2. **Never remove fields within a version.** Consumers may depend on any documented field.
-3. **Never change field types within a version.** A `string` field must remain a `string`.
-4. **Consumers must ignore unknown fields.** A consumer receiving a field it doesn't recognize should skip it, not fail.
-5. **Breaking changes require a new version.** If a field must be removed, renamed, or retyped, create a new event version (e.g., `CaseCreated` v1 → v2) and dual-publish during migration.
-6. **Contract tests validate compatibility.** CI pipeline runs schema validation to catch accidental breaking changes.
+Published by monitoring; subscriptions `audit`, `coordination`, `notifications`, `bff`, `insights`. Schema: [`carebridge.monitoring.alert-raised.v1.schema.json`](../../contracts/events/carebridge.monitoring.alert-raised.v1.schema.json).
 
----
+| Field | Type | Required |
+|---|---|---|
+| `alertId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `alertType` | enum: `Threshold`, `Trend`, `MissedMilestone` | yes |
+| `severity` | enum: `Low`, `Medium`, `High`, `Critical` | yes |
+| `raisedAt` | date-time | yes |
+| `ruleCode` | string or null | no |
+| `ruleVersion` | integer or null | no |
+| `observationId` | uuid or null | no |
+| `milestoneId` | uuid or null | no |
 
-## Backward Compatibility Expectations
+#### `carebridge.monitoring.alert-resolved.v1`
 
-### APIs
-- New optional query parameters: backward-compatible.
-- New optional response fields: backward-compatible.
-- Removing a field: **breaking** — requires new API version.
-- Changing field type or semantics: **breaking**.
+Published by monitoring; subscriptions `audit`, `bff`, `insights`. Schema: [`carebridge.monitoring.alert-resolved.v1.schema.json`](../../contracts/events/carebridge.monitoring.alert-resolved.v1.schema.json).
 
-### Events
-- New optional fields in `data`: backward-compatible.
-- Removing a field from `data`: **breaking** — requires new event version.
-- Changing envelope structure: **breaking** — affects all consumers.
-- Producers should populate all documented fields. Consumers should tolerate missing optional fields with sensible defaults.
+| Field | Type | Required |
+|---|---|---|
+| `alertId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `alertType` | enum: `Threshold`, `Trend`, `MissedMilestone` | yes |
+| `severity` | enum: `Low`, `Medium`, `High`, `Critical` | yes |
+| `raisedAt` | date-time | yes |
+| `resolvedAt` | date-time | yes |
+| `ruleCode` | string or null | no |
+| `milestoneId` | uuid or null | no |
+| `acknowledgedAt` | date-time or null | no |
+| `escalatedAt` | date-time or null | no |
 
----
+#### `carebridge.monitoring.observation-recorded.v1`
 
-## Sample Event Payloads
+Published by monitoring; subscriptions `audit`, `insights`. Schema: [`carebridge.monitoring.observation-recorded.v1.schema.json`](../../contracts/events/carebridge.monitoring.observation-recorded.v1.schema.json).
 
-### CaseCreated
+| Field | Type | Required |
+|---|---|---|
+| `observationId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `observationCode` | string | yes |
+| `effectiveAt` | date-time | yes |
+| `recordedAt` | date-time | yes |
 
-v0.6 sample. The Case Service that published it was deleted at the care-management cutover (#68); its v2 successor,
-`CaseOpened`, carries no patient identifier or diagnosis (see the [contract policy](event-contract-policy.md)).
+#### `carebridge.coordination.appointment-booked.v1`
 
-```json
-{
-  "messageId": "msg-a1b2c3d4",
-  "eventType": "CaseCreated",
-  "timestamp": "2026-03-20T14:01:00Z",
-  "correlationId": "corr-001",
-  "causationId": null,
-  "source": "case-service",
-  "version": "1.0",
-  "data": {
-    "caseId": "case-5678",
-    "patientId": "pat-1234",
-    "patientName": "Jane Doe",
-    "mrn": "MRN-12345",
-    "status": "active",
-    "dischargeDate": "2026-03-20T14:00:00Z",
-    "facility": "General Hospital",
-    "primaryConditions": ["I50.9", "E11.65"],
-    "assignedCoordinator": null
-  }
-}
-```
+Published by coordination; subscriptions `audit`, `insights`. Schema: [`carebridge.coordination.appointment-booked.v1.schema.json`](../../contracts/events/carebridge.coordination.appointment-booked.v1.schema.json).
 
-### ObservationReceived
+| Field | Type | Required |
+|---|---|---|
+| `appointmentId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `appointmentType` | enum: `FollowUp`, `LabWork`, `Specialist` | yes |
+| `scheduledAt` | date-time | yes |
+| `durationMinutes` | integer | yes |
+| `bookedAt` | date-time | yes |
+| `milestoneId` | uuid or null | no |
 
-v0.6 sample. The Observation Service that published it was deleted at the monitoring cutover (#76); its v2 successor,
-`ObservationRecorded`, carries no patient identifier and no reading (see the [contract policy](event-contract-policy.md)).
+#### `carebridge.coordination.appointment-completed.v1`
 
-```json
-{
-  "messageId": "msg-e5f6g7h8",
-  "eventType": "ObservationReceived",
-  "timestamp": "2026-03-27T08:15:01Z",
-  "correlationId": "corr-002",
-  "causationId": null,
-  "source": "observation-service",
-  "version": "1.0",
-  "data": {
-    "observationId": "obs-7890",
-    "caseId": "case-5678",
-    "patientId": "pat-1234",
-    "type": "blood-pressure",
-    "value": { "systolic": 158, "diastolic": 95 },
-    "unit": "mmHg",
-    "measuredAt": "2026-03-27T08:15:00Z",
-    "source": "device-simulator"
-  }
-}
-```
+Published by coordination; subscriptions `care-management`, `audit`, `insights`. Schema: [`carebridge.coordination.appointment-completed.v1.schema.json`](../../contracts/events/carebridge.coordination.appointment-completed.v1.schema.json).
 
-### AlertRaised
+| Field | Type | Required |
+|---|---|---|
+| `appointmentId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `appointmentType` | enum: `FollowUp`, `LabWork`, `Specialist` | yes |
+| `completedAt` | date-time | yes |
+| `milestoneId` | uuid or null | no |
 
-v0.6 sample. The Care-Gap Engine that published it was deleted at the monitoring cutover (#76); the monitoring context
-publishes the v2 `AlertRaised` (schema in `contracts/events/carebridge.monitoring.alert-raised.v1.schema.json`).
+#### `carebridge.coordination.appointment-missed.v1`
 
-```json
-{
-  "messageId": "msg-i9j0k1l2",
-  "eventType": "AlertRaised",
-  "timestamp": "2026-03-27T08:15:05Z",
-  "correlationId": "corr-002",
-  "causationId": "msg-e5f6g7h8",
-  "source": "caregap-engine",
-  "version": "1.0",
-  "data": {
-    "alertId": "alert-3456",
-    "caseId": "case-5678",
-    "ruleId": "rule-bp-high",
-    "severity": "high",
-    "type": "abnormal-reading",
-    "description": "Systolic blood pressure 158 mmHg exceeds threshold of 140 mmHg",
-    "triggerObservationId": "obs-7890"
-  }
-}
-```
+Published by coordination; subscriptions `audit`, `notifications`, `insights`. Schema: [`carebridge.coordination.appointment-missed.v1.schema.json`](../../contracts/events/carebridge.coordination.appointment-missed.v1.schema.json).
 
-### TaskCreated
+| Field | Type | Required |
+|---|---|---|
+| `appointmentId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `appointmentType` | enum: `FollowUp`, `LabWork`, `Specialist` | yes |
+| `scheduledAt` | date-time | yes |
+| `missedAt` | date-time | yes |
+| `reasonCode` | string | yes |
+| `milestoneId` | uuid or null | no |
 
-v0.6 sample. The Task Service that published it was deleted at the coordination cutover (#83); the coordination
-context publishes the v2 `TaskCreated` (schema in `contracts/events/carebridge.coordination.task-created.v1.schema.json`).
+#### `carebridge.coordination.appointment-status-changed.v1`
 
-```json
-{
-  "messageId": "msg-m3n4o5p6",
-  "eventType": "TaskCreated",
-  "timestamp": "2026-03-27T08:15:06Z",
-  "correlationId": "corr-002",
-  "causationId": "msg-i9j0k1l2",
-  "source": "task-service",
-  "version": "1.0",
-  "data": {
-    "taskId": "task-1234",
-    "caseId": "case-5678",
-    "title": "Follow up on high blood pressure alert",
-    "priority": "high",
-    "status": "open",
-    "assignedTo": "sarah.chen@contoso.com",
-    "dueDate": "2026-03-28T17:00:00Z",
-    "sourceAlertId": "alert-3456"
-  }
-}
-```
+Published by coordination; subscriptions `audit`, `insights`. Schema: [`carebridge.coordination.appointment-status-changed.v1.schema.json`](../../contracts/events/carebridge.coordination.appointment-status-changed.v1.schema.json).
 
-### NotificationSent
+| Field | Type | Required |
+|---|---|---|
+| `appointmentId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `status` | enum: `Proposed`, `Booked`, `Completed`, `Canceled`, `NoShow` | yes |
+| `previousStatus` | enum: `Proposed`, `Booked`, `Completed`, `Canceled`, `NoShow` | yes |
+| `changedAt` | date-time | yes |
 
-v0.6 sample. The Notification Service that published it was deleted at the coordination cutover (#83); the
-notifications context publishes the v2 `NotificationSent` (schema in
-`contracts/events/carebridge.notifications.notification-sent.v1.schema.json`).
+#### `carebridge.coordination.task-assigned.v1`
 
-```json
-{
-  "messageId": "msg-q7r8s9t0",
-  "eventType": "NotificationSent",
-  "timestamp": "2026-03-27T08:15:08Z",
-  "correlationId": "corr-002",
-  "causationId": "msg-i9j0k1l2",
-  "source": "notification-service",
-  "version": "1.0",
-  "data": {
-    "notificationId": "notif-5678",
-    "caseId": "case-5678",
-    "channel": "email",
-    "recipient": "sarah.chen@contoso.com",
-    "templateId": "alert-high-priority",
-    "status": "delivered"
-  }
-}
-```
+Published by coordination; subscriptions `audit`, `bff`, `insights`. Schema: [`carebridge.coordination.task-assigned.v1.schema.json`](../../contracts/events/carebridge.coordination.task-assigned.v1.schema.json).
+
+| Field | Type | Required |
+|---|---|---|
+| `taskId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `assigneeUserId` | uuid | yes |
+| `priority` | enum: `Low`, `Medium`, `High`, `Urgent` | yes |
+| `dueAt` | date-time | yes |
+| `assignedAt` | date-time | yes |
+| `previousAssigneeUserId` | uuid or null | no |
+
+#### `carebridge.coordination.task-completed.v1`
+
+Published by coordination; subscriptions `care-management`, `audit`, `insights`. Schema: [`carebridge.coordination.task-completed.v1.schema.json`](../../contracts/events/carebridge.coordination.task-completed.v1.schema.json).
+
+| Field | Type | Required |
+|---|---|---|
+| `taskId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `completedByUserId` | uuid | yes |
+| `completedAt` | date-time | yes |
+| `alertId` | uuid or null | no |
+| `milestoneId` | uuid or null | no |
+
+#### `carebridge.coordination.task-created.v1`
+
+Published by coordination; subscriptions `audit`, `bff`, `insights`. Schema: [`carebridge.coordination.task-created.v1.schema.json`](../../contracts/events/carebridge.coordination.task-created.v1.schema.json).
+
+| Field | Type | Required |
+|---|---|---|
+| `taskId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `taskTypeCode` | string | yes |
+| `priority` | enum: `Low`, `Medium`, `High`, `Urgent` | yes |
+| `dueAt` | date-time | yes |
+| `createdAt` | date-time | yes |
+| `alertId` | uuid or null | no |
+| `milestoneId` | uuid or null | no |
+
+#### `carebridge.coordination.task-status-changed.v1`
+
+Published by coordination; subscriptions `audit`, `bff`, `insights`. Schema: [`carebridge.coordination.task-status-changed.v1.schema.json`](../../contracts/events/carebridge.coordination.task-status-changed.v1.schema.json).
+
+| Field | Type | Required |
+|---|---|---|
+| `taskId` | uuid | yes |
+| `caseId` | uuid | yes |
+| `status` | enum: `Open`, `InProgress`, `Completed`, `Deferred`, `Canceled` | yes |
+| `previousStatus` | enum: `Open`, `InProgress`, `Completed`, `Deferred`, `Canceled` | yes |
+| `changedAt` | date-time | yes |
+
+#### `carebridge.notifications.notification-sent.v1`
+
+Published by notifications; subscriptions `audit`, `bff`, `insights`. Schema: [`carebridge.notifications.notification-sent.v1.schema.json`](../../contracts/events/carebridge.notifications.notification-sent.v1.schema.json).
+
+| Field | Type | Required |
+|---|---|---|
+| `notificationId` | uuid | yes |
+| `channel` | enum: `InApp`, `Email` | yes |
+| `recipientUserKey` | string | yes |
+| `templateCode` | string | yes |
+| `sentAt` | date-time | yes |
+| `caseId` | uuid or null | no |
+| `alertId` | uuid or null | no |
+
+#### `carebridge.audit.patient-record-accessed.v1`
+
+Published by bff; subscriptions `audit`. Schema: [`carebridge.audit.patient-record-accessed.v1.schema.json`](../../contracts/events/carebridge.audit.patient-record-accessed.v1.schema.json).
+
+| Field | Type | Required |
+|---|---|---|
+| `caseId` | uuid | yes |
+| `accessedByUserId` | uuid | yes |
+| `routeKey` | string | yes |
+| `purposeCode` | string | yes |
+| `accessedAt` | date-time | yes |
+
+<!-- END GENERATED: event-payloads -->

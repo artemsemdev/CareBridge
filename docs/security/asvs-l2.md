@@ -109,7 +109,7 @@ inventories), security event logging (F1) and session management features of a m
 | # | L | Requirement | Status | Evidence and notes |
 |---|---|---|---|---|
 | 2.1.1 | 1 | The application's documentation defines input validation rules for how to check the validity of data items against an expected structure. This could be common data… | Met | The OpenAPI contracts state types, formats, lengths and ranges for every request ([openapi]); [api-conventions]. |
-| 2.1.2 | 2 | The application's documentation defines how to validate the logical and contextual consistency of combined data items, such as checking that suburb and ZIP code match. | Partial | Cross-field rules (for example the case lifecycle, milestone order) are described in [core-workflows] and the domain code, not as one validation specification. |
+| 2.1.2 | 2 | The application's documentation defines how to validate the logical and contextual consistency of combined data items, such as checking that suburb and ZIP code match. | Partial | Cross-field rules (for example the case lifecycle, milestone order) are described in the context READMEs (for example [care management][care-management-readme]) and the domain code, not as one validation specification. |
 | 2.1.3 | 2 | Expectations for business logic limits and validations are documented, including both per-user and globally across the application. | Partial | Limits are documented where they are built (BFF rate and size limits in [bff-readme], page and batch sizes in the contracts) but not collected per user and globally. |
 
 ### V2.2 Input Validation
@@ -776,4 +776,4 @@ inventories), security event logging (F1) and session management features of a m
 [observability-arch]: ../architecture/observability.md
 [observability-dev]: ../developer/observability.md
 [api-conventions]: ../developer/api-conventions.md
-[core-workflows]: ../product/core-workflows.md
+[care-management-readme]: ../../src/Contexts/CareManagement/README.md

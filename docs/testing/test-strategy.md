@@ -144,10 +144,10 @@ once against the AppHost:
 | Scenario | Budget | Source |
 |---|---|---|
 | Observation batch ingestion | 200 observations/s sustained, error rate < 1 % | #91 |
-| Observation ingestion acknowledgment | p95 < 200 ms | [NFRs](../product/non-functional-requirements.md) |
+| Observation ingestion acknowledgment | p95 < 200 ms | [NFRs](../archive/v0.6/product/non-functional-requirements.md) |
 | Dashboard read | p95 < 300 ms | #91 |
 | Case list | p95 < 200 ms | #91 |
-| Abnormal observation → alert raised | p95 < 30 s, every probe alerts | [NFRs](../product/non-functional-requirements.md) |
+| Abnormal observation → alert raised | p95 < 30 s, every probe alerts | [NFRs](../archive/v0.6/product/non-functional-requirements.md) |
 
 The BFF's p95 < 500 ms is a service level objective of the operated demo, not a k6 budget
 ([quality attributes, service level objectives](../architecture/05-quality-attributes.md#service-level-objectives), #96).

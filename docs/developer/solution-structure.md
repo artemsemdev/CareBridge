@@ -268,7 +268,7 @@ After generating, replace `ExampleItem` with the context's real aggregates and f
 group in `FeatureRegistration.cs`. Give each endpoint the permission of its area in ADR-018 §4 (the template borrows
 `cases.read` and `cases.write`) and update the matrix in `tests/<Name>.Api.Tests/Security/AuthorizationMatrixTests.cs`
 to match. Replace `ExampleItemOpened` with the context's events from the
-[planned catalog](../architecture/event-contract-policy.md#7-planned-v2-event-catalog), export their schemas and
+[event catalog](../architecture/api-and-event-contracts.md#event-catalog), export their schemas and
 delete the sample's schema and snapshot files. Replace the initial migration with one for the real model. Run
 `dotnet restore CareBridge.slnx` and commit the new `packages.lock.json` files, plus the updated ones of
 `tests/Architecture.Tests` and `tests/Contracts.Tests` (CI restores in locked mode). Nothing else needs

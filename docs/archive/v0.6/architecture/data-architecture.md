@@ -1,3 +1,7 @@
+> **Archived: describes the deleted v0.6 code.** This document is the v0.6 design record. The v2 rewrite deleted
+> the code it describes ([#89](https://github.com/artemsemdev/CareBridge/issues/89)), which remains
+> at the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). This copy is kept for history and is not maintained. The current architecture is in [docs/architecture](../../../architecture/README.md); see the [archive index](../README.md).
+
 # Data Architecture
 
 **Document type:** Data architecture
@@ -62,7 +66,7 @@ graph LR
 | Monitoring context (v2) | monitoring-db (PostgreSQL) | Observation, Alert (rules are versioned configuration embedded in the context) | observationId, alertId | Write-heavy ingestion, range query by caseId + time, alert queue in triage order |
 | Coordination context (v2) | coordination-db (PostgreSQL) | CareTask, Appointment | taskId, appointmentId | Tasks created from alert events, work queue by assignee, status and due date, appointments by caseId, scheduled missed-appointment scan |
 | Notifications context (v2) | notifications-db (PostgreSQL) | Notification (in-app inbox entry and e-mail delivery) | notificationId | Written from events, inbox by recipient, mark read |
-| Audit context (v2) | audit-db (PostgreSQL) | Audit record (append-only, SHA-256 hash chain; [audit-log.md](audit-log.md)) | recordId, sequence (unique), eventId (unique) | Appended from every integration event and the BFF's access events, filtered and paged queries, chain verification, CSV export per case |
+| Audit context (v2) | audit-db (PostgreSQL) | Audit record (append-only, SHA-256 hash chain; [audit-log.md](../../../architecture/audit-log.md)) | recordId, sequence (unique), eventId (unique) | Appended from every integration event and the BFF's access events, filtered and paged queries, chain verification, CSV export per case |
 | Insights context (v2) | insights-db (PostgreSQL) | Event archive, projections (dashboard, case timeline, alerts per day, task SLA, workload) | eventId | Written from every integration event, read by the dashboard, timeline and chart API, rebuilt from the archive |
 
 In v0.6 all databases were on a shared Azure SQL server using an elastic pool for cost efficiency. Logical isolation is enforced by per-service credentials — each service's managed identity only has access to its own database.
@@ -98,7 +102,7 @@ CaseContext
 
 This is the v0.6 design; the Care-Gap Engine was deleted at the monitoring cutover (#76). The monitoring context that
 replaced it keeps its own projection of the cases it watches for missed milestones, fed by care-management's
-integration events ([src/Contexts/Monitoring](../../src/Contexts/Monitoring/README.md)).
+integration events ([src/Contexts/Monitoring](../../../../src/Contexts/Monitoring/README.md)).
 
 **Reporting Service → Dashboard View:**
 The Reporting Service consumes events from all services to build a denormalized `CaseDashboardView`:

@@ -49,6 +49,7 @@ licensing reasons ([how to write tests §3](../testing/how-to-write-tests.md#3-s
 graph LR
     T[pull request / push to master] --> B[build]
     T --> F[format]
+    T --> D[docs]
     T --> M[migration-bundles]
     T --> U[unit-tests]
     T --> A[architecture-tests]
@@ -88,6 +89,7 @@ the test jobs, and `web-coverage-comment` for `web`. The workflow targets **unde
 |---|---|---|
 | `build` | `dotnet restore --locked-mode`, `dotnet tool restore`, Release build with `-warnaserror`; uploads `artifacts/openapi/*.json` (the `openapi` artifact) once context APIs exist | 15 min |
 | `format` | `dotnet format CareBridge.slnx --verify-no-changes`; on failure a `format-report` artifact and a hint in the job summary | 10 min |
+| `docs` (not required yet) | No .NET: Python's standard library only. `scripts/docs/check-links.py --self-test`, then `scripts/docs/check-links.py`: every relative link and `#anchor` in the repository's Markdown resolves, offline (links with a scheme are not fetched); then `scripts/docs/generate-contract-docs.py --check`: the generated endpoint and event tables of the [service catalog](../architecture/service-catalog.md) and the [API and event contracts](../architecture/api-and-event-contracts.md) match `contracts/` and the AppHost (#106) | 5 min |
 | `migration-bundles` | `scripts/build-migration-bundles.sh` with `BUNDLE_RUNTIME=linux-x64` for every context with migrations (none until M3) and for `tests/Data.Sample/Data.Sample.Persistence`; uploads context bundles as `migration-bundles` | 15 min |
 | `unit-tests` | `scripts/ci/run-tests.sh unit`: every test project except the dedicated suites, `Category!=Integration` | 15 min |
 | `architecture-tests` | `scripts/ci/run-tests.sh architecture`, then `scripts/ci/check-architecture-skips.sh` ([skip policy](../testing/test-strategy.md#44-the-pr-gate-today-and-skipped-tests)) | 15 min |

@@ -115,6 +115,38 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The documentation (#106): every relative link and anchor in the repository's Markdown resolves (offline: links
+  # with a scheme are not fetched), and the endpoint and event tables of docs/architecture are current with the
+  # committed OpenAPI documents, event schemas and the AppHost's topology. Python's standard library only.
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the link checker
+        run: python3 -I scripts/docs/check-links.py --self-test
+
+      - name: Check the links and anchors of every Markdown file
+        run: python3 -I scripts/docs/check-links.py
+
+      - name: Check that the generated contract tables are current
+        run: python3 -I scripts/docs/generate-contract-docs.py --check
+
+      - name: Explain how to fix the documentation
+        if: failure()
+        run: |
+          {
+            echo "### Documentation"
+            echo
+            echo "Run \`python3 scripts/docs/check-links.py\` to list the dead links and anchors (file:line: target: reason)."
+            echo "Run \`python3 scripts/docs/generate-contract-docs.py\` to regenerate the contract tables, and commit the result."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # The v2 SPA (src/Frontend, #51): a frozen pnpm install (the committed pnpm-lock.yaml, with the supply-chain settings
   # in pnpm-workspace.yaml), the generated API client up to date (#53), ESLint with zero warnings, TypeScript 7,
   # Prettier, the Vitest tests with the coverage gates (#55), the Storybook interaction and axe tests (#52) and the

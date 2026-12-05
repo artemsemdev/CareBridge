@@ -1,3 +1,7 @@
+> **Archived: describes the deleted v0.6 code.** This document is the v0.6 design record. The v2 rewrite deleted
+> the code it describes ([#89](https://github.com/artemsemdev/CareBridge/issues/89)), which remains
+> at the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). This copy is kept for history and is not maintained. The current architecture is in [docs/architecture](../../../architecture/README.md); see the [archive index](../README.md).
+
 # Deployment Strategy
 
 **Document type:** Deployment architecture
@@ -6,7 +10,7 @@
 
 ---
 
-> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
+> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../../../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../../../infra/azure). The current landing zone is described in [Azure landing zone](../../../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106.
 
 ## Deployment Philosophy
 
@@ -110,7 +114,7 @@ EF Core migrations run as a **Kubernetes Job** before application deployment:
 
 ## Infrastructure Provisioning
 
-Planned, never built: Terraform provisions all Azure resources from the `infra/terraform/` directory. In v2 the AppHost generates the Bicep in `infra/azure` instead ([Azure landing zone](azure.md)):
+Planned, never built: Terraform provisions all Azure resources from the `infra/terraform/` directory. In v2 the AppHost generates the Bicep in `infra/azure` instead ([Azure landing zone](../../../deployment/azure.md)):
 
 ```bash
 # Plan changes
@@ -169,4 +173,4 @@ See [Azure Architecture — Workload Identity](../architecture/azure-architectur
 - **Database:** Forward-only by convention. Create a new migration to fix issues.
 - **Immediate response time:** Rollback should complete within 5 minutes.
 
-The v2 procedure (Container Apps revisions, no Helm) is the [deployment rollback runbook](../runbooks/deployment-rollback.md).
+The v2 procedure (Container Apps revisions, no Helm) is the [deployment rollback runbook](../../../runbooks/deployment-rollback.md).

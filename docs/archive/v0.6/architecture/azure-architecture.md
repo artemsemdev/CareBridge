@@ -1,3 +1,7 @@
+> **Archived: describes the deleted v0.6 code.** This document is the v0.6 design record. The v2 rewrite deleted
+> the code it describes ([#89](https://github.com/artemsemdev/CareBridge/issues/89)), which remains
+> at the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy). This copy is kept for history and is not maintained. The current architecture is in [docs/architecture](../../../architecture/README.md); see the [archive index](../README.md).
+
 # Azure Architecture
 
 **Document type:** Platform architecture
@@ -6,7 +10,7 @@
 
 ---
 
-> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../infra/azure). The current landing zone is described in [Azure landing zone](../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106. Monitoring in v2 is Application Insights and Log Analytics only, without Managed Prometheus or Grafana: the SLOs, burn-rate alerts and operations workbook of #96 are in [quality attributes](05-quality-attributes.md#service-level-objectives) and [observability](observability.md#azure-monitor-in-the-deployed-demo-96).
+> **Historical (v0.6 design, never built).** Superseded by [ADR-017](../../../decisions/017-azure-container-apps-hosting.md): CareBridge v2 runs on Azure Container Apps, provisioned from the Aspire AppHost with generated Bicep in [`infra/azure`](../../../../infra/azure). The current landing zone is described in [Azure landing zone](../../../deployment/azure.md). The Terraform and Helm folders named below were never created in git (only empty local placeholders) and are dropped in #57; this page is archived in #106. Monitoring in v2 is Application Insights and Log Analytics only, without Managed Prometheus or Grafana: the SLOs, burn-rate alerts and operations workbook of #96 are in [quality attributes](../../../architecture/05-quality-attributes.md#service-level-objectives) and [observability](../../../architecture/observability.md#azure-monitor-in-the-deployed-demo-96).
 
 ## Overview
 
@@ -329,7 +333,7 @@ Every subscription has an associated dead-letter queue (DLQ). Messages are dead-
 - The consumer explicitly dead-letters the message (e.g., deserialization failure, business rule violation that is not retryable).
 - The message TTL expires (configured at 24 hours for most topics).
 
-DLQ depth is monitored via Managed Prometheus metrics and surfaced in the operations dashboard. The Platform Administrator persona (Alex Kumar) uses the dead-letter tool (`tools/DeadLetters`, #92) to review, replay, or discard failed messages. See the [dead-letter replay runbook](../runbooks/dead-letter-replay.md) for operational procedures.
+DLQ depth is monitored via Managed Prometheus metrics and surfaced in the operations dashboard. The Platform Administrator persona (Alex Kumar) uses the dead-letter tool (`tools/DeadLetters`, #92) to review, replay, or discard failed messages. See the [dead-letter replay runbook](../../../runbooks/dead-letter-replay.md) for operational procedures.
 
 ### Sessions
 
@@ -363,7 +367,7 @@ Azure Key Vault stores secrets that cannot be replaced by RBAC-based managed ide
 | Configuration secrets | Feature flags requiring signed validation, webhook signing keys | Application-level secrets with no Azure RBAC equivalent |
 | Certificates | TLS certificates for NGINX Ingress (if not using Let's Encrypt), mTLS certificates for cross-cluster communication | Certificate lifecycle management requires Key Vault's renewal and notification features |
 
-Key Vault does **not** store Azure SQL connection strings, Service Bus connection strings, or Cosmos DB keys. These services are accessed via Managed Identity and RBAC. Storing connection strings in Key Vault when Managed Identity is available creates unnecessary secret rotation obligations and violates the zero-static-secrets principle described in [ADR-007](../decisions/007-workload-identity.md).
+Key Vault does **not** store Azure SQL connection strings, Service Bus connection strings, or Cosmos DB keys. These services are accessed via Managed Identity and RBAC. Storing connection strings in Key Vault when Managed Identity is available creates unnecessary secret rotation obligations and violates the zero-static-secrets principle described in [ADR-007](../../../decisions/007-workload-identity.md).
 
 ### Access Model
 
@@ -402,7 +406,7 @@ Key Vault uses Azure RBAC (not access policies). Each service's managed identity
 
 ## 9. AKS Workload Identity
 
-AKS Workload Identity is the authentication mechanism for all pod-to-Azure-resource communication. This is a foundational cross-cutting concern documented in detail in [ADR-007](../decisions/007-workload-identity.md).
+AKS Workload Identity is the authentication mechanism for all pod-to-Azure-resource communication. This is a foundational cross-cutting concern documented in detail in [ADR-007](../../../decisions/007-workload-identity.md).
 
 ### How It Works
 
@@ -438,9 +442,9 @@ Pod-managed identity (AAD Pod Identity v1) used a DaemonSet (NMI) to intercept I
 
 ## 10. Azure Monitor / Application Insights / OpenTelemetry
 
-> **v2:** every container app exports OpenTelemetry with the Azure Monitor exporter (ServiceDefaults, enabled by `APPLICATIONINSIGHTS_CONNECTION_STRING`) to a workspace-based Application Insights per environment; see [observability](observability.md#azure-monitor-in-the-deployed-demo-96). The design below is v0.6.
+> **v2:** every container app exports OpenTelemetry with the Azure Monitor exporter (ServiceDefaults, enabled by `APPLICATIONINSIGHTS_CONNECTION_STRING`) to a workspace-based Application Insights per environment; see [observability](../../../architecture/observability.md#azure-monitor-in-the-deployed-demo-96). The design below is v0.6.
 
-Observability is detailed in [ADR-008](../decisions/008-opentelemetry-azure-monitor.md) and the [Observability architecture document](observability.md). This section covers the Azure platform components.
+Observability is detailed in [ADR-008](../../../decisions/008-opentelemetry-azure-monitor.md) and the [Observability architecture document](../../../architecture/observability.md). This section covers the Azure platform components.
 
 ### Instrumentation
 
@@ -888,6 +892,6 @@ The following table summarizes the service selection rationale for every Azure s
 
 - [Solution Architecture](solution-architecture.md) -- system design, service decomposition, communication patterns
 - [Kubernetes Architecture](kubernetes-architecture.md) -- AKS runtime, namespaces, scaling, Helm structure, probes, resource management
-- [ADR-007: Workload Identity](../decisions/007-workload-identity.md) -- detailed rationale for the authentication model
-- [ADR-008: OpenTelemetry with Azure Monitor](../decisions/008-opentelemetry-azure-monitor.md) -- detailed rationale for the observability stack
+- [ADR-007: Workload Identity](../../../decisions/007-workload-identity.md) -- detailed rationale for the authentication model
+- [ADR-008: OpenTelemetry with Azure Monitor](../../../decisions/008-opentelemetry-azure-monitor.md) -- detailed rationale for the observability stack
 - [PRD Section 13: Recommended Azure Architecture](../product/prd.md) -- product-level Azure architecture guidance

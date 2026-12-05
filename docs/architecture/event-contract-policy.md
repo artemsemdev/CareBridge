@@ -242,41 +242,41 @@ the same fixture events. `ContractFixture.Baseline` is exported to a temporary f
 `CompatibilitySelfTests`, `PhiGuardSelfTests` and `CatalogSelfTests` call the same code that the real tests call.
 The fixtures live outside `src/`, so the repository scan never mistakes them for real contracts.
 
-## 7. Planned v2 event catalog
+## 7. v2 event catalog and its v0.6 lineage
 
-The catalog below is derived from the v0.6 events (`src/shared/CareBridge.Shared.Contracts/Events`, deleted at #89; see
-the tag `v0.6-legacy`) and the context
-map in ADR-014. It is a plan: each context finalizes its events, exports their schemas and updates its rows when it
-is scaffolded (M3 to M6). All events are version 1. Field types use the kinds in section 4; `?` marks an optional
-property. Audit and insights subscribe to every event, and the BFF may subscribe to any of them only to push updates
-to browsers (ADR-014, rule 3); they are listed as "all" below.
+Every v2 event is committed: the generated [event catalog](api-and-event-contracts.md#event-catalog) lists each
+topic with its publisher and its subscriptions as the AppHost declares them, and each payload field by field, from
+`contracts/events` and `AppHost.cs`. This section keeps what the generated catalog cannot say: which v0.6 event each one
+replaces and why its payload changed. The v0.6 events were in `src/shared/CareBridge.Shared.Contracts/Events` (deleted at
+#89; see the tag `v0.6-legacy`). All events are version 1. Field types use the kinds in section 4; `?` marks an
+optional property. Audit and insights subscribe to every context event, and the BFF subscribes to the alert, task and
+notification events only to push updates to browsers (ADR-014, rule 3; ADR-020).
 
 ### care-management (M3) — `CareManagement.Contracts` (committed, #65)
 
-| Event (`carebridge.care-management.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
-|---|---|---|---|---|
-| `case-opened` | `CaseCreated` | monitoring, coordination, all | `caseId`, `dischargedOn` (date), `openedAt` | Drops `PatientName`, `DiagnosisDescription` and `DiagnosisCode` (F10). No patient identifier: the case's `PatientRef` is an external record number, no consumer needs it (they work per case), and the BFF resolves the patient at read time; a pseudonymous `patientId?` can be added later (additive). The care pathway is `templateCode` on `care-plan-activated`, published in the same transaction. The status is always Open, and `case-status-changed` follows at once. |
-| `case-status-changed` | `CaseUpdated` | monitoring, coordination, all | `caseId`, `status` (`CaseStatus`), `previousStatus`, `changedAt` | Renamed: the event only ever carried a status change. No closure outcome and no hold reason. |
-| `care-plan-activated` | `CarePlanActivated` | monitoring, all | `carePlanId`, `caseId`, `templateCode`, `templateVersion`, `milestones[]` (`milestoneId`, `milestoneCode`, `kind` (`MilestoneKind`), `dueOn` (date)), `activatedAt` | `TemplateName` becomes `templateCode`. The milestone list with due dates replaces `MilestoneCount`, so monitoring can detect missed milestones from its own projection instead of polling (ADR-014, F9). Due dates are calendar dates. |
-| `milestone-completed` | `MilestoneCompleted` | monitoring, notifications, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `source` (`MilestoneCompletionSource`), `completedAt`, `taskId?`, `appointmentId?` | `MilestoneName` becomes `milestoneCode`. `source` and the task or appointment id say what completed it. |
-| `milestone-skipped` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `skippedAt` | New. The coordinator's reason stays in the context. |
-| `milestone-missed` | — | monitoring, all | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `dueOn`, `missedAt` | New: care-management's milestone scheduler marks a due milestone missed after its grace period. Monitoring consumes it (#71) and raises one alert per milestone. |
+| Event (`carebridge.care-management.…`) | v0.6 event | Payload | Change from v0.6 |
+|---|---|---|---|
+| `case-opened` | `CaseCreated` | `caseId`, `dischargedOn` (date), `openedAt` | Drops `PatientName`, `DiagnosisDescription` and `DiagnosisCode` (F10). No patient identifier: the case's `PatientRef` is an external record number, no consumer needs it (they work per case), and the BFF resolves the patient at read time; a pseudonymous `patientId?` can be added later (additive). The care pathway is `templateCode` on `care-plan-activated`, published in the same transaction. The status is always Open, and `case-status-changed` follows at once. |
+| `case-status-changed` | `CaseUpdated` | `caseId`, `status` (`CaseStatus`), `previousStatus`, `changedAt` | Renamed: the event only ever carried a status change. No closure outcome and no hold reason. |
+| `care-plan-activated` | `CarePlanActivated` | `carePlanId`, `caseId`, `templateCode`, `templateVersion`, `milestones[]` (`milestoneId`, `milestoneCode`, `kind` (`MilestoneKind`), `dueOn` (date)), `activatedAt` | `TemplateName` becomes `templateCode`. The milestone list with due dates replaces `MilestoneCount`, so monitoring can detect missed milestones from its own projection instead of polling (ADR-014, F9). Due dates are calendar dates. |
+| `milestone-completed` | `MilestoneCompleted` | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `source` (`MilestoneCompletionSource`), `completedAt`, `taskId?`, `appointmentId?` | `MilestoneName` becomes `milestoneCode`. `source` and the task or appointment id say what completed it. |
+| `milestone-skipped` | — | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `skippedAt` | New. The coordinator's reason stays in the context. |
+| `milestone-missed` | — | `milestoneId`, `carePlanId`, `caseId`, `milestoneCode`, `dueOn`, `missedAt` | New: care-management's milestone scheduler marks a due milestone missed after its grace period. Monitoring consumes it (#71) and raises one alert per milestone. |
 
 Monitoring raises missed-milestone alerts from `milestone-missed` (#71) instead of running its own due-date scheduler
 over a projection of `care-plan-activated`, as F9 first planned: care-management owns the plan and the grace period,
-and the event carries all the alert needs. Monitoring consumes no other care-management event yet; the other rows list
-it as a planned consumer, for a projection of the caseload or for resolving alerts on completion should a missed
-milestone ever be completable late (see the [monitoring README](../../src/Contexts/Monitoring/README.md#missed-milestones)).
+and the event carries all the alert needs. Monitoring consumes no other care-management event (see the
+[monitoring README](../../src/Contexts/Monitoring/README.md#missed-milestones)).
 
 ### monitoring (M4) — `Monitoring.Contracts` (observation-recorded committed, #69; the alert events, #72)
 
-| Event (`carebridge.monitoring.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
-|---|---|---|---|---|
-| `observation-recorded` | `ObservationReceived` | all | `observationId`, `caseId`, `observationCode` (LOINC), `effectiveAt`, `recordedAt` | Drops `Value` and `Unit`: rule evaluation now runs inside monitoring (ADR-014), so no other context needs the reading. The type is the LOINC code of monitoring's observation catalog rather than an enum, so a new observation type is an additive change of the code set, not a breaking change of the contract. `effectiveAt` (when the reading was taken) is added next to `recordedAt` (when monitoring stored it): a device batch can arrive hours after the readings. |
-| `alert-raised` | `AlertRaised` | coordination, notifications, all | `alertId`, `caseId`, `alertType` (`AlertType`: `threshold`, `trend`, `missedMilestone`), `severity` (`AlertSeverity`), `raisedAt`, `ruleCode?` (the rule id), `ruleVersion?`, `observationId?`, `milestoneId?` | `Title` and `Description` (free text) become `ruleCode` and `ruleVersion`, absent for a missed milestone, which has no rule. The untyped `SourceEventId` becomes `observationId` (the anchor reading) or `milestoneId`; the milestone id replaces v0.6's HTTP lookup (ADR-014). Published once per alert: a repeat or a duplicate hit publishes nothing. |
-| `alert-acknowledged` | `AlertAcknowledged` | all | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `acknowledgedAt`, `ruleCode?`, `milestoneId?`, `escalatedAt?` | `AcknowledgedBy` (a name) is dropped rather than turned into a user id: the token's `sub` is not a GUID in every identity provider (the test personas' are strings), and a free-text subject fails the PHI guard. The user stays on the alert and in its audit columns; an `acknowledgedByUserId?` can be added later (additive). The type, severity and raise time let a consumer measure the time to acknowledge without a lookup. |
-| `alert-resolved` | `AlertResolved` | all | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `resolvedAt`, `ruleCode?`, `milestoneId?`, `acknowledgedAt?`, `escalatedAt?` | `ResolvedBy` is dropped like `AcknowledgedBy`, and the resolution note (free text) never leaves monitoring. `acknowledgedAt` is absent when the alert was resolved directly from Open (a dismissal). |
-| `alert-escalated` | — | notifications, all | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `escalatedAt`, `ruleCode?`, `milestoneId?` | New: an Open Critical alert nobody acknowledged within monitoring's SLA (`Monitoring:Alerts:CriticalAcknowledgementSla`, 15 minutes by default). Published at most once per alert. |
+| Event (`carebridge.monitoring.…`) | v0.6 event | Payload | Change from v0.6 |
+|---|---|---|---|
+| `observation-recorded` | `ObservationReceived` | `observationId`, `caseId`, `observationCode` (LOINC), `effectiveAt`, `recordedAt` | Drops `Value` and `Unit`: rule evaluation now runs inside monitoring (ADR-014), so no other context needs the reading. The type is the LOINC code of monitoring's observation catalog rather than an enum, so a new observation type is an additive change of the code set, not a breaking change of the contract. `effectiveAt` (when the reading was taken) is added next to `recordedAt` (when monitoring stored it): a device batch can arrive hours after the readings. |
+| `alert-raised` | `AlertRaised` | `alertId`, `caseId`, `alertType` (`AlertType`: `Threshold`, `Trend`, `MissedMilestone`), `severity` (`AlertSeverity`), `raisedAt`, `ruleCode?` (the rule id), `ruleVersion?`, `observationId?`, `milestoneId?` | `Title` and `Description` (free text) become `ruleCode` and `ruleVersion`, absent for a missed milestone, which has no rule. The untyped `SourceEventId` becomes `observationId` (the anchor reading) or `milestoneId`; the milestone id replaces v0.6's HTTP lookup (ADR-014). Published once per alert: a repeat or a duplicate hit publishes nothing. |
+| `alert-acknowledged` | `AlertAcknowledged` | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `acknowledgedAt`, `ruleCode?`, `milestoneId?`, `escalatedAt?` | `AcknowledgedBy` (a name) is dropped rather than turned into a user id: the token's `sub` is not a GUID in every identity provider (the test personas' are strings), and a free-text subject fails the PHI guard. The user stays on the alert and in its audit columns; an `acknowledgedByUserId?` can be added later (additive). The type, severity and raise time let a consumer measure the time to acknowledge without a lookup. |
+| `alert-resolved` | `AlertResolved` | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `resolvedAt`, `ruleCode?`, `milestoneId?`, `acknowledgedAt?`, `escalatedAt?` | `ResolvedBy` is dropped like `AcknowledgedBy`, and the resolution note (free text) never leaves monitoring. `acknowledgedAt` is absent when the alert was resolved directly from Open (a dismissal). |
+| `alert-escalated` | — | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `escalatedAt`, `ruleCode?`, `milestoneId?` | New: an Open Critical alert nobody acknowledged within monitoring's SLA (`Monitoring:Alerts:CriticalAcknowledgementSla`, 15 minutes by default). Published at most once per alert. |
 
 ### coordination (M5) — `Coordination.Contracts`
 
@@ -289,22 +289,22 @@ events are committed (#78): `appointment-booked`, `appointment-status-changed`, 
 `appointment-missed`. They carry no user and no location: the appointment's location is free text and stays in
 coordination.
 
-| Event (`carebridge.coordination.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
-|---|---|---|---|---|
-| `task-created` | `TaskCreated` | all | `taskId`, `caseId`, `taskTypeCode` (`alert-follow-up`, `missed-milestone-follow-up`, `manual`), `priority` (`TaskPriority`), `dueAt`, `createdAt`, `alertId?`, `milestoneId?` | `Title` (free text) becomes `taskTypeCode`. Adds `milestoneId`, copied from the alert (ADR-014). `dueAt` is required: every task has an SLA due date. |
-| `task-assigned` | — | notifications, all | `taskId`, `caseId`, `assigneeUserId`, `priority`, `dueAt`, `assignedAt`, `previousAssigneeUserId?` | New: an assignment, a reassignment, or a coordinator taking an unassigned task by starting it. The priority and due date let notifications tell the assignee without a lookup. |
-| `task-status-changed` | `TaskUpdated` | all | `taskId`, `caseId`, `status` (`CareTaskStatus`), `previousStatus`, `changedAt` | Renamed like `case-status-changed`: one event per lifecycle move (start, complete, defer, reopen, cancel); a completion also publishes `task-completed`. No free text. |
-| `task-completed` | `TaskCompleted` | care-management, all | `taskId`, `caseId`, `alertId?`, `milestoneId?`, `completedByUserId`, `completedAt` | `CompletedBy` (a name) becomes a user id. `milestoneId` lets care-management complete the milestone locally. |
-| `appointment-booked` | `AppointmentBooked` | notifications, all | `appointmentId`, `caseId`, `appointmentType` (`AppointmentType`), `scheduledAt`, `durationMinutes`, `bookedAt`, `milestoneId?` | `Type` (a string) becomes an enum. Published when a proposed appointment is booked; a proposal publishes nothing. |
-| `appointment-status-changed` | — | all | `appointmentId`, `caseId`, `status` (`AppointmentStatus`), `previousStatus`, `changedAt` | New, like `task-status-changed`: one event per lifecycle move (book, complete, cancel, mark no-show); a booking also publishes `appointment-booked`, a completion `appointment-completed`. |
-| `appointment-completed` | `AppointmentCompleted` | care-management, all | `appointmentId`, `caseId`, `appointmentType`, `completedAt`, `milestoneId?` | Adds `appointmentType` and `milestoneId` so care-management can complete the linked milestone. |
-| `appointment-missed` | `AppointmentMissed` | notifications (#269), all | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `missedAt`, `reasonCode` (`no-show`, `not-completed`), `milestoneId?` | Adds `appointmentType`, `milestoneId`, `missedAt` and `reasonCode`. v0.6 published it only for a manual no-show; v2 also publishes it from a scheduled check when a booked appointment is still not completed its grace period after the start (`Coordination:Appointments:MissedGracePeriod`, 4 hours by default). At most once per appointment, whichever comes first. The reason is a code, not an enum, so a new reason is additive. |
+| Event (`carebridge.coordination.…`) | v0.6 event | Payload | Change from v0.6 |
+|---|---|---|---|
+| `task-created` | `TaskCreated` | `taskId`, `caseId`, `taskTypeCode` (`alert-follow-up`, `missed-milestone-follow-up`, `manual`), `priority` (`TaskPriority`), `dueAt`, `createdAt`, `alertId?`, `milestoneId?` | `Title` (free text) becomes `taskTypeCode`. Adds `milestoneId`, copied from the alert (ADR-014). `dueAt` is required: every task has an SLA due date. |
+| `task-assigned` | — | `taskId`, `caseId`, `assigneeUserId`, `priority`, `dueAt`, `assignedAt`, `previousAssigneeUserId?` | New: an assignment, a reassignment, or a coordinator taking an unassigned task by starting it. The priority and due date let notifications tell the assignee without a lookup. |
+| `task-status-changed` | `TaskUpdated` | `taskId`, `caseId`, `status` (`CareTaskStatus`), `previousStatus`, `changedAt` | Renamed like `case-status-changed`: one event per lifecycle move (start, complete, defer, reopen, cancel); a completion also publishes `task-completed`. No free text. |
+| `task-completed` | `TaskCompleted` | `taskId`, `caseId`, `alertId?`, `milestoneId?`, `completedByUserId`, `completedAt` | `CompletedBy` (a name) becomes a user id. `milestoneId` lets care-management complete the milestone locally. |
+| `appointment-booked` | `AppointmentBooked` | `appointmentId`, `caseId`, `appointmentType` (`AppointmentType`), `scheduledAt`, `durationMinutes`, `bookedAt`, `milestoneId?` | `Type` (a string) becomes an enum. Published when a proposed appointment is booked; a proposal publishes nothing. |
+| `appointment-status-changed` | — | `appointmentId`, `caseId`, `status` (`AppointmentStatus`), `previousStatus`, `changedAt` | New, like `task-status-changed`: one event per lifecycle move (book, complete, cancel, mark no-show); a booking also publishes `appointment-booked`, a completion `appointment-completed`. |
+| `appointment-completed` | `AppointmentCompleted` | `appointmentId`, `caseId`, `appointmentType`, `completedAt`, `milestoneId?` | Adds `appointmentType` and `milestoneId` so care-management can complete the linked milestone. |
+| `appointment-missed` | `AppointmentMissed` | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `missedAt`, `reasonCode` (`no-show`, `not-completed`), `milestoneId?` | Adds `appointmentType`, `milestoneId`, `missedAt` and `reasonCode`. v0.6 published it only for a manual no-show; v2 also publishes it from a scheduled check when a booked appointment is still not completed its grace period after the start (`Coordination:Appointments:MissedGracePeriod`, 4 hours by default). At most once per appointment, whichever comes first. The reason is a code, not an enum, so a new reason is additive. |
 
 ### notifications (M5) — `Notifications.Contracts` (notification-sent committed, #80)
 
-| Event (`carebridge.notifications.…`) | v0.6 event | Consumers | Payload | Change from v0.6 |
-|---|---|---|---|---|
-| `notification-sent` | `NotificationSent` | all | `notificationId`, `channel` (`NotificationChannel`: `InApp`, `Email`), `recipientUserKey`, `templateCode`, `sentAt`, `caseId?`, `alertId?` | `Recipient` (an email address or phone number) becomes `recipientUserKey`; `Subject` (free text) becomes `templateCode`. The recipient is the token's `sub` of the routing directory (`synthetic-persona-cora` in the local realm), not a GUID, hence `…UserKey` rather than the planned `recipientUserId`. `alertId` names the alert the notification is about, and is absent for a missed appointment's notification (`templateCode` `appointment-missed`, #269). Published once per notification: when an in-app notification is stored and when the provider accepted an e-mail. |
+| Event (`carebridge.notifications.…`) | v0.6 event | Payload | Change from v0.6 |
+|---|---|---|---|
+| `notification-sent` | `NotificationSent` | `notificationId`, `channel` (`NotificationChannel`: `InApp`, `Email`), `recipientUserKey`, `templateCode`, `sentAt`, `caseId?`, `alertId?` | `Recipient` (an email address or phone number) becomes `recipientUserKey`; `Subject` (free text) becomes `templateCode`. The recipient is the token's `sub` of the routing directory (`synthetic-persona-cora` in the local realm), not a GUID, hence `…UserKey` rather than the planned `recipientUserId`. `alertId` names the alert the notification is about, and is absent for a missed appointment's notification (`templateCode` `appointment-missed`, #269). Published once per notification: when an in-app notification is stored and when the provider accepted an e-mail. |
 
 ### audit and insights (M6)
 
@@ -337,10 +337,10 @@ value is a breaking change, section 3). Committed: `CaseStatus` (Open, Active, O
 `MilestoneKind` (PhoneCall, Appointment, MedicationReview, Education, SelfMonitoring, Other) and
 `MilestoneCompletionSource` (Manual, Task, Appointment) in care-management, and `AppointmentType` (FollowUp, LabWork,
 Specialist), `TaskPriority` (Low, Medium, High, Urgent), `CareTaskStatus` (Open, InProgress, Completed, Deferred,
-Canceled) and `AppointmentStatus` (Proposed, Booked, Completed, Canceled, NoShow) in coordination. The starting values of the others are the v0.6 ones: `ObservationType` (BloodPressure,
-HeartRate, SpO2, Glucose, Temperature, Weight), `AlertType` (AbnormalReading, MissedMilestone), `Severity`
-(Informational, Medium, High, Critical) and `NotificationChannel` (Email,
-InApp, SMS).
+Canceled) and `AppointmentStatus` (Proposed, Booked, Completed, Canceled, NoShow) in coordination; `AlertType`
+(Threshold, Trend, MissedMilestone) and `AlertSeverity` (Low, Medium, High, Critical) in monitoring; and
+`NotificationChannel` (InApp, Email) in notifications. An observation's type is not an enum: it is the LOINC code
+(`observationCode`), so a new observation type is an additive change.
 
 ## 8. Retired contracts
 

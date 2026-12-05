@@ -11,7 +11,7 @@ ADR-001 split CareBridge into 9 services plus a gateway: 10 deployables. The dec
 
 - **Care Plan calls Care-Gap over HTTP inside an event handler.** `TaskCompletedHandler` (`src/services/careplan-service/CareBridge.CarePlanService/Handlers/TaskCompletedHandler.cs`) handles `TaskCompleted` by calling `GET /api/v1/alerts/{id}` on the Care-Gap Engine. It then reinterprets the alert's `SourceEventId` as a milestone id. If Care-Gap is down, the handler logs a warning and returns, so the milestone is never completed and nothing retries.
 - **Care-Gap polls Care Plan over HTTP.** `MilestoneScanBackgroundService` (`src/services/caregap-engine/CareBridge.CareGapEngine/Services/MilestoneScanBackgroundService.cs`) fetches `GET /api/v1/care-plans?status=Active` every 15 minutes and parses another service's response DTOs to find overdue milestones.
-- **Some boundaries cut through one lifecycle.** Creating a case triggers care plan activation through a `CaseCreated` event hop (`CaseCreatedHandler`), so two services must be up for one business step. Observation ingestion and care-gap rule evaluation always run as a pair: every `ObservationReceived` goes straight to `ObservationReceivedHandler`, and Care-Gap stores only rule configuration and alerts ([service catalog](../architecture/service-catalog.md) §§4–5).
+- **Some boundaries cut through one lifecycle.** Creating a case triggers care plan activation through a `CaseCreated` event hop (`CaseCreatedHandler`), so two services must be up for one business step. Observation ingestion and care-gap rule evaluation always run as a pair: every `ObservationReceived` goes straight to `ObservationReceivedHandler`, and Care-Gap stores only rule configuration and alerts ([service catalog](../archive/v0.6/architecture/service-catalog.md) §§4–5).
 
 The two services are coupled in both directions and in time, and they share knowledge of each other's internal models. These are the traits of a distributed monolith: it has the operational cost of microservices but not their independence.
 
@@ -106,7 +106,7 @@ ArchUnitNET tests enforce the boundaries on every PR:
 
 **Negative:**
 
-- **Ingestion and rule evaluation can no longer scale independently.** Monitoring scales as one unit, so a burst of observations also scales the rules engine, and a rule-evaluation bug can affect ingestion in the same process. Mitigation: ingestion acknowledges after persisting and hands off to evaluation on an in-process durable queue, so the 200 ms acknowledgment budget ([NFRs](../product/non-functional-requirements.md)) does not depend on rule cost.
+- **Ingestion and rule evaluation can no longer scale independently.** Monitoring scales as one unit, so a burst of observations also scales the rules engine, and a rule-evaluation bug can affect ingestion in the same process. Mitigation: ingestion acknowledges after persisting and hands off to evaluation on an in-process durable queue, so the 200 ms acknowledgment budget ([NFRs](../archive/v0.6/product/non-functional-requirements.md)) does not depend on rule cost.
 - Case and Care Plan, and Task and Appointment, can no longer be deployed or rolled back separately. Each merged context has a larger blast radius.
 - Local projections duplicate data and are eventually consistent. Each projection needs a rebuild path and idempotent handlers.
 - Event-carried state transfer is in tension with PHI minimization. Every event field has to be justified, and contract reviews enforce this.

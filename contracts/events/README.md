@@ -7,37 +7,18 @@ Each schema describes the event payload (the CloudEvents `data`) as it travels o
 `IntegrationEventJson.Options` (camelCase, enums as names). It is exported from the event's C# record with the
 built-in `System.Text.Json` `JsonSchemaExporter`. Do not edit these files by hand.
 
-Events are added and exported as each context is built; the catalog with the events still planned is in
-[docs/architecture/event-contract-policy.md](../../docs/architecture/event-contract-policy.md#7-planned-v2-event-catalog).
+Which v0.6 event each one replaces, and why its payload changed, is in
+[docs/architecture/event-contract-policy.md](../../docs/architecture/event-contract-policy.md#7-v2-event-catalog-and-its-v06-lineage).
 
 ## Catalog
 
-| Event type | Version | Producer (Contracts project) | Consumers so far |
-|---|---|---|---|
-| `carebridge.care-management.case-opened` | 1 | care-management (`CareManagement.Contracts`, #65) | audit (placeholder subscription), insights (#86) |
-| `carebridge.care-management.case-status-changed` | 1 | care-management | audit, insights (#86) |
-| `carebridge.care-management.care-plan-activated` | 1 | care-management | audit, insights (#86) |
-| `carebridge.care-management.milestone-completed` | 1 | care-management | audit, insights (#86) |
-| `carebridge.care-management.milestone-skipped` | 1 | care-management | audit, insights (#86) |
-| `carebridge.care-management.milestone-missed` | 1 | care-management | monitoring (#71), audit, insights (#86) |
-| `carebridge.coordination.task-created` | 1 | coordination (`Coordination.Contracts`, #77) | audit, insights (#86) |
-| `carebridge.coordination.task-assigned` | 1 | coordination (#77) | audit, insights (#86) |
-| `carebridge.coordination.task-status-changed` | 1 | coordination (#77) | audit, insights (#86) |
-| `carebridge.coordination.task-completed` | 1 | coordination (contracts-first, #65; published from #77) | care-management, audit, insights (#86) |
-| `carebridge.coordination.appointment-booked` | 1 | coordination (#78) | audit, insights (#86) |
-| `carebridge.coordination.appointment-status-changed` | 1 | coordination (#78) | audit, insights (#86) |
-| `carebridge.coordination.appointment-completed` | 1 | coordination (contracts-first, #65; published from #78) | care-management, audit, insights (#86) |
-| `carebridge.coordination.appointment-missed` | 1 | coordination (#78) | notifications (#269), audit, insights (#86) |
-| `carebridge.monitoring.observation-recorded` | 1 | monitoring (`Monitoring.Contracts`, #69) | audit (placeholder subscription), insights (#86) |
-| `carebridge.monitoring.alert-raised` | 1 | monitoring (`Monitoring.Contracts`, #72) | coordination (#77), notifications (#80), audit, insights (#86) |
-| `carebridge.monitoring.alert-acknowledged` | 1 | monitoring | audit, insights (#86) |
-| `carebridge.monitoring.alert-resolved` | 1 | monitoring | audit, insights (#86) |
-| `carebridge.monitoring.alert-escalated` | 1 | monitoring | notifications (#80), audit, insights (#86) |
-| `carebridge.notifications.notification-sent` | 1 | notifications (`Notifications.Contracts`, #80) | audit (placeholder subscription), insights (#86) |
+The catalog of every topic, its publisher and its subscriptions, and each payload field by field, is generated from these
+files and the AppHost: [docs/architecture/api-and-event-contracts.md](../../docs/architecture/api-and-event-contracts.md#event-catalog)
+(`scripts/docs/generate-contract-docs.py`; CI fails when it is out of date).
 
-The consumers are the subscriptions the AppHost declares (`AddCareBridgeIntegrationEvent`); what each event carries and
+The subscriptions are the ones the AppHost declares (`AddCareBridgeIntegrationEvent`); what each event carries and
 why is in the producer's README ([care-management](../../src/Contexts/CareManagement/README.md#integration-events),
-[coordination](../../src/Contexts/Coordination/README.md#events),
+[coordination](../../src/Contexts/Coordination/README.md#integration-events),
 [monitoring](../../src/Contexts/Monitoring/README.md#integration-events),
 [notifications](../../src/Contexts/Notifications/README.md#integration-events)).
 
