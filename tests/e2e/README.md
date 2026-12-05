@@ -263,12 +263,39 @@ test.describe("the inbox", () => {
 - **The AppHost:** `results/apphost.log` is the `dotnet run` output; `results/aspire.log` is the Aspire log of the run,
   with every resource's output (BFF, Keycloak, Vite, migrators), secrets masked. While the run is going, the Aspire
   dashboard is on http://localhost:15000 (its login link is in `results/apphost.log`).
+- **The containers:** the Aspire log has the AppHost's side of the containers, not what they print. Before it stops the
+  AppHost, the teardown saves `docker logs` of the Service Bus emulator and its SQL Server in
+  `results/containers/messaging.log` and `messaging-mssql.log`, after every run; when the start fails, every container's
+  log too. `containers.txt` lists the run's containers and `stats.txt` their CPU and memory use when the AppHost was
+  ready and before it stopped. Passwords are masked (the emulator logs its SQL connection string).
 - **CI:** each run uploads `playwright-report/`, `test-results/` and `results/` as the `e2e-smoke` (pull requests) or
   `e2e-full` artifact, whatever the outcome, and the job summary lists the failed and flaky tests.
 
 Traces, videos and screenshots contain what the browser saw and sent, including the persona's password typed into the
 login form. In CI and locally that password is generated for the run and dies with it. Against a deployed environment
 (#59), keep traces off for the sign-in or treat the artifacts as secret.
+
+### The stack does not start: the Service Bus emulator
+
+The usual way a run fails before any test is the Service Bus emulator (`messaging`) never passing its health check: the
+databases, migrators, Keycloak and Mailpit are up, and every context API and the BFF stay `Waiting` until the global
+setup gives up after `E2E_STARTUP_TIMEOUT_SECONDS` (#276). The start is bimodal: in the 18 `e2e-full` runs before #276
+the emulator was healthy 30 to 41 seconds after its container started, or never (one run and its rerun, 10 minutes).
+More waiting does not help, and the entities are within the emulator's quotas (21 topics of 50, at most 5
+subscriptions per topic of 50, 7 AMQP connections of 10).
+
+So the AppHost restarts the emulator once when it is not healthy 3 minutes after its container started
+(`CareBridgeServiceBusEmulatorWatchdog` in `src/AppHost/CareBridge.Hosting`, `AppHost:ServiceBusEmulatorRestartAfter`).
+The emulator drops and recreates its databases on every start, so the restart is a clean second attempt. It is logged
+in `results/aspire.log`: the stuck attempt's last 60 lines (the restart replaces the container, and its Docker log
+with it), a warning "restarting it once (#276)", then either "is healthy N s after its container started" or, if the
+restart did not help, an error and no further restart, so a real failure still fails the run. An emulator that exited
+instead (it gives up when its SQL Server does not answer for about two minutes) is started again the same way. The emulator's image is the one Aspire pins (`servicebus-emulator:2.0.1`) and its SQL Server's is
+pinned too (`SqlServerImageExtensions`), so neither changes between two runs of one commit.
+
+When it happens, read `results/containers/messaging.log` (the emulator: its SQL health check, the database set-up and
+the entities it creates, ending in "Emulator Service is Successfully Up!" when it worked) and `messaging-mssql.log`,
+and `stats.txt` for memory.
 
 ## CI
 

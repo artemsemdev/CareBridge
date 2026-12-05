@@ -85,7 +85,18 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
 
         output.WriteLine($"Waiting for {resources.Count} resources: {string.Join(", ", resources)}");
 
-        await Task.WhenAll(resources.Select(name => WaitUntilReadyAsync(app, name, startup.Token)));
+        try
+        {
+            await Task.WhenAll(resources.Select(name => WaitUntilReadyAsync(app, name, startup.Token)));
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or Xunit.Sdk.XunitException)
+        {
+            // #276: when the stack does not come up, it is nearly always the Service Bus emulator, whose container log
+            // is not in the test output otherwise. Its SQL Server's too: the emulator keeps its state there.
+            await WriteLogTailAsync(app, "messaging-mssql", cancellationToken);
+            await WriteLogTailAsync(app, "messaging", cancellationToken);
+            throw;
+        }
 
         foreach (var name in resources)
         {
@@ -359,6 +370,49 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
 
     [GeneratedRegex("Created task (?<id>[0-9a-fA-F-]{36})")]
     private static partial Regex CreatedTaskId();
+
+    // The emulator logs its SQL connection string, password included, when it sets up its databases.
+    [GeneratedRegex(@"\b((?:Password|Pwd)\s*=\s*)[^;'""\s]+", RegexOptions.IgnoreCase)]
+    private static partial Regex PasswordValue();
+
+    /// <summary>Writes a resource's last log lines (a container's console output) to the test output, passwords masked.</summary>
+    private async Task WriteLogTailAsync(DistributedApplication app, string name, CancellationToken cancellationToken, int lines = 80)
+    {
+        var resource = app.Services.GetRequiredService<DistributedApplicationModel>().Resources.SingleOrDefault(r => r.Name == name);
+        if (resource is null)
+        {
+            return;
+        }
+
+        // WatchAsync replays what the resource has logged so far, then waits for more: stop shortly after the replay.
+        var tail = new Queue<string>();
+        using var replay = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        replay.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            await foreach (var batch in app.Services.GetRequiredService<ResourceLoggerService>().WatchAsync(resource).WithCancellation(replay.Token))
+            {
+                foreach (var line in batch)
+                {
+                    tail.Enqueue(line.Content);
+                    if (tail.Count > lines)
+                    {
+                        tail.Dequeue();
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The replay is over.
+        }
+
+        output.WriteLine($"--- The last {tail.Count} lines of {name}'s log ---");
+        foreach (var line in tail)
+        {
+            output.WriteLine($"{name}: {PasswordValue().Replace(line, "$1***")}");
+        }
+    }
 
     private async Task<string> WaitForLogAsync(DistributedApplication app, string name, string text, CancellationToken cancellationToken)
     {

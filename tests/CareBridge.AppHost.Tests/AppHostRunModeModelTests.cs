@@ -41,4 +41,26 @@ public sealed class AppHostRunModeModelTests
         ];
         Assert.DoesNotContain(appHost.Resources, resource => publishOnly.Contains(resource.Name));
     }
+
+    [Fact]
+    public async Task RunMode_PinsTheServiceBusEmulatorImage_AndItsSqlServerImage()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // SQL Server, as on the x64 CI runners (arm64 hosts get the retired, frozen Azure SQL Edge by default).
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
+            ["--AppHost:PersistData=false", "--AppHost:UseAzureSqlEdge=false"],
+            cancellationToken);
+
+        // #276: a moving tag could change how the emulator and its store start between two runs of the same commit.
+        var serviceBus = Assert.Single(appHost.Resources.OfType<AzureServiceBusResource>());
+        Assert.True(serviceBus.TryGetLastAnnotation<ContainerImageAnnotation>(out var emulator));
+        Assert.Equal("azure-messaging/servicebus-emulator", emulator.Image);
+        Assert.Matches(@"^\d+\.\d+\.\d+$", emulator.Tag);
+
+        var sqlServer = Assert.Single(appHost.Resources.OfType<SqlServerServerResource>());
+        Assert.True(sqlServer.TryGetLastAnnotation<ContainerImageAnnotation>(out var sql));
+        Assert.Equal("mssql/server", sql.Image);
+        Assert.Matches(@"^2022-CU\d+(-GDR\d+)?-ubuntu-\d+\.\d+$", sql.Tag);
+    }
 }
