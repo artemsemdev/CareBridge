@@ -1,0 +1,1131 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "21003e11d52f60dc274e6d638e59f9046b6af48f",
+    "sourceKind": "working-tree",
+    "root": "src/Frontend",
+    "url": "https://github.com/artemsemdev/CareBridge.git",
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "snapshotId": "881ea51bf47950de6b8aabdd307f500e7990e3f476ff10fe24a290235e78f28f"
+  },
+  "grouping": {
+    "depth": 2,
+    "packageBoundaries": true,
+    "groups": []
+  },
+  "excluded": {
+    "roles": [
+      "generated",
+      "test"
+    ],
+    "files": 110
+  },
+  "modules": [
+    {
+      "id": "coverage-thresholds",
+      "label": "coverage-thresholds.ts",
+      "path": "",
+      "files": 1,
+      "loc": 10,
+      "fanIn": 1,
+      "fanOut": 0,
+      "instability": 0,
+      "entry": [
+        "coverage-thresholds.ts"
+      ]
+    },
+    {
+      "id": "eslint-config",
+      "label": "eslint.config.js",
+      "path": "",
+      "files": 1,
+      "loc": 221,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "eslint.config.js"
+      ]
+    },
+    {
+      "id": "openapi-config",
+      "label": "openapi.config.ts",
+      "path": "",
+      "files": 1,
+      "loc": 60,
+      "fanIn": 1,
+      "fanOut": 0,
+      "instability": 0,
+      "entry": [
+        "openapi.config.ts"
+      ]
+    },
+    {
+      "id": "public",
+      "label": "public",
+      "path": "public",
+      "files": 1,
+      "loc": 24,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "public/theme-init.js"
+      ]
+    },
+    {
+      "id": "scripts",
+      "label": "scripts",
+      "path": "scripts",
+      "files": 3,
+      "loc": 236,
+      "fanIn": 0,
+      "fanOut": 1,
+      "instability": 1,
+      "entry": [
+        "scripts/coverage-summary.ts",
+        "scripts/serve-static.ts",
+        "scripts/visual-tests.ts"
+      ]
+    },
+    {
+      "id": "scripts-api",
+      "label": "scripts/api",
+      "path": "scripts/api",
+      "files": 3,
+      "loc": 599,
+      "fanIn": 0,
+      "fanOut": 1,
+      "instability": 1,
+      "entry": [
+        "scripts/api/generate.ts",
+        "scripts/api/msw-handlers.ts",
+        "scripts/api/openapi-document.ts"
+      ]
+    },
+    {
+      "id": "src",
+      "label": "src",
+      "path": "src",
+      "files": 2,
+      "loc": 294,
+      "fanIn": 1,
+      "fanOut": 2,
+      "instability": 0.667,
+      "entry": [
+        "src/routeTree.gen.ts",
+        "src/main.tsx"
+      ]
+    },
+    {
+      "id": "src-app",
+      "label": "src/app",
+      "path": "src/app",
+      "files": 20,
+      "loc": 1343,
+      "fanIn": 3,
+      "fanOut": 4,
+      "instability": 0.571,
+      "entry": [
+        "src/app/routing/guards.ts",
+        "src/app/routing/PlaceholderPage.tsx",
+        "src/app/App.tsx"
+      ]
+    },
+    {
+      "id": "src-features",
+      "label": "src/features",
+      "path": "src/features",
+      "files": 246,
+      "loc": 25492,
+      "fanIn": 2,
+      "fanOut": 2,
+      "instability": 0.5,
+      "entry": [
+        "src/features/coordination/index.ts",
+        "src/features/monitoring/index.ts",
+        "src/features/care-management/index.ts"
+      ]
+    },
+    {
+      "id": "src-routes",
+      "label": "src/routes",
+      "path": "src/routes",
+      "files": 12,
+      "loc": 219,
+      "fanIn": 1,
+      "fanOut": 3,
+      "instability": 0.75,
+      "entry": [
+        "src/routes/index.tsx",
+        "src/routes/__root.tsx",
+        "src/routes/admin.tsx"
+      ]
+    },
+    {
+      "id": "src-shared",
+      "label": "src/shared",
+      "path": "src/shared",
+      "files": 126,
+      "loc": 19792,
+      "fanIn": 4,
+      "fanOut": 2,
+      "instability": 0.333,
+      "entry": [
+        "src/shared/ui/button.tsx",
+        "src/shared/api/index.ts",
+        "src/shared/api/generated/monitoring.ts"
+      ]
+    },
+    {
+      "id": "storybook",
+      "label": ".storybook",
+      "path": ".storybook",
+      "files": 5,
+      "loc": 199,
+      "fanIn": 3,
+      "fanOut": 1,
+      "instability": 0.25,
+      "entry": [
+        ".storybook/request-states.tsx",
+        ".storybook/router.tsx",
+        ".storybook/clock.tsx"
+      ]
+    },
+    {
+      "id": "stryker-config",
+      "label": "stryker.config.js",
+      "path": "",
+      "files": 1,
+      "loc": 61,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "stryker.config.js"
+      ]
+    },
+    {
+      "id": "vite-config",
+      "label": "vite.config.ts",
+      "path": "",
+      "files": 1,
+      "loc": 62,
+      "fanIn": 1,
+      "fanOut": 0,
+      "instability": 0,
+      "entry": [
+        "vite.config.ts"
+      ]
+    },
+    {
+      "id": "vitest-mutation-config",
+      "label": "vitest.mutation.config.ts",
+      "path": "",
+      "files": 1,
+      "loc": 27,
+      "fanIn": 0,
+      "fanOut": 1,
+      "instability": 1,
+      "entry": [
+        "vitest.mutation.config.ts"
+      ]
+    }
+  ],
+  "fileModules": {
+    ".storybook/clock.tsx": "storybook",
+    ".storybook/main.ts": "storybook",
+    ".storybook/preview.tsx": "storybook",
+    ".storybook/request-states.tsx": "storybook",
+    ".storybook/router.tsx": "storybook",
+    "coverage-thresholds.ts": "coverage-thresholds",
+    "eslint.config.js": "eslint-config",
+    "openapi.config.ts": "openapi-config",
+    "public/theme-init.js": "public",
+    "scripts/api/generate.ts": "scripts-api",
+    "scripts/api/msw-handlers.ts": "scripts-api",
+    "scripts/api/openapi-document.ts": "scripts-api",
+    "scripts/coverage-summary.ts": "scripts",
+    "scripts/serve-static.ts": "scripts",
+    "scripts/visual-tests.ts": "scripts",
+    "src/app/App.tsx": "src-app",
+    "src/app/HomePage.tsx": "src-app",
+    "src/app/demo/SignedOutHome.tsx": "src-app",
+    "src/app/demo/tour-steps.ts": "src-app",
+    "src/app/live/live-updates.ts": "src-app",
+    "src/app/live/use-live-updates.ts": "src-app",
+    "src/app/providers/AppProviders.tsx": "src-app",
+    "src/app/router.tsx": "src-app",
+    "src/app/routing/ForbiddenPage.stories.tsx": "src-app",
+    "src/app/routing/ForbiddenPage.tsx": "src-app",
+    "src/app/routing/NotFoundPage.stories.tsx": "src-app",
+    "src/app/routing/NotFoundPage.tsx": "src-app",
+    "src/app/routing/PlaceholderPage.tsx": "src-app",
+    "src/app/routing/RootErrorComponent.tsx": "src-app",
+    "src/app/routing/RootLayout.tsx": "src-app",
+    "src/app/routing/RouteAnnouncer.tsx": "src-app",
+    "src/app/routing/RouteErrorComponent.tsx": "src-app",
+    "src/app/routing/RoutePendingComponent.tsx": "src-app",
+    "src/app/routing/guards.ts": "src-app",
+    "src/app/routing/page-title.ts": "src-app",
+    "src/features/audit/api/audit-records.ts": "src-features",
+    "src/features/audit/api/file-saver.ts": "src-features",
+    "src/features/audit/case/CaseAuditTab.stories.tsx": "src-features",
+    "src/features/audit/case/CaseAuditTab.tsx": "src-features",
+    "src/features/audit/explorer/AuditFilters.tsx": "src-features",
+    "src/features/audit/explorer/AuditLogPage.tsx": "src-features",
+    "src/features/audit/explorer/AuditLogView.stories.tsx": "src-features",
+    "src/features/audit/explorer/AuditLogView.tsx": "src-features",
+    "src/features/audit/explorer/AuditRecordDetails.stories.tsx": "src-features",
+    "src/features/audit/explorer/AuditRecordDetails.tsx": "src-features",
+    "src/features/audit/explorer/AuditRecordSheet.tsx": "src-features",
+    "src/features/audit/explorer/AuditRecordTable.tsx": "src-features",
+    "src/features/audit/explorer/AuditRecords.tsx": "src-features",
+    "src/features/audit/explorer/ChainStatusCard.tsx": "src-features",
+    "src/features/audit/explorer/ExportTrail.tsx": "src-features",
+    "src/features/audit/explorer/audit-event-types.ts": "src-features",
+    "src/features/audit/explorer/audit-search.ts": "src-features",
+    "src/features/audit/explorer/chain-status.ts": "src-features",
+    "src/features/audit/explorer/format.ts": "src-features",
+    "src/features/audit/explorer/use-trail-export.ts": "src-features",
+    "src/features/audit/index.ts": "src-features",
+    "src/features/audit/testing/audit-fixtures.ts": "src-features",
+    "src/features/audit/testing/audit-handlers.ts": "src-features",
+    "src/features/care-management/api/care-plan.ts": "src-features",
+    "src/features/care-management/api/case-transitions.ts": "src-features",
+    "src/features/care-management/api/cases.ts": "src-features",
+    "src/features/care-management/care-plan/CarePlanTab.tsx": "src-features",
+    "src/features/care-management/care-plan/CarePlanView.stories.tsx": "src-features",
+    "src/features/care-management/care-plan/CarePlanView.tsx": "src-features",
+    "src/features/care-management/care-plan/MilestoneItem.tsx": "src-features",
+    "src/features/care-management/care-plan/NoCarePlan.tsx": "src-features",
+    "src/features/care-management/care-plan/SkipMilestoneDialog.stories.tsx": "src-features",
+    "src/features/care-management/care-plan/SkipMilestoneDialog.tsx": "src-features",
+    "src/features/care-management/care-plan/use-milestone-actions.ts": "src-features",
+    "src/features/care-management/case-detail/CaseDetailPage.tsx": "src-features",
+    "src/features/care-management/case-detail/CaseHeader.stories.tsx": "src-features",
+    "src/features/care-management/case-detail/CaseHeader.tsx": "src-features",
+    "src/features/care-management/case-detail/PlaceholderTab.stories.tsx": "src-features",
+    "src/features/care-management/case-detail/PlaceholderTab.tsx": "src-features",
+    "src/features/care-management/case-detail/case-detail-search.ts": "src-features",
+    "src/features/care-management/cases/CaseFilters.stories.tsx": "src-features",
+    "src/features/care-management/cases/CaseFilters.tsx": "src-features",
+    "src/features/care-management/cases/CaseListEmpty.tsx": "src-features",
+    "src/features/care-management/cases/CaseListPage.tsx": "src-features",
+    "src/features/care-management/cases/CaseTable.stories.tsx": "src-features",
+    "src/features/care-management/cases/CaseTable.tsx": "src-features",
+    "src/features/care-management/cases/case-list-search.ts": "src-features",
+    "src/features/care-management/components/CarePlanProgress.tsx": "src-features",
+    "src/features/care-management/components/CaseStatusBadge.tsx": "src-features",
+    "src/features/care-management/components/MilestoneStateBadge.tsx": "src-features",
+    "src/features/care-management/components/care-plan-status.ts": "src-features",
+    "src/features/care-management/components/case-outcomes.ts": "src-features",
+    "src/features/care-management/components/format.ts": "src-features",
+    "src/features/care-management/components/milestones.ts": "src-features",
+    "src/features/care-management/index.ts": "src-features",
+    "src/features/care-management/intake/CaseIntakeForm.stories.tsx": "src-features",
+    "src/features/care-management/intake/CaseIntakeForm.tsx": "src-features",
+    "src/features/care-management/intake/NewCaseSheet.tsx": "src-features",
+    "src/features/care-management/intake/open-case-schema.ts": "src-features",
+    "src/features/care-management/overview/CaseActionBar.stories.tsx": "src-features",
+    "src/features/care-management/overview/CaseActionBar.tsx": "src-features",
+    "src/features/care-management/overview/CaseChangeNotice.tsx": "src-features",
+    "src/features/care-management/overview/CaseStatusActions.tsx": "src-features",
+    "src/features/care-management/overview/CloseCaseDialog.stories.tsx": "src-features",
+    "src/features/care-management/overview/CloseCaseDialog.tsx": "src-features",
+    "src/features/care-management/overview/KeyDates.tsx": "src-features",
+    "src/features/care-management/overview/MarkReadmittedDialog.stories.tsx": "src-features",
+    "src/features/care-management/overview/MarkReadmittedDialog.tsx": "src-features",
+    "src/features/care-management/overview/OverviewTab.stories.tsx": "src-features",
+    "src/features/care-management/overview/OverviewTab.tsx": "src-features",
+    "src/features/care-management/overview/PlanProgressCard.tsx": "src-features",
+    "src/features/care-management/overview/PutOnHoldDialog.stories.tsx": "src-features",
+    "src/features/care-management/overview/PutOnHoldDialog.tsx": "src-features",
+    "src/features/care-management/overview/case-actions.ts": "src-features",
+    "src/features/care-management/overview/use-case-transition.ts": "src-features",
+    "src/features/care-management/testing/animations.ts": "src-features",
+    "src/features/care-management/testing/case-fixtures.ts": "src-features",
+    "src/features/care-management/testing/handlers.ts": "src-features",
+    "src/features/coordination/api/appointments.ts": "src-features",
+    "src/features/coordination/api/tasks.ts": "src-features",
+    "src/features/coordination/appointments/AppointmentList.stories.tsx": "src-features",
+    "src/features/coordination/appointments/AppointmentList.tsx": "src-features",
+    "src/features/coordination/appointments/AppointmentNoticeAlert.tsx": "src-features",
+    "src/features/coordination/appointments/CaseAppointmentsTab.tsx": "src-features",
+    "src/features/coordination/appointments/ProposeAppointmentForm.stories.tsx": "src-features",
+    "src/features/coordination/appointments/ProposeAppointmentForm.tsx": "src-features",
+    "src/features/coordination/appointments/appointment-rules.ts": "src-features",
+    "src/features/coordination/appointments/propose-appointment-schema.ts": "src-features",
+    "src/features/coordination/appointments/use-appointment-actions.ts": "src-features",
+    "src/features/coordination/components/FieldMessages.tsx": "src-features",
+    "src/features/coordination/components/TaskBadges.tsx": "src-features",
+    "src/features/coordination/components/TaskDue.tsx": "src-features",
+    "src/features/coordination/components/ToggleGroup.tsx": "src-features",
+    "src/features/coordination/components/due.ts": "src-features",
+    "src/features/coordination/components/field-ids.ts": "src-features",
+    "src/features/coordination/components/format.ts": "src-features",
+    "src/features/coordination/components/task-nav-count.ts": "src-features",
+    "src/features/coordination/index.ts": "src-features",
+    "src/features/coordination/tasks/AssignTaskDialog.stories.tsx": "src-features",
+    "src/features/coordination/tasks/AssignTaskDialog.tsx": "src-features",
+    "src/features/coordination/tasks/CaseTasksTab.tsx": "src-features",
+    "src/features/coordination/tasks/TaskActionButtons.tsx": "src-features",
+    "src/features/coordination/tasks/TaskBoard.stories.tsx": "src-features",
+    "src/features/coordination/tasks/TaskBoard.tsx": "src-features",
+    "src/features/coordination/tasks/TaskCard.tsx": "src-features",
+    "src/features/coordination/tasks/TaskCells.tsx": "src-features",
+    "src/features/coordination/tasks/TaskDetails.stories.tsx": "src-features",
+    "src/features/coordination/tasks/TaskDetails.tsx": "src-features",
+    "src/features/coordination/tasks/TaskDrawer.tsx": "src-features",
+    "src/features/coordination/tasks/TaskFilters.tsx": "src-features",
+    "src/features/coordination/tasks/TaskNoticeAlert.tsx": "src-features",
+    "src/features/coordination/tasks/TaskQueuePage.tsx": "src-features",
+    "src/features/coordination/tasks/TaskQueueParts.tsx": "src-features",
+    "src/features/coordination/tasks/TaskTable.stories.tsx": "src-features",
+    "src/features/coordination/tasks/TaskTable.tsx": "src-features",
+    "src/features/coordination/tasks/assign-task-schema.ts": "src-features",
+    "src/features/coordination/tasks/task-actions.ts": "src-features",
+    "src/features/coordination/tasks/task-columns.tsx": "src-features",
+    "src/features/coordination/tasks/task-history.ts": "src-features",
+    "src/features/coordination/tasks/task-queue-search.ts": "src-features",
+    "src/features/coordination/tasks/task-row-context.ts": "src-features",
+    "src/features/coordination/tasks/use-task-actions.ts": "src-features",
+    "src/features/coordination/testing/appointment-fixtures.ts": "src-features",
+    "src/features/coordination/testing/appointment-handlers.ts": "src-features",
+    "src/features/coordination/testing/handlers.ts": "src-features",
+    "src/features/coordination/testing/task-fixtures.ts": "src-features",
+    "src/features/coordination/testing/task-handlers.ts": "src-features",
+    "src/features/insights/api/insights.ts": "src-features",
+    "src/features/insights/api/timeline.ts": "src-features",
+    "src/features/insights/charts/AlertsPerDayChart.stories.tsx": "src-features",
+    "src/features/insights/charts/AlertsPerDayChart.tsx": "src-features",
+    "src/features/insights/charts/ChartFigure.tsx": "src-features",
+    "src/features/insights/charts/StackedBarsSvg.tsx": "src-features",
+    "src/features/insights/charts/TaskSlaChart.stories.tsx": "src-features",
+    "src/features/insights/charts/TaskSlaChart.tsx": "src-features",
+    "src/features/insights/charts/WorkloadChart.stories.tsx": "src-features",
+    "src/features/insights/charts/WorkloadChart.tsx": "src-features",
+    "src/features/insights/charts/bar-geometry.ts": "src-features",
+    "src/features/insights/charts/chart-data.ts": "src-features",
+    "src/features/insights/charts/chart-series.ts": "src-features",
+    "src/features/insights/charts/chart-text.ts": "src-features",
+    "src/features/insights/charts/series.tsx": "src-features",
+    "src/features/insights/dashboard/DashboardPage.tsx": "src-features",
+    "src/features/insights/dashboard/DashboardView.stories.tsx": "src-features",
+    "src/features/insights/dashboard/DashboardView.tsx": "src-features",
+    "src/features/insights/dashboard/KpiCard.tsx": "src-features",
+    "src/features/insights/dashboard/KpiCards.stories.tsx": "src-features",
+    "src/features/insights/dashboard/KpiCards.tsx": "src-features",
+    "src/features/insights/dashboard/RangeSelector.tsx": "src-features",
+    "src/features/insights/dashboard/SectionState.tsx": "src-features",
+    "src/features/insights/dashboard/dashboard-range.ts": "src-features",
+    "src/features/insights/dashboard/section.ts": "src-features",
+    "src/features/insights/index.ts": "src-features",
+    "src/features/insights/testing/insights-fixtures.ts": "src-features",
+    "src/features/insights/testing/insights-handlers.ts": "src-features",
+    "src/features/insights/testing/timeline-fixtures.ts": "src-features",
+    "src/features/insights/testing/timeline-handlers.ts": "src-features",
+    "src/features/insights/timeline/TimelineEntryItem.tsx": "src-features",
+    "src/features/insights/timeline/TimelineFilters.tsx": "src-features",
+    "src/features/insights/timeline/TimelineTab.tsx": "src-features",
+    "src/features/insights/timeline/TimelineView.stories.tsx": "src-features",
+    "src/features/insights/timeline/TimelineView.tsx": "src-features",
+    "src/features/insights/timeline/timeline-categories.ts": "src-features",
+    "src/features/insights/timeline/timeline-days.ts": "src-features",
+    "src/features/insights/timeline/use-infinite-scroll.ts": "src-features",
+    "src/features/monitoring/alerts/AlertCells.tsx": "src-features",
+    "src/features/monitoring/alerts/AlertFilters.tsx": "src-features",
+    "src/features/monitoring/alerts/AlertQueuePage.tsx": "src-features",
+    "src/features/monitoring/alerts/AlertQueueParts.stories.tsx": "src-features",
+    "src/features/monitoring/alerts/AlertQueueParts.tsx": "src-features",
+    "src/features/monitoring/alerts/AlertStatusLabel.tsx": "src-features",
+    "src/features/monitoring/alerts/AlertTable.stories.tsx": "src-features",
+    "src/features/monitoring/alerts/AlertTable.tsx": "src-features",
+    "src/features/monitoring/alerts/CaseAlertsCard.stories.tsx": "src-features",
+    "src/features/monitoring/alerts/CaseAlertsCard.tsx": "src-features",
+    "src/features/monitoring/alerts/CaseAlertsPanel.tsx": "src-features",
+    "src/features/monitoring/alerts/EscalationStatus.tsx": "src-features",
+    "src/features/monitoring/alerts/ResolveAlertDialog.stories.tsx": "src-features",
+    "src/features/monitoring/alerts/ResolveAlertDialog.tsx": "src-features",
+    "src/features/monitoring/alerts/SelectAllCheckbox.tsx": "src-features",
+    "src/features/monitoring/alerts/ShortcutsDialog.stories.tsx": "src-features",
+    "src/features/monitoring/alerts/ShortcutsDialog.tsx": "src-features",
+    "src/features/monitoring/alerts/TriageNoticeAlert.tsx": "src-features",
+    "src/features/monitoring/alerts/alert-columns.tsx": "src-features",
+    "src/features/monitoring/alerts/alert-queue-search.ts": "src-features",
+    "src/features/monitoring/alerts/alert-row-context.ts": "src-features",
+    "src/features/monitoring/alerts/batch-outcome.ts": "src-features",
+    "src/features/monitoring/alerts/escalation.ts": "src-features",
+    "src/features/monitoring/alerts/queue-keyboard.ts": "src-features",
+    "src/features/monitoring/alerts/queue-shortcuts.ts": "src-features",
+    "src/features/monitoring/alerts/resolve-alert-schema.ts": "src-features",
+    "src/features/monitoring/alerts/shortcut-preference.ts": "src-features",
+    "src/features/monitoring/alerts/use-alert-triage.ts": "src-features",
+    "src/features/monitoring/alerts/use-queue-shortcuts.ts": "src-features",
+    "src/features/monitoring/api/alerts.ts": "src-features",
+    "src/features/monitoring/api/observation-types.ts": "src-features",
+    "src/features/monitoring/api/observations.ts": "src-features",
+    "src/features/monitoring/api/own-observations.ts": "src-features",
+    "src/features/monitoring/components/AlertSeverityBadge.tsx": "src-features",
+    "src/features/monitoring/components/ReadingGradeLabel.tsx": "src-features",
+    "src/features/monitoring/components/ReadingMark.tsx": "src-features",
+    "src/features/monitoring/components/alert-nav-count.ts": "src-features",
+    "src/features/monitoring/components/format.ts": "src-features",
+    "src/features/monitoring/components/grading.ts": "src-features",
+    "src/features/monitoring/components/severity-styles.ts": "src-features",
+    "src/features/monitoring/index.ts": "src-features",
+    "src/features/monitoring/observations/ChartLegend.tsx": "src-features",
+    "src/features/monitoring/observations/ObservationsTab.tsx": "src-features",
+    "src/features/monitoring/observations/ReadingsTable.stories.tsx": "src-features",
+    "src/features/monitoring/observations/ReadingsTable.tsx": "src-features",
+    "src/features/monitoring/observations/TimeRangeSelector.stories.tsx": "src-features",
+    "src/features/monitoring/observations/TimeRangeSelector.tsx": "src-features",
+    "src/features/monitoring/observations/VitalsChart.stories.tsx": "src-features",
+    "src/features/monitoring/observations/VitalsChart.tsx": "src-features",
+    "src/features/monitoring/observations/VitalsChartList.stories.tsx": "src-features",
+    "src/features/monitoring/observations/VitalsChartList.tsx": "src-features",
+    "src/features/monitoring/observations/VitalsChartSvg.tsx": "src-features",
+    "src/features/monitoring/observations/chart-geometry.ts": "src-features",
+    "src/features/monitoring/observations/chart-summary.ts": "src-features",
+    "src/features/monitoring/observations/observation-range.ts": "src-features",
+    "src/features/monitoring/record/AbnormalReadingNotice.stories.tsx": "src-features",
+    "src/features/monitoring/record/AbnormalReadingNotice.tsx": "src-features",
+    "src/features/monitoring/record/FieldMessages.tsx": "src-features",
+    "src/features/monitoring/record/RecordObservationCard.tsx": "src-features",
+    "src/features/monitoring/record/RecordObservationForm.stories.tsx": "src-features",
+    "src/features/monitoring/record/RecordObservationForm.tsx": "src-features",
+    "src/features/monitoring/record/field-ids.ts": "src-features",
+    "src/features/monitoring/record/record-observation-schema.ts": "src-features",
+    "src/features/monitoring/testing/alert-fixtures.ts": "src-features",
+    "src/features/monitoring/testing/alert-handlers.ts": "src-features",
+    "src/features/monitoring/testing/handlers.ts": "src-features",
+    "src/features/monitoring/testing/observation-fixtures.ts": "src-features",
+    "src/features/notifications/api/notifications.ts": "src-features",
+    "src/features/notifications/center/InboxPage.tsx": "src-features",
+    "src/features/notifications/center/NotificationBell.tsx": "src-features",
+    "src/features/notifications/center/NotificationBellButton.stories.tsx": "src-features",
+    "src/features/notifications/center/NotificationBellButton.tsx": "src-features",
+    "src/features/notifications/center/NotificationList.tsx": "src-features",
+    "src/features/notifications/center/NotificationPanel.stories.tsx": "src-features",
+    "src/features/notifications/center/NotificationPanel.tsx": "src-features",
+    "src/features/notifications/center/format.ts": "src-features",
+    "src/features/notifications/center/inbox-search.ts": "src-features",
+    "src/features/notifications/center/use-notification-center.ts": "src-features",
+    "src/features/notifications/index.ts": "src-features",
+    "src/features/notifications/testing/notification-fixtures.ts": "src-features",
+    "src/features/notifications/testing/notification-handlers.ts": "src-features",
+    "src/main.tsx": "src",
+    "src/routeTree.gen.ts": "src",
+    "src/routes/__root.tsx": "src-routes",
+    "src/routes/admin.tsx": "src-routes",
+    "src/routes/alerts.tsx": "src-routes",
+    "src/routes/appointments.tsx": "src-routes",
+    "src/routes/audit.tsx": "src-routes",
+    "src/routes/cases.$caseId.tsx": "src-routes",
+    "src/routes/cases.index.tsx": "src-routes",
+    "src/routes/cases.tsx": "src-routes",
+    "src/routes/inbox.tsx": "src-routes",
+    "src/routes/index.tsx": "src-routes",
+    "src/routes/insights.tsx": "src-routes",
+    "src/routes/tasks.tsx": "src-routes",
+    "src/shared/api/api-error.ts": "src-shared",
+    "src/shared/api/client.ts": "src-shared",
+    "src/shared/api/error-mapping.ts": "src-shared",
+    "src/shared/api/examples/sample-context/example-items.ts": "src-shared",
+    "src/shared/api/generated/audit.ts": "src-shared",
+    "src/shared/api/generated/care-management.ts": "src-shared",
+    "src/shared/api/generated/coordination.ts": "src-shared",
+    "src/shared/api/generated/insights.ts": "src-shared",
+    "src/shared/api/generated/monitoring.ts": "src-shared",
+    "src/shared/api/generated/notifications.ts": "src-shared",
+    "src/shared/api/generated/sample-context.ts": "src-shared",
+    "src/shared/api/generated/testing/audit.handlers.ts": "src-shared",
+    "src/shared/api/generated/testing/care-management.handlers.ts": "src-shared",
+    "src/shared/api/generated/testing/coordination.handlers.ts": "src-shared",
+    "src/shared/api/generated/testing/index.ts": "src-shared",
+    "src/shared/api/generated/testing/insights.handlers.ts": "src-shared",
+    "src/shared/api/generated/testing/monitoring.handlers.ts": "src-shared",
+    "src/shared/api/generated/testing/notifications.handlers.ts": "src-shared",
+    "src/shared/api/generated/testing/sample-context.handlers.ts": "src-shared",
+    "src/shared/api/index.ts": "src-shared",
+    "src/shared/api/problem-details.ts": "src-shared",
+    "src/shared/api/query-client.ts": "src-shared",
+    "src/shared/api/query-keys.ts": "src-shared",
+    "src/shared/api/submission-key.ts": "src-shared",
+    "src/shared/api/testing/bff.ts": "src-shared",
+    "src/shared/auth/current-user.ts": "src-shared",
+    "src/shared/auth/demo-personas.ts": "src-shared",
+    "src/shared/auth/permissions.ts": "src-shared",
+    "src/shared/auth/session.ts": "src-shared",
+    "src/shared/auth/testing/bff-session.ts": "src-shared",
+    "src/shared/auth/types.ts": "src-shared",
+    "src/shared/demo/PersonaLanding.stories.tsx": "src-shared",
+    "src/shared/demo/PersonaLanding.tsx": "src-shared",
+    "src/shared/demo/SyntheticDataBanner.stories.tsx": "src-shared",
+    "src/shared/demo/SyntheticDataBanner.tsx": "src-shared",
+    "src/shared/demo/demo-api.ts": "src-shared",
+    "src/shared/demo/demo-session.ts": "src-shared",
+    "src/shared/demo/format.ts": "src-shared",
+    "src/shared/demo/persona-profiles.ts": "src-shared",
+    "src/shared/demo/testing/demo-handlers.ts": "src-shared",
+    "src/shared/hooks/use-minute-clock.ts": "src-shared",
+    "src/shared/hooks/use-mobile.ts": "src-shared",
+    "src/shared/layout/AppBreadcrumbs.tsx": "src-shared",
+    "src/shared/layout/AppHeader.tsx": "src-shared",
+    "src/shared/layout/AppShell.stories.tsx": "src-shared",
+    "src/shared/layout/AppShell.tsx": "src-shared",
+    "src/shared/layout/AppSidebar.tsx": "src-shared",
+    "src/shared/layout/CommandPalette.tsx": "src-shared",
+    "src/shared/layout/UserMenu.tsx": "src-shared",
+    "src/shared/layout/link-navigation.ts": "src-shared",
+    "src/shared/layout/navigation.ts": "src-shared",
+    "src/shared/lib/initials.ts": "src-shared",
+    "src/shared/live/connection-state.ts": "src-shared",
+    "src/shared/live/hub-connection.ts": "src-shared",
+    "src/shared/live/index.ts": "src-shared",
+    "src/shared/live/live-events.ts": "src-shared",
+    "src/shared/live/testing/fake-live-connection.ts": "src-shared",
+    "src/shared/states/EmptyState.stories.tsx": "src-shared",
+    "src/shared/states/EmptyState.tsx": "src-shared",
+    "src/shared/states/ErrorBoundary.stories.tsx": "src-shared",
+    "src/shared/states/ErrorBoundary.tsx": "src-shared",
+    "src/shared/states/LoadingSkeleton.stories.tsx": "src-shared",
+    "src/shared/states/LoadingSkeleton.tsx": "src-shared",
+    "src/shared/states/ProblemDetailsAlert.stories.tsx": "src-shared",
+    "src/shared/states/ProblemDetailsAlert.tsx": "src-shared",
+    "src/shared/states/problem.ts": "src-shared",
+    "src/shared/testing/browser-apis.ts": "src-shared",
+    "src/shared/theme/ThemeProvider.tsx": "src-shared",
+    "src/shared/theme/ThemeToggle.stories.tsx": "src-shared",
+    "src/shared/theme/ThemeToggle.tsx": "src-shared",
+    "src/shared/theme/Tokens.stories.tsx": "src-shared",
+    "src/shared/theme/testing/contrast.ts": "src-shared",
+    "src/shared/theme/theme-context.ts": "src-shared",
+    "src/shared/theme/theme.ts": "src-shared",
+    "src/shared/tour/ProductTour.stories.tsx": "src-shared",
+    "src/shared/tour/ProductTour.tsx": "src-shared",
+    "src/shared/ui/alert.stories.tsx": "src-shared",
+    "src/shared/ui/alert.tsx": "src-shared",
+    "src/shared/ui/avatar.stories.tsx": "src-shared",
+    "src/shared/ui/avatar.tsx": "src-shared",
+    "src/shared/ui/badge.stories.tsx": "src-shared",
+    "src/shared/ui/badge.tsx": "src-shared",
+    "src/shared/ui/breadcrumb.stories.tsx": "src-shared",
+    "src/shared/ui/breadcrumb.tsx": "src-shared",
+    "src/shared/ui/button.stories.tsx": "src-shared",
+    "src/shared/ui/button.tsx": "src-shared",
+    "src/shared/ui/card.stories.tsx": "src-shared",
+    "src/shared/ui/card.tsx": "src-shared",
+    "src/shared/ui/command.stories.tsx": "src-shared",
+    "src/shared/ui/command.tsx": "src-shared",
+    "src/shared/ui/dialog.stories.tsx": "src-shared",
+    "src/shared/ui/dialog.tsx": "src-shared",
+    "src/shared/ui/dropdown-menu.stories.tsx": "src-shared",
+    "src/shared/ui/dropdown-menu.tsx": "src-shared",
+    "src/shared/ui/empty.stories.tsx": "src-shared",
+    "src/shared/ui/empty.tsx": "src-shared",
+    "src/shared/ui/input-group.tsx": "src-shared",
+    "src/shared/ui/input.stories.tsx": "src-shared",
+    "src/shared/ui/input.tsx": "src-shared",
+    "src/shared/ui/kbd.stories.tsx": "src-shared",
+    "src/shared/ui/kbd.tsx": "src-shared",
+    "src/shared/ui/label.stories.tsx": "src-shared",
+    "src/shared/ui/label.tsx": "src-shared",
+    "src/shared/ui/native-select.stories.tsx": "src-shared",
+    "src/shared/ui/native-select.tsx": "src-shared",
+    "src/shared/ui/popover.tsx": "src-shared",
+    "src/shared/ui/return-focus.ts": "src-shared",
+    "src/shared/ui/separator.stories.tsx": "src-shared",
+    "src/shared/ui/separator.tsx": "src-shared",
+    "src/shared/ui/sheet.stories.tsx": "src-shared",
+    "src/shared/ui/sheet.tsx": "src-shared",
+    "src/shared/ui/sidebar.stories.tsx": "src-shared",
+    "src/shared/ui/sidebar.tsx": "src-shared",
+    "src/shared/ui/skeleton.stories.tsx": "src-shared",
+    "src/shared/ui/skeleton.tsx": "src-shared",
+    "src/shared/ui/sonner.stories.tsx": "src-shared",
+    "src/shared/ui/sonner.tsx": "src-shared",
+    "src/shared/ui/status-badge.stories.tsx": "src-shared",
+    "src/shared/ui/status-badge.tsx": "src-shared",
+    "src/shared/ui/table.stories.tsx": "src-shared",
+    "src/shared/ui/table.tsx": "src-shared",
+    "src/shared/ui/tabs.stories.tsx": "src-shared",
+    "src/shared/ui/tabs.tsx": "src-shared",
+    "src/shared/ui/textarea.tsx": "src-shared",
+    "src/shared/ui/tooltip.stories.tsx": "src-shared",
+    "src/shared/ui/tooltip.tsx": "src-shared",
+    "stryker.config.js": "stryker-config",
+    "vite.config.ts": "vite-config",
+    "vitest.mutation.config.ts": "vitest-mutation-config"
+  },
+  "edges": [
+    {
+      "from": "scripts",
+      "to": "coverage-thresholds",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "scripts/coverage-summary.ts",
+          "line": 8,
+          "to": "coverage-thresholds.ts"
+        }
+      ]
+    },
+    {
+      "from": "scripts-api",
+      "to": "openapi-config",
+      "weight": 2,
+      "kinds": {
+        "eager": 1,
+        "static": 2,
+        "typeOnly": 1
+      },
+      "evidence": [
+        {
+          "file": "scripts/api/generate.ts",
+          "line": 26,
+          "to": "openapi.config.ts"
+        },
+        {
+          "file": "scripts/api/generate.ts",
+          "line": 27,
+          "to": "openapi.config.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "src",
+      "to": "src-app",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "src/main.tsx",
+          "line": 3,
+          "to": "src/app/App.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src",
+      "to": "src-routes",
+      "weight": 12,
+      "kinds": {
+        "eager": 12,
+        "static": 12
+      },
+      "evidence": [
+        {
+          "file": "src/routeTree.gen.ts",
+          "line": 11,
+          "to": "src/routes/__root.tsx"
+        },
+        {
+          "file": "src/routeTree.gen.ts",
+          "line": 12,
+          "to": "src/routes/index.tsx"
+        },
+        {
+          "file": "src/routeTree.gen.ts",
+          "line": 13,
+          "to": "src/routes/admin.tsx"
+        },
+        {
+          "file": "src/routeTree.gen.ts",
+          "line": 14,
+          "to": "src/routes/alerts.tsx"
+        },
+        {
+          "file": "src/routeTree.gen.ts",
+          "line": 15,
+          "to": "src/routes/appointments.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src-app",
+      "to": "src",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "src/app/router.tsx",
+          "line": 8,
+          "to": "src/routeTree.gen.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-app",
+      "to": "src-features",
+      "weight": 7,
+      "kinds": {
+        "eager": 7,
+        "static": 7
+      },
+      "evidence": [
+        {
+          "file": "src/app/live/live-updates.ts",
+          "line": 3,
+          "to": "src/features/coordination/index.ts"
+        },
+        {
+          "file": "src/app/live/live-updates.ts",
+          "line": 4,
+          "to": "src/features/insights/index.ts"
+        },
+        {
+          "file": "src/app/live/live-updates.ts",
+          "line": 5,
+          "to": "src/features/monitoring/index.ts"
+        },
+        {
+          "file": "src/app/live/live-updates.ts",
+          "line": 6,
+          "to": "src/features/notifications/index.ts"
+        },
+        {
+          "file": "src/app/routing/RootLayout.tsx",
+          "line": 17,
+          "to": "src/features/coordination/index.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-app",
+      "to": "src-shared",
+      "weight": 46,
+      "kinds": {
+        "eager": 34,
+        "static": 46,
+        "typeOnly": 12
+      },
+      "evidence": [
+        {
+          "file": "src/app/App.tsx",
+          "line": 6,
+          "to": "src/shared/theme/ThemeProvider.tsx"
+        },
+        {
+          "file": "src/app/HomePage.tsx",
+          "line": 2,
+          "to": "src/shared/auth/types.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "src/app/HomePage.tsx",
+          "line": 3,
+          "to": "src/shared/states/EmptyState.tsx"
+        },
+        {
+          "file": "src/app/demo/SignedOutHome.tsx",
+          "line": 6,
+          "to": "src/shared/api/index.ts"
+        },
+        {
+          "file": "src/app/demo/SignedOutHome.tsx",
+          "line": 7,
+          "to": "src/shared/auth/session.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-app",
+      "to": "storybook",
+      "weight": 2,
+      "kinds": {
+        "eager": 2,
+        "static": 2
+      },
+      "evidence": [
+        {
+          "file": "src/app/routing/ForbiddenPage.stories.tsx",
+          "line": 4,
+          "to": ".storybook/router.tsx"
+        },
+        {
+          "file": "src/app/routing/NotFoundPage.stories.tsx",
+          "line": 4,
+          "to": ".storybook/router.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src-features",
+      "to": "src-shared",
+      "weight": 408,
+      "kinds": {
+        "eager": 276,
+        "static": 408,
+        "typeOnly": 132
+      },
+      "evidence": [
+        {
+          "file": "src/features/audit/api/audit-records.ts",
+          "line": 6,
+          "to": "src/shared/api/index.ts"
+        },
+        {
+          "file": "src/features/audit/api/audit-records.ts",
+          "line": 7,
+          "to": "src/shared/api/generated/audit.ts"
+        },
+        {
+          "file": "src/features/audit/case/CaseAuditTab.tsx",
+          "line": 4,
+          "to": "src/shared/ui/button.tsx"
+        },
+        {
+          "file": "src/features/audit/explorer/AuditFilters.tsx",
+          "line": 16,
+          "to": "src/shared/ui/button.tsx"
+        },
+        {
+          "file": "src/features/audit/explorer/AuditFilters.tsx",
+          "line": 17,
+          "to": "src/shared/ui/input.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src-features",
+      "to": "storybook",
+      "weight": 26,
+      "kinds": {
+        "eager": 26,
+        "static": 26
+      },
+      "evidence": [
+        {
+          "file": "src/features/audit/case/CaseAuditTab.stories.tsx",
+          "line": 5,
+          "to": ".storybook/router.tsx"
+        },
+        {
+          "file": "src/features/audit/explorer/AuditLogView.stories.tsx",
+          "line": 13,
+          "to": ".storybook/router.tsx"
+        },
+        {
+          "file": "src/features/care-management/care-plan/CarePlanView.stories.tsx",
+          "line": 10,
+          "to": ".storybook/request-states.tsx"
+        },
+        {
+          "file": "src/features/care-management/cases/CaseTable.stories.tsx",
+          "line": 6,
+          "to": ".storybook/request-states.tsx"
+        },
+        {
+          "file": "src/features/care-management/cases/CaseTable.stories.tsx",
+          "line": 7,
+          "to": ".storybook/router.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src-routes",
+      "to": "src-app",
+      "weight": 15,
+      "kinds": {
+        "eager": 14,
+        "static": 15,
+        "typeOnly": 1
+      },
+      "evidence": [
+        {
+          "file": "src/routes/__root.tsx",
+          "line": 2,
+          "to": "src/app/router.tsx",
+          "typeOnly": true
+        },
+        {
+          "file": "src/routes/__root.tsx",
+          "line": 3,
+          "to": "src/app/routing/RootErrorComponent.tsx"
+        },
+        {
+          "file": "src/routes/__root.tsx",
+          "line": 4,
+          "to": "src/app/routing/RootLayout.tsx"
+        },
+        {
+          "file": "src/routes/admin.tsx",
+          "line": 2,
+          "to": "src/app/routing/guards.ts"
+        },
+        {
+          "file": "src/routes/admin.tsx",
+          "line": 3,
+          "to": "src/app/routing/PlaceholderPage.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src-routes",
+      "to": "src-features",
+      "weight": 14,
+      "kinds": {
+        "eager": 14,
+        "static": 14
+      },
+      "evidence": [
+        {
+          "file": "src/routes/alerts.tsx",
+          "line": 3,
+          "to": "src/features/monitoring/index.ts"
+        },
+        {
+          "file": "src/routes/alerts.tsx",
+          "line": 4,
+          "to": "src/features/monitoring/alerts/AlertQueuePage.tsx"
+        },
+        {
+          "file": "src/routes/audit.tsx",
+          "line": 3,
+          "to": "src/features/audit/index.ts"
+        },
+        {
+          "file": "src/routes/audit.tsx",
+          "line": 4,
+          "to": "src/features/audit/explorer/AuditLogPage.tsx"
+        },
+        {
+          "file": "src/routes/cases.$caseId.tsx",
+          "line": 2,
+          "to": "src/features/care-management/index.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-routes",
+      "to": "src-shared",
+      "weight": 2,
+      "kinds": {
+        "eager": 2,
+        "static": 2
+      },
+      "evidence": [
+        {
+          "file": "src/routes/__root.tsx",
+          "line": 5,
+          "to": "src/shared/auth/session.ts"
+        },
+        {
+          "file": "src/routes/index.tsx",
+          "line": 4,
+          "to": "src/shared/layout/navigation.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-shared",
+      "to": "src-app",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "src/shared/tour/ProductTour.stories.tsx",
+          "line": 3,
+          "to": "src/app/demo/tour-steps.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-shared",
+      "to": "storybook",
+      "weight": 2,
+      "kinds": {
+        "eager": 2,
+        "static": 2
+      },
+      "evidence": [
+        {
+          "file": "src/shared/ui/card.stories.tsx",
+          "line": 16,
+          "to": ".storybook/request-states.tsx"
+        },
+        {
+          "file": "src/shared/ui/table.stories.tsx",
+          "line": 12,
+          "to": ".storybook/request-states.tsx"
+        }
+      ]
+    },
+    {
+      "from": "storybook",
+      "to": "src-shared",
+      "weight": 6,
+      "kinds": {
+        "eager": 6,
+        "static": 6
+      },
+      "evidence": [
+        {
+          "file": ".storybook/clock.tsx",
+          "line": 2,
+          "to": "src/shared/hooks/use-minute-clock.ts"
+        },
+        {
+          "file": ".storybook/preview.tsx",
+          "line": 2,
+          "to": "src/shared/theme/ThemeProvider.tsx"
+        },
+        {
+          "file": ".storybook/request-states.tsx",
+          "line": 1,
+          "to": "src/shared/api/index.ts"
+        },
+        {
+          "file": ".storybook/request-states.tsx",
+          "line": 2,
+          "to": "src/shared/states/problem.ts"
+        },
+        {
+          "file": ".storybook/request-states.tsx",
+          "line": 3,
+          "to": "src/shared/states/ProblemDetailsAlert.tsx"
+        }
+      ]
+    },
+    {
+      "from": "vitest-mutation-config",
+      "to": "vite-config",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "vitest.mutation.config.ts",
+          "line": 2,
+          "to": "vite.config.ts"
+        }
+      ]
+    }
+  ],
+  "unresolved": {
+    "external": 892,
+    "outside": 0,
+    "unknown": 0,
+    "opaque": 0
+  }
+}

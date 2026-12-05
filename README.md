@@ -61,6 +61,12 @@ Prerequisites per OS (macOS, Windows with WSL2, Linux), ports, parameters, the A
 
 ## Architecture At a Glance
 
+[![CareBridge v2 in 3 minutes: the guided story of the containers diagram](docs/images/delivery/containers-story-poster.png)](docs/diagrams/README.md#story-video)
+
+A 3-minute guided walkthrough of the v2 containers: a coordinator's request through the BFF, an abnormal reading
+becoming an alert, every context reacting on its own subscription, and the live push to the browser
+([story](docs/diagrams/architecture/containers.architecture.story.html), 1080p video on the v2.0.0 release).
+
 Architecture details: [Architecture](docs/architecture/README.md) (C4: [system context](docs/architecture/01-system-context.md), [containers](docs/architecture/02-containers.md), [components](docs/architecture/03-components.md), [runtime sequences](docs/architecture/04-runtime-sequences.md), [quality attributes](docs/architecture/05-quality-attributes.md)), [Service Catalog](docs/architecture/service-catalog.md), and [API and Event Contracts](docs/architecture/api-and-event-contracts.md).
 
 ## Technology Stack

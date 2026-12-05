@@ -1,0 +1,2764 @@
+{
+  "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+  "durationMs": 874,
+  "title": "POST /api/v1/observations:batch/",
+  "spans": [
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "a7b7e68667763783",
+      "parentSpanId": "05d974b329ad3a4a",
+      "kind": "Server",
+      "name": "POST /api/v1/observations:batch/",
+      "source": "monitoring",
+      "destination": "localhost:60935",
+      "durationMs": 12,
+      "timestamp": "2026-12-05T14:17:17.318993Z",
+      "attributes": {
+        "client.address": "::1",
+        "network.peer.address": "::1",
+        "network.peer.port": "61666",
+        "server.address": "localhost",
+        "server.port": "60935",
+        "http.request.method": "POST",
+        "user_agent.original": "carebridge-trace-capture",
+        "url.scheme": "http",
+        "url.path": "/api/v1/observations:batch",
+        "network.protocol.version": "1.1",
+        "http.response.status_code": "200 OK",
+        "http.route": "/api/v1/observations:batch/"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "0dc2aa8e978d2330",
+      "parentSpanId": "a7b7e68667763783",
+      "kind": "Internal",
+      "name": "RecordObservationBatch",
+      "source": "monitoring",
+      "durationMs": 6,
+      "timestamp": "2026-12-05T14:17:17.324246Z",
+      "attributes": {
+        "carebridge.observations.count": "1"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "72f21731abc5c346",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Internal",
+      "name": "EvaluateObservationRules",
+      "source": "monitoring",
+      "durationMs": 57,
+      "timestamp": "2026-12-05T14:17:17.332456Z",
+      "attributes": {
+        "carebridge.observations.count": "1",
+        "carebridge.rule_hits.count": "1",
+        "carebridge.alerts.count": "1"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d4777cd7feb9132a",
+      "parentSpanId": "0dc2aa8e978d2330",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.325624Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO observations (id, case_id, created_at, created_by, effective_at, recorded_at, source, code, unit, updated_at, updated_by, value)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11)\nRETURNING xmin;\nINSERT INTO wolverine.wolverine_incoming_envelopes (id, attempts, body, execution_time, keep_until, message_type, owner_id, received_at, status)\nVALUES (@p12, @p13, @p14, @p15, @p16, @p17, @p18, @p19, @p20);\nINSERT INTO wolverine.wolverine_outgoing_envelopes (id, attempts, body, deliver_by, destination, message_type, owner_id)\nVALUES (@p21, @p22, @p23, @p24, @p25, @p26, @p27);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "f7541e80a6386885",
+      "parentSpanId": "72f21731abc5c346",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.335382Z",
+      "attributes": {
+        "db.query.text": "SELECT o.id, o.case_id, o.created_at, o.created_by, o.effective_at, o.recorded_at, o.xmin, o.source, o.code, o.unit, o.updated_at, o.updated_by, o.value\nFROM observations AS o\nWHERE o.id = ANY (@ids)",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "64a050ab9a6ed205",
+      "parentSpanId": "72f21731abc5c346",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 4,
+      "timestamp": "2026-12-05T14:17:17.355241Z",
+      "attributes": {
+        "db.query.text": "SELECT a.id, a.acknowledged_at, a.acknowledged_by, a.case_id, a.created_at, a.created_by, a.deduplication_key, a.description, a.escalated_at, a.evidence, a.last_occurred_at, a.milestone_id, a.observation_code, a.observation_id, a.observation_ids, a.raised_at, a.repeat_count, a.resolution_note, a.resolved_at, a.resolved_by, a.xmin, a.rule_id, a.rule_version, a.severity, a.severity_rank, a.status, a.title, a.type, a.updated_at, a.updated_by\nFROM alerts AS a\nWHERE a.case_id = ANY (@caseIds) AND a.deduplication_key IS NOT NULL AND a.deduplication_key = ANY (@ruleIds)",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "365e78e7d6bca305",
+      "parentSpanId": "72f21731abc5c346",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.373429Z",
+      "attributes": {
+        "db.query.text": "SELECT a.case_id AS \"CaseId\", a.rule_id AS \"RuleId\", a.observation_ids AS \"ObservationIds\"\nFROM alerts AS a\nWHERE a.case_id = ANY (@caseIds) AND a.rule_id IS NOT NULL AND a.rule_id = ANY (@ruleIds) AND a.observation_ids && @observationIds",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "774c98fc790e9e65",
+      "parentSpanId": "72f21731abc5c346",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.381741Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "9c325e33c3796621",
+      "parentSpanId": "72f21731abc5c346",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.385793Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO alerts (id, acknowledged_at, acknowledged_by, case_id, created_at, created_by, deduplication_key, description, escalated_at, evidence, last_occurred_at, milestone_id, observation_code, observation_id, observation_ids, raised_at, repeat_count, resolution_note, resolved_at, resolved_by, rule_id, rule_version, severity, status, title, type, updated_at, updated_by)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17, @p18, @p19, @p20, @p21, @p22, @p23, @p24, @p25, @p26, @p27)\nRETURNING xmin, severity_rank;\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "722467640e3bb5aa",
+      "parentSpanId": "72f21731abc5c346",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.388282Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1e1c5add849a26a4",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.390442Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "8cb07063d17d7ec9",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.391989Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO wolverine.wolverine_outgoing_envelopes (id, attempts, body, deliver_by, destination, message_type, owner_id)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "305f6cad55334339",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.393316Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "b3f99520cf6cba74",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "monitoring",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.394254Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "monitoring",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=monitoring;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "131"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "7219b2a34f13c138",
+      "parentSpanId": "0dc2aa8e978d2330",
+      "kind": "Producer",
+      "name": "send",
+      "source": "monitoring",
+      "durationMs": 0,
+      "timestamp": "2026-12-05T14:17:17.330218Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.monitoring.observation-recorded.v1",
+        "messaging.message_id": "08df52da-77a0-5f6e-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.monitoring.observation-recorded.v1",
+        "messaging.message_payload_size_bytes": "225"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "3c43890d1f1caa2d",
+      "parentSpanId": "0dc2aa8e978d2330",
+      "kind": "Producer",
+      "name": "send",
+      "source": "monitoring",
+      "durationMs": 0,
+      "timestamp": "2026-12-05T14:17:17.330256Z",
+      "attributes": {
+        "messaging.system": "local",
+        "messaging.destination": "local://rule-evaluation/",
+        "messaging.message_id": "08df52da-77a0-65ea-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "Monitoring.Api.Features.EvaluateRules.EvaluateObservationRules",
+        "messaging.message_payload_size_bytes": "59"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d3938e6ec48a85c0",
+      "parentSpanId": "0dc2aa8e978d2330",
+      "kind": "Internal",
+      "name": "Monitoring.Api.Features.EvaluateRules.EvaluateObservationRules",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "monitoring",
+      "durationMs": 67,
+      "timestamp": "2026-12-05T14:17:17.330273Z",
+      "attributes": {
+        "messaging.system": "local",
+        "messaging.destination": "local://rule-evaluation/",
+        "messaging.message_id": "08df52da-77a0-65ea-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "Monitoring.Api.Features.EvaluateRules.EvaluateObservationRules",
+        "messaging.message_payload_size_bytes": "59",
+        "message.handler": "Monitoring.Api.Features.EvaluateRules.EvaluateObservationRulesHandler",
+        "handler.type": "Monitoring.Api.Features.EvaluateRules.EvaluateObservationRulesHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "8a591f4cd5cd9a18",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Producer",
+      "name": "send",
+      "source": "monitoring",
+      "durationMs": 0,
+      "timestamp": "2026-12-05T14:17:17.39737Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.monitoring.alert-raised.v1",
+        "messaging.message_id": "08df52da-77aa-4ccc-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.monitoring.alert-raised.v1",
+        "messaging.message_payload_size_bytes": "309",
+        "tenant.id": "*DEFAULT*"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "c1221d183acbf6ab",
+      "parentSpanId": "0dc2aa8e978d2330",
+      "kind": "Internal",
+      "name": "carebridge.monitoring.observation-recorded.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "insights",
+      "durationMs": 37,
+      "timestamp": "2026-12-05T14:17:17.660628Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.monitoring.observation-recorded.v1/insights",
+        "messaging.message_id": "08df52da-77a0-5f6e-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.monitoring.observation-recorded.v1",
+        "messaging.message_payload_size_bytes": "225",
+        "message.handler": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler",
+        "handler.type": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "e6377854fab028b3",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Internal",
+      "name": "carebridge.monitoring.alert-raised.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "insights",
+      "durationMs": 19,
+      "timestamp": "2026-12-05T14:17:17.738054Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.monitoring.alert-raised.v1/insights",
+        "messaging.message_id": "08df52da-77aa-4ccc-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.monitoring.alert-raised.v1",
+        "messaging.message_payload_size_bytes": "309",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler",
+        "handler.type": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "648988d1291c43e4",
+      "parentSpanId": "99185bc6fc16dc77",
+      "kind": "Internal",
+      "name": "carebridge.coordination.task-created.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "insights",
+      "durationMs": 29,
+      "timestamp": "2026-12-05T14:17:18.128779Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.coordination.task-created.v1/insights",
+        "messaging.message_id": "08df52da-77e2-3218-0200-0000cd560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.coordination.task-created.v1",
+        "messaging.message_payload_size_bytes": "305",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler",
+        "handler.type": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d910f860854ec5b7",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Internal",
+      "name": "carebridge.notifications.notification-sent.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "insights",
+      "durationMs": 12,
+      "timestamp": "2026-12-05T14:17:18.166441Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.notifications.notification-sent.v1/insights",
+        "messaging.message_id": "08df52da-77e1-d69c-0200-0000af560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.notifications.notification-sent.v1",
+        "messaging.message_payload_size_bytes": "290",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler",
+        "handler.type": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d4f5756f3e3b1680",
+      "parentSpanId": "90e4b951c4239f23",
+      "kind": "Internal",
+      "name": "carebridge.notifications.notification-sent.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "insights",
+      "durationMs": 12,
+      "timestamp": "2026-12-05T14:17:18.166624Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.notifications.notification-sent.v1/insights",
+        "messaging.message_id": "08df52da-77e7-3a9c-0200-0000af560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.notifications.notification-sent.v1",
+        "messaging.message_payload_size_bytes": "290",
+        "message.handler": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler",
+        "handler.type": "Insights.Api.Features.ProjectEvents.InsightsEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "4386855d0413732e",
+      "parentSpanId": "c1221d183acbf6ab",
+      "kind": "Internal",
+      "name": "ProjectEvent",
+      "source": "insights",
+      "durationMs": 26,
+      "timestamp": "2026-12-05T14:17:17.662271Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77a0-5f6e-0200-0000d5560000",
+        "carebridge.event.type": "carebridge.monitoring.observation-recorded",
+        "carebridge.event.duplicate": "false"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "921ea7494d794891",
+      "parentSpanId": "e6377854fab028b3",
+      "kind": "Internal",
+      "name": "ProjectEvent",
+      "source": "insights",
+      "durationMs": 16,
+      "timestamp": "2026-12-05T14:17:17.73934Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77aa-4ccc-0200-0000d5560000",
+        "carebridge.event.type": "carebridge.monitoring.alert-raised",
+        "carebridge.event.duplicate": "false"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "c6c2f1ba23ad6e4b",
+      "parentSpanId": "648988d1291c43e4",
+      "kind": "Internal",
+      "name": "ProjectEvent",
+      "source": "insights",
+      "durationMs": 24,
+      "timestamp": "2026-12-05T14:17:18.129712Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77e2-3218-0200-0000cd560000",
+        "carebridge.event.type": "carebridge.coordination.task-created",
+        "carebridge.event.duplicate": "false"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "4a7f614081c2ce04",
+      "parentSpanId": "d910f860854ec5b7",
+      "kind": "Internal",
+      "name": "ProjectEvent",
+      "source": "insights",
+      "durationMs": 7,
+      "timestamp": "2026-12-05T14:17:18.167144Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77e1-d69c-0200-0000af560000",
+        "carebridge.event.type": "carebridge.notifications.notification-sent",
+        "carebridge.event.duplicate": "false"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "a36bbc0bee6c7ca0",
+      "parentSpanId": "d4f5756f3e3b1680",
+      "kind": "Internal",
+      "name": "ProjectEvent",
+      "source": "insights",
+      "durationMs": 7,
+      "timestamp": "2026-12-05T14:17:18.167297Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77e7-3a9c-0200-0000af560000",
+        "carebridge.event.type": "carebridge.notifications.notification-sent",
+        "carebridge.event.duplicate": "false"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "89737330279bb08c",
+      "parentSpanId": "4386855d0413732e",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 5,
+      "timestamp": "2026-12-05T14:17:17.662397Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock_shared(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "eeda689cd87ab882",
+      "parentSpanId": "4386855d0413732e",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.667579Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO event_archive (event_id, event_type, event_version, occurred_at, case_id, payload, archived_at)\nVALUES (@event_id, @event_type, @event_version, @occurred_at, @case_id, @payload, @archived_at)\nON CONFLICT (event_id) DO NOTHING",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "282fdeb491fa0c42",
+      "parentSpanId": "4386855d0413732e",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 4,
+      "timestamp": "2026-12-05T14:17:17.670069Z",
+      "attributes": {
+        "db.query.text": "SELECT c.event_id, c.alert_id, c.appointment_id, c.care_plan_id, c.case_id, c.category, c.created_at, c.created_by, c.event_type, c.milestone_id, c.notification_id, c.observation_id, c.occurred_at, c.xmin, c.severity, c.summary, c.task_id, c.updated_at, c.updated_by\nFROM case_timeline AS c\nWHERE c.event_id = @p\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "20297a4950af3d2d",
+      "parentSpanId": "4386855d0413732e",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 9,
+      "timestamp": "2026-12-05T14:17:17.675319Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "83a09d14755f2567",
+      "parentSpanId": "4386855d0413732e",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.684175Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO case_timeline (event_id, alert_id, appointment_id, care_plan_id, case_id, category, created_at, created_by, event_type, milestone_id, notification_id, observation_id, occurred_at, severity, summary, task_id, updated_at, updated_by)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17)\nRETURNING xmin;\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "04e5124633ef0af8",
+      "parentSpanId": "4386855d0413732e",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.685798Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "a23793e10af118d2",
+      "parentSpanId": "c1221d183acbf6ab",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 7,
+      "timestamp": "2026-12-05T14:17:17.688085Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "9c808335c1be2d67",
+      "parentSpanId": "921ea7494d794891",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 5,
+      "timestamp": "2026-12-05T14:17:17.739458Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock_shared(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "2c2bceb0beda8765",
+      "parentSpanId": "921ea7494d794891",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 3,
+      "timestamp": "2026-12-05T14:17:17.744902Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO event_archive (event_id, event_type, event_version, occurred_at, case_id, payload, archived_at)\nVALUES (@event_id, @event_type, @event_version, @occurred_at, @case_id, @payload, @archived_at)\nON CONFLICT (event_id) DO NOTHING",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "8b16f795eb9e744e",
+      "parentSpanId": "921ea7494d794891",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.748464Z",
+      "attributes": {
+        "db.query.text": "SELECT c.event_id, c.alert_id, c.appointment_id, c.care_plan_id, c.case_id, c.category, c.created_at, c.created_by, c.event_type, c.milestone_id, c.notification_id, c.observation_id, c.occurred_at, c.xmin, c.severity, c.summary, c.task_id, c.updated_at, c.updated_by\nFROM case_timeline AS c\nWHERE c.event_id = @p\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "e603b728560c6267",
+      "parentSpanId": "921ea7494d794891",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.750793Z",
+      "attributes": {
+        "db.query.text": "SELECT a.alert_id, a.acknowledged_at, a.alert_type, a.case_id, a.created_at, a.created_by, a.escalated_at, a.milestone_id, a.raised_at, a.resolved_at, a.xmin, a.rule_code, a.severity, a.updated_at, a.updated_by\nFROM alert_state AS a\nWHERE a.alert_id = @p\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "c54e0b915eef8ca6",
+      "parentSpanId": "921ea7494d794891",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.752002Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "c4285c1203f227f3",
+      "parentSpanId": "921ea7494d794891",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.752878Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO alert_state (alert_id, acknowledged_at, alert_type, case_id, created_at, created_by, escalated_at, milestone_id, raised_at, resolved_at, rule_code, severity, updated_at, updated_by)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13)\nRETURNING xmin;\nINSERT INTO case_timeline (event_id, alert_id, appointment_id, care_plan_id, case_id, category, created_at, created_by, event_type, milestone_id, notification_id, observation_id, occurred_at, severity, summary, task_id, updated_at, updated_by)\nVALUES (@p14, @p15, @p16, @p17, @p18, @p19, @p20, @p21, @p22, @p23, @p24, @p25, @p26, @p27, @p28, @p29, @p30, @p31)\nRETURNING xmin;\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "683bccdbead1e553",
+      "parentSpanId": "921ea7494d794891",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.753833Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "419771e2400b4f3c",
+      "parentSpanId": "921ea7494d794891",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.754599Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO alert_stats_daily AS counts (day, severity, raised, acknowledged, escalated, resolved, created_at, updated_at)\nVALUES (@day, @severity, @raised, @acknowledged, @escalated, @resolved, @now, @now)\nON CONFLICT (day, severity) DO UPDATE SET\n    raised = counts.raised + excluded.raised,\n    acknowledged = counts.acknowledged + excluded.acknowledged,\n    escalated = counts.escalated + excluded.escalated,\n    resolved = counts.resolved + excluded.resolved,\n    updated_at = excluded.updated_at,\n    updated_by = NULL",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "13eea070ad3c2cdc",
+      "parentSpanId": "e6377854fab028b3",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.755596Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "0361cf05090c898a",
+      "parentSpanId": "c6c2f1ba23ad6e4b",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 8,
+      "timestamp": "2026-12-05T14:17:18.129849Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock_shared(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "b757d6b8f04beb08",
+      "parentSpanId": "c6c2f1ba23ad6e4b",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 4,
+      "timestamp": "2026-12-05T14:17:18.138687Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO event_archive (event_id, event_type, event_version, occurred_at, case_id, payload, archived_at)\nVALUES (@event_id, @event_type, @event_version, @occurred_at, @case_id, @payload, @archived_at)\nON CONFLICT (event_id) DO NOTHING",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "31c572d93afe369a",
+      "parentSpanId": "c6c2f1ba23ad6e4b",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.143323Z",
+      "attributes": {
+        "db.query.text": "SELECT c.event_id, c.alert_id, c.appointment_id, c.care_plan_id, c.case_id, c.category, c.created_at, c.created_by, c.event_type, c.milestone_id, c.notification_id, c.observation_id, c.occurred_at, c.xmin, c.severity, c.summary, c.task_id, c.updated_at, c.updated_by\nFROM case_timeline AS c\nWHERE c.event_id = @p\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "f9b51308e507c8cd",
+      "parentSpanId": "c6c2f1ba23ad6e4b",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.145919Z",
+      "attributes": {
+        "db.query.text": "SELECT t.task_id, t.alert_id, t.assigned_at, t.assignee_user_id, t.case_id, t.completed_at, t.created_at, t.created_by, t.due_at, t.milestone_id, t.priority, t.xmin, t.status, t.status_changed_at, t.task_type_code, t.terms_set_at, t.updated_at, t.updated_by\nFROM task_state AS t\nWHERE t.task_id = @p\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "a0e3268f6f529976",
+      "parentSpanId": "c6c2f1ba23ad6e4b",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.148045Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "33cedf93b183e1f1",
+      "parentSpanId": "c6c2f1ba23ad6e4b",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.149869Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO case_timeline (event_id, alert_id, appointment_id, care_plan_id, case_id, category, created_at, created_by, event_type, milestone_id, notification_id, observation_id, occurred_at, severity, summary, task_id, updated_at, updated_by)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17)\nRETURNING xmin;\nINSERT INTO task_state (task_id, alert_id, assigned_at, assignee_user_id, case_id, completed_at, created_at, created_by, due_at, milestone_id, priority, status, status_changed_at, task_type_code, terms_set_at, updated_at, updated_by)\nVALUES (@p18, @p19, @p20, @p21, @p22, @p23, @p24, @p25, @p26, @p27, @p28, @p29, @p30, @p31, @p32, @p33, @p34)\nRETURNING xmin;\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "fd1853f1d734dc18",
+      "parentSpanId": "c6c2f1ba23ad6e4b",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.152273Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "5c0bed273fdee3d1",
+      "parentSpanId": "648988d1291c43e4",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.153792Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "f1c29c3f88794e85",
+      "parentSpanId": "a36bbc0bee6c7ca0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.16735Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock_shared(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "5fb24b638aed977e",
+      "parentSpanId": "4a7f614081c2ce04",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.167368Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock_shared(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "3b48ff005cd90b83",
+      "parentSpanId": "a36bbc0bee6c7ca0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.168765Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO event_archive (event_id, event_type, event_version, occurred_at, case_id, payload, archived_at)\nVALUES (@event_id, @event_type, @event_version, @occurred_at, @case_id, @payload, @archived_at)\nON CONFLICT (event_id) DO NOTHING",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "5a0aa62cc32000d3",
+      "parentSpanId": "4a7f614081c2ce04",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.168823Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO event_archive (event_id, event_type, event_version, occurred_at, case_id, payload, archived_at)\nVALUES (@event_id, @event_type, @event_version, @occurred_at, @case_id, @payload, @archived_at)\nON CONFLICT (event_id) DO NOTHING",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "87fd8f2b564e2045",
+      "parentSpanId": "a36bbc0bee6c7ca0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.170429Z",
+      "attributes": {
+        "db.query.text": "SELECT c.event_id, c.alert_id, c.appointment_id, c.care_plan_id, c.case_id, c.category, c.created_at, c.created_by, c.event_type, c.milestone_id, c.notification_id, c.observation_id, c.occurred_at, c.xmin, c.severity, c.summary, c.task_id, c.updated_at, c.updated_by\nFROM case_timeline AS c\nWHERE c.event_id = @p\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "2c88803e76628448",
+      "parentSpanId": "4a7f614081c2ce04",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.170431Z",
+      "attributes": {
+        "db.query.text": "SELECT c.event_id, c.alert_id, c.appointment_id, c.care_plan_id, c.case_id, c.category, c.created_at, c.created_by, c.event_type, c.milestone_id, c.notification_id, c.observation_id, c.occurred_at, c.xmin, c.severity, c.summary, c.task_id, c.updated_at, c.updated_by\nFROM case_timeline AS c\nWHERE c.event_id = @p\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "465fa6f94b243f1f",
+      "parentSpanId": "4a7f614081c2ce04",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.171782Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "fff7420128a3bbcc",
+      "parentSpanId": "a36bbc0bee6c7ca0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.172143Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "b9ef60777e3e7945",
+      "parentSpanId": "4a7f614081c2ce04",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.172623Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO case_timeline (event_id, alert_id, appointment_id, care_plan_id, case_id, category, created_at, created_by, event_type, milestone_id, notification_id, observation_id, occurred_at, severity, summary, task_id, updated_at, updated_by)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17)\nRETURNING xmin;\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "b814e6372b38fbfa",
+      "parentSpanId": "a36bbc0bee6c7ca0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.172758Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO case_timeline (event_id, alert_id, appointment_id, care_plan_id, case_id, category, created_at, created_by, event_type, milestone_id, notification_id, observation_id, occurred_at, severity, summary, task_id, updated_at, updated_by)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17)\nRETURNING xmin;\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "ea0b9f926f109cf9",
+      "parentSpanId": "4a7f614081c2ce04",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.173258Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "23549b3ec7b4f7ab",
+      "parentSpanId": "a36bbc0bee6c7ca0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.173389Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1b35e7dee1fb92a3",
+      "parentSpanId": "d910f860854ec5b7",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.174193Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "130"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "f0a1e29a8828a033",
+      "parentSpanId": "d4f5756f3e3b1680",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "insights",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.174466Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "insights",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=insights;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "138"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1999012b4c41f8b6",
+      "parentSpanId": "0dc2aa8e978d2330",
+      "kind": "Internal",
+      "name": "carebridge.monitoring.observation-recorded.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "audit",
+      "durationMs": 30,
+      "timestamp": "2026-12-05T14:17:17.66495Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.monitoring.observation-recorded.v1/audit",
+        "messaging.message_id": "08df52da-77a0-5f6e-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.monitoring.observation-recorded.v1",
+        "messaging.message_payload_size_bytes": "225",
+        "message.handler": "Audit.Api.Features.RecordEvents.AuditEventsHandler",
+        "handler.type": "Audit.Api.Features.RecordEvents.AuditEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "a17a1d60cefb7ee4",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Internal",
+      "name": "carebridge.monitoring.alert-raised.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "audit",
+      "durationMs": 11,
+      "timestamp": "2026-12-05T14:17:17.745145Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.monitoring.alert-raised.v1/audit",
+        "messaging.message_id": "08df52da-77aa-4ccc-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.monitoring.alert-raised.v1",
+        "messaging.message_payload_size_bytes": "309",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Audit.Api.Features.RecordEvents.AuditEventsHandler",
+        "handler.type": "Audit.Api.Features.RecordEvents.AuditEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "bc4f192114a880f5",
+      "parentSpanId": "99185bc6fc16dc77",
+      "kind": "Internal",
+      "name": "carebridge.coordination.task-created.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "audit",
+      "durationMs": 18,
+      "timestamp": "2026-12-05T14:17:18.138983Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.coordination.task-created.v1/audit",
+        "messaging.message_id": "08df52da-77e2-3218-0200-0000cd560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.coordination.task-created.v1",
+        "messaging.message_payload_size_bytes": "305",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Audit.Api.Features.RecordEvents.AuditEventsHandler",
+        "handler.type": "Audit.Api.Features.RecordEvents.AuditEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "be28a59c153a95f6",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Internal",
+      "name": "carebridge.notifications.notification-sent.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "audit",
+      "durationMs": 16,
+      "timestamp": "2026-12-05T14:17:18.165064Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.notifications.notification-sent.v1/audit",
+        "messaging.message_id": "08df52da-77e1-d69c-0200-0000af560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.notifications.notification-sent.v1",
+        "messaging.message_payload_size_bytes": "290",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Audit.Api.Features.RecordEvents.AuditEventsHandler",
+        "handler.type": "Audit.Api.Features.RecordEvents.AuditEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "c922576e807f999d",
+      "parentSpanId": "90e4b951c4239f23",
+      "kind": "Internal",
+      "name": "carebridge.notifications.notification-sent.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "audit",
+      "durationMs": 28,
+      "timestamp": "2026-12-05T14:17:18.165102Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.notifications.notification-sent.v1/audit",
+        "messaging.message_id": "08df52da-77e7-3a9c-0200-0000af560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.notifications.notification-sent.v1",
+        "messaging.message_payload_size_bytes": "290",
+        "message.handler": "Audit.Api.Features.RecordEvents.AuditEventsHandler",
+        "handler.type": "Audit.Api.Features.RecordEvents.AuditEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d9bf1a4b545a388d",
+      "parentSpanId": "1999012b4c41f8b6",
+      "kind": "Internal",
+      "name": "AuditEvent",
+      "source": "audit",
+      "durationMs": 11,
+      "timestamp": "2026-12-05T14:17:17.665709Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77a0-5f6e-0200-0000d5560000",
+        "carebridge.event.type": "carebridge.monitoring.observation-recorded",
+        "carebridge.audit_record.sequence": "10"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "e5ea4976d769c97a",
+      "parentSpanId": "a17a1d60cefb7ee4",
+      "kind": "Internal",
+      "name": "AuditEvent",
+      "source": "audit",
+      "durationMs": 5,
+      "timestamp": "2026-12-05T14:17:17.745622Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77aa-4ccc-0200-0000d5560000",
+        "carebridge.event.type": "carebridge.monitoring.alert-raised",
+        "carebridge.audit_record.sequence": "11"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "67a9028ff266c0c0",
+      "parentSpanId": "bc4f192114a880f5",
+      "kind": "Internal",
+      "name": "AuditEvent",
+      "source": "audit",
+      "durationMs": 8,
+      "timestamp": "2026-12-05T14:17:18.139625Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77e2-3218-0200-0000cd560000",
+        "carebridge.event.type": "carebridge.coordination.task-created",
+        "carebridge.audit_record.sequence": "12"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "e3e388d5e4222ed2",
+      "parentSpanId": "c922576e807f999d",
+      "kind": "Internal",
+      "name": "AuditEvent",
+      "source": "audit",
+      "durationMs": 19,
+      "timestamp": "2026-12-05T14:17:18.165829Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77e7-3a9c-0200-0000af560000",
+        "carebridge.event.type": "carebridge.notifications.notification-sent",
+        "carebridge.audit_record.sequence": "14"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "97e3287c1b2c5dc5",
+      "parentSpanId": "be28a59c153a95f6",
+      "kind": "Internal",
+      "name": "AuditEvent",
+      "source": "audit",
+      "durationMs": 6,
+      "timestamp": "2026-12-05T14:17:18.166009Z",
+      "attributes": {
+        "carebridge.event.id": "08df52da-77e1-d69c-0200-0000af560000",
+        "carebridge.event.type": "carebridge.notifications.notification-sent",
+        "carebridge.audit_record.sequence": "13"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "0273b81cd41fc753",
+      "parentSpanId": "d9bf1a4b545a388d",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.665855Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d45dc9fce9a5c469",
+      "parentSpanId": "d9bf1a4b545a388d",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.668058Z",
+      "attributes": {
+        "db.query.text": "SELECT EXISTS (\n    SELECT 1\n    FROM audit_records AS a\n    WHERE a.event_id = @entry_EventId)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "190aaa837b32b9cb",
+      "parentSpanId": "d9bf1a4b545a388d",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 6,
+      "timestamp": "2026-12-05T14:17:17.669641Z",
+      "attributes": {
+        "db.query.text": "SELECT a.sequence, a.hash\nFROM audit_records AS a\nORDER BY a.sequence DESC\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "9494420c6ff8e8fe",
+      "parentSpanId": "1999012b4c41f8b6",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 4,
+      "timestamp": "2026-12-05T14:17:17.681456Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "ec4ab7f591ed754e",
+      "parentSpanId": "1999012b4c41f8b6",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.685384Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO audit_records (id, actor_user_id, case_id, event_id, event_type, event_version, hash, hash_version, occurred_at, payload, previous_hash, recorded_at, sequence, source, subject_id, subject_type, trace_id)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "cf075da5820d56a5",
+      "parentSpanId": "1999012b4c41f8b6",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.686784Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "a11fb02295f59dca",
+      "parentSpanId": "1999012b4c41f8b6",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 3,
+      "timestamp": "2026-12-05T14:17:17.688625Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "27f1b81766bb3ae7",
+      "parentSpanId": "e5ea4976d769c97a",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.745957Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "0b447a4227a2d929",
+      "parentSpanId": "e5ea4976d769c97a",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.748144Z",
+      "attributes": {
+        "db.query.text": "SELECT EXISTS (\n    SELECT 1\n    FROM audit_records AS a\n    WHERE a.event_id = @entry_EventId)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "2cf9d2e9407d57de",
+      "parentSpanId": "e5ea4976d769c97a",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.749958Z",
+      "attributes": {
+        "db.query.text": "SELECT a.sequence, a.hash\nFROM audit_records AS a\nORDER BY a.sequence DESC\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "b54eee16708e51c4",
+      "parentSpanId": "a17a1d60cefb7ee4",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.751371Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "5b8e3a8dd9d128b2",
+      "parentSpanId": "a17a1d60cefb7ee4",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.752444Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO audit_records (id, actor_user_id, case_id, event_id, event_type, event_version, hash, hash_version, occurred_at, payload, previous_hash, recorded_at, sequence, source, subject_id, subject_type, trace_id)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "917e789365a78ce1",
+      "parentSpanId": "a17a1d60cefb7ee4",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.753298Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1f8ca5da8bba6db4",
+      "parentSpanId": "a17a1d60cefb7ee4",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.754095Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "e3476ebf819d7375",
+      "parentSpanId": "67a9028ff266c0c0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 3,
+      "timestamp": "2026-12-05T14:17:18.139757Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "147"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1c8056b8e3d4656d",
+      "parentSpanId": "67a9028ff266c0c0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.143784Z",
+      "attributes": {
+        "db.query.text": "SELECT EXISTS (\n    SELECT 1\n    FROM audit_records AS a\n    WHERE a.event_id = @entry_EventId)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "147"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "261ae8d253a798f1",
+      "parentSpanId": "67a9028ff266c0c0",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.145761Z",
+      "attributes": {
+        "db.query.text": "SELECT a.sequence, a.hash\nFROM audit_records AS a\nORDER BY a.sequence DESC\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "147"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "78e21b23ea40fd17",
+      "parentSpanId": "bc4f192114a880f5",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.148041Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "147"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "f1e1d94b77165919",
+      "parentSpanId": "bc4f192114a880f5",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.149588Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO audit_records (id, actor_user_id, case_id, event_id, event_type, event_version, hash, hash_version, occurred_at, payload, previous_hash, recorded_at, sequence, source, subject_id, subject_type, trace_id)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "147"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d912eaaeb0a8395f",
+      "parentSpanId": "bc4f192114a880f5",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.1521Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "147"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "e0986bad5c7b78ef",
+      "parentSpanId": "bc4f192114a880f5",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.153139Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "147"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "4b26c3a467f411ea",
+      "parentSpanId": "e3e388d5e4222ed2",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 14,
+      "timestamp": "2026-12-05T14:17:18.165956Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "52bc18387a507e79",
+      "parentSpanId": "97e3287c1b2c5dc5",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.166057Z",
+      "attributes": {
+        "db.query.text": "SELECT pg_advisory_xact_lock(@p0)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "64b05b8541594579",
+      "parentSpanId": "97e3287c1b2c5dc5",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.167992Z",
+      "attributes": {
+        "db.query.text": "SELECT EXISTS (\n    SELECT 1\n    FROM audit_records AS a\n    WHERE a.event_id = @entry_EventId)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "6510c6119e47e432",
+      "parentSpanId": "97e3287c1b2c5dc5",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.170011Z",
+      "attributes": {
+        "db.query.text": "SELECT a.sequence, a.hash\nFROM audit_records AS a\nORDER BY a.sequence DESC\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "b1b66c627bd3f320",
+      "parentSpanId": "be28a59c153a95f6",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.171718Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "05f74696c64ba54a",
+      "parentSpanId": "be28a59c153a95f6",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.172785Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO audit_records (id, actor_user_id, case_id, event_id, event_type, event_version, hash, hash_version, occurred_at, payload, previous_hash, recorded_at, sequence, source, subject_id, subject_type, trace_id)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "3a33c04118c2ab81",
+      "parentSpanId": "be28a59c153a95f6",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.174169Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "4e7b5faaaee24419",
+      "parentSpanId": "be28a59c153a95f6",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.175625Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "137"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "194a986d40e40e6d",
+      "parentSpanId": "e3e388d5e4222ed2",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.180682Z",
+      "attributes": {
+        "db.query.text": "SELECT EXISTS (\n    SELECT 1\n    FROM audit_records AS a\n    WHERE a.event_id = @entry_EventId)",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "f6ed11f8308a9cb4",
+      "parentSpanId": "e3e388d5e4222ed2",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:18.182473Z",
+      "attributes": {
+        "db.query.text": "SELECT a.sequence, a.hash\nFROM audit_records AS a\nORDER BY a.sequence DESC\nLIMIT 1",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1614f695e48abd5b",
+      "parentSpanId": "c922576e807f999d",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 3,
+      "timestamp": "2026-12-05T14:17:18.18466Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1568f418fece2d30",
+      "parentSpanId": "c922576e807f999d",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.187809Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO audit_records (id, actor_user_id, case_id, event_id, event_type, event_version, hash, hash_version, occurred_at, payload, previous_hash, recorded_at, sequence, source, subject_id, subject_type, trace_id)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "02855492e8daa8e3",
+      "parentSpanId": "c922576e807f999d",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.189216Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "e2c705b4fc85e5b4",
+      "parentSpanId": "c922576e807f999d",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "audit",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:18.190201Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "audit",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=carebridge_audit_api;Database=audit;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "125"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "7dec09ce7e3d1701",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Internal",
+      "name": "carebridge.monitoring.alert-raised.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "notifications",
+      "durationMs": 19,
+      "timestamp": "2026-12-05T14:17:17.740287Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.monitoring.alert-raised.v1/notifications",
+        "messaging.message_id": "08df52da-77aa-4ccc-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.monitoring.alert-raised.v1",
+        "messaging.message_payload_size_bytes": "309",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Notifications.Api.Features.Notify.AlertEventsHandler",
+        "handler.type": "Notifications.Api.Features.Notify.AlertEventsHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d48eb5031a7af6b4",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Producer",
+      "name": "send",
+      "source": "notifications",
+      "durationMs": 0,
+      "timestamp": "2026-12-05T14:17:17.759118Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.notifications.notification-sent.v1",
+        "messaging.message_id": "08df52da-77e1-d69c-0200-0000af560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.notifications.notification-sent.v1",
+        "messaging.message_payload_size_bytes": "290",
+        "tenant.id": "*DEFAULT*"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "c25139bdcf1a6fb5",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Producer",
+      "name": "send",
+      "source": "notifications",
+      "durationMs": 0,
+      "timestamp": "2026-12-05T14:17:17.759151Z",
+      "attributes": {
+        "messaging.system": "local",
+        "messaging.destination": "local://email-delivery/",
+        "messaging.message_id": "08df52da-77e1-ddea-0200-0000af560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "Notifications.Api.Features.DeliverEmail.SendNotificationEmail",
+        "messaging.message_payload_size_bytes": "57",
+        "tenant.id": "*DEFAULT*"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "49dac7d49c500b7b",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Internal",
+      "name": "Notifications.Api.Features.DeliverEmail.SendNotificationEmail",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "notifications",
+      "durationMs": 40,
+      "timestamp": "2026-12-05T14:17:17.759211Z",
+      "attributes": {
+        "messaging.system": "local",
+        "messaging.destination": "local://email-delivery/",
+        "messaging.message_id": "08df52da-77e1-ddea-0200-0000af560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "Notifications.Api.Features.DeliverEmail.SendNotificationEmail",
+        "messaging.message_payload_size_bytes": "57",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Notifications.Api.Features.DeliverEmail.SendNotificationEmailHandler",
+        "handler.type": "Notifications.Api.Features.DeliverEmail.SendNotificationEmailHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "16b36ba1e0a7f091",
+      "parentSpanId": "90e4b951c4239f23",
+      "kind": "Producer",
+      "name": "send",
+      "source": "notifications",
+      "durationMs": 0,
+      "timestamp": "2026-12-05T14:17:17.796454Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.notifications.notification-sent.v1",
+        "messaging.message_id": "08df52da-77e7-3a9c-0200-0000af560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.notifications.notification-sent.v1",
+        "messaging.message_payload_size_bytes": "290"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "0980dbf1215519ab",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Internal",
+      "name": "NotifyAlertRaised",
+      "source": "notifications",
+      "durationMs": 11,
+      "timestamp": "2026-12-05T14:17:17.742415Z",
+      "attributes": {
+        "carebridge.alert.id": "01a24690-ff19-7807-a1b9-03f81a5e3f96",
+        "carebridge.case.id": "01a24690-888a-751a-8b0c-bdc97a711c4a",
+        "carebridge.notifications.count": "2"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "90e4b951c4239f23",
+      "parentSpanId": "49dac7d49c500b7b",
+      "kind": "Internal",
+      "name": "SendNotificationEmail",
+      "source": "notifications",
+      "durationMs": 34,
+      "timestamp": "2026-12-05T14:17:17.762556Z",
+      "attributes": {
+        "carebridge.notification.id": "01a24691-00ae-72ca-b169-c9a4d7eac60b"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "fe28b7b1bb4ed511",
+      "parentSpanId": "0980dbf1215519ab",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.746436Z",
+      "attributes": {
+        "db.query.text": "SELECT n.recipient_key AS \"RecipientKey\", n.channel AS \"Channel\"\nFROM notifications AS n\nWHERE n.kind = @trigger_Kind AND n.source_id = @trigger_SourceId",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "d270175259b09273",
+      "parentSpanId": "0980dbf1215519ab",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.749573Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "7bab99b511e69918",
+      "parentSpanId": "0980dbf1215519ab",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.751225Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO notifications (id, alert_type, body, case_id, channel, created_at, created_by, email_address, failed_attempts, kind, last_failed_at, link, read_at, recipient_key, sent_at, severity, source_id, status, subject, updated_at, updated_by)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17, @p18, @p19, @p20)\nRETURNING xmin;\nINSERT INTO notifications (id, alert_type, body, case_id, channel, created_at, created_by, email_address, failed_attempts, kind, last_failed_at, link, read_at, recipient_key, sent_at, severity, source_id, status, subject, updated_at, updated_by)\nVALUES (@p21, @p22, @p23, @p24, @p25, @p26, @p27, @p28, @p29, @p30, @p31, @p32, @p33, @p34, @p35, @p36, @p37, @p38, @p39, @p40, @p41)\nRETURNING xmin;\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "4163911b13e0175f",
+      "parentSpanId": "0980dbf1215519ab",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.752606Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "a780ff9d908236c8",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.754286Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "589f6582f3bdd017",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.755237Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO wolverine.wolverine_incoming_envelopes (id, attempts, body, execution_time, keep_until, message_type, owner_id, received_at, status)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8);\nINSERT INTO wolverine.wolverine_outgoing_envelopes (id, attempts, body, deliver_by, destination, message_type, owner_id)\nVALUES (@p9, @p10, @p11, @p12, @p13, @p14, @p15);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "656a360f02bfb1a6",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.756722Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1a8a251f129264d4",
+      "parentSpanId": "7dec09ce7e3d1701",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.757507Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "4f6c82e9579aee5f",
+      "parentSpanId": "90e4b951c4239f23",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.763227Z",
+      "attributes": {
+        "db.query.text": "SELECT n.id, n.alert_type, n.body, n.case_id, n.channel, n.created_at, n.created_by, n.email_address, n.failed_attempts, n.kind, n.last_failed_at, n.link, n.read_at, n.recipient_key, n.xmin, n.sent_at, n.severity, n.source_id, n.status, n.subject, n.updated_at, n.updated_by\nFROM notifications AS n\nWHERE n.id = @notificationId\nLIMIT 2",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "dfa539f6d2d484a7",
+      "parentSpanId": "90e4b951c4239f23",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 2,
+      "timestamp": "2026-12-05T14:17:17.790493Z",
+      "attributes": {
+        "db.query.text": "UPDATE notifications SET sent_at = @p0, status = @p1, updated_at = @p2\nWHERE id = @p3 AND xmin = @p4\nRETURNING xmin;\nINSERT INTO wolverine.wolverine_outgoing_envelopes (id, attempts, body, deliver_by, destination, message_type, owner_id)\nVALUES (@p5, @p6, @p7, @p8, @p9, @p10, @p11);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "124"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "fa168573653716e5",
+      "parentSpanId": "49dac7d49c500b7b",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "notifications",
+      "destination": "localhost:60940",
+      "durationMs": 3,
+      "timestamp": "2026-12-05T14:17:17.796671Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "notifications",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=notifications;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "118"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "99185bc6fc16dc77",
+      "parentSpanId": "d3938e6ec48a85c0",
+      "kind": "Internal",
+      "name": "carebridge.monitoring.alert-raised.v1",
+      "status": "Ok",
+      "statusMessage": "",
+      "source": "coordination",
+      "durationMs": 17,
+      "timestamp": "2026-12-05T14:17:17.745726Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.monitoring.alert-raised.v1/coordination",
+        "messaging.message_id": "08df52da-77aa-4ccc-0200-0000d5560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.monitoring.alert-raised.v1",
+        "messaging.message_payload_size_bytes": "309",
+        "tenant.id": "*DEFAULT*",
+        "message.handler": "Coordination.Api.Features.CreateAlertTasks.AlertRaisedHandler",
+        "handler.type": "Coordination.Api.Features.CreateAlertTasks.AlertRaisedHandler"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "26422d2b0a00a9b1",
+      "parentSpanId": "99185bc6fc16dc77",
+      "kind": "Producer",
+      "name": "send",
+      "source": "coordination",
+      "durationMs": 0,
+      "timestamp": "2026-12-05T14:17:17.762327Z",
+      "attributes": {
+        "messaging.system": "asb",
+        "messaging.destination": "asb://topic/carebridge.coordination.task-created.v1",
+        "messaging.message_id": "08df52da-77e2-3218-0200-0000cd560000",
+        "messaging.conversation_id": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+        "messaging.message_type": "carebridge.coordination.task-created.v1",
+        "messaging.message_payload_size_bytes": "305",
+        "tenant.id": "*DEFAULT*"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "e759367957671f30",
+      "parentSpanId": "99185bc6fc16dc77",
+      "kind": "Internal",
+      "name": "CreateAlertTask",
+      "source": "coordination",
+      "durationMs": 9,
+      "timestamp": "2026-12-05T14:17:17.747398Z",
+      "attributes": {
+        "carebridge.case.id": "01a24690-888a-751a-8b0c-bdc97a711c4a",
+        "carebridge.alert.id": "01a24690-ff19-7807-a1b9-03f81a5e3f96",
+        "carebridge.task.id": "01a24691-00b3-7541-8f03-fef430740ef0",
+        "carebridge.tasks.count": "1"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "244488be564488e0",
+      "parentSpanId": "e759367957671f30",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "coordination",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.751148Z",
+      "attributes": {
+        "db.query.text": "SELECT c.id\nFROM care_tasks AS c\nWHERE c.alert_id = @alert_AlertId\nLIMIT 2",
+        "db.system.name": "postgresql",
+        "db.namespace": "coordination",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=coordination;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "132"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "c0c6a990d0645dd2",
+      "parentSpanId": "e759367957671f30",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "coordination",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.753066Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "coordination",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=coordination;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "132"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "201ba6188764c38e",
+      "parentSpanId": "e759367957671f30",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "coordination",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.753945Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO care_tasks (id, alert_id, assigned_at, assignee_id, canceled_at, canceled_by, case_id, completed_at, completed_by, created_at, created_by, deferred_at, description, due_at, milestone_id, opened_at, priority, started_at, status, title, type, updated_at, updated_by)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17, @p18, @p19, @p20, @p21, @p22)\nRETURNING priority_rank, xmin;\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "coordination",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=coordination;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "132"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "9e02e2fc3304b430",
+      "parentSpanId": "e759367957671f30",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "coordination",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.755054Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "coordination",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=coordination;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "132"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "40cc7acf6a9f23aa",
+      "parentSpanId": "99185bc6fc16dc77",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "coordination",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.756784Z",
+      "attributes": {
+        "db.query.text": "SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "coordination",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=coordination;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "132"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "6ae08dee64c7f3c6",
+      "parentSpanId": "99185bc6fc16dc77",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "coordination",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.758084Z",
+      "attributes": {
+        "db.query.text": "INSERT INTO wolverine.wolverine_outgoing_envelopes (id, attempts, body, deliver_by, destination, message_type, owner_id)\nVALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6);\n",
+        "db.system.name": "postgresql",
+        "db.namespace": "coordination",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=coordination;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "132"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "27f0e8cd0100df6b",
+      "parentSpanId": "99185bc6fc16dc77",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "coordination",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.759194Z",
+      "attributes": {
+        "db.query.text": "RELEASE SAVEPOINT \"__EFSavePoint\";",
+        "db.system.name": "postgresql",
+        "db.namespace": "coordination",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=coordination;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "132"
+      }
+    },
+    {
+      "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+      "spanId": "1d3e207d2177227e",
+      "parentSpanId": "99185bc6fc16dc77",
+      "kind": "Client",
+      "name": "postgresql",
+      "source": "coordination",
+      "destination": "localhost:60940",
+      "durationMs": 1,
+      "timestamp": "2026-12-05T14:17:17.760062Z",
+      "attributes": {
+        "db.query.text": "update \"wolverine\".wolverine_incoming_envelopes set status = 'Handled', keep_until = @keepUntil, owner_id = 0 where id = @id and received_at = @uri and status <> 'Handled'",
+        "db.system.name": "postgresql",
+        "db.namespace": "coordination",
+        "server.address": "localhost",
+        "server.port": "60940",
+        "db.npgsql.data_source": "Host=localhost;Port=60940;Username=postgres;Database=coordination;Maximum Pool Size=7",
+        "db.npgsql.connection_id": "132"
+      }
+    }
+  ],
+  "hasError": false,
+  "timestamp": "2026-12-05T14:17:17.318993Z",
+  "dashboardUrl": "http://localhost:15000/traces/detail/41ac3ee308e608e2ed37dbe2f8c4adaa"
+}

@@ -1,0 +1,41 @@
+{
+  "traceId": "41ac3ee308e608e2ed37dbe2f8c4adaa",
+  "caseId": "01a24690-888a-751a-8b0c-bdc97a711c4a",
+  "description": "SignalR pushes received by a WebSocket client signed in as Cora through the BFF while the trace ran; times on the same machine clock as the spans. afterSendMs counts from the moment the client sent the reading.",
+  "readingSentAt": "2026-12-05T14:17:17.303Z",
+  "pushes": [
+    {
+      "method": "alertChanged",
+      "receivedAt": "2026-12-05T14:17:17.687Z",
+      "afterSendMs": 383.9,
+      "payload": {
+        "change": "raised",
+        "alertId": "01a24690-ff19-7807-a1b9-03f81a5e3f96",
+        "caseId": "01a24690-888a-751a-8b0c-bdc97a711c4a",
+        "severity": "high",
+        "observationId": "01a24690-ff0c-75d7-a8d0-c26e3ee707e2"
+      }
+    },
+    {
+      "method": "notificationReceived",
+      "receivedAt": "2026-12-05T14:17:18.072Z",
+      "afterSendMs": 768.5,
+      "payload": {
+        "notificationId": "01a24691-00ae-746c-bbb5-b37ff7d0105a",
+        "alertId": "01a24690-ff19-7807-a1b9-03f81a5e3f96",
+        "caseId": "01a24690-888a-751a-8b0c-bdc97a711c4a"
+      }
+    },
+    {
+      "method": "taskChanged",
+      "receivedAt": "2026-12-05T14:17:18.074Z",
+      "afterSendMs": 770.6,
+      "payload": {
+        "change": "created",
+        "taskId": "01a24691-00b3-7541-8f03-fef430740ef0",
+        "caseId": "01a24690-888a-751a-8b0c-bdc97a711c4a",
+        "priority": "high"
+      }
+    }
+  ]
+}

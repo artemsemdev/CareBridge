@@ -402,3 +402,30 @@ parameterized SQL: no readings, no names, no credentials.
 
 The handlers themselves take milliseconds; most of the time between the steps is the hop from a service's outbox
 through the Service Bus emulator to the subscriptions, about 350 ms each.
+
+### The waterfall diagram
+
+[![Waterfall of one abnormal reading: monitoring, the alert, the task, the notifications, the projections and the SignalR pushes](../images/delivery/alert-latency.png)](../diagrams/delivery/alert-latency.waterfall.html)
+
+[Interactive waterfall](../diagrams/delivery/alert-latency.waterfall.html) · [dark PNG](../images/delivery/alert-latency-dark.png) ·
+[source](../diagrams/delivery/alert-latency.waterfall.json)
+
+The diagram is drawn from a second trace, recorded without load so that the hops are not queued behind other work,
+and it adds the last step the probe trace cannot show: the SignalR pushes. On a local `aspire run` of commit
+`21003e1` (Release, Service Bus emulator, 2026-12-05), one heart rate of 135 /min was posted to monitoring with a
+`traceparent`, while a WebSocket client signed in as Cora through the BFF recorded when each push arrived, on the same
+clock as the spans. The export is [`traces/abnormal-reading-to-live-push.trace.json`](traces/abnormal-reading-to-live-push.trace.json)
+(874 ms, 140 spans) and the pushes are in
+[`traces/abnormal-reading-to-live-push.live-pushes.json`](traces/abnormal-reading-to-live-push.live-pushes.json).
+
+| From the start of the request | Step |
+|---|---|
+| 12 ms | monitoring answers 200: reading, outbox and rule job committed |
+| 78 ms | the heart-rate rule has raised the alert; `alert-raised` sent |
+| 369 ms | `alertChanged` reaches Cora's browser |
+| 419–428 ms | insights, notifications, audit and coordination receive `alert-raised`; the task is created at 428 ms |
+| 753–756 ms | `notificationReceived` and `taskChanged` reach Cora's browser |
+| 874 ms | the last projection (`notification-sent` in insights and audit) ends |
+
+The BFF's Service Bus listener is a plain `ServiceBusProcessor` whose spans are not exported (ServiceDefaults registers
+Wolverine's and the `CareBridge.*` activity sources only), so the three push rows are client-observed times, not spans.

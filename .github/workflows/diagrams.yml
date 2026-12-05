@@ -41,7 +41,7 @@ jobs:
   diagrams:
     name: diagrams
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       # ubuntu-latest has Google Chrome on the PATH, which Archify's browser gate finds. Chrome runs without its
       # sandbox here: Ubuntu 24.04's AppArmor policy can deny the user namespaces the sandbox needs on a runner. The

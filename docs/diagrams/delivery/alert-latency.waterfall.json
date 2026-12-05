@@ -1,0 +1,485 @@
+{
+  "schema_version": 1,
+  "diagram_type": "waterfall",
+  "meta": {
+    "title": "Abnormal reading to live push: one measured trace",
+    "subtitle": "Local aspire run, Service Bus emulator, no other load · 2026-12-05 · revision 21003e1 · heart rate 135 /min · ms from the reading's request",
+    "output": "docs/diagrams/delivery/alert-latency.waterfall.html",
+    "locale": "en",
+    "evidence": "measured",
+    "unit": "ms",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "21003e11d52f60dc274e6d638e59f9046b6af48f"
+    },
+    "views": [
+      {
+        "id": "critical",
+        "label": "Reading to task on screen",
+        "focus": [
+          "post",
+          "record",
+          "rule",
+          "send-alert",
+          "coord-alert",
+          "task",
+          "push-task"
+        ],
+        "note": "The path a coordinator waits for: about 0.76 s from the reading to the task push."
+      },
+      {
+        "id": "live",
+        "label": "SignalR pushes",
+        "focus": [
+          "push-alert",
+          "push-notification",
+          "push-task"
+        ],
+        "note": "Client-observed arrival of the three pushes; the BFF's listener has no spans of its own."
+      }
+    ]
+  },
+  "spans": [
+    {
+      "id": "trace",
+      "name": "Trace 41ac3ee3: one abnormal heart rate",
+      "start": 0,
+      "end": 874,
+      "detail": "The whole exported trace: 140 spans in five services, 874 ms from the reading's request to the last consumer. Every bar below is a span of it, except the three SignalR rows, which the test client recorded on the same machine's clock.",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/RecordObservationBatch/RecordObservationBatchEndpoint.cs",
+          "line": 30,
+          "end_line": 62,
+          "label": "batch endpoint"
+        },
+        {
+          "path": "src/ServiceDefaults/CareBridge.ServiceDefaults/ServiceDefaultsExtensions.cs",
+          "line": 138,
+          "end_line": 147,
+          "label": "traced sources"
+        }
+      ]
+    },
+    {
+      "id": "post",
+      "name": "POST /api/v1/observations:batch",
+      "start": 0.0,
+      "duration": 12,
+      "service": "monitoring",
+      "parent": "trace",
+      "emphasis": true,
+      "detail": "The device feed's request (client credentials token). Answers 200 once the reading is stored; no rule has run yet.",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/RecordObservationBatch/RecordObservationBatchEndpoint.cs",
+          "line": 30,
+          "end_line": 62,
+          "label": "batch endpoint"
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "name": "Store reading + outbox + rule job (one transaction)",
+      "start": 5.3,
+      "duration": 6,
+      "service": "monitoring",
+      "parent": "post",
+      "detail": "INSERT observation, stage observation-recorded in the outbox and EvaluateObservationRules on the durable local queue, one COMMIT.",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/RecordObservationBatch/RecordObservationBatchHandler.cs",
+          "line": 19,
+          "end_line": 53,
+          "label": "RecordObservationBatch"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/Shared/ObservationIngestion.cs",
+          "line": 10,
+          "end_line": 48,
+          "label": "one transaction, outbox"
+        }
+      ]
+    },
+    {
+      "id": "evaluate",
+      "name": "EvaluateObservationRules (queue rule-evaluation)",
+      "start": 11.3,
+      "duration": 67,
+      "service": "monitoring",
+      "parent": "trace",
+      "detail": "Wolverine runs the queued rule evaluation right after the commit, in the same process.",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/EvaluateRules/EvaluateObservationRulesHandler.cs",
+          "line": 73,
+          "end_line": 117,
+          "label": "EvaluateObservationRules"
+        }
+      ]
+    },
+    {
+      "id": "rule",
+      "name": "Heart-rate rule fires: alert stored, alert-raised staged",
+      "start": 13.5,
+      "duration": 57,
+      "service": "monitoring",
+      "parent": "evaluate",
+      "emphasis": true,
+      "detail": "135 /min is above the threshold of 120: one rule hit, one alert, alert-raised in the outbox of the same transaction.",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/EvaluateRules/EvaluateObservationRulesHandler.cs",
+          "line": 73,
+          "end_line": 117,
+          "label": "EvaluateObservationRules"
+        }
+      ]
+    },
+    {
+      "id": "send-alert",
+      "name": "alert-raised sent to its topic",
+      "start": 78.4,
+      "duration": 0,
+      "service": "monitoring",
+      "parent": "trace",
+      "detail": "The outbox hands alert-raised to Service Bus (emulator). The gap after it is the hop through the emulator to the subscriptions, about 280 to 370 ms.",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/EvaluateRules/EvaluateObservationRulesHandler.cs",
+          "line": 73,
+          "end_line": 117,
+          "label": "EvaluateObservationRules"
+        }
+      ]
+    },
+    {
+      "id": "ins-obs",
+      "name": "insights projects observation-recorded",
+      "start": 341.6,
+      "duration": 37,
+      "service": "insights",
+      "parent": "trace",
+      "detail": "insights' subscription receives observation-recorded (sent at 11 ms) and archives it.",
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/EventProjector.cs",
+          "line": 34,
+          "end_line": 84,
+          "label": "ProjectEvent"
+        }
+      ]
+    },
+    {
+      "id": "aud-obs",
+      "name": "audit records observation-recorded",
+      "start": 346.0,
+      "duration": 30,
+      "service": "audit",
+      "parent": "trace",
+      "detail": "audit's subscription appends observation-recorded to the hash chain.",
+      "sources": [
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Features/RecordEvents/AuditEventsHandler.cs",
+          "line": 71,
+          "end_line": 123,
+          "label": "AuditEvent"
+        }
+      ]
+    },
+    {
+      "id": "push-alert",
+      "name": "SignalR alertChanged reaches Cora's browser",
+      "start": 368.8,
+      "duration": 0,
+      "service": "BFF → SignalR client",
+      "parent": "trace",
+      "emphasis": true,
+      "detail": "Measured by the test client, not a span: the BFF's own subscription (a plain ServiceBusProcessor, not traced) received alert-raised and pushed alertChanged to the roles that may read alerts.",
+      "sources": [
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventListener.cs",
+          "line": 8,
+          "end_line": 32,
+          "label": "untraced listener"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventRouter.cs",
+          "line": 39,
+          "end_line": 112,
+          "label": "who gets which push"
+        }
+      ]
+    },
+    {
+      "id": "ins-alert",
+      "name": "insights projects alert-raised",
+      "start": 419.1,
+      "duration": 19,
+      "service": "insights",
+      "parent": "trace",
+      "detail": "Timeline entry and dashboard figures for the new alert.",
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/EventProjector.cs",
+          "line": 34,
+          "end_line": 84,
+          "label": "ProjectEvent"
+        }
+      ]
+    },
+    {
+      "id": "not-alert",
+      "name": "notifications receives alert-raised",
+      "start": 421.3,
+      "duration": 19,
+      "service": "notifications",
+      "parent": "trace",
+      "detail": "notifications' subscription, into its durable inbox.",
+      "sources": [
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Features/Notify/Notifier.cs",
+          "line": 80,
+          "end_line": 166,
+          "label": "Notify + trigger"
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "name": "NotifyAlertRaised: in-app notification stored, e-mail queued",
+      "start": 423.4,
+      "duration": 11,
+      "service": "notifications",
+      "parent": "not-alert",
+      "detail": "Routes the alert to its recipients, stores the in-app notification, queues SendNotificationEmail and stages notification-sent.",
+      "sources": [
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Features/Notify/Notifier.cs",
+          "line": 80,
+          "end_line": 166,
+          "label": "Notify + trigger"
+        }
+      ]
+    },
+    {
+      "id": "aud-alert",
+      "name": "audit records alert-raised",
+      "start": 426.2,
+      "duration": 11,
+      "service": "audit",
+      "parent": "trace",
+      "detail": "Appended to the hash chain.",
+      "sources": [
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Features/RecordEvents/AuditEventsHandler.cs",
+          "line": 71,
+          "end_line": 123,
+          "label": "AuditEvent"
+        }
+      ]
+    },
+    {
+      "id": "coord-alert",
+      "name": "coordination receives alert-raised",
+      "start": 426.7,
+      "duration": 17,
+      "service": "coordination",
+      "parent": "trace",
+      "detail": "coordination's subscription, into its durable inbox.",
+      "sources": [
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Features/CreateAlertTasks/AlertRaisedHandler.cs",
+          "line": 83,
+          "end_line": 130,
+          "label": "CreateAlertTask"
+        }
+      ]
+    },
+    {
+      "id": "task",
+      "name": "CreateAlertTask: follow-up task stored, task-created staged",
+      "start": 428.4,
+      "duration": 9,
+      "service": "coordination",
+      "parent": "coord-alert",
+      "emphasis": true,
+      "detail": "One task per alert, created and staged with task-created in one transaction.",
+      "sources": [
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Features/CreateAlertTasks/AlertRaisedHandler.cs",
+          "line": 83,
+          "end_line": 130,
+          "label": "CreateAlertTask"
+        }
+      ]
+    },
+    {
+      "id": "email",
+      "name": "SendNotificationEmail (queue email-delivery)",
+      "start": 440.2,
+      "duration": 40,
+      "service": "notifications",
+      "parent": "trace",
+      "detail": "The e-mail from the durable local queue, sent over SMTP to Mailpit; then notification-sent is staged for it.",
+      "sources": [
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Features/DeliverEmail/EmailDispatcher.cs",
+          "line": 51,
+          "end_line": 90,
+          "label": "SendNotificationEmail"
+        }
+      ]
+    },
+    {
+      "id": "push-notification",
+      "name": "SignalR notificationReceived reaches Cora",
+      "start": 753.4,
+      "duration": 0,
+      "service": "BFF → SignalR client",
+      "parent": "trace",
+      "emphasis": true,
+      "detail": "Measured by the test client: notification-sent for a notification addressed to Cora, pushed to her own user group.",
+      "sources": [
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventListener.cs",
+          "line": 8,
+          "end_line": 32,
+          "label": "untraced listener"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventRouter.cs",
+          "line": 39,
+          "end_line": 112,
+          "label": "who gets which push"
+        }
+      ]
+    },
+    {
+      "id": "push-task",
+      "name": "SignalR taskChanged reaches Cora",
+      "start": 755.5,
+      "duration": 0,
+      "service": "BFF → SignalR client",
+      "parent": "trace",
+      "emphasis": true,
+      "detail": "Measured by the test client: task-created, pushed to the roles that may read tasks. The SPA then re-reads the queue through the BFF.",
+      "sources": [
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventListener.cs",
+          "line": 8,
+          "end_line": 32,
+          "label": "untraced listener"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventRouter.cs",
+          "line": 39,
+          "end_line": 112,
+          "label": "who gets which push"
+        }
+      ]
+    },
+    {
+      "id": "ins-task",
+      "name": "insights projects task-created",
+      "start": 809.8,
+      "duration": 29,
+      "service": "insights",
+      "parent": "trace",
+      "detail": "The task appears in the case timeline and the workload figures.",
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/EventProjector.cs",
+          "line": 34,
+          "end_line": 84,
+          "label": "ProjectEvent"
+        }
+      ]
+    },
+    {
+      "id": "aud-task",
+      "name": "audit records task-created",
+      "start": 820.0,
+      "duration": 18,
+      "service": "audit",
+      "parent": "trace",
+      "detail": "Appended to the hash chain.",
+      "sources": [
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Features/RecordEvents/AuditEventsHandler.cs",
+          "line": 71,
+          "end_line": 123,
+          "label": "AuditEvent"
+        }
+      ]
+    },
+    {
+      "id": "aud-notif",
+      "name": "audit records notification-sent ×2",
+      "start": 846.1,
+      "duration": 28,
+      "service": "audit",
+      "parent": "trace",
+      "detail": "The in-app and the e-mail notification, two events, appended to the hash chain.",
+      "sources": [
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Features/RecordEvents/AuditEventsHandler.cs",
+          "line": 71,
+          "end_line": 123,
+          "label": "AuditEvent"
+        }
+      ]
+    },
+    {
+      "id": "ins-notif",
+      "name": "insights projects notification-sent ×2",
+      "start": 847.4,
+      "duration": 12,
+      "service": "insights",
+      "parent": "trace",
+      "detail": "The last projections of the trace.",
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/EventProjector.cs",
+          "line": 34,
+          "end_line": 84,
+          "label": "ProjectEvent"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Where the run came from",
+      "items": [
+        "Local `aspire run` of commit 21003e1 in Release, 2026-12-05 14:17 UTC, on a developer laptop: PostgreSQL, the Service Bus emulator and Keycloak in Docker",
+        "No load besides this one reading; one earlier normal reading warmed the path",
+        "Trace 41ac3ee308e608e2ed37dbe2f8c4adaa exported with `aspire otel traces --trace-id … --format Json`; kept in docs/architecture/traces/abnormal-reading-to-live-push.trace.json",
+        "The SignalR rows: a WebSocket client signed in as Cora through the BFF, timestamps on the same clock as the spans"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Where the time goes",
+      "items": [
+        "The handlers take 5 to 60 ms each; the reading's request answers in 12 ms",
+        "Each hop from a context's outbox through the Service Bus emulator to a subscriber takes about 280 to 370 ms; two hops in a row (alert-raised, then task-created or notification-sent) make up most of the 874 ms",
+        "alertChanged reached the browser about 50 ms before the first Wolverine listener received alert-raised: the BFF reads its subscription with a plain ServiceBusProcessor"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Not in the trace",
+      "items": [
+        "The BFF's Service Bus listener and SignalR send create no spans (the Azure SDK's activity source is not registered), so the pushes are client-observed times",
+        "The SPA's re-read after a push is a separate request with its own trace",
+        "PostgreSQL commands (most of the spans) are folded into the handler bars"
+      ]
+    }
+  ]
+}
