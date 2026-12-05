@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, screen, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { settleAnimations } from "@/features/care-management/testing/animations";
 import { NotificationBellButton } from "@/features/notifications/center/NotificationBellButton";
 import { NotificationPanel } from "@/features/notifications/center/NotificationPanel";
@@ -56,10 +56,13 @@ export const Unread: Story = {
     await expect(within(panel).getByText("2 unread")).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await settleAnimations();
-    await expect(
-      screen.queryByRole("region", { name: "Notifications" }),
-    ).not.toBeInTheDocument();
-    await expect(bell).toHaveFocus();
+    // The panel unmounts after its exit transition, which can outlast one animation frame on a busy runner.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: "Notifications" }),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(bell).toHaveFocus());
   },
 };
 
