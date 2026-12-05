@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The dead-letter tool, carebridge-dead-letters (#92): inspects, replays and purges a bounded context's dead letters, the
+    wolverine_dead_letters table in the context's own database, from the command line. It talks to PostgreSQL only,
+    through the messaging building block's DeadLetterAdmin, so it opens no Service Bus connection; the running context
+    drains its native dead-letter sub-queues into that table and moves replayed messages back into its inbox.
+    Runbook: docs/runbooks/dead-letter-replay.md. See README.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>CareBridge.DeadLetters</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Resilience.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Messaging\CareBridge.BuildingBlocks.Messaging.csproj" />
+  </ItemGroup>
+
+</Project>

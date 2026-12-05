@@ -1686,6 +1686,12 @@
           "xunit.v3.extensibility.core": "[4.0.3, )"
         }
       },
+      "carebridge.deadletters": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Messaging": "[1.0.0, )"
+        }
+      },
       "carebridge.devicesimulator": {
         "type": "Project",
         "dependencies": {

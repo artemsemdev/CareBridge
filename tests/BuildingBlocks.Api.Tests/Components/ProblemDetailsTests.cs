@@ -64,6 +64,21 @@ public sealed class ProblemDetailsTests(SampleApiFactory factory) : IClassFixtur
     }
 
     [Fact]
+    public async Task TransientDatabaseFailure_Returns503WithRetryAfter_WithoutExceptionDetails()
+    {
+        const string route = "/api/v1/diagnostics/database-unavailable";
+        await using var production = new SampleApiFactory { EnvironmentName = Environments.Production };
+        using var client = production.CreateClient();
+
+        using var response = await client.GetAsync(route, TestContext.Current.CancellationToken);
+
+        var problem = await Problem.ReadAsync(response, HttpStatusCode.ServiceUnavailable, route);
+        problem.Title.ShouldBe("Service temporarily unavailable");
+        response.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldBe(TimeSpan.FromSeconds(5));
+        problem.Raw.ShouldNotContain(DiagnosticsEndpointGroup.SecretLookingMessage);
+    }
+
+    [Fact]
     public async Task UnhandledException_InDevelopment_Returns500WithExceptionDetails()
     {
         using var client = factory.CreateClient();

@@ -247,6 +247,12 @@ public static class CareBridgeMessagingExtensions
             : wolverine.UseAzureServiceBus(broker.ConnectionString!, client => BrokerConnection.Configure(client, options));
         transport.SystemQueuesAreEnabled(false);
 
+        // One place for every dead letter (#92): a message the broker dead-letters natively (MaxDeliveryCount, TTL) is
+        // drained from its subscription's $DeadLetterQueue into wolverine_dead_letters, next to the handler failures, so
+        // the dead-letter tool lists and replays both alike and a replay reaches this context only. The drain reads over
+        // the transport's own client: no extra AMQP connection.
+        transport.EnableDeadLetterQueueRecovery();
+
         // A message type nobody handles here is a contract problem, not something to drop silently.
         wolverine.UnknownMessageBehavior = UnknownMessageBehavior.DeadLetterQueue;
 

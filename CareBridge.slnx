@@ -182,6 +182,8 @@
     <File Path="scripts/build-migration-bundles.sh" />
   </Folder>
   <Folder Name="/tools/">
+    <File Path="tools/DeadLetters/README.md" />
+    <Project Path="tools/DeadLetters/CareBridge.DeadLetters.csproj" />
     <File Path="tools/DeviceSimulator/README.md" />
     <Project Path="tools/DeviceSimulator/CareBridge.DeviceSimulator.csproj" />
   </Folder>
