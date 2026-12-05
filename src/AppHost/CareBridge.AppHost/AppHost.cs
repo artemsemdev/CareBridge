@@ -152,10 +152,11 @@ messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskAssigned>("au
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.TaskStatusChanged>("audit", "bff", "insights");
 
 // Appointments (#78): appointment-completed is declared with care-management's subscription above; audit subscribes to
-// the booking, the lifecycle moves and the missed appointments, which notifications (M6) will also consume.
+// the booking, the lifecycle moves and the missed appointments, and notifications to the missed ones, which it tells the
+// case's coordinator about (#269).
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentBooked>("audit", "insights");
 messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentStatusChanged>("audit", "insights");
-messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentMissed>("audit", "insights");
+messaging.AddCareBridgeIntegrationEvent<Coordination.Contracts.AppointmentMissed>("audit", "notifications", "insights");
 
 var coordination = builder.AddCareBridgeContext(
         "coordination",
@@ -168,7 +169,7 @@ var coordination = builder.AddCareBridgeContext(
 bff.WithContextRoute(coordination.Api);
 
 // Notifications (M5, #80): routing rules, templates, the in-app inbox and e-mail, from monitoring's alert-raised and
-// alert-escalated (subscribed above). "notifications-db", "notifications-migrator", "notifications". E-mail goes to
+// alert-escalated and coordination's appointment-missed (#269), all subscribed above. "notifications-db", "notifications-migrator", "notifications". E-mail goes to
 // Mailpit in run mode and through Azure Communication Services with the API's managed identity when published. Its
 // links point to the SPA, which the BFF serves. The BFF pushes notification-sent (in-app) to its recipient (#81).
 messaging.AddCareBridgeIntegrationEvent<Notifications.Contracts.NotificationSent>("audit", "bff", "insights");

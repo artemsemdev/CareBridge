@@ -52,7 +52,7 @@ public sealed class AppHostCoordinationModelTests
     [InlineData("carebridge.coordination.appointment-booked.v1", "audit,insights")]
     [InlineData("carebridge.coordination.appointment-status-changed.v1", "audit,insights")]
     [InlineData("carebridge.coordination.appointment-completed.v1", "audit,care-management,insights")]
-    [InlineData("carebridge.coordination.appointment-missed.v1", "audit,insights")]
+    [InlineData("carebridge.coordination.appointment-missed.v1", "audit,insights,notifications")]
     [InlineData("carebridge.monitoring.alert-raised.v1", "audit,bff,coordination,insights,notifications")]
     public async Task Messaging_HasATopicPerCoordinationEvent_WithItsSubscriptions(string topicName, string subscriptions)
     {

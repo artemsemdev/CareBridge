@@ -367,6 +367,11 @@ resource coordination_appointment_missed_v1_audit 'Microsoft.ServiceBus/namespac
   parent: coordination_appointment_missed_v1
 }
 
+resource coordination_appointment_missed_v1_notifications 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
+  name: 'notifications'
+  parent: coordination_appointment_missed_v1
+}
+
 resource coordination_appointment_missed_v1_insights 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = {
   name: 'insights'
   parent: coordination_appointment_missed_v1

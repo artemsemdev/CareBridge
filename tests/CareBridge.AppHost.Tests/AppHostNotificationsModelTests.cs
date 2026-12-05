@@ -6,9 +6,10 @@ namespace CareBridge.AppHost.Tests;
 
 /// <summary>
 /// The Notifications context in the AppHost model (#80): its database, migrator and API (AddCareBridgeContext), its
-/// messaging (subscriptions on monitoring's alert-raised and alert-escalated, its topic notification-sent) and identity,
-/// its route through the BFF, and its e-mail channel: Mailpit in run mode, Azure Communication Services with the API's
-/// managed identity when published. Builds the model without starting it, so no Docker.
+/// messaging (subscriptions on monitoring's alert-raised and alert-escalated and coordination's appointment-missed, its
+/// topic notification-sent) and identity, its route through the BFF, and its e-mail channel: Mailpit in run mode, Azure
+/// Communication Services with the API's managed identity when published. Builds the model without starting it, so no
+/// Docker.
 /// </summary>
 public sealed partial class AppHostNotificationsModelTests
 {
@@ -61,7 +62,8 @@ public sealed partial class AppHostNotificationsModelTests
     [Theory]
     [InlineData("carebridge.monitoring.alert-raised.v1")]
     [InlineData("carebridge.monitoring.alert-escalated.v1")]
-    public async Task Messaging_NotificationsSubscribesToTheAlertsItNotifiesAbout(string topicName)
+    [InlineData("carebridge.coordination.appointment-missed.v1")]
+    public async Task Messaging_NotificationsSubscribesToTheEventsItNotifiesAbout(string topicName)
     {
         var appHost = await CreateRunModelAsync();
 
@@ -71,7 +73,7 @@ public sealed partial class AppHostNotificationsModelTests
             .ToList();
 
         Assert.Contains(topicName, notificationsTopics);
-        Assert.Equal(2, notificationsTopics.Count);
+        Assert.Equal(3, notificationsTopics.Count);
     }
 
     [Fact]
