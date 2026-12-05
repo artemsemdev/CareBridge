@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { VitalsChartList } from "@/features/monitoring/observations/VitalsChartList";
 import {
   fixtureNow,
@@ -7,6 +7,7 @@ import {
   observationCatalog,
   sampleReadings,
 } from "@/features/monitoring/testing/observation-fixtures";
+import { FailedRequest } from "../../../../.storybook/request-states";
 
 const meta = {
   title: "Monitoring/Vitals charts",
@@ -59,6 +60,25 @@ export const Empty: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("heading", { name: "No readings in the last 48 hours" }),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * The readings or the observation types failed to load: the Observations tab shows the request's problem details with
+ * "Try again" (which loads the failed ones again) in the charts' place.
+ */
+export const Error: Story = {
+  render: () => (
+    <div className="max-w-3xl">
+      <FailedRequest onRetry={fn()} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(canvas.queryAllByRole("figure")).toHaveLength(0);
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
     ).toBeVisible();
   },
 };

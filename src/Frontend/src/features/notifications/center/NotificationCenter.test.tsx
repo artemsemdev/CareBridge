@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildMissedAppointmentNotification,
@@ -9,6 +10,7 @@ import {
   sampleNotifications,
 } from "@/features/notifications/testing/notification-fixtures";
 import { NotificationApiFake } from "@/features/notifications/testing/notification-handlers";
+import { problemResponse } from "@/shared/api/testing/bff";
 import { demoPersonas } from "@/shared/auth/demo-personas";
 import type { CurrentUser } from "@/shared/auth/types";
 import { createdLiveConnections } from "@/shared/live/testing/fake-live-connection";
@@ -185,6 +187,34 @@ describe("the notification bell", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Inbox" }),
     ).toBeVisible();
+  });
+
+  it("shows why the list failed to load, and loads it again with Try again", async () => {
+    const fake = serve();
+    let failing = true;
+    server.use(
+      http.get("/api/notifications/v1/notifications", () =>
+        failing
+          ? problemResponse(503, { title: "Service Unavailable" })
+          : undefined,
+      ),
+    );
+    const { user } = await renderShell();
+    const panel = await openPanel(user);
+
+    const alert = await within(panel).findByRole("alert");
+    expect(alert).toHaveTextContent("(HTTP 503)");
+    expect(entries(panel)).toHaveLength(0);
+    expect(await axe(panel)).toHaveNoViolations();
+
+    failing = false;
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(entries(panel)).toHaveLength(4);
+    });
+    expect(within(panel).queryByRole("alert")).toBeNull();
+    expect(fake.listRequests).toHaveLength(1);
   });
 
   it("shows a missed appointment by its kind, without a severity, linking to the case's appointments", async () => {

@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { CarePlanView } from "@/features/care-management/care-plan/CarePlanView";
+import { NoCarePlan } from "@/features/care-management/care-plan/NoCarePlan";
 import {
   buildCarePlan,
   fixtureToday,
   mixedCarePlan,
 } from "@/features/care-management/testing/case-fixtures";
+import { FailedRequest } from "../../../../.storybook/request-states";
 
 const meta = {
   title: "Care Management/Care plan",
@@ -124,6 +126,28 @@ export const ReadOnly: Story = {
       canvas.getByText("Your role can read this plan but not change it."),
     ).toBeVisible();
     await expect(canvas.queryAllByRole("button")).toHaveLength(0);
+  },
+};
+
+/** A case without a care plan: the Care plan tab shows `NoCarePlan` in the plan's place, and asks the API for nothing. */
+export const Empty: Story = {
+  render: () => <NoCarePlan />,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("heading", { name: "No care plan" }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("list")).not.toBeInTheDocument();
+  },
+};
+
+/** The plan failed to load: the Care plan tab shows the request's problem details with "Try again" in its place. */
+export const Error: Story = {
+  render: () => <FailedRequest onRetry={fn()} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
   },
 };
 

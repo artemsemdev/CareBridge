@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { KpiCards } from "@/features/insights/dashboard/KpiCards";
+import { SectionState } from "@/features/insights/dashboard/SectionState";
 import {
   emptyDashboard,
   sampleDashboard,
 } from "@/features/insights/testing/insights-fixtures";
+import { unavailableError } from "../../../../.storybook/request-states";
 import { waitForStory, withRouter } from "../../../../.storybook/router";
 
 const meta = {
@@ -53,6 +55,30 @@ export const Empty: Story = {
     await expect(
       canvas.getByRole("article", { name: "Readmission risk (30-day proxy)" }),
     ).toHaveTextContent("None");
+  },
+};
+
+/**
+ * The key figures failed to load: the dashboard's `SectionState` shows the request's problem details with "Try again"
+ * in the cards' place. The other parts of the dashboard load and fail on their own.
+ */
+export const Error: Story = {
+  render: (args) => (
+    <SectionState
+      section={{ status: "error", error: unavailableError, retry: fn() }}
+      variant="cards"
+      loadingLabel="Loading the key figures…"
+    >
+      {() => <KpiCards {...args} />}
+    </SectionState>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(canvas.queryAllByRole("article")).toHaveLength(0);
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
   },
 };
 

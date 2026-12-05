@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
 import { TaskBoard } from "@/features/coordination/tasks/TaskBoard";
+import { TaskQueueEmpty } from "@/features/coordination/tasks/TaskQueueParts";
 import {
   coraSubject,
   sampleTasks,
@@ -8,6 +9,7 @@ import {
   taskId,
 } from "@/features/coordination/testing/task-fixtures";
 import { withFixedNow } from "../../../../.storybook/clock";
+import { FailedRequest } from "../../../../.storybook/request-states";
 import { waitForStory, withRouter } from "../../../../.storybook/router";
 
 const meta = {
@@ -31,7 +33,8 @@ function cardOf(canvasElement: HTMLElement, id: string) {
     `article[data-task-id="${id}"]`,
   );
   if (card === null) {
-    throw new Error(`No card for task ${id}`);
+    // globalThis: this module's `Error` is the Error story.
+    throw new globalThis.Error(`No card for task ${id}`);
   }
   return within(card);
 }
@@ -125,6 +128,35 @@ export const EmptyColumns: Story = {
       within(canvas.getByRole("region", { name: "Deferred (0)" })).getByText(
         "No tasks",
       ),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * No task in the view at all: the queue page shows `TaskQueueEmpty` in the board's place, worded for the view (here
+ * "Mine"). When filters are set it says that they match nothing and offers to clear them instead.
+ */
+export const Empty: Story = {
+  render: () => (
+    <TaskQueueEmpty view="mine" filtered={false} onClearFilters={fn()} />
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(
+      canvas.getByRole("heading", { name: "Nothing assigned to you" }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("region")).not.toBeInTheDocument();
+  },
+};
+
+/** The queue failed to load: the page shows the request's problem details with "Try again" in the board's place. */
+export const Error: Story = {
+  render: () => <FailedRequest onRetry={fn()} />,
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
     ).toBeVisible();
   },
 };

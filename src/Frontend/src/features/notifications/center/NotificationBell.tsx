@@ -43,6 +43,10 @@ export function NotificationBell() {
     >
       <NotificationPanel
         notifications={notifications}
+        error={list.error}
+        onRetry={() => {
+          void list.refetch();
+        }}
         unreadCount={unreadCount}
         now={now}
         pending={center.pending}

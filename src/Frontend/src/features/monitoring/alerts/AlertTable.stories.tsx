@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
+import { AlertQueueEmpty } from "@/features/monitoring/alerts/AlertQueueParts";
 import { AlertTable } from "@/features/monitoring/alerts/AlertTable";
 import {
   alertId,
@@ -8,7 +9,8 @@ import {
   manyAlerts,
   visualSampleAlerts,
 } from "@/features/monitoring/testing/alert-fixtures";
-import { withRouter } from "../../../../.storybook/router";
+import { FailedRequest } from "../../../../.storybook/request-states";
+import { waitForStory, withRouter } from "../../../../.storybook/router";
 
 const meta = {
   title: "Monitoring/Alert queue/Table",
@@ -140,5 +142,32 @@ export const ManyByKeyboard: Story = {
     await expect(args.onReachEnd).toHaveBeenCalledOnce();
     await userEvent.keyboard("?");
     await expect(args.onShowShortcuts).toHaveBeenCalledOnce();
+  },
+};
+
+/**
+ * No alert to triage: the queue page shows `AlertQueueEmpty` in the table's place. When filters are set it says that
+ * they match nothing and offers to clear them instead (Monitoring/Alert queue/Parts).
+ */
+export const Empty: Story = {
+  render: () => <AlertQueueEmpty filtered={false} onClearFilters={fn()} />,
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(
+      canvas.getByRole("heading", { name: "No alerts to triage" }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
+  },
+};
+
+/** The queue failed to load: the page shows the request's problem details with "Try again" in the table's place. */
+export const Error: Story = {
+  render: () => <FailedRequest onRetry={fn()} />,
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
   },
 };

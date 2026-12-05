@@ -1,8 +1,8 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { FolderHeartIcon, SearchXIcon } from "lucide-react";
 import { caseListQueryOptions } from "@/features/care-management/api/cases";
 import { CaseFilters } from "@/features/care-management/cases/CaseFilters";
+import { CaseListEmpty } from "@/features/care-management/cases/CaseListEmpty";
 import type { SearchChangeOptions } from "@/features/care-management/cases/CaseFilters";
 import {
   caseSortOf,
@@ -15,7 +15,6 @@ import type { CaseListSearch } from "@/features/care-management/cases/case-list-
 import { CaseTable } from "@/features/care-management/cases/CaseTable";
 import { NewCaseSheet } from "@/features/care-management/intake/NewCaseSheet";
 import { hasPermission } from "@/shared/auth/permissions";
-import { EmptyState } from "@/shared/states/EmptyState";
 import { LoadingSkeleton } from "@/shared/states/LoadingSkeleton";
 import { toProblemDetails } from "@/shared/states/problem";
 import { ProblemDetailsAlert } from "@/shared/states/ProblemDetailsAlert";
@@ -96,33 +95,13 @@ export function CaseListPage() {
           }
         />
       ) : cases.length === 0 ? (
-        hasFilters(search) ? (
-          <EmptyState
-            icon={SearchXIcon}
-            title="No cases match these filters"
-            description="Change or clear the filters to see more cases."
-            action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  changeSearch(noCaseFilters);
-                }}
-              >
-                Clear filters
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            icon={FolderHeartIcon}
-            title="No cases yet"
-            description={
-              canOpenCases
-                ? "Open the first case with New case."
-                : "Cases appear here once a care coordinator opens them."
-            }
-          />
-        )
+        <CaseListEmpty
+          filtered={hasFilters(search)}
+          canOpenCases={canOpenCases}
+          onClearFilters={() => {
+            changeSearch(noCaseFilters);
+          }}
+        />
       ) : (
         <div className="flex flex-col gap-4">
           <CaseTable
