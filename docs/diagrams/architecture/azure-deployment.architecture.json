@@ -1,0 +1,735 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CareBridge v2 on Azure (reference templates, never deployed)",
+    "output": "docs/diagrams/architecture/azure-deployment.architecture.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "components": [
+    {
+      "id": "personas",
+      "type": "external",
+      "label": "Personas (browser)",
+      "sublabel": "Cora · Dr. Lee · Omar · Ava",
+      "explanation": "The four synthetic personas sign in through Entra External ID with their role on the BFF and every API; setup-entra.ps1 creates them from the Keycloak realm file so the two cannot drift.",
+      "sources": [
+        {
+          "path": "infra/entra/README.md",
+          "line": 1,
+          "end_line": 22,
+          "label": "personas in the external tenant"
+        }
+      ],
+      "pos": [
+        60,
+        40
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "entra-ext",
+      "type": "security",
+      "label": "Entra External ID",
+      "sublabel": "external tenant · sign-in",
+      "tag": "app registrations: BFF + one per context",
+      "explanation": "The identity provider of the Azure templates, replacing Keycloak. setup-entra.ps1 creates the BFF's confidential client (its secret goes straight into Key Vault), one API app registration per context audience and the personas. Not a Bicep resource.",
+      "sources": [
+        {
+          "path": "infra/entra/README.md",
+          "line": 1,
+          "end_line": 22,
+          "label": "what setup-entra.ps1 creates"
+        },
+        {
+          "path": "infra/azure/bff/bff.bicep",
+          "line": 120,
+          "end_line": 139,
+          "label": "BFF authority, audiences"
+        }
+      ],
+      "pos": [
+        390,
+        40
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "gha",
+      "type": "external",
+      "label": "GitHub Actions",
+      "sublabel": "deploy.yml · manual dispatch",
+      "tag": "inert here: Azure variables unset",
+      "explanation": "The deploy workflow: permissions {} at the top, id-token: write only in the deploy job. It deploys and runs the migration jobs, then 'aspire deploy', shifts traffic to the new revisions and rolls back on failure. Without AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID it skips, which is always the case in this repository.",
+      "sources": [
+        {
+          "path": ".github/workflows/deploy.yml",
+          "line": 1,
+          "end_line": 22,
+          "label": "reference, inert"
+        },
+        {
+          "path": ".github/workflows/deploy.yml",
+          "line": 133,
+          "end_line": 136,
+          "label": "id-token: write"
+        },
+        {
+          "path": ".github/workflows/deploy.yml",
+          "line": 192,
+          "end_line": 236,
+          "label": "migrations, deploy, traffic, rollback"
+        }
+      ],
+      "pos": [
+        1050,
+        40
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "entra-work",
+      "type": "security",
+      "label": "Deployment identity",
+      "sublabel": "federated credential",
+      "tag": "subscription tenant · no secret",
+      "explanation": "An app registration (or managed identity) in the subscription's tenant with federated credentials for the GitHub Environments dev and demo; azure/login exchanges the GitHub OIDC token for an Entra token. Created by whoever applies the templates, not by this project.",
+      "sources": [
+        {
+          "path": "docs/deployment/ci-cd.md",
+          "line": 326,
+          "end_line": 342,
+          "label": "federated credentials"
+        },
+        {
+          "path": ".github/workflows/deploy.yml",
+          "line": 175,
+          "end_line": 180,
+          "label": "azure/login with OIDC"
+        }
+      ],
+      "pos": [
+        1380,
+        40
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "bff",
+      "type": "frontend",
+      "label": "bff app",
+      "sublabel": "external ingress · 1 replica",
+      "tag": "client secret: Key Vault reference",
+      "explanation": "The only public endpoint: external HTTP ingress, minReplicas = maxReplicas = 1, because the SignalR connections and the Service Bus listener behind them need a running replica. Its own user-assigned identity reads the OIDC client secret from Key Vault, wraps the Data Protection key and reaches PostgreSQL and Service Bus.",
+      "sources": [
+        {
+          "path": "infra/azure/bff/bff.bicep",
+          "line": 49,
+          "end_line": 70,
+          "label": "secret ref, external ingress"
+        },
+        {
+          "path": "infra/azure/bff/bff.bicep",
+          "line": 244,
+          "end_line": 256,
+          "label": "scale 1/1, identities"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AzureLandingZoneExtensions.cs",
+          "line": 325,
+          "end_line": 337,
+          "label": "why one replica"
+        }
+      ],
+      "pos": [
+        60,
+        250
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "contexts",
+      "type": "backend",
+      "label": "6 context apps",
+      "sublabel": "internal ingress · 0..2 replicas",
+      "tag": "HTTP scale rule: 10 concurrent requests",
+      "explanation": "care-management, monitoring, coordination, notifications, audit and insights: internal ingress only (the BFF is their one caller), multiple active revisions for the traffic shift, scale to zero with an HTTP rule. Each validates Entra External ID tokens for its own audience and sends telemetry to Application Insights.",
+      "sources": [
+        {
+          "path": "infra/azure/care-management/care-management.bicep",
+          "line": 38,
+          "end_line": 47,
+          "label": "internal ingress"
+        },
+        {
+          "path": "infra/azure/care-management/care-management.bicep",
+          "line": 121,
+          "end_line": 150,
+          "label": "authority, telemetry, identity"
+        },
+        {
+          "path": "infra/azure/care-management/care-management.bicep",
+          "line": 155,
+          "end_line": 165,
+          "label": "scale 0..2"
+        }
+      ],
+      "pos": [
+        390,
+        250
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "migrators",
+      "type": "backend",
+      "label": "7 migration jobs",
+      "sublabel": "manual trigger · parallelism 1",
+      "tag": "one per context + bff · 900 s timeout",
+      "explanation": "Container Apps jobs that apply each database's EF Core migrations and Wolverine's tables. The deploy workflow runs them one after the other before any app changes; a failure stops the deployment.",
+      "sources": [
+        {
+          "path": "infra/azure/care-management-migrator/care-management-migrator.bicep",
+          "line": 22,
+          "end_line": 32,
+          "label": "manual job"
+        },
+        {
+          "path": ".github/workflows/deploy.yml",
+          "line": 192,
+          "end_line": 198,
+          "label": "run before the apps"
+        }
+      ],
+      "pos": [
+        1050,
+        250
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "acr",
+      "type": "cloud",
+      "label": "Container Registry",
+      "sublabel": "Basic · AcrPull via aca-mi",
+      "explanation": "The images of every app and job. The Container Apps environment (Consumption workload profile, the Aspire dashboard as a .NET component) brings it, and its user-assigned identity aca-mi holds AcrPull; every app and job pulls with it. The deploy workflow pushes.",
+      "sources": [
+        {
+          "path": "infra/azure/aca-acr/aca-acr.bicep",
+          "line": 4,
+          "end_line": 11,
+          "label": "Basic"
+        },
+        {
+          "path": "infra/azure/aca/aca.bicep",
+          "line": 17,
+          "end_line": 35,
+          "label": "aca-mi, AcrPull"
+        },
+        {
+          "path": "infra/azure/aca/aca.bicep",
+          "line": 41,
+          "end_line": 68,
+          "label": "environment, aspire-dashboard"
+        }
+      ],
+      "pos": [
+        1380,
+        250
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "keyvault",
+      "type": "security",
+      "label": "Key Vault",
+      "sublabel": "RBAC · soft delete 7 days",
+      "tag": "BFF client secret · Data Protection key",
+      "explanation": "Holds the BFF's OIDC client secret (written by setup-entra.ps1) and the RSA key that wraps the BFF's Data Protection key ring. RBAC only; the BFF identity has secret-read and key roles.",
+      "sources": [
+        {
+          "path": "infra/azure/keyvault/keyvault.bicep",
+          "line": 4,
+          "end_line": 14,
+          "label": "RBAC, soft delete"
+        },
+        {
+          "path": "infra/azure/bff-dataprotection-key/bff-dataprotection-key.bicep",
+          "line": 24,
+          "end_line": 46,
+          "label": "Data Protection key"
+        },
+        {
+          "path": "infra/azure/bff-roles-keyvault/bff-roles-keyvault.bicep",
+          "line": 13,
+          "end_line": 26,
+          "label": "BFF roles"
+        }
+      ],
+      "pos": [
+        60,
+        440
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "bus",
+      "type": "messagebus",
+      "label": "Service Bus",
+      "sublabel": "Standard · local auth disabled",
+      "tag": "21 topics · 56 subscriptions",
+      "explanation": "The same topics and subscriptions as the emulator, rendered from the AppHost. Shared keys are disabled: contexts get Data Sender and Data Receiver on their managed identity.",
+      "sources": [
+        {
+          "path": "infra/azure/messaging/messaging.bicep",
+          "line": 1,
+          "end_line": 38,
+          "label": "namespace, first topic"
+        },
+        {
+          "path": "infra/azure/care-management-roles-messaging/care-management-roles-messaging.bicep",
+          "line": 1,
+          "end_line": 29,
+          "label": "sender, receiver"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AzureLandingZoneExtensions.cs",
+          "line": 212,
+          "end_line": 220,
+          "label": "Service Bus"
+        }
+      ],
+      "pos": [
+        720,
+        440
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL Flexible",
+      "sublabel": "v18 · Burstable B2s · 32 GB",
+      "tag": "7 databases · Entra auth only",
+      "explanation": "One server, one database per context plus bff. Password authentication is disabled; the operators' Entra group and every app and job identity are Entra principals on the server.",
+      "sources": [
+        {
+          "path": "infra/azure/postgres/postgres.bicep",
+          "line": 8,
+          "end_line": 31,
+          "label": "server"
+        },
+        {
+          "path": "infra/azure/postgres/postgres.bicep",
+          "line": 51,
+          "end_line": 94,
+          "label": "databases, admins"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AzureLandingZoneExtensions.cs",
+          "line": 186,
+          "end_line": 210,
+          "label": "PostgreSQL"
+        }
+      ],
+      "pos": [
+        1050,
+        440
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "schedule",
+      "type": "cloud",
+      "label": "postgres-schedule",
+      "sublabel": "Logic Apps · stop and start",
+      "tag": "off unless postgres-auto-stop = true",
+      "explanation": "Two Logic Apps with a system-assigned identity (Contributor on the server) that stop PostgreSQL outside demo hours and start it again. Deployed disabled by default.",
+      "sources": [
+        {
+          "path": "infra/azure/postgres-schedule/postgres-schedule.bicep",
+          "line": 9,
+          "end_line": 47,
+          "label": "off by default"
+        },
+        {
+          "path": "infra/azure/postgres-schedule/postgres-schedule.bicep",
+          "line": 85,
+          "end_line": 95,
+          "label": "Logic Apps"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AzureLandingZoneExtensions.cs",
+          "line": 394,
+          "end_line": 407,
+          "label": "schedule"
+        }
+      ],
+      "pos": [
+        1380,
+        440
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "acs",
+      "type": "cloud",
+      "label": "Communication Services",
+      "sublabel": "Email · Azure-managed domain",
+      "tag": "notifications identity may send",
+      "explanation": "Replaces Mailpit: an Email Service with an Azure-managed domain, linked to a Communication Services resource. Only the notifications identity holds a role on it.",
+      "sources": [
+        {
+          "path": "infra/azure/notifications-email/notifications-email.bicep",
+          "line": 40,
+          "end_line": 81,
+          "label": "email service, role"
+        },
+        {
+          "path": "infra/azure/notifications/notifications.bicep",
+          "line": 145,
+          "end_line": 155,
+          "label": "provider, endpoint"
+        }
+      ],
+      "pos": [
+        390,
+        440
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "workbook",
+      "type": "cloud",
+      "label": "Workbook",
+      "sublabel": "CareBridge operations",
+      "explanation": "An Azure Monitor workbook with the SLO, messaging and dead-letter charts, querying Application Insights and Log Analytics.",
+      "sources": [
+        {
+          "path": "infra/azure/workbook/workbook.bicep",
+          "line": 236,
+          "end_line": 252,
+          "label": "workbook"
+        }
+      ],
+      "pos": [
+        60,
+        630
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "appinsights",
+      "type": "cloud",
+      "label": "Application Insights",
+      "sublabel": "workspace-based",
+      "tag": "every app's telemetry",
+      "explanation": "Every app gets APPLICATIONINSIGHTS_CONNECTION_STRING; the component stores into the Log Analytics workspace.",
+      "sources": [
+        {
+          "path": "infra/azure/appinsights/appinsights.bicep",
+          "line": 10,
+          "end_line": 16,
+          "label": "workspace-based"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AzureLandingZoneExtensions.cs",
+          "line": 169,
+          "end_line": 177,
+          "label": "logs, App Insights"
+        }
+      ],
+      "pos": [
+        390,
+        630
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "logs",
+      "type": "cloud",
+      "label": "Log Analytics",
+      "sublabel": "30 days · 0.5 GB daily cap",
+      "explanation": "The workspace for the environment's logs and Application Insights, capped for cost.",
+      "sources": [
+        {
+          "path": "infra/azure/logs/logs.bicep",
+          "line": 4,
+          "end_line": 13,
+          "label": "retention, cap"
+        }
+      ],
+      "pos": [
+        720,
+        630
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "alerts",
+      "type": "cloud",
+      "label": "Alerts and budget",
+      "sublabel": "SLO burn rate · dead letters",
+      "tag": "action group e-mail · monthly budget",
+      "explanation": "An availability web test on the BFF, SLO burn-rate query rules, a Service Bus dead-letter metric alert and a Wolverine dead-letter query alert, all routed to one action group; a monthly cost budget notifies the same group.",
+      "sources": [
+        {
+          "path": "infra/azure/slo-alerts/slo-alerts.bicep",
+          "line": 192,
+          "end_line": 230,
+          "label": "web test, burn rate"
+        },
+        {
+          "path": "infra/azure/slo-alerts/slo-alerts.bicep",
+          "line": 272,
+          "end_line": 340,
+          "label": "dead-letter alerts"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AzureLandingZoneExtensions.cs",
+          "line": 244,
+          "end_line": 336,
+          "label": "action group, budget"
+        }
+      ],
+      "pos": [
+        1050,
+        630
+      ],
+      "size": [
+        230,
+        84
+      ]
+    },
+    {
+      "id": "identities",
+      "type": "security",
+      "label": "Managed identities",
+      "sublabel": "one per app and job (14)",
+      "tag": "PostgreSQL · Service Bus · Key Vault roles",
+      "explanation": "User-assigned identities for the BFF, the six context apps and the seven migration jobs, each with only the role modules it needs (postgres, messaging, keyvault); aca-mi pulls images.",
+      "sources": [
+        {
+          "path": "infra/azure/care-management-identity/care-management-identity.bicep",
+          "line": 1,
+          "end_line": 16,
+          "label": "identity"
+        },
+        {
+          "path": "infra/azure/care-management-roles-postgres/care-management-roles-postgres.bicep",
+          "line": 1,
+          "end_line": 20,
+          "label": "Entra principal on PostgreSQL"
+        },
+        {
+          "path": "infra/azure/bff-roles-messaging/bff-roles-messaging.bicep",
+          "line": 1,
+          "end_line": 29,
+          "label": "BFF sender, receiver"
+        }
+      ],
+      "pos": [
+        1380,
+        630
+      ],
+      "size": [
+        230,
+        84
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Container Apps environment · Consumption",
+      "wraps": [
+        "bff",
+        "contexts",
+        "migrators"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "personas-bff",
+      "from": "personas",
+      "to": "bff",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "bff-entra",
+      "from": "bff",
+      "to": "entra-ext",
+      "label": "OIDC sign-in",
+      "variant": "security"
+    },
+    {
+      "id": "contexts-entra",
+      "from": "contexts",
+      "to": "entra-ext",
+      "label": "validate JWTs",
+      "variant": "security"
+    },
+    {
+      "id": "bff-contexts",
+      "from": "bff",
+      "to": "contexts",
+      "label": "/api/*"
+    },
+    {
+      "id": "bff-keyvault",
+      "from": "bff",
+      "to": "keyvault",
+      "label": "secret, key"
+    },
+    {
+      "id": "contexts-bus",
+      "from": "contexts",
+      "to": "bus",
+      "label": "outbox, inbox",
+      "variant": "dashed"
+    },
+    {
+      "id": "contexts-postgres",
+      "from": "contexts",
+      "to": "postgres",
+      "label": "Entra token"
+    },
+    {
+      "id": "migrators-postgres",
+      "from": "migrators",
+      "to": "postgres",
+      "label": "migrate"
+    },
+    {
+      "id": "schedule-postgres",
+      "from": "schedule",
+      "to": "postgres",
+      "label": "stop, start",
+      "variant": "dashed"
+    },
+    {
+      "id": "contexts-acs",
+      "from": "contexts",
+      "to": "acs",
+      "label": "e-mail"
+    },
+    {
+      "id": "gha-entra",
+      "from": "gha",
+      "to": "entra-work",
+      "label": "OIDC",
+      "variant": "security"
+    },
+    {
+      "id": "gha-acr",
+      "from": "gha",
+      "to": "acr",
+      "label": "push"
+    },
+    {
+      "id": "gha-migrators",
+      "from": "gha",
+      "to": "migrators",
+      "label": "run jobs"
+    },
+    {
+      "id": "appinsights-logs",
+      "from": "appinsights",
+      "to": "logs",
+      "label": "stores"
+    },
+    {
+      "id": "alerts-logs",
+      "from": "alerts",
+      "to": "logs",
+      "label": "queries"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Templates only, never deployed",
+      "items": [
+        "Everything here is generated Bicep in infra/azure (aspire publish from the AppHost); CI regenerates it, builds, lints and scans it",
+        "main.bicep runs at subscription scope and creates one resource group for every Azure resource below the top row",
+        "This project never applies it to a subscription; deploy.yml skips because its Azure variables are not set",
+        "Someone else can apply it to their own subscription: docs/deployment/azure.md and ci-cd.md"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "What changes from aspire run",
+      "items": [
+        "Keycloak becomes Entra External ID, Mailpit becomes Communication Services, the emulator becomes Service Bus",
+        "No passwords or shared keys: PostgreSQL, Service Bus and Key Vault accept only Entra identities",
+        "The device simulator is not deployed; the Aspire dashboard runs as a component of the Container Apps environment"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Deployment order (deploy.yml)",
+      "items": [
+        "Sign in with OIDC, start PostgreSQL if it is stopped, record the serving revisions",
+        "Deploy and run the 7 migration jobs, then aspire deploy the rest",
+        "Shift traffic to the new revisions, probe and smoke-test, roll back on failure"
+      ]
+    }
+  ]
+}
