@@ -1,0 +1,3 @@
+# A run's output (run.ts): k6's summary, the budget table, the server spans, the probe's trace and the AppHost's logs.
+# CI uploads it as an artifact.
+results/

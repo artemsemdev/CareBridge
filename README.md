@@ -70,7 +70,7 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 | Need | Document |
 |---|---|
 | Product intent and scope | [PRD](docs/product/prd.md), [Domain Overview](docs/product/domain-overview.md), [Core Workflows](docs/product/core-workflows.md) |
-| Architecture | [Solution Architecture](docs/architecture/solution-architecture.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md) |
+| Architecture | [Solution Architecture](docs/architecture/solution-architecture.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md), [Quality Attributes](docs/architecture/05-quality-attributes.md) (performance budgets, SLOs) |
 | Accessibility | [WCAG 2.2 AA audit of the SPA](docs/accessibility.md): scope, method, results per criterion and screen, the manual screen-reader checklist and the conformance statement |
 | Delivery status | [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [Releases](https://github.com/artemsemdev/CareBridge/releases), [Rewrite plan](docs/v2/rewrite-plan.md), [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10), [v0.6 archive](docs/archive/v0.6/) |
 | Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Releasing](docs/developer/releasing.md), [Architecture Overview for Developers](docs/developer/architecture-overview-for-developers.md), [Coding Boundaries](docs/developer/coding-boundaries.md), [Solution Structure (v2)](docs/developer/solution-structure.md) |

@@ -4,7 +4,110 @@
 **Status:** Living document
 **Last updated:** 2026-12-05
 
-How CareBridge v2 states and checks its quality attributes. Each section is self-contained.
+How CareBridge v2 states and checks its quality attributes. Each section is self-contained:
+
+- [Performance budgets](#performance-budgets): what k6 checks on every run of the performance tests
+  ([#91](https://github.com/artemsemdev/CareBridge/issues/91)), on a CI runner; a regression gate.
+- [Service level objectives](#service-level-objectives): the objectives of the demo in Azure
+  ([#96](https://github.com/artemsemdev/CareBridge/issues/96)), with burn-rate alerts; they spend an error budget.
+- [Trace waterfall](#trace-waterfall): one recorded trace of an abnormal reading through every context.
+
+The product requirements behind them are in [Non-Functional Requirements](../product/non-functional-requirements.md);
+the test layers and gates are in the [test strategy](../testing/test-strategy.md) (layer 14, §4.3).
+
+---
+
+## Performance budgets
+
+A budget is a number a run must meet, enforced as a k6 threshold in
+[`tests/performance/budgets.js`](../../tests/performance/budgets.js): a missed budget fails the run (k6 exits with 99)
+and the workflow. The scenarios, the load and how k6 authenticates are in
+[tests/performance/README.md](../../tests/performance/README.md).
+
+### The environment the budgets hold for
+
+The budgets hold for **one shared GitHub-hosted runner** (`ubuntu-latest`: 4 vCPU, 16 GB RAM) that runs the whole
+stack and the load generator at once:
+
+- the Aspire AppHost in Release, with throwaway containers: PostgreSQL 18 (one server, one database per context and
+  the BFF's), the Azure Service Bus emulator and its SQL Server, Keycloak and Mailpit;
+- the six context APIs, the BFF and the Aspire dashboard, which receives every service's traces, metrics and logs over
+  OTLP;
+- k6, generating all scenarios from the same machine.
+
+This is **not production hardware**, and the numbers are not a capacity statement for Azure: in Azure each context runs
+in its own container app on a managed PostgreSQL server and a real Service Bus namespace (ADR-017), with none of them
+competing for four cores. On the runner the budgets are **regression gates**: a change that makes a hot path slower,
+adds a query to it or blocks a request on the broker shows up as a missed budget. The objectives of the deployed demo, which spend an error
+budget, are the [service level objectives](#service-level-objectives).
+
+The workflow is [`performance.yml`](../../.github/workflows/performance.yml): manual dispatch (for example before a
+release) and pull requests that change the performance tests. Nothing runs on a schedule, and there is no deployed
+`dev` environment to run against: CareBridge is a portfolio demo whose Azure templates are never deployed.
+
+### Budgets
+
+Measured over 3 minutes after a 30-second warm-up, with every scenario running at the same time. Latencies are k6's
+`http_req_duration`: the whole request as the client sees it (through the BFF for the two screens), so they include the
+BFF hop and are stricter than the services' own server time.
+
+| Budget | k6 threshold | Scenario | Source |
+|---|---|---|---|
+| Observation batch ingestion: **200 observations/s sustained** | every batch the arrival rate asks for is sent (`dropped_iterations == 0`) and ≥ 99 % of 200/s × the duration is stored | `observation_ingestion`: 10 batches of 20 readings a second on monitoring's batch API, with the device client's token | #91 |
+| Ingestion error rate **< 1 %** | `http_req_failed < 0.01` | `observation_ingestion` | #91 |
+| Ingestion acknowledgment **p95 < 200 ms** | `p(95) < 200` | `observation_ingestion` | [NFRs](../product/non-functional-requirements.md) |
+| Dashboard read **p95 < 300 ms** | `p(95) < 300` over the dashboard screen's four insights reads, errors < 1 % | `dashboard`: Omar, 2 views a second through the BFF | #91 |
+| Case list **p95 < 200 ms** | `p(95) < 200`, errors < 1 % | `case_list`: Cora, 10 first pages a second through the BFF | #91 |
+| Abnormal observation → alert raised **p95 < 30 s**, every probe alerts | `p(95) < 30000`, `alert_raised == 1` | `alert_latency`: one abnormal reading every 10 s, during the load above | [NFRs](../product/non-functional-requirements.md), [ADR-014](../decisions/014-right-sized-service-decomposition.md) |
+
+### Measured
+
+Each run writes its numbers to the job summary and keeps them in the workflow's `performance-<run>` artifact (k6's
+`summary.json`, 90 days), which is where the runner's trend lives. The runner's numbers are recorded here once the
+workflow has run on the pull request that added it.
+
+**Local reference run** (2026-12-05, 3 minutes after the 30-second warm-up, every scenario at once): an Apple Silicon
+laptop with Docker Desktop (8 GB VM) running the whole AppHost and k6. Faster than the runner, so it shows the headroom,
+not the gate.
+
+| Budget | Measured | Budget |
+|---|---|---|
+| Ingestion | 36,020 observations stored in 180 s (200.1/s), no dropped batch, 0 errors | 200/s, < 1 % errors |
+| Ingestion acknowledgment | p95 18 ms (median 8 ms, p99 35 ms) | p95 < 200 ms |
+| Dashboard read | p95 26 ms over the four reads (key figures p95 35 ms; the other three 17 ms) | p95 < 300 ms |
+| Case list | p95 16 ms (median 6 ms) | p95 < 200 ms |
+| Abnormal observation → alert raised | p95 93 ms, 19 of 19 probes alerted | p95 < 30 s |
+| Abnormal observation → on the insights timeline (reported, no budget) | median 1.06 s, max 1.3 s (the probe polls once a second) | — |
+
+The services' own server spans agree: monitoring's batch endpoint p95 16 ms, care-management's case list p95 5 ms,
+insights' dashboard p95 24 ms and the other insights reads p95 ≤ 6 ms; the BFF adds about 10 ms at p95.
+
+**Bottleneck found and fixed.** The first full-rate runs failed the ingestion budgets: two thirds of the batches
+answered 500 and the reads had multi-second tails. The services' error logs showed
+`53300: sorry, too many clients already`: one PostgreSQL server holds every context's database and the BFF's, each API
+opens two connection pools (EF Core and Wolverine's message store), and the container's default of 100 connections ran
+out at 200 observations a second. The local container now starts with `max_connections=400`
+(`CareBridgeHostingExtensions.LocalMaxConnections`, run mode only).
+
+**Not fixed, for Azure.** The generated Flexible Server uses the Burstable `Standard_B1ms` SKU, whose default is
+50 connections, 35 of them for users
+([limits](https://learn.microsoft.com/azure/postgresql/configure-maintain/concepts-limits#maximum-connections)). The
+BFF's pool alone may take 30 (`BffConnectionPool`), and the six APIs' pools are uncapped (Npgsql's default is 100 each),
+so the same load would exhaust it. Before the templates carry real traffic, cap `Maximum Pool Size` per service, or
+move to a larger SKU or the built-in PgBouncer. This is a deployment decision, outside #91, and is tracked as a
+follow-up issue.
+
+**Expected noise in the error logs.** When setup opens its 200 cases, insights' `case-opened` and
+`case-status-changed` projections race for the same new row a few times (`23505 ... "pk_case_state"`). The loser is
+retried within milliseconds by design ([`InsightsEventsHandler`](../../src/Contexts/Insights/Insights.Api/Features/ProjectEvents/InsightsEventsHandler.cs)),
+but EF Core logs each attempt as an error. The BFF's `IOException: The encryption operation failed` lines are k6
+closing its TLS connections at the end of the run.
+
+### Changing a budget
+
+Change `budgets.js` and the table above in the same pull request, with the run that justifies it. A budget is never
+loosened to make a red run green: a missed budget is either a regression to fix or a finding to report, with the trace
+that explains it.
 
 ---
 
@@ -94,3 +197,34 @@ Prices from the [Azure Retail Prices API](https://prices.azure.com/api/retail/pr
 The telemetry itself is ingested into the environment's Log Analytics workspace, under its daily cap
 (`AzureLandingZone:LogDailyCapGb`, 0.5 GB). If the cap is reached, ingestion stops until the next day and the SLO
 queries see no events; the minimum event counts then keep the alerts quiet rather than firing on missing data.
+
+---
+
+## Trace waterfall
+
+[`traces/abnormal-observation-to-alert-task.trace.json`](traces/abnormal-observation-to-alert-task.trace.json) is one
+complete distributed trace, kept as the source for a waterfall diagram: an abnormal heart rate through monitoring, its
+rule evaluation, the alert and every context that reacts to it. It is the first alert probe of the local reference run
+in [Measured](#measured), recorded while the full load was running.
+
+**How it was captured.** `run.ts` generates a trace id for each run, and k6 sends the first probe's reading with a W3C
+`traceparent` header carrying it (`00-<trace id>-<span id>-01`). Monitoring continues that trace, and Wolverine carries
+it across the durable local queue and Service Bus to every consumer. Ten seconds after k6 ends, `run.ts` exports the
+trace from the Aspire dashboard with `aspire otel traces --trace-id <id> --format Json` (in every run's results as
+`probe-trace.json`); the file here is that export, indented. It holds only synthetic ids, table and topic names and
+parameterized SQL: no readings, no names, no credentials.
+
+**What it shows** (816 ms end to end, 122 spans, 89 of them PostgreSQL commands; times from the start of the request):
+
+| Start | Duration | Service | Span |
+|---|---|---|---|
+| 0 ms | 6 ms | monitoring | `POST /api/v1/observations:batch` stores the reading and stages `observation-recorded` and the rule evaluation in the outbox |
+| 6 ms | 58 ms | monitoring | `EvaluateObservationRules` from the durable local queue `rule-evaluation`: the heart-rate rule fires, the alert is stored and `alert-raised` staged |
+| 64 ms | — | monitoring | `alert-raised` sent to its topic |
+| 411–418 ms | 11–19 ms | coordination, insights, audit, notifications | the four subscriptions receive `alert-raised` within 7 ms of each other: coordination's `CreateAlertTask`, insights' `ProjectEvent`, audit's `AuditEvent`, notifications' `NotifyAlertRaised` |
+| 437 ms | 26 ms | notifications | `SendNotificationEmail` from the local queue `email-delivery` (Mailpit locally), then `notification-sent` |
+| 755–769 ms | 10–18 ms | insights, audit | `task-created` from coordination, projected and audited |
+| 797–810 ms | 5–19 ms | audit, insights | `notification-sent` (two notifications), audited and projected |
+
+The handlers themselves take milliseconds; most of the time between the steps is the hop from a service's outbox
+through the Service Bus emulator to the subscriptions, about 350 ms each.

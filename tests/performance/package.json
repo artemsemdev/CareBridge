@@ -1,0 +1,13 @@
+{
+  "name": "carebridge-performance",
+  "private": true,
+  "version": "0.0.0",
+  "description": "k6 performance tests and budgets (#91). No dependencies: Node.js runs run.ts as is, k6 runs carebridge.js.",
+  "type": "module",
+  "engines": {
+    "node": "^24.11.0 || >=26.13.0"
+  },
+  "scripts": {
+    "test": "node run.ts"
+  }
+}

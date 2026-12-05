@@ -70,11 +70,20 @@ export interface AppHostOptions {
   configuration: string;
   /** Extra AppHost arguments from E2E_APPHOST_ARGS, for example `--AppHost:StartDeviceSimulator=true`. */
   extraArguments: readonly string[];
+  /** Where the run's own files go (the logs, the secrets file). Default: tests/e2e/results. */
+  resultsDirectory?: string;
+  /** Environment variables for the AppHost, set last: they override the defaults below (the BFF's rate limit). */
+  extraEnvironment?: Readonly<Record<string, string>>;
 }
 
 export interface RunningAppHost {
   /** The environment variables the tests need (the persona passwords). */
   readonly testEnvironment: Readonly<Record<string, string>>;
+  /**
+   * The generated secret of the device simulator's client (`keycloak-device-simulator-secret`): the performance tests
+   * (tests/performance) take client credentials tokens with it, as the simulator does.
+   */
+  readonly deviceSimulatorSecret: string;
   /** The console output of `dotnet run`. */
   readonly logFile: string;
   /** The Aspire log of the run, with every resource's output: `stop` copies it here, generated secrets masked. */
@@ -168,11 +177,12 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
     );
   }
 
-  mkdirSync(resultsDirectory, { recursive: true });
-  const logFile = path.join(resultsDirectory, "apphost.log");
-  const aspireLogFile = path.join(resultsDirectory, "aspire.log");
+  const results = options.resultsDirectory ?? resultsDirectory;
+  mkdirSync(results, { recursive: true });
+  const logFile = path.join(results, "apphost.log");
+  const aspireLogFile = path.join(results, "aspire.log");
   rmSync(aspireLogFile, { force: true });
-  const secretsFile = path.join(resultsDirectory, "aspire-secrets.json");
+  const secretsFile = path.join(results, "aspire-secrets.json");
   rmSync(secretsFile, { force: true });
 
   const parameters: Record<string, string> = {};
@@ -217,6 +227,7 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
     // of the intake: the missed-milestone journey (tests/journeys) needs no fake clock. Care Management inherits the
     // AppHost's environment too; the scheduler itself is tested on a fake clock in tests/CareManagement.Api.Tests.
     CareManagement__MilestoneScheduler__Interval: "00:00:05",
+    ...options.extraEnvironment,
   };
   for (const [name, value] of Object.entries(parameters)) {
     environment[`Parameters__${name}`] = value;
@@ -297,6 +308,7 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
 
   return {
     testEnvironment,
+    deviceSimulatorSecret: parameters["keycloak-device-simulator-secret"] ?? "",
     logFile,
     aspireLogFile,
     isRunning: () => !exited,
