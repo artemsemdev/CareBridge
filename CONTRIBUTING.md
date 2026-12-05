@@ -245,6 +245,8 @@ Where to read the results:
 - Each test job uploads its TRX files and raw coverage as a `test-results-<suite>` artifact.
 - The `coverage` job adds the merged coverage summary to its job summary and uploads the HTML report as the `coverage-report` artifact.
 
+**The README coverage badges** are static [shields.io](https://shields.io) badges, like the mutation badge below: "line coverage (domain)" is the lowest line coverage of the `*.Domain` projects in the `coverage-report` artifact (`Summary.txt`), rounded, and "line coverage (SPA)" is the line coverage of all of `src` in the `web` job's coverage summary. Nothing updates them automatically; after a run on `master`, change them in `README.md` when a rounded number changed.
+
 `scripts/ci/run-tests.sh` writes the same TRX files and coverage locally to `artifacts/test-results/<suite>/`; summarize them with `python3 scripts/ci/trx-summary.py artifacts/test-results/<suite>`. The script builds in Release unless `CONFIGURATION` is set. Test projects are selected by name (`tests/**/*Tests.csproj`), so a new context's `<Context>.Domain.Tests`, `.Api.Tests` and `.Integration.Tests` projects run in the right jobs without workflow changes.
 
 ### Mutation testing

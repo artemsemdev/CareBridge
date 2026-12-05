@@ -77,15 +77,17 @@ For the repository's real audience, it solves a different problem: most portfoli
 
 ## 3. One-sentence description (GitHub "About" field)
 
-**Use now** (accurate today, 138 characters):
+**Use now** (proposed in #107 with the README rewrite, 155 characters; every v2 context is rewritten, and the Azure
+templates are a reference that is never deployed, so they are "templates", not a deployment):
+
+> Post-discharge care coordination on synthetic data: event-driven .NET 11 bounded contexts on Aspire, a BFF and a React SPA, Azure Container Apps templates.
+
+**Until #107** (M0, 138 characters):
 
 > Post-discharge care coordination platform on synthetic data: .NET microservices + React. Rewrite to .NET 11, Aspire and Azure in progress.
 
-**Use after `v2.0.0` ships** (140 characters; only once Azure Container Apps hosting, Aspire and .NET 11 are live):
-
-> Post-discharge care coordination platform: event-driven .NET 11 + Aspire microservices, React 19, Azure Container Apps. Synthetic data only.
-
-**Homepage:** leave empty until the demo URL exists (tracked in the M8 launch milestone).
+**Homepage:** the documentation site, <https://artemsemdev.github.io/CareBridge/> (#108). There is no hosted demo: the
+Azure templates are never deployed.
 
 ---
 
@@ -103,7 +105,16 @@ For the repository's real audience, it solves a different problem: most portfoli
 
 ## 5. GitHub topics
 
-Proposed set (16 of GitHub's 20-topic limit):
+Proposed in #107 (20 of GitHub's 20-topic limit): the M0 set below without `azure`, plus the v2 building blocks that now
+exist in the code.
+
+```
+dotnet  csharp  aspnet-core  aspire  microservices  event-driven  ddd  cqrs
+wolverine  postgresql  azure-service-bus  azure-container-apps  bicep
+react  typescript  opentelemetry  healthcare  care-coordination  synthetic-data  portfolio
+```
+
+The M0 set (16 topics), with its reasons as they were then:
 
 ```
 dotnet  csharp  aspnet-core  microservices  event-driven  cqrs  ddd
@@ -164,6 +175,6 @@ When v2 ships, replace "in progress" / "currently leading its rewrite" with the 
 - Source: [`docs/images/social-preview.svg`](images/social-preview.svg)
 - Upload: [`docs/images/social-preview.png`](images/social-preview.png) (1280 × 640, GitHub's recommended size)
 
-The image shows the project name, the tagline "Post-discharge care coordination, the first 30 days after hospital discharge", current stack keywords, and a "v2 rewrite in progress" line. Update the keywords and remove the "in progress" line when `v2.0.0` ships.
+The image shows the project name, the tagline "Post-discharge care coordination, the first 30 days after hospital discharge", current stack keywords ("Event-driven .NET 11", "React + TypeScript", "OpenTelemetry", "Synthetic data only"), and the line "v2 · .NET 11 · Aspire · Azure Container Apps templates" (#107; until then "v2 rewrite in progress"). The PNG is the SVG rendered at 1280 × 640 in Chromium (for example with Playwright: load the SVG in a 1280 × 640 page and screenshot the `svg` element); render it again after every change to the SVG.
 
 The PNG is uploaded manually in **Settings → General → Social preview**; GitHub has no API for it.

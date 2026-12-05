@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
   <title id="title">CareBridge</title>
-  <desc id="desc">CareBridge: post-discharge care coordination for the first 30 days after hospital discharge. Event-driven .NET microservices, React and TypeScript, OpenTelemetry, synthetic data only. v2 rewrite to .NET 11, Aspire and Azure in progress.</desc>
+  <desc id="desc">CareBridge: post-discharge care coordination for the first 30 days after hospital discharge. Event-driven .NET 11 bounded contexts on Aspire, a React and TypeScript SPA, OpenTelemetry, synthetic data only. Azure Container Apps templates generated from the AppHost.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0B2233"/>
@@ -35,11 +35,11 @@
 
   <!-- Keyword chips -->
   <g class="sans" font-size="21" font-weight="600">
-    <rect x="80" y="396" width="236" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
-    <text x="198" y="427" fill="#E2E8F0" text-anchor="middle">Event-driven .NET</text>
+    <rect x="80" y="396" width="256" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
+    <text x="208" y="427" fill="#E2E8F0" text-anchor="middle">Event-driven .NET 11</text>
 
-    <rect x="330" y="396" width="236" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
-    <text x="448" y="427" fill="#E2E8F0" text-anchor="middle">React + TypeScript</text>
+    <rect x="350" y="396" width="236" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
+    <text x="468" y="427" fill="#E2E8F0" text-anchor="middle">React + TypeScript</text>
 
     <rect x="80" y="458" width="216" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#5EEAD4" stroke-opacity="0.55"/>
     <text x="188" y="489" fill="#E2E8F0" text-anchor="middle">OpenTelemetry</text>
@@ -50,8 +50,8 @@
 
   <!-- Footer status line -->
   <g class="sans">
-    <circle cx="88" cy="564" r="7" fill="#FBBF24"/>
-    <text x="106" y="571" fill="#CBD5E1" font-size="21" font-weight="500">v2 rewrite in progress: .NET 11 · Aspire · Azure Container Apps</text>
+    <circle cx="88" cy="564" r="7" fill="#5EEAD4"/>
+    <text x="106" y="571" fill="#CBD5E1" font-size="21" font-weight="500">v2 · .NET 11 · Aspire · Azure Container Apps templates</text>
   </g>
 
   <!-- Right column: the "bridge" from discharge to day 30 -->
