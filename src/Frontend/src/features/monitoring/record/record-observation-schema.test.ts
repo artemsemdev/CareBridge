@@ -14,6 +14,7 @@ import {
   fixtureNow,
   observationCatalog,
 } from "@/features/monitoring/testing/observation-fixtures";
+import { repoPath } from "@/test/repo-path";
 
 // The form's rules are written by hand from the domain's (record-observation-schema.ts explains why), with the units
 // and ranges taken from the catalog. These tests check them against the test catalog and keep the fields and the
@@ -134,7 +135,7 @@ interface SchemaObject {
 
 // The snapshot openapi.config.ts generates the client from (paths relative to src/Frontend, where Vitest runs).
 const document = JSON.parse(
-  readFileSync("../../contracts/openapi/monitoring.v1.json", "utf8"),
+  readFileSync(repoPath("contracts/openapi/monitoring.v1.json"), "utf8"),
 ) as { components: { schemas: Record<string, SchemaObject> } };
 
 describe("the record form and the OpenAPI document", () => {

@@ -186,7 +186,9 @@ the workflow). There is no schedule ([ADR-019, amendment #95](../decisions/019-t
 - **StrykerJS on `src/features`.** One job per feature folder runs `pnpm test:mutation` with `MUTATION_FEATURE` set
   (`src/Frontend/stryker.config.js`): the Vitest runner on the `unit` project only (`vitest.mutation.config.ts`, with
   longer timeouts for instrumented code), per-test coverage, static mutants ignored, no break threshold. All of
-  `src/features` is about 7,000 mutants, so the features run in parallel.
+  `src/features` is about 7,000 mutants, so the features run in parallel. The tests run in a copy of `src/Frontend`,
+  so the ones that read the contracts or a context's README resolve those paths from the repository root
+  (`src/test/repo-path.ts`), not from the working directory.
 - **Results.** Each job uploads its HTML and JSON report as a `mutation-<project>` artifact (30 days). The `summary` job
   writes the score of every project to the run's summary, fails when a `*.Domain` project is below 60 % or has no
   report, and prints the README badge line: a static shields.io badge with the score of all `*.Domain` projects

@@ -403,7 +403,11 @@ exception message, a `ToString`)? Do not write a test only to kill a mutant; a t
 cares about raises the score without making the suite better.
 
 In the SPA, `pnpm test:mutation` runs StrykerJS on `src/features` (`MUTATION_FEATURE=<feature>` for one feature
-folder), with the Vitest runner on the `unit` project; the score is a reported trend, not a gate.
+folder), with the Vitest runner on the `unit` project; the score is a reported trend, not a gate. StrykerJS runs the
+tests in a copy of `src/Frontend` (`.stryker-tmp/sandbox-*`), so a test that reads a file outside the SPA, such as a
+contract under `contracts/` or a context's README, takes its path from `repoPath("contracts/...")`
+(`src/test/repo-path.ts`), never from a path relative to the working directory: `../../contracts` would point into
+`src/Frontend` in the sandbox.
 
 ## 8. Frontend tests (the v2 SPA)
 

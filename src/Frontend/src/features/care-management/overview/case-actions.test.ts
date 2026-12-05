@@ -17,6 +17,7 @@ import type {
   CaseOutcome,
   CaseStatus,
 } from "@/shared/api/generated/care-management";
+import { repoPath } from "@/test/repo-path";
 
 /**
  * The case state machine as the context's README states it: the table under "Case" in
@@ -24,7 +25,10 @@ import type {
  * and one column per action, where `409` is a change the status does not allow.
  */
 function readmeCaseTransitions(): Map<string, Map<string, string>> {
-  const readme = readFileSync("../Contexts/CareManagement/README.md", "utf8");
+  const readme = readFileSync(
+    repoPath("src/Contexts/CareManagement/README.md"),
+    "utf8",
+  );
   const lines = readme.split("\n");
   const headerIndex = lines.findIndex((line) =>
     line.startsWith("| From \\ action |"),

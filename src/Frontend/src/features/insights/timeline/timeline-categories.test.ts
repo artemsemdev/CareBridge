@@ -5,11 +5,12 @@ import {
   parseTimelineCategories,
   timelineCategories,
 } from "@/features/insights/timeline/timeline-categories";
+import { repoPath } from "@/test/repo-path";
 
 describe("timelineCategories", () => {
   it("are the API's TimelineCategory values", () => {
     const document = JSON.parse(
-      readFileSync("../../contracts/openapi/insights.v1.json", "utf8"),
+      readFileSync(repoPath("contracts/openapi/insights.v1.json"), "utf8"),
     ) as { components: { schemas: { TimelineCategory: { enum: string[] } } } };
 
     expect([...timelineCategories].sort()).toEqual(

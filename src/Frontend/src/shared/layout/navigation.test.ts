@@ -11,6 +11,7 @@ import {
   navigation,
   visibleNavigation,
 } from "@/shared/layout/navigation";
+import { repoPath } from "@/test/repo-path";
 
 const labelsFor = (user: CurrentUser | null) =>
   visibleNavigation(user).map((item) => item.label);
@@ -105,7 +106,10 @@ describe("activeNavItem", () => {
 // personas' permissions. Paths are relative to the Vitest root (src/Frontend).
 describe("the end-to-end tests' navigation expectations", () => {
   const expected = JSON.parse(
-    readFileSync("../../tests/e2e/support/expected-navigation.json", "utf8"),
+    readFileSync(
+      repoPath("tests/e2e/support/expected-navigation.json"),
+      "utf8",
+    ),
   ) as {
     screens: { label: string; href: string }[];
     personas: Record<string, string[]>;
