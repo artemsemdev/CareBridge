@@ -20,6 +20,12 @@ internal static partial class BffAuthenticationExtensions
     /// <summary>The session cookie name. The <c>__Host-</c> prefix makes the browser require Secure, Path=/ and no Domain.</summary>
     public const string SessionCookieName = "__Host-carebridge-session";
 
+    /// <summary>The name prefix of the OIDC handler's correlation cookie during a sign-in.</summary>
+    public const string CorrelationCookiePrefix = "__Secure-carebridge.correlation.";
+
+    /// <summary>The name prefix of the OIDC handler's nonce cookie during a sign-in.</summary>
+    public const string NonceCookiePrefix = "__Secure-carebridge.nonce.";
+
     /// <summary>The <see cref="HttpContext.Items"/> key that carries the ID token hint to the sign-out redirect.</summary>
     public const string IdTokenHintItem = "CareBridge.Bff.IdTokenHint";
 
@@ -107,6 +113,10 @@ internal static partial class BffAuthenticationExtensions
         oidc.SignedOutCallbackPath = BffPaths.SignOutCallback;
         oidc.SignedOutRedirectUri = "/";
 
+        // The sign-in's short-lived correlation and nonce cookies carry the __Secure- prefix (ASVS 5.0 3.3.1, #93): their
+        // path is the callback, so __Host- is not possible.
+        oidc.CorrelationCookie.Name = CorrelationCookiePrefix;
+        oidc.NonceCookie.Name = NonceCookiePrefix;
         oidc.CorrelationCookie.SameSite = SameSiteMode.Lax;
         oidc.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
         oidc.NonceCookie.SameSite = SameSiteMode.Lax;

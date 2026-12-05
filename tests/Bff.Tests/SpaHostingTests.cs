@@ -81,6 +81,22 @@ public sealed class SpaHostingTests(SpaBffHost host) : IClassFixture<SpaBffHost>
         response.Headers.CacheControl.ShouldNotBeNull().ToString().ShouldBe("public, max-age=31536000, immutable");
     }
 
+    [Theory]
+    [InlineData(SpaBffHost.HashedAsset, "text/javascript")]
+    [InlineData("/favicon.svg", "image/svg+xml")]
+    [InlineData("/index.html", "text/html")]
+    public async Task TextFiles_NameTheirCharset(string path, string mediaType)
+    {
+        using var browser = host.Factory.CreateBrowser();
+
+        using var response = await browser.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var contentType = response.Content.Headers.ContentType.ShouldNotBeNull();
+        contentType.MediaType.ShouldBe(mediaType);
+        contentType.CharSet.ShouldBe("utf-8");
+    }
+
     [Fact]
     public async Task UnhashedFiles_AreRevalidated()
     {
@@ -157,7 +173,7 @@ public sealed class SpaHostingTests(SpaBffHost host) : IClassFixture<SpaBffHost>
         using var response = await browser.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
 
         AssertSecurityHeaders(response);
-        response.Headers.GetValues("Strict-Transport-Security").Single().ShouldStartWith("max-age=");
+        response.Headers.GetValues("Strict-Transport-Security").Single().ShouldBe("max-age=31536000; includeSubDomains");
     }
 
     [Fact]
@@ -173,6 +189,26 @@ public sealed class SpaHostingTests(SpaBffHost host) : IClassFixture<SpaBffHost>
         response.Headers.Contains("Server").ShouldBeFalse();
         response.Headers.Contains("X-Powered-By").ShouldBeFalse();
         response.Headers.GetValues("X-Downstream").Single().ShouldBe("kept");
+        response.Headers.CacheControl.ShouldNotBeNull().ToString().ShouldBe("no-store");
+        // HstsMiddleware writes the header before YARP forwards; it must survive the proxy (ZAP 10035, #93).
+        response.Headers.GetValues("Strict-Transport-Security").Single().ShouldBe("max-age=31536000; includeSubDomains");
+    }
+
+    [Fact]
+    public async Task ProxiedApiResponses_KeepTheServicesOwnCachePolicy()
+    {
+        using var session = await host.Factory.SignInAsync(Personas.Cora);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"/api/{BffFactory.ContextName}/items", UriKind.Relative));
+        request.Headers.Add(BffPaths.CsrfHeader, BffPaths.CsrfHeaderValue);
+        request.Headers.Add(EchoApi.CacheControlHeader, "private, max-age=60");
+
+        using var response = await session.Browser.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var cacheControl = response.Headers.CacheControl.ShouldNotBeNull();
+        cacheControl.Private.ShouldBeTrue();
+        cacheControl.MaxAge.ShouldBe(TimeSpan.FromSeconds(60));
+        cacheControl.NoStore.ShouldBeFalse();
     }
 
     [Fact]
@@ -196,6 +232,8 @@ public sealed class SpaHostingTests(SpaBffHost host) : IClassFixture<SpaBffHost>
         Header("X-Frame-Options").ShouldBe("DENY");
         Header("Referrer-Policy").ShouldBe("no-referrer");
         Header("Cross-Origin-Opener-Policy").ShouldBe("same-origin");
+        Header("Cross-Origin-Embedder-Policy").ShouldBe("require-corp");
+        Header("Cross-Origin-Resource-Policy").ShouldBe("same-origin");
         Header("Permissions-Policy").ShouldContain("camera=()");
         Header("Permissions-Policy").ShouldContain("geolocation=()");
     }

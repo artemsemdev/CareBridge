@@ -53,6 +53,14 @@ public static class BffHostingExtensions
                 kestrel.Limits.MaxRequestBodySize = bff.Value.MaxRequestBodySize;
             });
 
+        // HSTS for a year, subdomains included (ASVS 5.0 3.4.1, #93); UseHsts adds it outside Development, and never for
+        // loopback hosts.
+        services.AddHsts(hsts =>
+        {
+            hsts.MaxAge = TimeSpan.FromDays(365);
+            hsts.IncludeSubDomains = true;
+        });
+
         services.TryAddSingleton(TimeProvider.System);
         services.AddMemoryCache();
         services.AddProblemDetails(options => options.CustomizeProblemDetails = BffProblems.Customize);

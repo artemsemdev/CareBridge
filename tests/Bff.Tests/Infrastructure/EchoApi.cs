@@ -15,7 +15,7 @@ namespace Bff.Tests.Infrastructure;
 /// headers, body size and the claims of the bearer token, decoded without validation. It also sets a cookie and
 /// stack-revealing headers, which the BFF must not pass to the browser. A request with <see cref="LocationHeader"/>
 /// gets <c>201 Created</c> with that value as its <c>Location</c>, as a service answers a create; one with
-/// <see cref="StatusHeader"/> gets that status.
+/// <see cref="StatusHeader"/> gets that status, and one with <see cref="CacheControlHeader"/> that <c>Cache-Control</c>.
 /// </summary>
 public sealed class EchoApi : IAsyncDisposable
 {
@@ -26,6 +26,9 @@ public sealed class EchoApi : IAsyncDisposable
 
     /// <summary>The request header whose value the echo API answers with as its status code, for example <c>403</c>.</summary>
     public const string StatusHeader = "X-Echo-Status";
+
+    /// <summary>The request header whose value the echo API returns as its own <c>Cache-Control</c>.</summary>
+    public const string CacheControlHeader = "X-Echo-Cache-Control";
 
     private EchoApi(WebApplication app) => _app = app;
 
@@ -81,6 +84,11 @@ public sealed class EchoApi : IAsyncDisposable
         {
             context.Response.StatusCode = StatusCodes.Status201Created;
             context.Response.Headers.Location = location;
+        }
+
+        if (request.Headers.TryGetValue(CacheControlHeader, out var cacheControl))
+        {
+            context.Response.Headers.CacheControl = cacheControl;
         }
 
         if (request.Headers.TryGetValue(StatusHeader, out var status) && int.TryParse(status, out var code))
