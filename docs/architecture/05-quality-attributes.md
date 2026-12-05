@@ -174,6 +174,26 @@ Analytics workspace (`infra/azure/slo-alerts/`). They notify the environment's a
 (`infra/azure/alert-routing/`), whose e-mail receiver is the deployment input `CAREBRIDGE_ALERT_EMAIL` (Aspire parameter
 `alert-email`). Without it the action group has no receiver and the alerts show in the portal only (Monitor > Alerts).
 
+### Dead-letter alert
+
+Not an SLO, but it lives next to them in `infra/azure/slo-alerts/` and notifies the same action group (#278). The metric
+alert `cb-<env>-servicebus-dead-letters` watches the Service Bus namespace's `DeadletteredMessages` metric:
+
+| Setting | Value |
+|---|---|
+| Signal | `DeadletteredMessages` (`Microsoft.ServiceBus/namespaces`), aggregation **Maximum**, split by `EntityName`: one time series per topic, and topics added later are included |
+| Condition | Greater than 0, over a 15-minute window, evaluated every 15 minutes, at any hour (not only in demo hours) |
+| Severity | 3 (ticket); resolves by itself once the dead-letter sub-queues are empty |
+| Runbook | [Dead-letter replay](../runbooks/dead-letter-replay.md), named in the rule's description |
+
+It sees what the broker holds in the subscriptions' dead-letter sub-queues (`MaxDeliveryCount` exceeded, time to live
+expired). A running context drains its sub-queues into its own `wolverine_dead_letters` table while it runs
+([messaging guide §7](../developer/messaging.md#7-error-policy)), so the alert fires above all for the dead letters of a
+context that is down or scaled to zero, which nobody would otherwise see until the context wakes. A message that a
+handler fails three times goes into `wolverine_dead_letters` directly and never reaches the broker's sub-queue: the
+`carebridge.messaging.dead_letters` gauge and the `messaging-dead-letters` health check show it (charted in the
+workbook), but no Azure alert rule watches them yet.
+
 ### Where to see them
 
 The operations workbook, **CareBridge operations (cb-&lt;env&gt;)** (`infra/azure/workbook/`), shows both SLOs over the last
@@ -191,8 +211,9 @@ Prices from the [Azure Retail Prices API](https://prices.azure.com/api/retail/pr
 | 2 log alert rules evaluated every 5 minutes | "Alerts System Log Monitored at 5 Minute Frequency" $1.50 | $3.00 |
 | 4 log alert rules evaluated every 15 minutes or less often | "Alerts System Log Monitored at 15 Minute Frequency" $0.50 | $2.00 |
 | Action group e-mails | "Emails": first 1,000 a month free | $0 |
+| Dead-letter alert (#278): one time series per topic, 21 topics | "Alerts Metric Monitored" $0.10 per time series a month (the meter's first 10 a month are free, $1.10 if nothing else uses them) | $2.10 |
 | Workbook | No charge | $0 |
-| **Total** | | **$11.57** |
+| **Total** | | **$13.67** |
 
 The telemetry itself is ingested into the environment's Log Analytics workspace, under its daily cap
 (`AzureLandingZone:LogDailyCapGb`, 0.5 GB). If the cap is reached, ingestion stops until the next day and the SLO

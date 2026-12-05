@@ -218,7 +218,7 @@ internal static class AzureLandingZoneExtensions
         // SLOs, the availability test and the operations workbook read the workspace.
         AddAzureMonitorExport(builder, appInsights);
         var actionGroupId = AddAlertRouting(builder, options);
-        AddServiceLevelObjectives(builder, options, logs, appInsights, containerApps, actionGroupId);
+        AddServiceLevelObjectives(builder, options, logs, appInsights, containerApps, serviceBus, actionGroupId);
         AddWorkbook(builder, options, logs);
 
         // Cost guardrails (#97, ADR-017): the budget alerts through the same action group, the context APIs scale to zero,
@@ -262,7 +262,8 @@ internal static class AzureLandingZoneExtensions
 
     /// <summary>
     /// The SLOs (#96, docs/architecture/05-quality-attributes.md): the standard availability test on the BFF's public URL
-    /// and the multi-window burn-rate alerts of the availability and latency objectives (azure/slo-alerts.bicep).
+    /// and the multi-window burn-rate alerts of the availability and latency objectives, and next to them the Service Bus
+    /// dead-letter alert (#278) (azure/slo-alerts.bicep).
     /// </summary>
     private static void AddServiceLevelObjectives(
         IDistributedApplicationBuilder builder,
@@ -270,6 +271,7 @@ internal static class AzureLandingZoneExtensions
         IResourceBuilder<AzureLogAnalyticsWorkspaceResource> logs,
         IResourceBuilder<AzureApplicationInsightsResource> appInsights,
         IResourceBuilder<AzureContainerAppEnvironmentResource> containerApps,
+        IResourceBuilder<AzureServiceBusResource> serviceBus,
         BicepOutputReference actionGroupId)
     {
         builder.AddBicepTemplate(SloAlertsResourceName, "azure/slo-alerts.bicep")
@@ -278,6 +280,7 @@ internal static class AzureLandingZoneExtensions
             .WithParameter("workspaceId", new BicepOutputReference("logAnalyticsWorkspaceId", logs.Resource))
             .WithParameter("actionGroupId", actionGroupId)
             .WithParameter("containerAppsDefaultDomain", new BicepOutputReference("AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN", containerApps.Resource))
+            .WithParameter("serviceBusNamespaceId", new BicepOutputReference("id", serviceBus.Resource))
             .WithDemoHours(options)
             .WithParameter("tagsJson", JsonSerializer.Serialize(options.Tags));
     }

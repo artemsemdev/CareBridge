@@ -7,7 +7,8 @@ namespace CareBridge.AppHost.Tests;
 /// <summary>
 /// Azure Monitor in the published environment (#96), checked without Azure: every container app exports to Application
 /// Insights, the alerts go to an action group whose e-mail is a deployment parameter, the SLO burn-rate alerts and the
-/// availability test exist, and the operations workbook queries exactly the metric instruments the services define.
+/// availability test exist, the Service Bus dead-letter alert (#278) watches every topic, and the operations workbook
+/// queries exactly the metric instruments the services define.
 /// </summary>
 public sealed partial class AppHostAzureMonitorTests
 {
@@ -86,6 +87,27 @@ public sealed partial class AppHostAzureMonitorTests
     }
 
     [Fact]
+    public void Bicep_DeadLetterAlert_WatchesEveryTopicOfTheNamespace_AndRoutesToTheActionGroup()
+    {
+        var slo = ReadBicep("slo-alerts", "slo-alerts.bicep");
+
+        // A metric alert on the namespace: the maximum of DeadletteredMessages over 15 minutes, one time series per topic.
+        Assert.Contains("'Microsoft.Insights/metricAlerts@", slo, StringComparison.Ordinal);
+        Assert.Contains("metricNamespace: 'Microsoft.ServiceBus/namespaces'", slo, StringComparison.Ordinal);
+        Assert.Contains("metricName: 'DeadletteredMessages'", slo, StringComparison.Ordinal);
+        Assert.Matches(DeadLetterDimension(), slo);
+        Assert.Contains("timeAggregation: 'Maximum'", slo, StringComparison.Ordinal);
+        Assert.Matches(DeadLetterSchedule(), slo);
+        Assert.Contains("actionGroupId: actionGroupId", slo, StringComparison.Ordinal);
+        Assert.Contains("docs/runbooks/dead-letter-replay.md", slo, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(RepositoryRoot(), "docs", "runbooks", "dead-letter-replay.md")));
+
+        // The namespace comes from the messaging module's output: no new deployment input.
+        var main = ReadBicep(".", "main.bicep");
+        Assert.Contains("serviceBusNamespaceId: messaging.outputs.id", main, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Bicep_Workbook_QueriesEveryCareBridgeInstrument_AndNoOther()
     {
         var workbook = ReadBicep("workbook", "workbook.bicep");
@@ -155,6 +177,13 @@ public sealed partial class AppHostAzureMonitorTests
 
     [GeneratedRegex(@"""(?<value>carebridge\.[a-z0-9_.]+)""")]
     private static partial Regex StringLiteralPattern();
+
+    [GeneratedRegex(@"name: 'EntityName'\s+operator: 'Include'\s+values: \[\s+'\*'\s+\]")]
+    private static partial Regex DeadLetterDimension();
+
+    // Severity 3, evaluated every 15 minutes over the last 15 minutes, firing above 0.
+    [GeneratedRegex(@"name: '\$\{namePrefix\}-servicebus-dead-letters'[\s\S]+?severity: 3[\s\S]+?evaluationFrequency: 'PT15M'\s+windowSize: 'PT15M'[\s\S]+?operator: 'GreaterThan'\s+threshold: 0")]
+    private static partial Regex DeadLetterSchedule();
 
     [GeneratedRegex(@"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}")]
     private static partial Regex EmailAddressPattern();

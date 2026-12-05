@@ -18,6 +18,14 @@
 // never burns the budget. A long window needs a minimum number of events, so one failed request on an idle demo does not
 // page anyone. The rules notify the action group of alert-routing.bicep.
 //
+// Next to them, the dead-letter alert (#278): a metric alert on the Service Bus namespace's DeadletteredMessages, the
+// maximum over 15 minutes split by EntityName (one time series per topic), that fires while any topic has a message in
+// a subscription's dead-letter sub-queue, at any hour, and resolves once the sub-queues are empty. It sees the broker's
+// sub-queues only: a running context drains them into its wolverine_dead_letters table (#92), so the alert catches above
+// all the dead letters of a context that is down or scaled to zero, which nobody would otherwise see. Handler failures
+// that Wolverine stores in that table directly never reach the broker's sub-queue (docs/developer/messaging.md
+// section 8). Severity 3, the same action group; the runbook is docs/runbooks/dead-letter-replay.md.
+//
 // A hand-written module that the AppHost adds with AddBicepTemplate("slo-alerts", "azure/slo-alerts.bicep") when it is
 // published; aspire publish copies it into infra/azure/slo-alerts/.
 
@@ -35,6 +43,9 @@ param actionGroupId string
 
 @description('Default domain of the Container Apps environment; the BFF\'s public FQDN is bff.<domain>.')
 param containerAppsDefaultDomain string
+
+@description('Resource ID of the Service Bus namespace (messaging module output id), whose dead letters alert.')
+param serviceBusNamespaceId string
 
 @description('Start of demo hours, hour of the day in UTC (inclusive).')
 param demoHoursStartUtc string
@@ -250,8 +261,58 @@ resource burnRateAlerts 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [f
   }
 }]
 
+// One time series per topic ('*' takes in topics added later), about $0.10 each a month
+// (docs/architecture/05-quality-attributes.md "What the SLOs cost").
+resource deadLetterAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: '${namePrefix}-servicebus-dead-letters'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'A Service Bus topic has dead-lettered messages in a subscription\'s dead-letter sub-queue (#278). Find the context, the cause and replay or purge with the runbook docs/runbooks/dead-letter-replay.md.'
+    severity: 3
+    enabled: true
+    scopes: [
+      serviceBusNamespaceId
+    ]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          criterionType: 'StaticThresholdCriterion'
+          name: 'dead-lettered-messages'
+          metricNamespace: 'Microsoft.ServiceBus/namespaces'
+          metricName: 'DeadletteredMessages'
+          dimensions: [
+            {
+              name: 'EntityName'
+              operator: 'Include'
+              values: [
+                '*'
+              ]
+            }
+          ]
+          timeAggregation: 'Maximum'
+          operator: 'GreaterThan'
+          threshold: 0
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: [
+      {
+        actionGroupId: actionGroupId
+      }
+    ]
+  }
+}
+
 @description('The URL the availability test probes.')
 output availabilityTestUrl string = availabilityTestUrl
 
 @description('Names of the burn-rate alert rules.')
 output burnRateAlertNames array = [for (rule, i) in rules: burnRateAlerts[i].name]
+
+@description('Name of the Service Bus dead-letter alert rule.')
+output deadLetterAlertName string = deadLetterAlert.name

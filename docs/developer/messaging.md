@@ -234,8 +234,14 @@ It publishes them in three ways, all visible in the Aspire dashboard:
 | Health check | `messaging-dead-letters`: `Degraded` while any dead letter exists, with the counts as data. A degraded readiness probe still answers HTTP 200, so dead letters never take a replica out of rotation. |
 | Log | A warning each time the total grows, naming the context and both counts |
 
-In Azure the gauge is charted in the operations workbook; it has no alert rule yet, so the
-[runbooks](../runbooks/README.md#alert-or-symptom-to-runbook) check it in every incident.
+**Alert in Azure** (#278). The metric alert `cb-<env>-servicebus-dead-letters` (`infra/azure/slo-alerts/`) fires,
+severity 3, when the namespace's `DeadletteredMessages` metric is above 0 for any topic over 15 minutes, and notifies
+the environment's action group with the [dead-letter replay runbook](../runbooks/dead-letter-replay.md) in its
+description ([quality attributes](../architecture/05-quality-attributes.md#dead-letter-alert)). It reads the broker, not
+the gauge: it sees the native dead-letter sub-queues, which a running context drains into `wolverine_dead_letters`
+while it runs, so it fires above all for a context that is down or scaled to zero. Handler failures dead-lettered into
+the table directly never reach the broker's sub-queue; in Azure they show on the gauge, charted in the operations
+workbook, which the [runbooks](../runbooks/README.md#alert-or-symptom-to-runbook) check in every incident.
 
 **Inspect, replay, purge.** With the dead-letter tool `carebridge-dead-letters` (`tools/DeadLetters`, #92), which
 reads the context's database only and never prints a payload; the procedure is the
