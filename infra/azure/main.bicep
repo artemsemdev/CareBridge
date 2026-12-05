@@ -10,11 +10,11 @@ param postgres_admin_group_object_id string
 
 param postgres_admin_group_name string
 
+param alert_email string = 'none'
+
 param budget_monthly_usd string = '50'
 
-param budget_alert_email string
-
-param alert_email string = 'none'
+param postgres_auto_stop string = 'false'
 
 resource rg 'Microsoft.Resources/resourceGroups@2023-07-01' = {
   name: resourceGroupName
@@ -117,17 +117,6 @@ module aca 'aca/aca.bicep' = {
   }
 }
 
-module budget 'budget/budget.bicep' = {
-  name: 'budget'
-  scope: rg
-  params: {
-    location: location
-    budgetName: 'cb-dev-budget'
-    monthlyBudgetUsd: budget_monthly_usd
-    alertEmail: budget_alert_email
-  }
-}
-
 module alert_routing 'alert-routing/alert-routing.bicep' = {
   name: 'alert-routing'
   scope: rg
@@ -163,6 +152,32 @@ module workbook 'workbook/workbook.bicep' = {
     location: location
     namePrefix: 'cb-dev'
     workspaceId: logs.outputs.logAnalyticsWorkspaceId
+    demoHoursStartUtc: '8'
+    demoHoursEndUtc: '20'
+    demoWeekdaysOnly: 'true'
+    tagsJson: '{"app":"carebridge","cost-center":"carebridge-portfolio","env":"dev","owner":"artemsemdev"}'
+  }
+}
+
+module budget 'budget/budget.bicep' = {
+  name: 'budget'
+  scope: rg
+  params: {
+    location: location
+    budgetName: 'cb-dev-budget'
+    monthlyBudgetUsd: budget_monthly_usd
+    actionGroupId: alert_routing.outputs.id
+  }
+}
+
+module postgres_schedule 'postgres-schedule/postgres-schedule.bicep' = {
+  name: 'postgres-schedule'
+  scope: rg
+  params: {
+    location: location
+    namePrefix: 'cb-dev'
+    postgresServerName: postgres.outputs.name
+    autoStop: postgres_auto_stop
     demoHoursStartUtc: '8'
     demoHoursEndUtc: '20'
     demoWeekdaysOnly: 'true'

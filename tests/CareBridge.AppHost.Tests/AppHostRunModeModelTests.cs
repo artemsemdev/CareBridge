@@ -32,7 +32,8 @@ public sealed class AppHostRunModeModelTests
         // Nothing from the landing zone and no publish-only parameter.
         string[] publishOnly =
         [
-            "aca", "logs", "appinsights", "keyvault", "budget", "budget-monthly-usd", "budget-alert-email",
+            "aca", "logs", "appinsights", "keyvault", "budget", "budget-monthly-usd", "alert-email", "alert-routing",
+            "slo-alerts", "workbook", "postgres-schedule", "postgres-auto-stop",
             "bff-dataprotection-key", "bff-oidc-authority", "bff-oidc-client-id", "entra-tenant-id", "care-management-api-client-id",
             "monitoring-api-client-id", "coordination-api-client-id", "notifications-api-client-id", "notifications-identity",
             "notifications-email", "audit-api-client-id", "postgres-admin-group-object-id", "postgres-admin-group-name",

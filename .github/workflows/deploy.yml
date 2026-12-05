@@ -146,9 +146,9 @@ jobs:
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-      CAREBRIDGE_BUDGET_ALERT_EMAIL: ${{ vars.CAREBRIDGE_BUDGET_ALERT_EMAIL }}
       CAREBRIDGE_BUDGET_MONTHLY_USD: ${{ vars.CAREBRIDGE_BUDGET_MONTHLY_USD }}
       CAREBRIDGE_ALERT_EMAIL: ${{ vars.CAREBRIDGE_ALERT_EMAIL }}
+      CAREBRIDGE_POSTGRES_AUTO_STOP: ${{ vars.CAREBRIDGE_POSTGRES_AUTO_STOP }}
       CAREBRIDGE_BFF_OIDC_AUTHORITY: ${{ vars.CAREBRIDGE_BFF_OIDC_AUTHORITY }}
       CAREBRIDGE_BFF_OIDC_CLIENT_ID: ${{ vars.CAREBRIDGE_BFF_OIDC_CLIENT_ID }}
       CAREBRIDGE_ENTRA_TENANT_ID: ${{ vars.CAREBRIDGE_ENTRA_TENANT_ID }}
@@ -178,6 +178,11 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # With the stop schedule on (postgres-auto-stop, #97), a deployment outside demo hours finds the server stopped;
+      # the migrations need it. Nothing to do on an environment's first deployment.
+      - name: Start PostgreSQL if the stop schedule has stopped it
+        run: scripts/azure/postgres-power.sh "$RESOURCE_GROUP" start
 
       # What serves traffic now, for the rollback. Empty on an environment's first deployment.
       - name: Record the revisions that serve traffic

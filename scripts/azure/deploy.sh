@@ -17,7 +17,6 @@
 # Required environment variables (all of them for a full deployment; AZURE_SUBSCRIPTION_ID only for --key-vault-only,
 # which passes the others on when they are set):
 #   AZURE_SUBSCRIPTION_ID                       subscription to deploy into (Aspire's Azure__SubscriptionId)
-#   CAREBRIDGE_BUDGET_ALERT_EMAIL               address that receives the budget alerts (parameter budget-alert-email)
 #   CAREBRIDGE_BFF_OIDC_AUTHORITY               the BFF's OIDC authority in the external tenant,
 #                                               https://<subdomain>.ciamlogin.com/<tenant ID>/v2.0 (bff-oidc-authority)
 #   CAREBRIDGE_BFF_OIDC_CLIENT_ID               the BFF app registration's client ID (bff-oidc-client-id)
@@ -42,9 +41,13 @@
 #   AZURE_LOCATION                 region (default in the AppHost: eastus)
 #   AZURE_RESOURCE_GROUP           resource group (default in the AppHost: cb-<env>-rg)
 #   CAREBRIDGE_BUDGET_MONTHLY_USD  monthly budget in whole US dollars (default in the AppHost: 50)
-#   CAREBRIDGE_ALERT_EMAIL         address that receives the SLO burn-rate alerts through the environment's action group
-#                                  (parameter alert-email, #96); unset: the action group has no receiver and the alerts
-#                                  show in the portal only
+#   CAREBRIDGE_ALERT_EMAIL         address that receives the SLO burn-rate alerts and the budget alerts through the
+#                                  environment's action group (parameter alert-email, #96, #97); unset: the action group
+#                                  has no receiver, the alerts show in the portal only and the budget e-mails the
+#                                  resource group's owners
+#   CAREBRIDGE_POSTGRES_AUTO_STOP  true or false (default false): stop the PostgreSQL server after demo hours and start it
+#                                  before them (parameter postgres-auto-stop, #97). While it is stopped, the demo and
+#                                  any deployment fail until postgres-power.sh start (spin-up.sh does this)
 #
 # No secret is passed to this script or to Aspire (#60): the apps reach PostgreSQL and Service Bus with their managed
 # identities, and the BFF's client secret is a Key Vault reference that the container app resolves with the BFF's own
@@ -92,7 +95,6 @@ cd "$repo_root"
 
 # Each required variable with the Aspire setting it becomes.
 required=(
-  "CAREBRIDGE_BUDGET_ALERT_EMAIL:Parameters__budget-alert-email"
   "CAREBRIDGE_BFF_OIDC_AUTHORITY:Parameters__bff-oidc-authority"
   "CAREBRIDGE_BFF_OIDC_CLIENT_ID:Parameters__bff-oidc-client-id"
   "CAREBRIDGE_ENTRA_TENANT_ID:Parameters__entra-tenant-id"
@@ -111,6 +113,7 @@ optional=(
   "AZURE_RESOURCE_GROUP:Azure__ResourceGroup"
   "CAREBRIDGE_BUDGET_MONTHLY_USD:Parameters__budget-monthly-usd"
   "CAREBRIDGE_ALERT_EMAIL:Parameters__alert-email"
+  "CAREBRIDGE_POSTGRES_AUTO_STOP:Parameters__postgres-auto-stop"
 )
 
 if [ -z "${AZURE_SUBSCRIPTION_ID:-}" ]; then
@@ -129,6 +132,20 @@ if [ "$key_vault_only" = false ] && [ ${#missing[@]} -gt 0 ]; then
   echo "Set these environment variables (see the header of $0): ${missing[*]}" >&2
   exit 2
 fi
+
+if [ -n "${CAREBRIDGE_BUDGET_ALERT_EMAIL:-}" ]; then
+  echo "CAREBRIDGE_BUDGET_ALERT_EMAIL is no longer used (#97): the budget notifies the environment's action group." >&2
+  echo "Set CAREBRIDGE_ALERT_EMAIL instead (it receives the budget and the SLO alerts) and unset CAREBRIDGE_BUDGET_ALERT_EMAIL." >&2
+  exit 2
+fi
+
+case "${CAREBRIDGE_POSTGRES_AUTO_STOP:-}" in
+  "" | true | false) ;;
+  *)
+    echo "CAREBRIDGE_POSTGRES_AUTO_STOP must be true or false, not '$CAREBRIDGE_POSTGRES_AUTO_STOP'." >&2
+    exit 2
+    ;;
+esac
 
 if [ -n "$(printenv 'Parameters__bff-oidc-client-secret' || true)" ]; then
   echo "Parameters__bff-oidc-client-secret is set, but the BFF's client secret is no longer a deployment parameter (#60)." >&2
