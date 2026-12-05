@@ -275,8 +275,9 @@ Alerts route to email and Teams webhook (simulated for portfolio). In production
 ## SLI/SLO Suggestions
 
 The v2 SLOs that are implemented, availability 99.5 % and BFF latency p95 < 500 ms in demo hours with burn-rate alerts
-(#96), are defined in [quality attributes](05-quality-attributes.md#service-level-objectives). The table below is the
-v0.6 list of suggestions.
+(#96), are defined in [quality attributes](05-quality-attributes.md#service-level-objectives), next to the
+[performance budgets](05-quality-attributes.md#performance-budgets) that k6 checks on a CI runner (#91). The table below
+is the v0.6 list of suggestions.
 
 | SLI | Measurement | SLO Target | Error Budget (Monthly) |
 |---|---|---|---|
