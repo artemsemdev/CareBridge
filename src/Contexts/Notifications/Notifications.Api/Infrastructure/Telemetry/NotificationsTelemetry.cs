@@ -19,13 +19,16 @@ internal static class NotificationsTelemetry
     /// <summary>The span attribute that carries the alert's id. Ids are allowed in spans, never in metric tags.</summary>
     public const string AlertIdAttribute = "carebridge.alert.id";
 
+    /// <summary>The span attribute that carries the appointment's id.</summary>
+    public const string AppointmentIdAttribute = "carebridge.appointment.id";
+
     /// <summary>The span attribute that carries the case's id.</summary>
     public const string CaseIdAttribute = "carebridge.case.id";
 
     /// <summary>The span attribute that carries a notification's id.</summary>
     public const string NotificationIdAttribute = "carebridge.notification.id";
 
-    /// <summary>The span attribute with the number of notifications an alert event created.</summary>
+    /// <summary>The span attribute with the number of notifications an event created.</summary>
     public const string NotificationCountAttribute = "carebridge.notifications.count";
 
     /// <summary>Gets the context's spans: one per use case that is worth its own span in a trace.</summary>
@@ -35,8 +38,8 @@ internal static class NotificationsTelemetry
 /// <summary>
 /// The context's domain metrics on the <c>CareBridge.Notifications</c> meter. Instruments follow the metric conventions
 /// (<c>carebridge.&lt;things&gt;.&lt;what happened&gt;</c>, UCUM units, bounded tag values), which
-/// <see cref="CareBridgeMeterExtensions"/> checks when the meter is created. A recipient, an address, an alert or a case
-/// is never a tag.
+/// <see cref="CareBridgeMeterExtensions"/> checks when the meter is created. A recipient, an address, an alert, an
+/// appointment or a case is never a tag.
 /// </summary>
 public sealed class NotificationsMetrics
 {
@@ -64,7 +67,7 @@ public sealed class NotificationsMetrics
     public NotificationsMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.CreateCareBridgeMeter(NotificationsTelemetry.Name);
-        _created = meter.CreateCareBridgeCounter(NotificationsCreated, "{notification}", "Notifications created from alert events, by channel and kind.");
+        _created = meter.CreateCareBridgeCounter(NotificationsCreated, "{notification}", "Notifications created from alert and appointment events, by channel and kind.");
         _delivered = meter.CreateCareBridgeCounter(NotificationsDelivered, "{notification}", "Notifications delivered, by channel: in-app when stored, e-mail when the provider accepted it.");
         _emailAttemptsFailed = meter.CreateCareBridgeCounter(EmailAttemptsFailed, "{attempt}", "Failed e-mail attempts, by outcome: retried later or given up.");
     }

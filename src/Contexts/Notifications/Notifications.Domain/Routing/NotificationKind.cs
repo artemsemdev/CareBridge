@@ -11,6 +11,12 @@ public enum NotificationKind
 
     /// <summary>Nobody acknowledged a Critical alert within monitoring's SLA (<c>carebridge.monitoring.alert-escalated</c>).</summary>
     AlertEscalated,
+
+    /// <summary>
+    /// An appointment was missed: a no-show, or not completed within its grace period
+    /// (<c>carebridge.coordination.appointment-missed</c>).
+    /// </summary>
+    AppointmentMissed,
 }
 
 /// <summary>The stable codes of the notification kinds.</summary>
@@ -27,6 +33,15 @@ public static class NotificationKinds
     {
         NotificationKind.AlertRaised => "alert-raised",
         NotificationKind.AlertEscalated => "alert-escalated",
+        NotificationKind.AppointmentMissed => "appointment-missed",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown notification kind."),
     };
+
+    /// <summary>
+    /// Returns whether a kind is about an alert, whose notifications carry its severity and type, and whose routing
+    /// rules match by severity.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns><see langword="true"/> for <see cref="NotificationKind.AlertRaised"/> and <see cref="NotificationKind.AlertEscalated"/>.</returns>
+    public static bool IsAboutAlert(this NotificationKind kind) => kind is NotificationKind.AlertRaised or NotificationKind.AlertEscalated;
 }

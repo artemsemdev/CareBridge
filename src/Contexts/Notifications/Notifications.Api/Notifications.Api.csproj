@@ -7,7 +7,8 @@
     block, ADR-018).
     It may reference its own Domain and Contracts, other contexts' *.Contracts, CareBridge.BuildingBlocks.* and
     CareBridge.ServiceDefaults, but never another context's Domain, Api or Migrator (tests/Architecture.Tests).
-    It consumes monitoring's alert-raised and alert-escalated from Monitoring.Contracts (#80).
+    It consumes monitoring's alert-raised and alert-escalated from Monitoring.Contracts (#80), and coordination's
+    appointment-missed from Coordination.Contracts (#269).
   -->
 
   <!--
@@ -60,6 +61,7 @@
     <ProjectReference Include="..\Notifications.Domain\Notifications.Domain.csproj" />
     <ProjectReference Include="..\Notifications.Contracts\Notifications.Contracts.csproj" />
     <ProjectReference Include="..\..\Monitoring\Monitoring.Contracts\Monitoring.Contracts.csproj" />
+    <ProjectReference Include="..\..\Coordination\Coordination.Contracts\Coordination.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Api\CareBridge.BuildingBlocks.Api.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Data\CareBridge.BuildingBlocks.Data.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\CareBridge.BuildingBlocks.Messaging\CareBridge.BuildingBlocks.Messaging.csproj" />

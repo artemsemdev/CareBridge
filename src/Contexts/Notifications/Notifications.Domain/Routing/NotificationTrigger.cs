@@ -30,9 +30,20 @@ public enum AlertType
 }
 
 /// <summary>
-/// The fact a notification is about: an alert monitoring raised or escalated, as the integration event carries it. It
-/// holds identifiers, codes and instants only, so nothing rendered from it can carry a reading, a name or a note.
+/// The fact a notification is about, as the integration event carries it: an alert (<see cref="AlertTrigger"/>) or a
+/// missed appointment (<see cref="AppointmentMissedTrigger"/>). It holds identifiers, codes and instants only, so nothing
+/// rendered from it can carry a reading, a name or a note.
 /// </summary>
+/// <param name="Kind">What the notification tells.</param>
+/// <param name="SourceId">
+/// The thing the event is about: the alert, or the appointment. With <paramref name="Kind"/>, the source of the
+/// notifications: a recipient gets at most one notification per channel for a source.
+/// </param>
+/// <param name="CaseId">The case it is about: the only reference to the patient a notification may carry.</param>
+/// <param name="OccurredAt">When it happened.</param>
+public abstract record NotificationTrigger(NotificationKind Kind, Guid SourceId, Guid CaseId, DateTimeOffset OccurredAt);
+
+/// <summary>An alert monitoring raised or escalated (<c>alert-raised</c>, <c>alert-escalated</c>).</summary>
 /// <param name="Kind">Raised or escalated.</param>
 /// <param name="AlertId">The alert.</param>
 /// <param name="CaseId">The case it is about: the only reference to the patient a notification may carry.</param>
@@ -47,4 +58,8 @@ public sealed record AlertTrigger(
     Severity Severity,
     AlertType AlertType,
     string? RuleCode,
-    DateTimeOffset OccurredAt);
+    DateTimeOffset OccurredAt) : NotificationTrigger(Kind, AlertId, CaseId, OccurredAt)
+{
+    /// <summary>Gets the alert: the trigger's <see cref="NotificationTrigger.SourceId"/>, so a copy made with <c>with</c> keeps them one value.</summary>
+    public Guid AlertId { get => SourceId; init => SourceId = value; }
+}

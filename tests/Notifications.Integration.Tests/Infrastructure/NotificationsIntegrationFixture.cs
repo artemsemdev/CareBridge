@@ -9,6 +9,7 @@ using CareBridge.BuildingBlocks.Messaging;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CareBridge.BuildingBlocks.Testing.Containers;
+using Coordination.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -25,8 +26,8 @@ namespace Notifications.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// The real Notifications API against real infrastructure: PostgreSQL 18 (migrated by the real migrator), the Service
-/// Bus emulator, with monitoring's alert topics subscribed by <c>notifications</c> and a tap subscription on every topic
-/// the tests read, and Mailpit (the SMTP server of run mode), read through its HTTP API. Every test is
+/// Bus emulator, with monitoring's alert topics and coordination's appointment-missed subscribed by <c>notifications</c>
+/// and a tap subscription on every topic the tests read, and Mailpit (the SMTP server of run mode), read through its HTTP API. Every test is
 /// <c>[IntegrationFact]</c>.
 /// </summary>
 public sealed class NotificationsIntegrationFixture : IAsyncLifetime
@@ -56,6 +57,8 @@ public sealed class NotificationsIntegrationFixture : IAsyncLifetime
     public static string AlertRaisedTopic => MessagingTopology.TopicFor<AlertRaised>();
 
     public static string AlertEscalatedTopic => MessagingTopology.TopicFor<AlertEscalated>();
+
+    public static string AppointmentMissedTopic => MessagingTopology.TopicFor<AppointmentMissed>();
 
     public static string NotificationSentTopic => MessagingTopology.TopicFor<NotificationSent>();
 
@@ -236,11 +239,23 @@ public sealed class NotificationsIntegrationFixture : IAsyncLifetime
     /// <param name="integrationEvent">The event.</param>
     /// <param name="messageId">The message id; a new one by default.</param>
     /// <returns>The message id.</returns>
-    public async Task<Guid> SendAsync<TEvent>(TEvent integrationEvent, Guid? messageId = null)
+    public Task<Guid> SendAsync<TEvent>(TEvent integrationEvent, Guid? messageId = null)
+        where TEvent : class, IIntegrationEvent =>
+        SendJsonAsync<TEvent>(JsonSerializer.Serialize(integrationEvent, IntegrationEventJson.Options), messageId);
+
+    /// <summary>
+    /// Puts a JSON body on the topic of <typeparamref name="TEvent"/>, with the producer's <c>Subject</c>: for a body
+    /// written by hand from the event's committed JSON Schema (the consumer's side of the contract).
+    /// </summary>
+    /// <typeparam name="TEvent">The event type the body claims to be.</typeparam>
+    /// <param name="json">The body.</param>
+    /// <param name="messageId">The message id; a new one by default.</param>
+    /// <returns>The message id.</returns>
+    public async Task<Guid> SendJsonAsync<TEvent>(string json, Guid? messageId = null)
         where TEvent : class, IIntegrationEvent
     {
         var id = messageId ?? Guid.CreateVersion7();
-        var message = new ServiceBusMessage(BinaryData.FromString(JsonSerializer.Serialize(integrationEvent, IntegrationEventJson.Options)))
+        var message = new ServiceBusMessage(BinaryData.FromString(json))
         {
             MessageId = id.ToString(),
             Subject = IntegrationEventDescriptor.For<TEvent>().MessageTypeName,
@@ -274,6 +289,7 @@ public sealed class NotificationsIntegrationFixture : IAsyncLifetime
             new ServiceBusEmulatorConfig()
                 .WithTopic(AlertRaisedTopic, ContextSubscription, TapSubscription)
                 .WithTopic(AlertEscalatedTopic, ContextSubscription, TapSubscription)
+                .WithTopic(AppointmentMissedTopic, ContextSubscription, TapSubscription)
                 .WithTopic(NotificationSentTopic, TapSubscription);
     }
 }

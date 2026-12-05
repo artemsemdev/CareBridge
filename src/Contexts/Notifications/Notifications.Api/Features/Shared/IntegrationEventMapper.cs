@@ -10,7 +10,7 @@ namespace Notifications.Api.Features.Shared;
 /// <summary>
 /// Maps the notification's domain events to the published integration events: <see cref="NotificationDelivered"/> to
 /// <c>notification-sent</c>. The contract carries ids, the channel, the recipient's user key and the template code; never
-/// the address, the subject or the text (ADR-016 §5).
+/// the address, the subject or the text (ADR-016 §5). The alert id is set only for a notification about an alert.
 /// </summary>
 internal static class IntegrationEventMapper
 {

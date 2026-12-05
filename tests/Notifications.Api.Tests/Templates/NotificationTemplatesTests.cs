@@ -5,8 +5,9 @@ using Notifications.Domain.Routing;
 namespace Notifications.Api.Tests.Templates;
 
 /// <summary>
-/// The notification templates: every kind renders its subject, in-app text and e-mail body from the allow-listed fields
-/// only, and a template that names any other field (the PHI guard) is refused when the templates load.
+/// The notification templates: every kind renders its subject, in-app text and e-mail body from its allow-listed fields
+/// only, and a template that names any other field (the PHI guard), another kind's field included, is refused when the
+/// templates load.
 /// </summary>
 public sealed class NotificationTemplatesTests
 {
@@ -15,6 +16,10 @@ public sealed class NotificationTemplatesTests
     private static readonly Guid AlertId = Guid.Parse("019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13");
 
     private static readonly Guid CaseId = Guid.Parse("019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d");
+
+    private static readonly Guid AppointmentId = Guid.Parse("019a9a12-7d4e-7f63-9a2b-5c7d9e1f3a46");
+
+    private static readonly DateTimeOffset ScheduledAt = new(2026, 11, 30, 14, 0, 0, TimeSpan.Zero);
 
     private static readonly DateTimeOffset RaisedAt = new(2026, 12, 1, 8, 1, 5, TimeSpan.Zero);
 
@@ -86,6 +91,80 @@ public sealed class NotificationTemplatesTests
         email.Body.ShouldContain($"https://carebridge.example.com/alerts?caseId={CaseId}");
     }
 
+    [Fact]
+    public void AppointmentMissed_InApp_RendersTheSubjectTextAndTheLinkToTheAppointmentsTab()
+    {
+        var content = Render(Missed(), NotificationChannel.InApp);
+
+        content.Subject.ShouldBe($"[CareBridge] Missed follow-up visit on case {CaseId}");
+        content.Body.ShouldBe(
+            $"Follow-up visit scheduled for 2026-11-30 14:00 UTC missed for case {CaseId}: the patient did not come. "
+            + "Open the appointments of the case to follow up.");
+        content.Link.ShouldBe($"/cases/{CaseId}?tab=appointments");
+    }
+
+    [Fact]
+    public void AppointmentMissed_Email_RendersEveryLine_WithTheAbsoluteLink()
+    {
+        var content = Render(Missed() with { AppointmentType = AppointmentType.LabWork }, NotificationChannel.Email);
+
+        content.Subject.ShouldBe($"[CareBridge] Missed lab work appointment on case {CaseId}");
+        content.Body.ShouldBe(
+            $"""
+            A lab work appointment of a case you coordinate was missed: the patient did not come.
+
+            Case: {CaseId}
+            Appointment: {AppointmentId}
+            Scheduled for: 2026-11-30 14:00 UTC
+            Missed at: 2026-11-30 14:20 UTC
+
+            Open the appointments of the case in CareBridge to follow up: https://carebridge.example.com/cases/{CaseId}?tab=appointments
+
+            This message carries no clinical details. Sign in to CareBridge to see them.
+            """.ReplaceLineEndings("\n"));
+        content.Link.ShouldBe($"/cases/{CaseId}?tab=appointments", "the stored link stays relative");
+    }
+
+    [Theory]
+    [InlineData(MissedAppointmentReasons.NoShow, "the patient did not come")]
+    [InlineData(MissedAppointmentReasons.NotCompleted, "not completed within its grace period")]
+    [InlineData("rescheduled-by-clinic", "rescheduled-by-clinic")]
+    public void AppointmentMissed_SaysTheReasonInWords_AndAnUnknownReasonAsItsCode(string reasonCode, string said)
+    {
+        var content = Render(Missed() with { ReasonCode = reasonCode, AppointmentType = AppointmentType.Specialist }, NotificationChannel.InApp);
+
+        content.Body.ShouldBe(
+            $"Specialist appointment scheduled for 2026-11-30 14:00 UTC missed for case {CaseId}: {said}. Open the appointments of the case to follow up.");
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryAppointmentTypeAndChannel))]
+    public void EveryAppointmentCombination_Renders_WithinTheLimits(AppointmentType type, NotificationChannel channel)
+    {
+        var content = Render(Missed() with { AppointmentType = type }, channel);
+
+        content.Subject.Length.ShouldBeLessThanOrEqualTo(NotificationContent.MaxSubjectLength);
+        content.Body.Length.ShouldBeLessThanOrEqualTo(NotificationContent.MaxBodyLength);
+        content.Subject.ShouldContain(CaseId.ToString());
+        content.Body.ShouldContain(CaseId.ToString());
+        (content.Subject + content.Body).ShouldNotContain("{{");
+    }
+
+    [Theory]
+    [InlineData("severity")]
+    [InlineData("alert_id")]
+    [InlineData("location")]
+    [InlineData("patient_name")]
+    public void Load_AnAppointmentTemplateThatNamesAFieldOutsideItsKind_IsRefused(string field)
+    {
+        var sources = EmbeddedSources();
+        sources["appointment-missed.in-app.sbn-txt"] += $" {{{{ {field} }}}}";
+
+        var exception = Should.Throw<InvalidOperationException>(() => NotificationTemplates.Load(sources));
+
+        exception.Message.ShouldContain($"appointment-missed.in-app.sbn-txt: names {field}, which a notification template may not use.");
+    }
+
     [Theory]
     [MemberData(nameof(EveryKindSeverityTypeAndChannel))]
     public void EveryCombination_Renders_WithinTheLimits_AndOnlyFromTheAllowedFields(
@@ -152,7 +231,7 @@ public sealed class NotificationTemplatesTests
     }
 
     [Fact]
-    public void EmbeddedTemplates_AreSixFiles_OneForEveryKindAndPart()
+    public void EmbeddedTemplates_AreNineFiles_OneForEveryKindAndPart()
     {
         var names = EmbeddedSources().Keys.Order(StringComparer.Ordinal).ToList();
 
@@ -164,9 +243,17 @@ public sealed class NotificationTemplatesTests
             "alert-raised.email.sbn-txt",
             "alert-raised.in-app.sbn-txt",
             "alert-raised.subject.sbn-txt",
+            "appointment-missed.email.sbn-txt",
+            "appointment-missed.in-app.sbn-txt",
+            "appointment-missed.subject.sbn-txt",
         ]);
-        NotificationTemplates.AllowedVariables.Order(StringComparer.Ordinal).ShouldBe(
+        NotificationTemplates.AlertVariables.Order(StringComparer.Ordinal).ShouldBe(
             ["alert_id", "alert_type", "case_id", "kind", "link", "occurred_at", "rule_code", "severity", "string"]);
+        NotificationTemplates.AppointmentVariables.Order(StringComparer.Ordinal).ShouldBe(
+            ["appointment_id", "appointment_type", "case_id", "kind", "link", "occurred_at", "reason", "scheduled_at", "string"]);
+        NotificationTemplates.AllowedVariablesOf(NotificationKind.AlertEscalated).ShouldBeSameAs(NotificationTemplates.AlertVariables);
+        NotificationTemplates.AllowedVariablesOf(NotificationKind.AppointmentMissed).ShouldBeSameAs(NotificationTemplates.AppointmentVariables);
+        NotificationTemplates.AllowedVariables.Count.ShouldBe(13);
     }
 
     [Fact]
@@ -185,14 +272,16 @@ public sealed class NotificationTemplatesTests
     public void FileName_AndLink_FollowTheConventions()
     {
         NotificationTemplates.FileName(NotificationKind.AlertRaised, TemplatePart.InApp).ShouldBe("alert-raised.in-app.sbn-txt");
+        NotificationTemplates.FileName(NotificationKind.AppointmentMissed, TemplatePart.Email).ShouldBe("appointment-missed.email.sbn-txt");
         NotificationTemplates.LinkOf(Raised(Severity.Low)).ShouldBe($"/alerts?caseId={CaseId}");
+        NotificationTemplates.LinkOf(Missed()).ShouldBe($"/cases/{CaseId}?tab=appointments");
         Should.Throw<ArgumentOutOfRangeException>(() => NotificationTemplates.FileName(NotificationKind.AlertRaised, (TemplatePart)42));
     }
 
     public static TheoryData<NotificationKind, Severity, AlertType, NotificationChannel> EveryKindSeverityTypeAndChannel()
     {
         var data = new TheoryData<NotificationKind, Severity, AlertType, NotificationChannel>();
-        foreach (var kind in Enum.GetValues<NotificationKind>())
+        foreach (var kind in Enum.GetValues<NotificationKind>().Where(kind => kind.IsAboutAlert()))
         {
             foreach (var severity in Enum.GetValues<Severity>())
             {
@@ -209,10 +298,27 @@ public sealed class NotificationTemplatesTests
         return data;
     }
 
+    public static TheoryData<AppointmentType, NotificationChannel> EveryAppointmentTypeAndChannel()
+    {
+        var data = new TheoryData<AppointmentType, NotificationChannel>();
+        foreach (var type in Enum.GetValues<AppointmentType>())
+        {
+            foreach (var channel in Enum.GetValues<NotificationChannel>())
+            {
+                data.Add(type, channel);
+            }
+        }
+
+        return data;
+    }
+
     private static AlertTrigger Raised(Severity severity) =>
         new(NotificationKind.AlertRaised, AlertId, CaseId, severity, AlertType.Threshold, "threshold.oxygen-saturation", RaisedAt);
 
-    private static NotificationContent Render(AlertTrigger trigger, NotificationChannel channel) =>
+    private static AppointmentMissedTrigger Missed() =>
+        new(AppointmentId, CaseId, AppointmentType.FollowUp, ScheduledAt, MissedAppointmentReasons.NoShow, ScheduledAt.AddMinutes(20));
+
+    private static NotificationContent Render(NotificationTrigger trigger, NotificationChannel channel) =>
         Embedded.Render(trigger, channel, Spa).Value.ShouldBeOfType<NotificationContent>();
 
     private static Dictionary<string, string> EmbeddedSources()

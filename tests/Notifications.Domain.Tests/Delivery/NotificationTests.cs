@@ -36,6 +36,69 @@ public sealed class NotificationTests
     }
 
     [Fact]
+    public void Create_OfAMissedAppointment_IsAboutTheAppointment_WithoutSeverityOrAlertType()
+    {
+        var trigger = Missed();
+
+        var notification = InApp(trigger);
+
+        notification.Kind.ShouldBe(NotificationKind.AppointmentMissed);
+        notification.SourceId.ShouldBe(trigger.AppointmentId);
+        notification.AppointmentId.ShouldBe(trigger.AppointmentId);
+        notification.AlertId.ShouldBeNull();
+        notification.CaseId.ShouldBe(trigger.CaseId);
+        notification.Severity.ShouldBeNull();
+        notification.AlertType.ShouldBeNull();
+        notification.Status.ShouldBe(DeliveryStatus.Sent);
+        notification.DequeueDomainEvents().ShouldBe([new NotificationDelivered(notification.Id, Now)]);
+    }
+
+    [Fact]
+    public void Create_OfAnAlert_HasNoAppointment()
+    {
+        var trigger = Raised(Severity.Low);
+
+        var notification = InApp(trigger);
+
+        notification.SourceId.ShouldBe(trigger.AlertId);
+        notification.AppointmentId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Triggers_KeepTheirIdAndTheSourceIdOneValue_WhenCopied()
+    {
+        var alertId = Guid.CreateVersion7(Now);
+        var appointmentId = Guid.CreateVersion7(Now);
+
+        var alert = Raised(Severity.High) with { AlertId = alertId };
+        var missed = Missed() with { AppointmentId = appointmentId, MissedAt = Now.AddHours(1) };
+
+        alert.SourceId.ShouldBe(alertId);
+        missed.SourceId.ShouldBe(appointmentId);
+        missed.OccurredAt.ShouldBe(Now.AddHours(1));
+        missed.Kind.ShouldBe(NotificationKind.AppointmentMissed);
+    }
+
+    [Fact]
+    public void Create_OfAMissedAppointment_WithEmptyIdsOrAMalformedReason_IsRefused()
+    {
+        var delivery = new RoutedDelivery(Cora, NotificationChannel.InApp, null);
+
+        Notification.Create(delivery, Missed() with { AppointmentId = Guid.Empty }, Content(), Now).ShouldFailOn("appointmentId");
+        Notification.Create(delivery, Missed() with { CaseId = Guid.Empty }, Content(), Now).ShouldFailOn("caseId");
+        Notification.Create(delivery, Missed("No Show"), Content(), Now).ShouldFailOn("reasonCode");
+        Notification.Create(delivery, Missed("rescheduled-by-clinic"), Content(), Now).ShouldSucceed();
+    }
+
+    [Fact]
+    public void Create_OfAnAlertTriggerWithAKindThatIsNotAboutAnAlert_IsRefused()
+    {
+        var delivery = new RoutedDelivery(Cora, NotificationChannel.InApp, null);
+
+        Notification.Create(delivery, Raised(Severity.High) with { Kind = NotificationKind.AppointmentMissed }, Content(), Now).ShouldFailOn("kind");
+    }
+
+    [Fact]
     public void Create_Email_IsPending_AndRaisesNothing()
     {
         var notification = Email();

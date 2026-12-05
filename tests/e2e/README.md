@@ -163,9 +163,9 @@ user sees it, usually the case's timeline (Insights) or the audit trail.
   the timeline keeps both facts. It needs the 5-second scheduler of the global setup, so it is skipped against
   `E2E_BASE_URL`.
 - **`appointment-no-show.spec.ts`** (Cora, Ava): a follow-up visit booked to start seconds later (through the API: the
-  form takes whole minutes); once the start has passed, Cora marks it a no-show, and the missed appointment reaches the
-  timeline and the audit trail. No context turns `appointment-missed` into a notification yet (the event contract policy
-  names Notifications as a consumer; Notifications consumes alerts only), so the journey stops there.
+  form takes whole minutes); once the start has passed, Cora marks it a no-show; Notifications tells her in the app
+  (#269): the notification arrives under the header's bell and in her inbox, and links to the case's Appointments tab;
+  and the missed appointment reaches the timeline and the audit trail.
 - **`auditor-verifies-and-exports.spec.ts`** (Ava, Cora, Dr. Lee): Cora's case and abnormal reading, its alert and task,
   and Dr. Lee's read of the case (his own access record) all reach the audit log; Ava sees the chain verified and every
   context's records of the case, reads an access record in full, and exports the trail as CSV: every awaited record, in

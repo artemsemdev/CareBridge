@@ -13,8 +13,9 @@ namespace Notifications.Api.Infrastructure.Persistence;
 /// <remarks>
 /// <para>Indexes, each for a query or a rule:</para>
 /// <list type="bullet">
-///   <item><c>ux_notifications_source_recipient_channel</c>, unique on (kind, alert, recipient, channel): one notification
-///   per recipient and channel for an alert event, however often the event is delivered. A copy with a new message id
+///   <item><c>ux_notifications_source_recipient_channel</c>, unique on (kind, source, recipient, channel): one
+///   notification per recipient and channel for an event (an alert's, or a missed appointment's), however often the
+///   event is delivered. A copy with a new message id
 ///   (a producer that published twice) finds the rows and creates nothing; copies handled at once race on the index, the
 ///   loser's transaction rolls back and its retry finds the winner's rows.</item>
 ///   <item><c>ix_notifications_inbox</c>, (recipient, created_at desc, id desc) for in-app rows: the inbox, newest first,
@@ -38,7 +39,7 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Property(notification => notification.Channel).HasMaxLength(16);
         builder.Property(notification => notification.EmailAddress).HasMaxLength(RoutingPolicy.MaxEmailAddressLength);
         builder.Property(notification => notification.Kind).HasMaxLength(32);
-        builder.Property(notification => notification.AlertId);
+        builder.Property(notification => notification.SourceId);
         builder.Property(notification => notification.CaseId);
         builder.Property(notification => notification.Severity).HasMaxLength(16);
         builder.Property(notification => notification.AlertType).HasMaxLength(32);
@@ -53,8 +54,10 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Property(notification => notification.LastFailedAt);
         builder.Ignore(notification => notification.DomainEvents);
         builder.Ignore(notification => notification.IsRead);
+        builder.Ignore(notification => notification.AlertId);
+        builder.Ignore(notification => notification.AppointmentId);
 
-        builder.HasIndex(notification => new { notification.Kind, notification.AlertId, notification.RecipientKey, notification.Channel })
+        builder.HasIndex(notification => new { notification.Kind, notification.SourceId, notification.RecipientKey, notification.Channel })
             .HasDatabaseName("ux_notifications_source_recipient_channel")
             .IsUnique();
         builder.HasIndex(notification => new { notification.RecipientKey, notification.CreatedAt, notification.Id })

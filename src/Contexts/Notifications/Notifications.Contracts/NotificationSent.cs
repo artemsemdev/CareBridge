@@ -26,8 +26,11 @@ namespace Notifications.Contracts;
 /// <param name="RecipientUserKey">The recipient: their subject in the identity provider.</param>
 /// <param name="TemplateCode">The template it was rendered from, which names what it was about, for example <c>alert-raised</c>.</param>
 /// <param name="SentAt">When it was delivered, in UTC.</param>
-/// <param name="CaseId">The case of the alert it was about.</param>
-/// <param name="AlertId">The alert it was about: the source of the notification.</param>
+/// <param name="CaseId">The case of the alert or appointment it was about.</param>
+/// <param name="AlertId">
+/// The alert it was about: the source of the notification. Absent when it was about something else, a missed appointment
+/// (<c>appointment-missed</c>).
+/// </param>
 [IntegrationEvent("carebridge.notifications.notification-sent", version: 1)]
 public sealed record NotificationSent(
     Guid NotificationId,

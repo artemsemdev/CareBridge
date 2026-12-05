@@ -85,7 +85,7 @@ internal sealed partial class EmailDispatcher(
         await events.PublishAllAsync(IntegrationEventMapper.Map(notification, notification.DequeueDomainEvents()), cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);
         metrics.Delivered(NotificationChannel.Email);
-        LogSent(notification.Id, notification.AlertId);
+        LogSent(notification.Id, notification.Kind, notification.SourceId);
         return EmailAttempt.Sent;
     }
 
@@ -112,8 +112,8 @@ internal sealed partial class EmailDispatcher(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Notification {NotificationId} is queued for e-mail but does not exist; the message is dropped.")]
     private partial void LogUnknown(Guid notificationId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sent the e-mail of notification {NotificationId} for alert {AlertId}.")]
-    private partial void LogSent(Guid notificationId, Guid alertId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sent the e-mail of notification {NotificationId} for {Kind} of {SourceId}.")]
+    private partial void LogSent(Guid notificationId, NotificationKind kind, Guid sourceId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Attempt {Attempts} to send the e-mail of notification {NotificationId} failed; the next attempt is at {RetryAt}.")]
     private partial void LogRetrying(Exception exception, Guid notificationId, int attempts, DateTimeOffset retryAt);

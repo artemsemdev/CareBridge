@@ -98,7 +98,11 @@ public sealed class EmailChannelTests(NotificationsAuthorizationFactory factory)
         using var client = factory.CreateClient(); // starts the host
 
         var policy = factory.Services.GetRequiredService<RoutingPolicy>();
-        policy.Rules.Count.ShouldBe(3);
+        policy.Rules.Count.ShouldBe(4);
+        var missed = policy.Rules.Where(rule => rule.Kind == NotificationKind.AppointmentMissed).ShouldHaveSingleItem();
+        missed.Roles.ShouldBe(["CareCoordinator"], ignoreOrder: true);
+        missed.Channels.ShouldBe([NotificationChannel.InApp], ignoreOrder: true);
+        missed.Severities.ShouldBeEmpty();
         policy.Recipients.Select(recipient => recipient.UserKey).ShouldBe(
             ["synthetic-persona-cora", "synthetic-persona-dr-lee", "synthetic-persona-omar", "synthetic-persona-ava"]);
         policy.Recipients.Select(recipient => recipient.EmailAddress).ShouldAllBe(address => address!.EndsWith("@example.com", StringComparison.Ordinal));

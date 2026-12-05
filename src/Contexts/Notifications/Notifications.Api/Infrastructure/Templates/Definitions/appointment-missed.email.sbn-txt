@@ -1,0 +1,10 @@
+A {{ appointment_type }} of a case you coordinate was missed: {{ reason }}.
+
+Case: {{ case_id }}
+Appointment: {{ appointment_id }}
+Scheduled for: {{ scheduled_at }}
+Missed at: {{ occurred_at }}
+
+Open the appointments of the case in CareBridge to follow up: {{ link }}
+
+This message carries no clinical details. Sign in to CareBridge to see them.

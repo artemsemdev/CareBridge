@@ -4,7 +4,7 @@ using Notifications.Domain.Routing;
 
 namespace Notifications.Domain.Tests.Support;
 
-/// <summary>Synthetic test data: the demo personas, the default routing of <c>appsettings.json</c>, and alerts.</summary>
+/// <summary>Synthetic test data: the demo personas, the default routing of <c>appsettings.json</c>, alerts and missed appointments.</summary>
 internal static class Synthetic
 {
     public const string Cora = "synthetic-persona-cora";
@@ -31,6 +31,7 @@ internal static class Synthetic
         new(NotificationKind.AlertRaised, Severities(Severity.Critical, Severity.High), Set("CareCoordinator"), Channels(NotificationChannel.InApp, NotificationChannel.Email)),
         new(NotificationKind.AlertRaised, Severities(Severity.Medium, Severity.Low), Set("CareCoordinator"), Channels(NotificationChannel.InApp)),
         new(NotificationKind.AlertEscalated, Severities(Enum.GetValues<Severity>()), Set("Clinician", "OpsManager"), Channels(NotificationChannel.InApp, NotificationChannel.Email)),
+        new(NotificationKind.AppointmentMissed, Severities(), Set("CareCoordinator"), Channels(NotificationChannel.InApp)),
     ];
 
     public static RoutingPolicy DefaultPolicy() => RoutingPolicy.Create(DefaultRules, Personas).ShouldSucceed();
@@ -41,13 +42,16 @@ internal static class Synthetic
     public static AlertTrigger Escalated() =>
         new(NotificationKind.AlertEscalated, Guid.CreateVersion7(Now), Guid.CreateVersion7(Now), Severity.Critical, AlertType.Threshold, "threshold.oxygen-saturation", Now.AddMinutes(15));
 
+    public static AppointmentMissedTrigger Missed(string reasonCode = MissedAppointmentReasons.NoShow) =>
+        new(Guid.CreateVersion7(Now), Guid.CreateVersion7(Now), AppointmentType.FollowUp, Now.AddMinutes(-20), reasonCode, Now);
+
     public static NotificationContent Content() =>
         NotificationContent.Create("[CareBridge] Critical alert", "Critical threshold alert raised.", "/alerts?caseId=1").ShouldSucceed();
 
-    public static Notification InApp(AlertTrigger? trigger = null) =>
+    public static Notification InApp(NotificationTrigger? trigger = null) =>
         Notification.Create(new RoutedDelivery(Cora, NotificationChannel.InApp, null), trigger ?? Raised(Severity.Critical), Content(), Now).ShouldSucceed();
 
-    public static Notification Email(AlertTrigger? trigger = null) =>
+    public static Notification Email(NotificationTrigger? trigger = null) =>
         Notification.Create(new RoutedDelivery(Cora, NotificationChannel.Email, "cora@example.com"), trigger ?? Raised(Severity.Critical), Content(), Now).ShouldSucceed();
 
     public static EmailRetrySchedule Schedule(params int[] seconds) =>

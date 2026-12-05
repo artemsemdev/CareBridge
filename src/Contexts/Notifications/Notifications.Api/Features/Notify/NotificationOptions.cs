@@ -19,11 +19,12 @@ namespace Notifications.Api.Features.Notify;
 /// <c>Notifications__Routing__Recipients__0__UserKey=&lt;object id&gt;</c>.
 /// </para>
 /// <para>
-/// <b>Rules.</b> A rule matches an alert event by kind and severity, and sends it on its channels to every recipient
-/// with one of its roles. The defaults: an alert raised at Critical or High goes to the care coordinators in the inbox
-/// and by e-mail, at Medium or Low in the inbox only; an escalated alert (Critical, nobody acknowledged it within the SLA)
-/// goes to the clinicians and the operations managers in the inbox and by e-mail, because the coordinators have had it
-/// in their inbox and their e-mail since it was raised.
+/// <b>Rules.</b> A rule matches an alert event by kind and severity (a missed appointment, which has no severity, by
+/// kind only), and sends it on its channels to every recipient with one of its roles. The defaults: an alert raised at
+/// Critical or High goes to the care coordinators in the inbox and by e-mail, at Medium or Low in the inbox only; an
+/// escalated alert (Critical, nobody acknowledged it within the SLA) goes to the clinicians and the operations managers in
+/// the inbox and by e-mail, because the coordinators have had it in their inbox and their e-mail since it was raised; a
+/// missed appointment goes to the care coordinators in the inbox, so they can follow up and rebook.
 /// </para>
 /// </remarks>
 public sealed class NotificationRoutingOptions
@@ -51,13 +52,13 @@ public sealed class NotificationRoutingOptions
             recipient.Roles.ToHashSet(StringComparer.Ordinal))));
 }
 
-/// <summary>One routing rule: the alert events it matches, and to whom and on which channels it sends them.</summary>
+/// <summary>One routing rule: the events it matches, and to whom and on which channels it sends them.</summary>
 public sealed class RoutingRuleOptions
 {
-    /// <summary>Gets or sets the kind of event: <c>AlertRaised</c> or <c>AlertEscalated</c>.</summary>
+    /// <summary>Gets or sets the kind of event: <c>AlertRaised</c>, <c>AlertEscalated</c> or <c>AppointmentMissed</c>.</summary>
     public NotificationKind Kind { get; set; }
 
-    /// <summary>Gets the severities the rule matches.</summary>
+    /// <summary>Gets the severities the rule matches: at least one for an alert kind, none for <c>AppointmentMissed</c>.</summary>
     public IList<Severity> Severities { get; } = [];
 
     /// <summary>Gets the application roles of the recipients (for example <c>CareCoordinator</c>).</summary>

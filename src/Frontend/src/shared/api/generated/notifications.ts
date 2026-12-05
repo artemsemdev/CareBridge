@@ -111,7 +111,7 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /** @enum {unknown} */
-    AlertType: "threshold" | "trend" | "missedMilestone";
+    AlertType: "threshold" | "trend" | "missedMilestone" | null;
     HttpValidationProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -131,31 +131,34 @@ export interface components {
       markedCount: number | string;
     };
     /** @enum {unknown} */
-    NotificationKind: "alertRaised" | "alertEscalated";
+    NotificationKind: "alertRaised" | "alertEscalated" | "appointmentMissed";
     NotificationResponse: {
       /** Format: uuid */
       id: string;
-      /** @description What the notification is about: alertRaised or alertEscalated. */
+      /** @description What the notification is about: alertRaised, alertEscalated or appointmentMissed. */
       kind: components["schemas"]["NotificationKind"];
       /**
        * Format: uuid
-       * @description The alert the notification is about.
+       * @description The alert the notification is about; absent when it is not about an alert.
        */
-      alertId: string;
+      alertId: null | string;
       /**
        * Format: uuid
-       * @description The case of the alert.
+       * @description The appointment the notification is about (appointmentMissed); absent otherwise.
+       */
+      appointmentId: null | string;
+      /**
+       * Format: uuid
+       * @description The case of the alert or appointment.
        */
       caseId: string;
-      /** @description The alert's severity: low, medium, high or critical. */
-      severity: components["schemas"]["Severity"];
-      /** @description What raised the alert: threshold, trend or missedMilestone. */
-      alertType: components["schemas"]["AlertType"];
+      severity: null | components["schemas"]["Severity"];
+      alertType: null | components["schemas"]["AlertType"];
       /** @description The title, one line. */
       subject: string;
-      /** @description The text, rendered from the notification's template: ids, severity and type only, never a reading, name or note. */
+      /** @description The text, rendered from the notification's template: ids, codes, types and times only, never a reading, name, location or note. */
       body: string;
-      /** @description Where the SPA shows the alert: a site-relative path, for example /alerts?caseId=.... */
+      /** @description Where the SPA shows the alert or appointment: a site-relative path, for example /alerts?caseId=... or /cases/{caseId}?tab=appointments. */
       link: string;
       /**
        * Format: date-time
@@ -184,7 +187,7 @@ export interface components {
       instance?: null | string;
     };
     /** @enum {unknown} */
-    Severity: "low" | "medium" | "high" | "critical";
+    Severity: "low" | "medium" | "high" | "critical" | null;
     UnreadCountResponse: {
       /**
        * Format: int32
@@ -242,6 +245,7 @@ export interface operations {
            *           "id": "019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24",
            *           "kind": "alertRaised",
            *           "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+           *           "appointmentId": null,
            *           "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
            *           "severity": "critical",
            *           "alertType": "threshold",
@@ -249,6 +253,21 @@ export interface operations {
            *           "body": "Critical threshold alert raised for case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d at 2026-12-01 08:01 UTC. Rule threshold.oxygen-saturation. Open the alerts of the case to triage it.",
            *           "link": "/alerts?caseId=019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
            *           "createdAt": "2026-12-01T08:01:05.120318+00:00",
+           *           "readAt": null,
+           *           "isRead": false
+           *         },
+           *         {
+           *           "id": "019a9a41-0c3d-7e52-8f1a-4b6c8d0e2f35",
+           *           "kind": "appointmentMissed",
+           *           "alertId": null,
+           *           "appointmentId": "019a9a12-7d4e-7f63-9a2b-5c7d9e1f3a46",
+           *           "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+           *           "severity": null,
+           *           "alertType": null,
+           *           "subject": "[CareBridge] Missed follow-up visit on case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
+           *           "body": "Follow-up visit scheduled for 2026-11-30 14:00 UTC missed for case 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d: the patient did not come. Open the appointments of the case to follow up.",
+           *           "link": "/cases/019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d?tab=appointments",
+           *           "createdAt": "2026-11-30T14:20:11.408271+00:00",
            *           "readAt": null,
            *           "isRead": false
            *         }
@@ -317,6 +336,7 @@ export interface operations {
            *       "id": "019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24",
            *       "kind": "alertRaised",
            *       "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+           *       "appointmentId": null,
            *       "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
            *       "severity": "critical",
            *       "alertType": "threshold",
@@ -393,6 +413,7 @@ export interface operations {
            *       "id": "019a8f3e-6b2c-7d41-9e0a-3c5b7d9f1a24",
            *       "kind": "alertRaised",
            *       "alertId": "019a8f3e-5f10-7c22-8b11-2a4c6e8f0b13",
+           *       "appointmentId": null,
            *       "caseId": "019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d",
            *       "severity": "critical",
            *       "alertType": "threshold",

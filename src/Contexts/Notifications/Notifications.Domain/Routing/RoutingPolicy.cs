@@ -4,13 +4,16 @@ using Notifications.Domain.Common;
 namespace Notifications.Domain.Routing;
 
 /// <summary>
-/// The routing rules and the recipients they resolve to: who gets which alert, on which channel. Pure: it takes a trigger
-/// and returns the deliveries, with no I/O and no clock. The defaults are in the API's <c>appsettings.json</c>:
+/// The routing rules and the recipients they resolve to: who gets which alert or missed appointment, on which channel.
+/// Pure: it takes a trigger and returns the deliveries, with no I/O and no clock. The defaults are in the API's
+/// <c>appsettings.json</c>:
 /// <list type="bullet">
 ///   <item>a raised Critical or High alert: in-app and e-mail to the care coordinators;</item>
 ///   <item>a raised Medium or Low alert: in-app only to the care coordinators;</item>
 ///   <item>an escalated alert (a Critical alert nobody acknowledged within monitoring's SLA): in-app and e-mail to the
-///   clinicians and the operations managers, the escalation recipients.</item>
+///   clinicians and the operations managers, the escalation recipients;</item>
+///   <item>a missed appointment (a no-show, or not completed within its grace period): in-app only to the care
+///   coordinators.</item>
 /// </list>
 /// </summary>
 /// <remarks>
@@ -39,8 +42,8 @@ public sealed class RoutingPolicy
     public IReadOnlyList<Recipient> Recipients { get; }
 
     /// <summary>
-    /// Creates a policy, or refuses one that would route nothing or route an e-mail to nobody: every rule needs a
-    /// severity, a role and a channel; every role a rule names needs a recipient; every recipient a key that no other
+    /// Creates a policy, or refuses one that would route nothing or route an e-mail to nobody: every rule needs a role and
+    /// a channel, an alert rule a severity, and a rule of another kind no severity (it would never match one); every role a rule names needs a recipient; every recipient a key that no other
     /// recipient has and a role; an address must be a plain address; and a recipient whose role a rule e-mails needs an
     /// address.
     /// </summary>
@@ -70,7 +73,7 @@ public sealed class RoutingPolicy
     /// </summary>
     /// <param name="trigger">The trigger.</param>
     /// <returns>The deliveries.</returns>
-    public IReadOnlyList<RoutedDelivery> Route(AlertTrigger trigger)
+    public IReadOnlyList<RoutedDelivery> Route(NotificationTrigger trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
 
@@ -111,7 +114,14 @@ public sealed class RoutingPolicy
                 problems.Add($"Rule {index} has an unknown kind.");
             }
 
-            if (rule.Severities.Count == 0 || rule.Severities.Any(severity => !Enum.IsDefined(severity)))
+            if (Enum.IsDefined(rule.Kind) && !rule.Kind.IsAboutAlert())
+            {
+                if (rule.Severities.Count > 0)
+                {
+                    problems.Add($"Rule {index} is about {rule.Kind.TemplateCode()}, which has no severity: it takes no severities.");
+                }
+            }
+            else if (rule.Severities.Count == 0 || rule.Severities.Any(severity => !Enum.IsDefined(severity)))
             {
                 problems.Add($"Rule {index} needs at least one known severity.");
             }

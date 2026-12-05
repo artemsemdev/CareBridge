@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  buildMissedAppointmentNotification,
   buildNotification,
   notificationCaseId,
   notificationFixtureNow,
@@ -184,6 +185,25 @@ describe("the notification bell", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Inbox" }),
     ).toBeVisible();
+  });
+
+  it("shows a missed appointment by its kind, without a severity, linking to the case's appointments", async () => {
+    serve(new NotificationApiFake([buildMissedAppointmentNotification(9)]));
+    const { user } = await renderShell();
+    const panel = await openPanel(user);
+
+    await waitFor(() => {
+      expect(entries(panel)).toHaveLength(1);
+    });
+    const [entry] = entries(panel);
+    expect(entry).toHaveTextContent(/^Appointment missed.*5 min ago/);
+    expect(entry?.querySelector("[data-slot=status-badge]")).toBeNull();
+    expect(
+      within(panel).getByRole("link", {
+        name: `[CareBridge] Missed follow-up visit on case ${notificationCaseId}`,
+      }),
+    ).toHaveAttribute("href", `/cases/${notificationCaseId}?tab=appointments`);
+    expect(await axe(panel)).toHaveNoViolations();
   });
 
   it("is there for Ava too, who has no tasks", async () => {

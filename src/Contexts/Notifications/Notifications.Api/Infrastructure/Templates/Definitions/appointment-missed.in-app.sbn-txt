@@ -1,0 +1,1 @@
+{{ appointment_type | string.capitalize }} scheduled for {{ scheduled_at }} missed for case {{ case_id }}: {{ reason }}. Open the appointments of the case to follow up.
