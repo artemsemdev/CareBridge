@@ -4,7 +4,7 @@
 **Date:** 2026-12-02
 **Deciders:** Solution architect
 **Supersedes:** [ADR-004](004-azure-service-bus.md)
-**Related:** [Rewrite plan](../v2/rewrite-plan.md) (F3, F4, F7, F8), [ADR-013](013-strangler-fig-rewrite.md), [#28](https://github.com/artemsemdev/CareBridge/issues/28), evidence: [messaging spike](../../spikes/messaging/README.md)
+**Related:** [Rewrite plan](../v2/rewrite-plan.md) (F3, F4, F7, F8), [ADR-013](013-strangler-fig-rewrite.md), [#28](https://github.com/artemsemdev/CareBridge/issues/28), evidence: [messaging spike](https://github.com/artemsemdev/CareBridge/blob/6feed9bd14eb5b08ec0d1c00141635d9d5485d38/spikes/messaging/README.md)
 
 ## Context
 
@@ -22,7 +22,7 @@ ADR-004 chose Azure Service Bus as the broker but said nothing about delivery gu
 - The target stack is .NET 11, EF Core 11, PostgreSQL per context, Aspire for local orchestration, and Azure Container Apps (rewrite plan §3.2).
 - MassTransit, the de facto default, has become commercial from v9, and v8 support ends on 2026-12-31.
 
-A time-boxed spike ([`spikes/messaging`](../../spikes/messaging/README.md)) tested the candidate against real PostgreSQL 18 and the Azure Service Bus emulator, with automated tests.
+A time-boxed spike ([`spikes/messaging`](https://github.com/artemsemdev/CareBridge/tree/6feed9bd14eb5b08ec0d1c00141635d9d5485d38/spikes/messaging), removed from the repository in v2.0.0; the link is pinned to the last commit that has it) tested the candidate against real PostgreSQL 18 and the Azure Service Bus emulator, with automated tests.
 
 ## Decision
 
@@ -68,7 +68,7 @@ The envelope id is the Service Bus `MessageId` and the inbox de-duplication key.
 
 ### Evidence
 
-The spike demonstrates all five required behaviors with automated tests against real infrastructure. All 8 tests pass ([results](../../spikes/messaging/README.md#what-it-proves)):
+The spike demonstrates all five required behaviors with automated tests against real infrastructure. All 8 tests pass ([results](https://github.com/artemsemdev/CareBridge/blob/6feed9bd14eb5b08ec0d1c00141635d9d5485d38/spikes/messaging/README.md#what-it-proves)):
 
 1. Atomic save + publish, including rollback (no event) and broker outage (the event stays in the outbox and is relayed after recovery).
 2. Inbox de-duplication (one message delivered 3 times, handled once).
@@ -120,7 +120,7 @@ An Aspire.Hosting.Testing smoke test also runs the full AppHost end to end.
 
 ## References
 
-- Spike: [`spikes/messaging/README.md`](../../spikes/messaging/README.md) (tests, results, findings F-1…F-10)
+- Spike: [`spikes/messaging/README.md`](https://github.com/artemsemdev/CareBridge/blob/6feed9bd14eb5b08ec0d1c00141635d9d5485d38/spikes/messaging/README.md) (tests, results, findings F-1…F-10; pinned to the last commit before the spike was removed)
 - Rewrite plan: [`docs/v2/rewrite-plan.md`](../v2/rewrite-plan.md) §2 (F3, F4, F7, F8), §3.2, §6
 - Wolverine: <https://wolverinefx.net> ("Released under the MIT License"); license file <https://github.com/JasperFx/wolverine/blob/main/LICENSE>; EF Core outbox/inbox <https://wolverinefx.net/guide/durability/efcore/outbox-and-inbox.html>; NuGet `WolverineFx.AzureServiceBus` 6.67.0 (MIT) <https://www.nuget.org/packages/WolverineFx.AzureServiceBus>
 - CritterWatch (optional commercial monitoring, free Community tier): <https://jasperfx.net/our-products/critterwatch/>

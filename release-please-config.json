@@ -25,10 +25,8 @@
   "packages": {
     ".": {
       "changelog-path": "CHANGELOG.md",
-      "initial-version": "2.0.0-alpha.1",
-      "versioning": "prerelease",
-      "prerelease": true,
-      "prerelease-type": "alpha"
+      "versioning": "default",
+      "prerelease": false
     }
   }
 }

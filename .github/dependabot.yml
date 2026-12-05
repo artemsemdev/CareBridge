@@ -43,9 +43,6 @@ updates:
   # one per package so each can be reviewed on its own.
   - package-ecosystem: nuget
     directory: "/"
-    # The spikes are frozen experiments with their own package versions (spikes/messaging/README.md).
-    exclude-paths:
-      - "spikes/**"
     schedule:
       interval: weekly
       day: monday

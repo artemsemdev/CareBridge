@@ -17,7 +17,7 @@ namespace CareBridge.BuildingBlocks.Testing.Containers;
 /// <para>
 /// <b>Apple Silicon:</b> SQL Server 2022 images are amd64-only and crash under Docker Desktop's QEMU emulation
 /// unless Rosetta is enabled. On arm64 hosts the fixture therefore uses Azure SQL Edge, which has a native arm64
-/// image (messaging spike finding F-1, <c>spikes/messaging/README.md</c>). Set
+/// image (messaging spike finding F-1, ADR-016). Set
 /// <c>CAREBRIDGE_EMULATOR_SQL_IMAGE</c> to force an image. CI runs on x64 and uses SQL Server.
 /// </para>
 /// <para>

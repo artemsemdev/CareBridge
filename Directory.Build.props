@@ -1,7 +1,6 @@
 <Project>
   <!--
     Shared build settings for every project under this folder (ADR-015, version support policy rule 2).
-    spikes/messaging has its own Directory.Build.props, so MSBuild never imports this file there.
   -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -25,7 +24,6 @@
     In CI (CI or GITHUB_ACTIONS is true) the restore runs in locked mode: a lock file that no longer matches the
     projects fails the restore (NU1004) instead of being rewritten. Locally the restore updates the lock files, which
     are committed with the change (CONTRIBUTING.md, "Adding or updating a NuGet package").
-    The spikes have their own Directory.Build.props and no lock files.
   -->
   <PropertyGroup>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>

@@ -1,10 +1,12 @@
 # Releasing
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-05
 
-Every v2 milestone ends with a GitHub release: `v2.0.0-alpha.N` pre-releases for M1 to M6, `-beta.N` for M7, and
-`-rc.N` and then `v2.0.0` for M8 ([rewrite plan](../v2/rewrite-plan.md), [#46](https://github.com/artemsemdev/CareBridge/issues/46)).
+Every v2 milestone ended with a GitHub release: the pre-releases `v2.0.0-alpha.1` to `v2.0.0-alpha.7` for M1 to M7,
+and `v2.0.0` for M8 ([#46](https://github.com/artemsemdev/CareBridge/issues/46)). The
+[rewrite plan](../v2/rewrite-plan.md) also foresaw `-beta.N` for M7 and `-rc.N` for M8; neither phase was used. Since
+`v2.0.0`, releases are normal SemVer releases.
 [release-please](https://github.com/googleapis/release-please) computes the version and writes
 [`CHANGELOG.md`](../../CHANGELOG.md) from the Conventional Commit subjects on `master`. The maintainer runs it with
 [`scripts/release.sh`](../../scripts/release.sh); no workflow cuts releases.
@@ -17,7 +19,7 @@ graph LR
     B --> C[release pull request: version + CHANGELOG entry]
     C -->|CI green, squash merge| D["release.sh github-release"]
     D --> E[tag + draft release]
-    E --> F[notes + Known limitations, published as pre-release]
+    E --> F[notes + Known limitations, published]
 ```
 
 | Step | Command | Changes on GitHub |
@@ -45,21 +47,23 @@ release-please configuration ([CI checks](#ci-checks)).
 
 ## Version scheme
 
-| Milestone | Versions | How the version is set |
+| Milestone | Version | How the version was set |
 |---|---|---|
-| M1 · Platform Foundation | `v2.0.0-alpha.1` | `initial-version` in [`release-please-config.json`](../../release-please-config.json), used once because no release exists yet |
-| M2 to M6 | `v2.0.0-alpha.2` to `v2.0.0-alpha.6` | Automatic: every release bumps the pre-release number |
-| M7 · Production Hardening | `v2.0.0-beta.1`, `-beta.2`, … | A `Release-As: 2.0.0-beta.1` footer once, then automatic ([switching](#switching-to-beta-rc-and-200)) |
-| M8 · Portfolio Launch | `v2.0.0-rc.1`, …, then `v2.0.0` | `Release-As: 2.0.0-rc.1`, then `Release-As: 2.0.0` and the switch to normal versioning |
+| M1 · Platform Foundation | `v2.0.0-alpha.1` | `initial-version: 2.0.0-alpha.1` in [`release-please-config.json`](../../release-please-config.json), used once because no release existed yet |
+| M2 to M7 | `v2.0.0-alpha.2` to `v2.0.0-alpha.7` | Automatic: release-please's `prerelease` versioning bumped the pre-release number at every release |
+| M8 · Portfolio Launch | `v2.0.0` | A `Release-As: 2.0.0` footer, and in the same pull request the switch to normal versioning ([switching](#switching-to-200)) |
+| After M8 | `v2.0.1`, `v2.1.0`, … | Automatic, from the commit types (below) |
 
-The milestone-to-number mapping above assumes one release per milestone. An extra release in between, for example
-a fix, simply takes the next number; the milestone is in the release title (`--title`), not in the version.
+There was one release per milestone, so the alpha number is the milestone number; the milestone is also in the
+release title (`--title`).
 
-The configuration uses release-please's `prerelease` versioning: while the version has a pre-release part, every
-release only increments its last number, whatever the commit types (`feat`, `fix` and breaking changes alike). So
-`2.0.0-alpha.3` is always followed by `2.0.0-alpha.4`, and nothing moves to `beta`, `rc` or `2.0.0` without an
-explicit `Release-As`. `prerelease: true` makes the GitHub release a pre-release for every `-alpha`, `-beta` and
-`-rc` version; `2.0.0` is published as a normal release and marked as the latest.
+Until `v2.0.0` the package used release-please's `prerelease` versioning with `prerelease: true` and
+`prerelease-type: alpha`: while the version had a pre-release part, every release only incremented its last number,
+whatever the commit types. Since `v2.0.0` it uses `default` versioning with `prerelease: false`: a breaking change
+since the last release gives the next major version, a `feat` the next minor version, and any other commit that the
+changelog lists (`fix`, `perf`, `docs`, …) the next patch version. Each such release is published as a normal release
+and marked as the latest; `github-release` would still publish a version with a pre-release part (one set with
+`Release-As`) as a pre-release.
 
 Tags are `v<version>`. The archived `v0.6-legacy` tag is not a semantic version, so release-please ignores it.
 
@@ -160,25 +164,24 @@ scripts/release.sh github-release --dry-run
 scripts/release.sh github-release --title "Platform Foundation"
 ```
 
-## Switching to beta, rc and 2.0.0
+## Switching to 2.0.0
 
 `Release-As: <version>` is a commit footer that sets the next version once. The repository squash merges with the
-pull request title as the subject and the pull request body as the message, so put the footer on the last line of the
-body of the pull request that starts the new phase (or pass it in `gh pr merge --body`):
+pull request title as the subject and the pull request body as the message, so the footer goes on the last line of
+the body of the pull request that starts the new phase (or is passed in `gh pr merge --body`):
 
 ```text
-chore(release): start the beta phase
+chore(release): remove the messaging spike and prepare the v2.0.0 release
 
-Release-As: 2.0.0-beta.1
+Release-As: 2.0.0
 ```
 
-- **Beta (M7).** Also set `"prerelease-type": "beta"` in the package entry of `release-please-config.json` in the
-  same pull request (it only takes effect where a version has no pre-release part, but it documents the phase).
-  After `2.0.0-beta.1` is released, the next releases are `-beta.2`, `-beta.3`, … automatically.
-- **Release candidates (M8).** The same with `Release-As: 2.0.0-rc.1` and `"prerelease-type": "rc"`.
-- **2.0.0 (M8).** `Release-As: 2.0.0`, and in the same pull request set `"versioning": "default"` and
-  `"prerelease": false` and remove `initial-version`. Left on `prerelease` versioning, the release after `2.0.0`
-  would become `2.1.0-alpha`.
+M7 was released as `v2.0.0-alpha.7`, without a beta phase, and M8 went straight to `v2.0.0`, without release
+candidates. The pull request that carried `Release-As: 2.0.0` (issue #110) also set `"versioning": "default"` and
+`"prerelease": false` in `release-please-config.json` and removed `initial-version` and `prerelease-type`. Left on
+`prerelease` versioning, the release after `2.0.0` would have become `2.1.0-alpha`. A later pre-release phase works
+the same way: a `Release-As` footer with the pre-release version, and `prerelease` versioning for as long as the
+phase lasts.
 
 Run `scripts/release.sh release-pr --dry-run` after the merge to check that the release pull request shows the new
 version. To try the configuration change before merging it, preview the branch:
@@ -215,4 +218,4 @@ Dependabot does not track a version that is only used through `npx`; check for u
 | `github-release` refuses: reviewed for another version | Update the Known limitations and the `reviewed-for` marker on `master`, then rerun. Nothing was created yet. |
 | `github-release` stopped after the draft was created | Rerun it: it finds the draft release, appends the notes and publishes it. |
 | The release must be withdrawn | `gh release delete v<version> --cleanup-tag`, then fix the cause; the next `github-release` recreates it from the merged release pull request only if that pull request is labeled `autorelease: pending` again. |
-| The wrong version is proposed | Add a `Release-As: <version>` footer ([switching](#switching-to-beta-rc-and-200)). |
+| The wrong version is proposed | Add a `Release-As: <version>` footer ([switching](#switching-to-200)). |

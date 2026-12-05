@@ -239,7 +239,7 @@ The solution at folder level: the top-level folders, the projects of `src/` and 
 
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
-| CareBridge solution layout | tree | [json](repository/solution.tree.json) | [html](repository/solution.tree.html) | [png](../images/repository/solution.png), [dark png](../images/repository/solution-dark.png), [webp](../images/repository/solution.webp), [dark webp](../images/repository/solution-dark.webp) | `d2c2c1e` |
+| CareBridge solution layout | tree | [json](repository/solution.tree.json) | [html](repository/solution.tree.html) | [png](../images/repository/solution.png), [dark png](../images/repository/solution-dark.png), [webp](../images/repository/solution.webp), [dark webp](../images/repository/solution-dark.webp) | `6feed9b` |
 
 ### delivery
 
@@ -249,7 +249,7 @@ containers diagram and the "after" SPA Architecture Diagnosis, compared with the
 
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
-| Rewrite roadmap v0.6 to v2.0: legacy tag, M0 to M7 and their alpha releases, the strangler-fig cutovers, M8 in progress and M9 planned | timeline | [json](delivery/rewrite-roadmap.timeline.json) | [html](delivery/rewrite-roadmap.timeline.html) | [png](../images/delivery/rewrite-roadmap.png), [dark png](../images/delivery/rewrite-roadmap-dark.png), [webp](../images/delivery/rewrite-roadmap.webp), [dark webp](../images/delivery/rewrite-roadmap-dark.webp) | `21003e1` |
+| Rewrite roadmap v0.6 to v2.0: legacy tag, M0 to M7 and their alpha releases, the strangler-fig cutovers, M8 released as v2.0.0 and M9 planned | timeline | [json](delivery/rewrite-roadmap.timeline.json) | [html](delivery/rewrite-roadmap.timeline.html) | [png](../images/delivery/rewrite-roadmap.png), [dark png](../images/delivery/rewrite-roadmap-dark.png), [webp](../images/delivery/rewrite-roadmap.webp), [dark webp](../images/delivery/rewrite-roadmap-dark.webp) | `6feed9b` |
 | Abnormal reading to live push: one measured trace (local `aspire run`, Service Bus emulator, 2026-12-05) through monitoring, coordination, notifications, insights, audit and the SignalR pushes; raw trace in [`docs/architecture/traces`](../architecture/traces/abnormal-reading-to-live-push.trace.json) | waterfall | [json](delivery/alert-latency.waterfall.json) | [html](delivery/alert-latency.waterfall.html) | [png](../images/delivery/alert-latency.png), [dark png](../images/delivery/alert-latency-dark.png), [webp](../images/delivery/alert-latency.webp), [dark webp](../images/delivery/alert-latency-dark.webp) | `21003e1` |
 | Guided story of the v2 containers: the request flow, a reading becoming an alert, the contexts reacting, the live push (about 3 minutes; the 1080p video is a [release asset](#story-video)) | architecture story | [story](architecture/containers.architecture.story.json) | [story](architecture/containers.architecture.story.html) | [poster png](../images/delivery/containers-story-poster.png) | `d2c2c1e` (the containers diagram) |
 | v2 SPA Architecture Diagnosis (the "after", compared with the [v0.6 baseline](#spa-architecture-diagnosis-v06)) | code analysis | [findings](delivery/v2-spa-diagnosis.findings.json), [module graph](delivery/v2-spa-diagnosis.module-graph.json) | [html](delivery/v2-spa-diagnosis.html) | [png](../images/delivery/v2-spa-diagnosis.png) | working tree at `21003e1` (clean) |

@@ -146,9 +146,9 @@ public sealed class MonitoringBus : ServiceBusEmulatorFixture
 
 **Apple Silicon:** SQL Server images are amd64-only and crash under Docker Desktop when Rosetta is off. On arm64 the
 fixture uses Azure SQL Edge (native arm64) as the emulator's store, as found in the messaging spike (ADR-016,
-`spikes/messaging/README.md`, finding F-1). Set `CAREBRIDGE_EMULATOR_SQL_IMAGE` to force an image. CI runs on x64 and
-uses SQL Server. Start-up takes 10 to 30 seconds, so share one emulator per test assembly and isolate tests by
-unique message or correlation IDs.
+[finding F-1](https://github.com/artemsemdev/CareBridge/blob/6feed9bd14eb5b08ec0d1c00141635d9d5485d38/spikes/messaging/README.md#findings)).
+Set `CAREBRIDGE_EMULATOR_SQL_IMAGE` to force an image. CI runs on x64 and uses SQL Server. Start-up takes 10 to 30
+seconds, so share one emulator per test assembly and isolate tests by unique message or correlation IDs.
 
 ### Aspire distributed application
 

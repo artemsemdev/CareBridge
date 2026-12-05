@@ -214,9 +214,10 @@ Each release lists its known limitations in its notes ([template](.github/releas
 
 ## Roadmap
 
-Now: **M8 · Portfolio Launch**, ending in `v2.0.0` (this README, the documentation site, the story video, the case
-study). Next: **M9 · Stretch**: FHIR R4 intake and export, and a Kubernetes deployment validated on kind. Not planned:
-real patient data, multi-tenancy, certification. See [ROADMAP.md](ROADMAP.md).
+Done: M0 to **M8 · Portfolio Launch**, released as `v2.0.0`. Now: follow-ups found during M8 (alert times in the
+generated demo history, tracing of the live-update relay). Next: **M9 · Stretch**: FHIR R4 intake and export, and a
+Kubernetes deployment validated on kind. Not planned: real patient data, multi-tenancy, certification. See
+[ROADMAP.md](ROADMAP.md).
 
 ## Documentation map
 
