@@ -13,7 +13,7 @@ interface Destination {
 
 /**
  * The screens Home points to, in this order, each shown only to a user who may open it (the navigation's permission).
- * Home itself and the screens that are not built yet (Appointments, Configuration) are left out.
+ * Home itself and the screens with no content of their own (Appointments, Configuration) are left out.
  */
 const destinations: readonly [NavItemId, Destination][] = [
   [

@@ -9,18 +9,17 @@ import {
   caseTabs,
   defaultCaseTab,
   isCaseTab,
-  placeholderCaseTabs,
   toTabParam,
 } from "@/features/care-management/case-detail/case-detail-search";
 import type { CaseTab } from "@/features/care-management/case-detail/case-detail-search";
 import { CaseHeader } from "@/features/care-management/case-detail/CaseHeader";
-import { PlaceholderTab } from "@/features/care-management/case-detail/PlaceholderTab";
 import { todayIsoDate } from "@/features/care-management/components/format";
 import { OverviewTab } from "@/features/care-management/overview/OverviewTab";
 import { defaultObservationRange, toRangeParam } from "@/features/monitoring";
 // Not through the feature's index.ts: the tab and the alerts panel stay in this page's chunk
 // (src/features/monitoring/index.ts).
 import { CaseAlertsPanel } from "@/features/monitoring/alerts/CaseAlertsPanel";
+import { CaseAlertsTab } from "@/features/monitoring/alerts/CaseAlertsTab";
 import { ObservationsTab } from "@/features/monitoring/observations/ObservationsTab";
 // The same for coordination's tabs (#82): they stay in this page's chunk.
 import { CaseAppointmentsTab } from "@/features/coordination/appointments/CaseAppointmentsTab";
@@ -45,10 +44,11 @@ const route = getRouteApi("/cases/$caseId");
  *
  * - The case comes from the query cache, which the route's loader filled (or the intake seeded), with its ETag for the
  *   status changes on the Overview (`cases.write`, #210).
- * - Each tab is a module of the feature: `overview/`, `care-plan/`, and a shared placeholder for the tabs whose bounded
- *   context has not been rewritten yet. Observations is monitoring's (`ObservationsTab`, #74), shown only with
- *   `observations.read`: without it the tab is not listed, and a link to it opens the Overview. With `alerts.read` its side
- *   column starts with the case's alerts (`CaseAlertsPanel`, #75), which show a new alert without a reload. Only the open tab is
+ * - Each tab is a module of its feature: `overview/` and `care-plan/` here. Observations is monitoring's
+ *   (`ObservationsTab`, #74), shown only with `observations.read`: without it the tab is not listed, and a link to it
+ *   opens the Overview. With `alerts.read` its side column starts with the case's alerts (`CaseAlertsPanel`, #75), which
+ *   show a new alert without a reload; the Alerts tab (`CaseAlertsTab`, #305), listed with `alerts.read`, shows the
+ *   same alerts and links to their triage in the alert queue. Only the open tab is
  *   mounted, so the care plan and the readings load when their tab opens. Tasks and Appointments are coordination's
  *   (`CaseTasksTab`, `CaseAppointmentsTab`, #82), listed with `coordination.read`; proposing and changing
  *   appointments needs `coordination.write`. Timeline is insights' (`TimelineTab`, #88), listed with `insights.read`,
@@ -162,6 +162,14 @@ export function CaseDetailPage() {
             />
           </TabsContent>
         )}
+        {canReadAlerts && (
+          <TabsContent value="alerts">
+            <CaseAlertsTab
+              caseId={caseId}
+              alerts={<CaseAlertsPanel caseId={caseId} />}
+            />
+          </TabsContent>
+        )}
         {visibleTabs.includes("tasks") && (
           <TabsContent value="tasks">
             <CaseTasksTab caseId={caseId} subject={user.sub} />
@@ -198,11 +206,6 @@ export function CaseDetailPage() {
             <CaseAuditTab caseId={caseId} />
           </TabsContent>
         )}
-        {placeholderCaseTabs.map((value) => (
-          <TabsContent key={value} value={value}>
-            <PlaceholderTab tab={value} />
-          </TabsContent>
-        ))}
       </Tabs>
     </div>
   );

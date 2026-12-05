@@ -39,8 +39,7 @@ Rules:
 - the case list and the intake form (`cases/`, `intake/`, #66);
 - the case page (`case-detail/`, #67): the header and the tabs, the open tab in the address (`?tab=care-plan`). Each
   tab is a module of its own: `overview/` (key dates, plan progress, and the status changes of #210), `care-plan/`
-  (milestones, complete and skip), and one shared placeholder (`case-detail/PlaceholderTab.tsx`) for the tabs whose
-  context has not been rewritten yet (alerts). The Observations tab is monitoring's, the Tasks and Appointments tabs
+  (milestones, complete and skip). The Observations and Alerts tabs are monitoring's, the Tasks and Appointments tabs
   coordination's, the Timeline tab insights' and the Audit tab audit's (below).
 - the status changes (`overview/CaseStatusActions.tsx`, #210), for `cases.write`: put on hold (with a reason), resume,
   close (with an outcome) and mark readmitted (confirmed), each that needs input in its own dialog. The buttons follow
@@ -83,6 +82,8 @@ the API calls; `api/care-plan.ts` and `care-plan/CarePlanTab.tsx` of a change un
 - the case's alerts (`alerts/CaseAlertsPanel.tsx`, #74), for `alerts.read`, at the top of the Observations tab's side
   column (`ObservationsTab`'s `alertsPanel`), linking to the queue filtered to the case. After a reading is recorded
   in the tab it polls every 2 seconds for 30 seconds, so an alert the rules raise shows without a reload.
+- the case page's Alerts tab (`alerts/CaseAlertsTab.tsx`, #305), listed with `alerts.read`: the same panel, then a
+  link to the case's resolved alerts in the queue (`/alerts?caseId=&status=resolved`); triage happens in the queue.
 - `api/alerts.ts`: the queue (infinite), a case's alerts, the counters and the triage mutations; every mutation, and
   recording a reading, invalidates `alertKeys.all`. `invalidateAlerts(queryClient)` does the same for code outside
   the feature (the live updates, #81). The queue and the counters poll every 30 seconds without a live connection and

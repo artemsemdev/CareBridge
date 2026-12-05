@@ -174,7 +174,7 @@ token.
 | `/appointments`                                              | `routes/appointments.tsx`  | `coordination.read`               | Placeholder: a case's appointments are on its Appointments tab (#82)            |
 | `/insights?range=`                                           | `routes/insights.tsx`      | `insights.read`                   | Operations dashboard (#87): key figures, trends over 7, 30 or 90 days, workload |
 | `/audit?caseId=&actorId=&eventType=&from=&to=&record=`       | `routes/audit.tsx`         | `audit.read`                      | Audit explorer (#88); chain status `audit.verify`, CSV export `audit.export`    |
-| `/admin`                                                     | `routes/admin.tsx`         | `admin.config`                    | Placeholder (M4, M5, M8)                                                        |
+| `/admin`                                                     | `routes/admin.tsx`         | `admin.config`                    | Placeholder: no settings can be changed from the app                            |
 | anything else                                                | (none)                     | none                              | The 404 page, in the shell                                                      |
 
 **Landing per role** (`landingByRole`, `src/shared/layout/navigation.ts`): a signed-in user who opens `/` (after the
@@ -185,7 +185,8 @@ screens. A role whose landing screen it may not open stays on Home too. `tests/e
 lists the landing screen of each persona.
 
 The case page's Observations tab (#74, `?tab=observations&range=48h`) is listed only for `observations.read`, and its
-record form shown only for `observations.record` (coordinators and clinicians, ADR-018 §4). Its Tasks and
+record form shown only for `observations.record` (coordinators and clinicians, ADR-018 §4). Its Alerts tab (#305,
+`?tab=alerts`, the case's unresolved alerts and links to the alert queue) is listed only for `alerts.read`. Its Tasks and
 Appointments tabs (#82, `?tab=tasks`, `?tab=appointments`) are listed only for `coordination.read`
 (`caseTabPermissions`); proposing and changing an appointment needs `coordination.write`. Its Timeline tab (#88,
 `?tab=timeline&category=alert,task`) is listed only for `insights.read`, and its Audit tab, a link to the audit explorer
