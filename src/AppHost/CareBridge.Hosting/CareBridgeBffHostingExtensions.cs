@@ -96,6 +96,7 @@ public static class CareBridgeBffHostingExtensions
         var migrator = builder.AddDotnetProject(MigratorResourceName, migratorProjectPath, ExcludeLaunchProfile)
             .WithReference(database)
             .WaitFor(database)
+            .WithPostgresPoolCap(database, CareBridgePostgresConnectionBudget.MigratorMaxPoolSize)
             .PublishAsMigrationJob();
 
         var bff = builder.AddDotnetProject(BffResourceName, projectPath, ExcludeLaunchProfile)
@@ -105,6 +106,7 @@ public static class CareBridgeBffHostingExtensions
             .WithReference(database)
             .WaitFor(database)
             .WaitForCompletion(migrator)
+            .WithPostgresPoolCap(database, CareBridgePostgresConnectionBudget.BffMaxPoolSize)
             .PublishWithRevisionRollback();
 
         if (builder.ExecutionContext.IsRunMode)

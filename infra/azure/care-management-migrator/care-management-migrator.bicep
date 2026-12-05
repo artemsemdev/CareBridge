@@ -51,11 +51,11 @@ resource care_management_migrator 'Microsoft.App/jobs@2025-07-01' = {
             }
             {
               name: 'ConnectionStrings__care-management-db'
-              value: '${postgres_outputs_connectionstring};Database=care_management'
+              value: '${postgres_outputs_connectionstring};Database=care_management;Maximum Pool Size=5'
             }
             {
               name: 'ConnectionStrings__care_management_db'
-              value: '${postgres_outputs_connectionstring};Database=care_management'
+              value: '${postgres_outputs_connectionstring};Database=care_management;Maximum Pool Size=5'
             }
             {
               name: 'CARE_MANAGEMENT_DB_HOST'

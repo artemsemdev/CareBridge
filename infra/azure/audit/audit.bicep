@@ -79,11 +79,11 @@ resource audit 'Microsoft.App/containerApps@2025-10-02-preview' = {
             }
             {
               name: 'ConnectionStrings__audit-db'
-              value: '${postgres_outputs_connectionstring};Database=audit'
+              value: '${postgres_outputs_connectionstring};Database=audit;Maximum Pool Size=7'
             }
             {
               name: 'ConnectionStrings__audit_db'
-              value: '${postgres_outputs_connectionstring};Database=audit'
+              value: '${postgres_outputs_connectionstring};Database=audit;Maximum Pool Size=7'
             }
             {
               name: 'AUDIT_DB_HOST'
@@ -154,6 +154,7 @@ resource audit 'Microsoft.App/containerApps@2025-10-02-preview' = {
       ]
       scale: {
         minReplicas: 0
+        maxReplicas: 2
         rules: [
           {
             name: 'http'

@@ -51,11 +51,11 @@ resource coordination_migrator 'Microsoft.App/jobs@2025-07-01' = {
             }
             {
               name: 'ConnectionStrings__coordination-db'
-              value: '${postgres_outputs_connectionstring};Database=coordination'
+              value: '${postgres_outputs_connectionstring};Database=coordination;Maximum Pool Size=5'
             }
             {
               name: 'ConnectionStrings__coordination_db'
-              value: '${postgres_outputs_connectionstring};Database=coordination'
+              value: '${postgres_outputs_connectionstring};Database=coordination;Maximum Pool Size=5'
             }
             {
               name: 'COORDINATION_DB_HOST'

@@ -234,6 +234,11 @@ if (keycloak is not null)
     builder.AddDeviceSimulator(monitoring, keycloak, options.StartDeviceSimulator);
 }
 
+// Connection budget (#272): every pool on the shared PostgreSQL server gets a Maximum Pool Size in its connection string
+// (CareBridgePostgresConnectionBudget), in run mode as in Azure. Last, so that no later callback replaces a capped
+// connection string (the audit API's runtime login above is capped too).
+builder.ApplyPostgresPoolCaps();
+
 // ------------------------------------------------------------------------------------------------
 // Azure landing zone (ADR-017, #57). Only `aspire publish` and `aspire deploy` see this block; `aspire run` is
 // unchanged. The generated Bicep for the dev environment is committed in infra/azure (docs/deployment/azure.md).

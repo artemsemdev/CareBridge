@@ -92,11 +92,11 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
             }
             {
               name: 'ConnectionStrings__bff-db'
-              value: '${postgres_outputs_connectionstring};Database=bff'
+              value: '${postgres_outputs_connectionstring};Database=bff;Maximum Pool Size=20'
             }
             {
               name: 'ConnectionStrings__bff_db'
-              value: '${postgres_outputs_connectionstring};Database=bff'
+              value: '${postgres_outputs_connectionstring};Database=bff;Maximum Pool Size=20'
             }
             {
               name: 'BFF_DB_HOST'

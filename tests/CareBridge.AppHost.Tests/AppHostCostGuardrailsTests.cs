@@ -42,6 +42,7 @@ public sealed class AppHostCostGuardrailsTests
         {
             var scale = ApplyCustomizations(appHost, context).Template.Scale;
             Assert.Equal(0, scale.MinReplicas.Value);
+            Assert.Equal(2, scale.MaxReplicas.Value);
             var rule = Assert.Single(Rules(scale));
             Assert.Equal("http", rule.Name.Value);
             Assert.Equal("10", rule.Http.Metadata["concurrentRequests"].Value);
@@ -174,9 +175,10 @@ public sealed class AppHostCostGuardrailsTests
     private static ContainerAppScaleRule[] Rules(ContainerAppScale scale) =>
         scale.Rules.Select(rule => Assert.IsType<ContainerAppScaleRule>(rule.Value)).ToArray();
 
-    // minReplicas: 0, then the HTTP rule (10 concurrent requests per replica) as the first rule.
+    // minReplicas: 0, maxReplicas: 2 (the PostgreSQL connection budget, #272), then the HTTP rule (10 concurrent requests
+    // per replica) as the first rule.
     private static Regex ScaleToZeroOnHttp() => new(
-        @"scale: \{\s+minReplicas: 0\s+rules: \[\s+\{\s+name: 'http'\s+http: \{\s+metadata: \{\s+concurrentRequests: '10'",
+        @"scale: \{\s+minReplicas: 0\s+maxReplicas: 2\s+rules: \[\s+\{\s+name: 'http'\s+http: \{\s+metadata: \{\s+concurrentRequests: '10'",
         RegexOptions.None,
         TimeSpan.FromSeconds(1));
 

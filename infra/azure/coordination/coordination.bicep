@@ -79,11 +79,11 @@ resource coordination 'Microsoft.App/containerApps@2025-10-02-preview' = {
             }
             {
               name: 'ConnectionStrings__coordination-db'
-              value: '${postgres_outputs_connectionstring};Database=coordination'
+              value: '${postgres_outputs_connectionstring};Database=coordination;Maximum Pool Size=7'
             }
             {
               name: 'ConnectionStrings__coordination_db'
-              value: '${postgres_outputs_connectionstring};Database=coordination'
+              value: '${postgres_outputs_connectionstring};Database=coordination;Maximum Pool Size=7'
             }
             {
               name: 'COORDINATION_DB_HOST'
@@ -154,6 +154,7 @@ resource coordination 'Microsoft.App/containerApps@2025-10-02-preview' = {
       ]
       scale: {
         minReplicas: 0
+        maxReplicas: 2
         rules: [
           {
             name: 'http'

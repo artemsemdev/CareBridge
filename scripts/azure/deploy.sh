@@ -40,7 +40,7 @@
 # Optional:
 #   AZURE_LOCATION                 region (default in the AppHost: eastus)
 #   AZURE_RESOURCE_GROUP           resource group (default in the AppHost: cb-<env>-rg)
-#   CAREBRIDGE_BUDGET_MONTHLY_USD  monthly budget in whole US dollars (default in the AppHost: 50)
+#   CAREBRIDGE_BUDGET_MONTHLY_USD  monthly budget in whole US dollars (default in the AppHost: 100)
 #   CAREBRIDGE_ALERT_EMAIL         address that receives the SLO burn-rate alerts, the two dead-letter alerts and
 #                                  the budget alerts through the environment's action group (parameter alert-email, #96,
 #                                  #97, #278); unset: the action group

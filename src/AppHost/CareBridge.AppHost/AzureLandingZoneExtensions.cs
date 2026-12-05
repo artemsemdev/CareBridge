@@ -64,8 +64,11 @@ internal static class AzureLandingZoneExtensions
     /// <summary>The resource name of the workspace-based Application Insights component.</summary>
     public const string ApplicationInsightsResourceName = "appinsights";
 
-    /// <summary>The default monthly budget of an environment, in US dollars (ADR-017, "Cost guardrails").</summary>
-    public const string DefaultMonthlyBudgetUsd = "50";
+    /// <summary>
+    /// The default monthly budget of an environment, in US dollars (ADR-017, "Cost guardrails"): above the <c>dev</c> typical
+    /// case with PostgreSQL B2s always on, below its upper bound (raised from 50 with the B2s server, #272).
+    /// </summary>
+    public const string DefaultMonthlyBudgetUsd = "100";
 
     /// <summary>
     /// The Aspire parameter with the object ID of the operators' Microsoft Entra group (workforce tenant) that becomes a
@@ -180,7 +183,7 @@ internal static class AzureLandingZoneExtensions
 
         // The Key Vault (AddCareBridgeKeyVault) is added by the AppHost before the BFF, which references it.
 
-        // PostgreSQL Flexible Server, Burstable B1ms, PostgreSQL 18, 32 GiB, Microsoft Entra authentication only: there is
+        // PostgreSQL Flexible Server, Burstable B2s, PostgreSQL 18, 32 GiB, Microsoft Entra authentication only: there is
         // no password, and every app and migrator signs in with its own managed identity (#60). The operators' group in
         // the workforce tenant is an Entra administrator as well, so people sign in with their own accounts
         // (docs/deployment/azure.md, "Database access").
@@ -189,7 +192,9 @@ internal static class AzureLandingZoneExtensions
         postgres.ConfigureInfrastructure(infrastructure =>
         {
             var server = infrastructure.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
-            server.Sku = new PostgreSqlFlexibleServerSku { Name = "Standard_B1ms", Tier = PostgreSqlFlexibleServerSkuTier.Burstable };
+            // B2s, not B1ms: B1ms allows 35 user connections, fewer than the services' capped pools need; B2s allows 414
+            // (CareBridgePostgresConnectionBudget, #272).
+            server.Sku = new PostgreSqlFlexibleServerSku { Name = CareBridgePostgresConnectionBudget.ServerSkuName, Tier = PostgreSqlFlexibleServerSkuTier.Burstable };
             // Azure.Provisioning predates PostgreSQL 18, so the version is a literal (Aspire writes "16" the same way).
             server.Version = new StringLiteralExpression("18");
             server.StorageSizeInGB = 32;
@@ -318,7 +323,8 @@ internal static class AzureLandingZoneExtensions
 
     /// <summary>
     /// Scale to zero (#97, ADR-017 cost guardrail 2). Every context API gets <c>minReplicas: 0</c> and an HTTP scale rule,
-    /// so it runs only while it receives requests; with <c>AzureLandingZone:WarmContextsDuringDemoHours</c> a KEDA
+    /// so it runs only while it receives requests, and at most <see cref="CareBridgePostgresConnectionBudget.ContextApiMaxReplicas"/>
+    /// replicas, which the PostgreSQL connection budget counts (#272); with <c>AzureLandingZone:WarmContextsDuringDemoHours</c> a KEDA
     /// <c>cron</c> rule also holds one replica during demo hours, so integration events are consumed as they arrive.
     /// Service Bus scale rules are not used: KEDA's <c>azure-servicebus</c> scaler reads subscription lengths with Manage
     /// rights (Azure Service Bus Data Owner), which the apps' identities do not get (#60).
@@ -347,6 +353,9 @@ internal static class AzureLandingZoneExtensions
     {
         var scale = app.Template.Scale;
         scale.MinReplicas = 0;
+
+        // Bounded, so that the replicas' connection pools fit the PostgreSQL server (#272). Container Apps' default is 10.
+        scale.MaxReplicas = CareBridgePostgresConnectionBudget.ContextApiMaxReplicas;
         scale.Rules.Add(new ContainerAppScaleRule
         {
             Name = "http",

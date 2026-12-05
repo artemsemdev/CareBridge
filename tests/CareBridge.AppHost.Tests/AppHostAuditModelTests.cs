@@ -21,7 +21,7 @@ public sealed class AppHostAuditModelTests
         Assert.Single(appHost.Resources, resource => resource.Name == "audit-db");
 
         Assert.Contains(api.Annotations.OfType<WaitAnnotation>(), wait => wait.Resource == migrator && wait.WaitType == WaitType.WaitForCompletion);
-        Assert.Equal("{audit-db.connectionString}", (await GetEnvironmentAsync(migrator))["ConnectionStrings__audit-db"]);
+        Assert.Equal("{audit-db.connectionString};Maximum Pool Size=5", (await GetEnvironmentAsync(migrator))["ConnectionStrings__audit-db"]);
     }
 
     [Fact]
@@ -36,7 +36,8 @@ public sealed class AppHostAuditModelTests
         var connectionString = api["ConnectionStrings__audit-db"];
         Assert.Contains("Username=carebridge_audit_api;", connectionString, StringComparison.Ordinal);
         Assert.Contains("Password={audit-db-runtime-password.value};", connectionString, StringComparison.Ordinal);
-        Assert.EndsWith("Database=audit", connectionString, StringComparison.Ordinal);
+        // The pool cap (#272) applies to the runtime login's connection string too.
+        Assert.EndsWith("Database=audit;Maximum Pool Size=7", connectionString, StringComparison.Ordinal);
         Assert.DoesNotContain("postgres-password", connectionString, StringComparison.Ordinal);
 
         Assert.Equal("carebridge_audit_api", migrator["Audit__Database__RuntimeLogin"]);
@@ -134,7 +135,7 @@ public sealed class AppHostAuditModelTests
         var environment = await GetEnvironmentAsync(api);
 
         Assert.Equal("{audit-api-client-id.value}", environment["CareBridge__Security__Audience"]);
-        Assert.Equal("{audit-db.connectionString}", environment["ConnectionStrings__audit-db"]);
+        Assert.Equal("{audit-db.connectionString};Maximum Pool Size=7", environment["ConnectionStrings__audit-db"]);
         Assert.DoesNotContain("Audit__Database__RuntimePassword", (await GetEnvironmentAsync(migrator)).Keys);
         Assert.DoesNotContain(appHost.Resources, resource => resource.Name == "audit-db-runtime-password");
         Assert.True(migrator.HasAnnotationOfType<AzureContainerAppJobCustomizationAnnotation>());

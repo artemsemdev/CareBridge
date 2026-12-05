@@ -12,7 +12,7 @@ param postgres_admin_group_name string
 
 param alert_email string = 'none'
 
-param budget_monthly_usd string = '50'
+param budget_monthly_usd string = '100'
 
 param postgres_auto_stop string = 'false'
 

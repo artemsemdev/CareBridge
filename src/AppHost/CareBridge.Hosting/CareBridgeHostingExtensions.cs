@@ -27,6 +27,8 @@ public static class CareBridgeHostingExtensions
     /// <summary>
     /// <c>max_connections</c> of the local PostgreSQL container (run mode only). The default, 100, is shared by every
     /// context's API and migrator and the BFF, with two pools per API, and runs out under the performance tests' load.
+    /// Since #272 the pools are capped (<see cref="CareBridgePostgresConnectionBudget"/>) and open at most 169
+    /// connections here, one replica of each app with every migrator at once; the headroom is kept.
     /// </summary>
     public const int LocalMaxConnections = 400;
 
@@ -96,6 +98,10 @@ public static class CareBridgeHostingExtensions
     /// before the API gets its new revision, and the API keeps its previous revision for a rollback
     /// (<see cref="PublishWithRevisionRollback"/>).
     /// </description></item>
+    /// <item><description>
+    /// The API's and the migrator's connection pools are capped (<see cref="CareBridgePostgresConnectionBudget"/>, #272)
+    /// once the AppHost calls <see cref="CareBridgePostgresConnectionBudget.ApplyPostgresPoolCaps"/>.
+    /// </description></item>
     /// </list>
     /// </summary>
     /// <param name="builder">The AppHost builder.</param>
@@ -129,6 +135,7 @@ public static class CareBridgeHostingExtensions
         var migrator = builder.AddDotnetProject($"{name}-migrator", migratorProjectPath, ExcludeLaunchProfile)
             .WithReference(database)
             .WaitFor(database)
+            .WithPostgresPoolCap(database, CareBridgePostgresConnectionBudget.MigratorMaxPoolSize)
             .PublishAsMigrationJob();
 
         var api = builder.AddDotnetProject(name, apiProjectPath, ExcludeLaunchProfile)
@@ -137,6 +144,7 @@ public static class CareBridgeHostingExtensions
             .WithReference(database)
             .WaitFor(database)
             .WaitForCompletion(migrator)
+            .WithPostgresPoolCap(database, CareBridgePostgresConnectionBudget.ContextApiMaxPoolSize)
             .PublishWithRevisionRollback();
 
         return new CareBridgeContextResources(database, migrator, api);

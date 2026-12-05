@@ -51,11 +51,11 @@ resource monitoring_migrator 'Microsoft.App/jobs@2025-07-01' = {
             }
             {
               name: 'ConnectionStrings__monitoring-db'
-              value: '${postgres_outputs_connectionstring};Database=monitoring'
+              value: '${postgres_outputs_connectionstring};Database=monitoring;Maximum Pool Size=5'
             }
             {
               name: 'ConnectionStrings__monitoring_db'
-              value: '${postgres_outputs_connectionstring};Database=monitoring'
+              value: '${postgres_outputs_connectionstring};Database=monitoring;Maximum Pool Size=5'
             }
             {
               name: 'MONITORING_DB_HOST'
