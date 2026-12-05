@@ -1,0 +1,33 @@
+- link "Skip to content":
+    - /url: "#main-content"
+- list:
+    - listitem:
+        - link "CareBridge Care coordination":
+            - /url: /
+- navigation "Main":
+    - text: Workspace
+    - list:
+        - listitem:
+            - link "Home":
+                - /url: /
+        - listitem:
+            - link "Inbox (2)":
+                - /url: /inbox
+    - text: Oversight
+    - list:
+        - listitem:
+            - link "Audit log":
+                - /url: /audit
+- paragraph: Synthetic data only
+- banner:
+    - button "Toggle Sidebar"
+    - navigation "Breadcrumb":
+        - list:
+            - listitem: Audit log
+    - button "Go to…"
+    - button "Ava Auditor"
+- main:
+    - heading "Audit log" [level=1]
+    - paragraph: Synthetic page content. The screens arrive with the care coordination milestones.
+    - text: Critical High Medium Informational
+- region "Notifications alt+T"

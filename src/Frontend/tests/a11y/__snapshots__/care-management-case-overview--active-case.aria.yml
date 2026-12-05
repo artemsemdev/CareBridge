@@ -1,0 +1,29 @@
+- region "Key dates":
+    - heading "Key dates" [level=2]
+    - term: Discharged
+    - definition:
+        - time: /\d+ Nov \d+/
+    - term: Case opened
+    - definition:
+        - time: /\d+ Nov \d+/
+    - term: Plan activated
+    - definition:
+        - time: /\d+ Nov \d+/
+    - term: Active since
+    - definition:
+        - time: /\d+ Nov \d+/
+- region "Care plan progress":
+    - heading "Care plan progress" [level=2]
+    - text: Active plan
+    - button "Open care plan"
+    - paragraph: 3 of 6 milestones resolved
+    - progressbar "Care plan progress"
+    - list "Milestones by status":
+        - listitem: Completed 1
+        - listitem: Skipped 1
+        - listitem: Missed 1
+        - listitem: Due 2
+        - listitem: Upcoming 1
+    - heading "Next milestone" [level=3]
+    - text: Cardiology or primary care follow-up appointment Overdue due
+    - time: /1 Dec \d+/

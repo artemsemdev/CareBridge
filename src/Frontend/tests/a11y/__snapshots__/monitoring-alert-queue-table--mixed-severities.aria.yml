@@ -1,0 +1,107 @@
+- table "Alerts, most severe first, then oldest first. Press question mark for the keyboard shortcuts.":
+    - caption: Alerts, most severe first, then oldest first. Press question mark for the keyboard shortcuts.
+    - rowgroup:
+        - row "Select all alerts on screen Severity Alert Status Raised Case Actions":
+            - columnheader "Select all alerts on screen":
+                - checkbox "Select all alerts on screen"
+            - columnheader "Severity"
+            - columnheader "Alert"
+            - columnheader "Status"
+            - columnheader "Raised"
+            - columnheader "Case"
+            - columnheader "Actions"
+    - rowgroup:
+        - 'row /Select Critical oxygen saturation Critical Critical oxygen saturation Synthetic critical alert 1\. Abnormal reading Open Escalated 3 Dec \d+, \d+:\d+ UTC 3 Dec \d+, \d+:\d+ UTC View case: Critical oxygen saturation Acknowledge: Critical oxygen saturation Resolve: Critical oxygen saturation/':
+            - cell "Select Critical oxygen saturation":
+                - checkbox "Select Critical oxygen saturation"
+            - cell "Critical"
+            - cell "Critical oxygen saturation Synthetic critical alert 1. Abnormal reading"
+            - cell /Open Escalated 3 Dec \d+, \d+:\d+ UTC/:
+                - text: ""
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - cell /3 Dec \d+, \d+:\d+ UTC/:
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - 'cell "View case: Critical oxygen saturation"':
+                - 'link "View case: Critical oxygen saturation"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=observations
+                    - text: ""
+            - 'cell "Acknowledge: Critical oxygen saturation Resolve: Critical oxygen saturation"':
+                - 'button "Acknowledge: Critical oxygen saturation"'
+                - 'button "Resolve: Critical oxygen saturation"'
+        - 'row /Select Critical oxygen saturation Critical Critical oxygen saturation Synthetic critical alert 2\. Abnormal reading Open 3 Dec \d+, \d+:\d+ UTC View case: Critical oxygen saturation Acknowledge: Critical oxygen saturation Resolve: Critical oxygen saturation/':
+            - cell "Select Critical oxygen saturation":
+                - checkbox "Select Critical oxygen saturation"
+            - cell "Critical"
+            - cell "Critical oxygen saturation Synthetic critical alert 2. Abnormal reading"
+            - cell "Open":
+                - text: ""
+                - timer:
+                    - time: Escalation due
+            - cell /3 Dec \d+, \d+:\d+ UTC/:
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - 'cell "View case: Critical oxygen saturation"':
+                - 'link "View case: Critical oxygen saturation"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=observations
+                    - text: ""
+            - 'cell "Acknowledge: Critical oxygen saturation Resolve: Critical oxygen saturation"':
+                - 'button "Acknowledge: Critical oxygen saturation"'
+                - 'button "Resolve: Critical oxygen saturation"'
+        - 'row /Select High systolic blood pressure High High systolic blood pressure Synthetic high alert 3\. Abnormal reading Open 3 Dec \d+, \d+:\d+ UTC View case: High systolic blood pressure Acknowledge: High systolic blood pressure Resolve: High systolic blood pressure/':
+            - cell "Select High systolic blood pressure":
+                - checkbox "Select High systolic blood pressure"
+            - cell "High"
+            - cell "High systolic blood pressure Synthetic high alert 3. Abnormal reading"
+            - cell "Open"
+            - cell /3 Dec \d+, \d+:\d+ UTC/:
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - 'cell "View case: High systolic blood pressure"':
+                - 'link "View case: High systolic blood pressure"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=observations
+                    - text: ""
+            - 'cell "Acknowledge: High systolic blood pressure Resolve: High systolic blood pressure"':
+                - 'button "Acknowledge: High systolic blood pressure"'
+                - 'button "Resolve: High systolic blood pressure"'
+        - 'row /Select High heart rate High High heart rate Synthetic high alert 4\. Abnormal reading Acknowledged 3 Dec \d+, \d+:\d+ UTC View case: High heart rate Resolve: High heart rate/':
+            - cell "Select High heart rate":
+                - checkbox "Select High heart rate"
+            - cell "High"
+            - cell "High heart rate Synthetic high alert 4. Abnormal reading"
+            - cell "Acknowledged"
+            - cell /3 Dec \d+, \d+:\d+ UTC/:
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - 'cell "View case: High heart rate"':
+                - 'link "View case: High heart rate"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=observations
+                    - text: ""
+            - 'cell "Resolve: High heart rate"':
+                - 'button "Resolve: High heart rate"'
+        - 'row /Select Weight gain of more than 2 kg in \d+ hours Medium Weight gain of more than 2 kg in \d+ hours Synthetic medium alert 5\. Trend · repeated 2 times Open 3 Dec \d+, \d+:\d+ UTC View case: Weight gain of more than 2 kg in \d+ hours Acknowledge: Weight gain of more than 2 kg in \d+ hours Resolve: Weight gain of more than 2 kg in \d+ hours/':
+            - cell /Select Weight gain of more than 2 kg in \d+ hours/:
+                - checkbox /Select Weight gain of more than 2 kg in \d+ hours/
+            - cell "Medium"
+            - cell /Weight gain of more than 2 kg in \d+ hours Synthetic medium alert 5\. Trend · repeated 2 times/
+            - cell "Open"
+            - cell /3 Dec \d+, \d+:\d+ UTC/:
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - 'cell /View case: Weight gain of more than 2 kg in \d+ hours/':
+                - 'link /View case: Weight gain of more than 2 kg in \d+ hours/':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=observations
+                    - text: ""
+            - 'cell /Acknowledge: Weight gain of more than 2 kg in \d+ hours Resolve: Weight gain of more than 2 kg in \d+ hours/':
+                - 'button /Acknowledge: Weight gain of more than 2 kg in \d+ hours/'
+                - 'button /Resolve: Weight gain of more than 2 kg in \d+ hours/'
+        - 'row /Select Missed milestone: follow-up call Low Missed milestone: follow-up call Synthetic low alert 6\. Missed milestone Open 3 Dec \d+, \d+:\d+ UTC View case: Missed milestone: follow-up call Acknowledge: Missed milestone: follow-up call Resolve: Missed milestone: follow-up call/':
+            - 'cell "Select Missed milestone: follow-up call"':
+                - 'checkbox "Select Missed milestone: follow-up call"'
+            - cell "Low"
+            - 'cell "Missed milestone: follow-up call Synthetic low alert 6. Missed milestone"'
+            - cell "Open"
+            - cell /3 Dec \d+, \d+:\d+ UTC/:
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - 'cell "View case: Missed milestone: follow-up call"':
+                - 'link "View case: Missed milestone: follow-up call"':
+                    - /url: /cases/019ae0d4-0000-7000-8000-000000000001?tab=care-plan
+                    - text: ""
+            - 'cell "Acknowledge: Missed milestone: follow-up call Resolve: Missed milestone: follow-up call"':
+                - 'button "Acknowledge: Missed milestone: follow-up call"'
+                - 'button "Resolve: Missed milestone: follow-up call"'

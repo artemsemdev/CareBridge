@@ -1,0 +1,39 @@
+- region "Notifications":
+    - heading "Notifications" [level=2]
+    - paragraph: 2 unread
+    - button "Mark all read"
+    - list:
+        - listitem:
+            - text: Critical Alert raised
+            - time: 2 min ago
+            - paragraph:
+                - text: "Unread:"
+                - link /\[CareBridge\] Critical alert on case [0-9a-fA-F-]+/:
+                    - /url: /alerts?caseId=019ae0d4-0000-7000-8000-000000000001
+            - paragraph: /Critical threshold alert raised for case [0-9a-fA-F-]+\. Open the alerts of the case to triage it\./
+            - 'button /Mark read: \[CareBridge\] Critical alert on case [0-9a-fA-F-]+/'
+        - listitem:
+            - text: Critical Alert escalated
+            - time: /\d+ min ago/
+            - paragraph:
+                - text: "Unread:"
+                - 'link /\[CareBridge\] Escalated: critical alert on case [0-9a-fA-F-]+/':
+                    - /url: /alerts?caseId=019ae0d4-0000-7000-8000-000000000001
+            - paragraph: /A critical alert on case [0-9a-fA-F-]+ was not acknowledged within its SLA\./
+            - 'button /Mark read: \[CareBridge\] Escalated: critical alert on case [0-9a-fA-F-]+/'
+        - listitem:
+            - text: Medium Alert raised
+            - time: 1 h ago
+            - paragraph:
+                - link /\[CareBridge\] Medium alert on case [0-9a-fA-F-]+/:
+                    - /url: /alerts?caseId=019ae0d4-0000-7000-8000-000000000001
+            - paragraph: /Medium threshold alert raised for case [0-9a-fA-F-]+\. Open the alerts of the case to triage it\./
+        - listitem:
+            - text: Low Alert raised
+            - time: 1 day ago
+            - paragraph:
+                - link /\[CareBridge\] Low alert on case [0-9a-fA-F-]+/:
+                    - /url: /alerts?caseId=019ae0d4-0000-7000-8000-000000000001
+            - paragraph: /Low threshold alert raised for case [0-9a-fA-F-]+\. Open the alerts of the case to triage it\./
+    - link "View all notifications":
+        - /url: /inbox

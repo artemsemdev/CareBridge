@@ -1,0 +1,92 @@
+- banner:
+    - heading "Audit log" [level=1]
+    - paragraph: Every event the contexts published and every read of a case, in a tamper-evident, append-only log. Times are UTC.
+- region "Hash chain":
+    - heading "Hash chain" [level=2]
+    - button "Verify again"
+    - paragraph: /Chain verified Checked 4 Dec \d+, \d+:\d+:\d+ UTC/
+    - paragraph: "All 5 records link to the one before and match their hashes, up to record #5."
+    - paragraph:
+        - text: Last hash
+        - code: 000000000000000000000000000000000000000000000000000000000007fd7d
+        - text: "at record #5. Keep it: a later check that ends earlier, or with another hash there, shows removed records."
+- region "Records":
+    - heading "Records" [level=2]
+    - search "Filter the audit log":
+        - text: Case ID
+        - textbox "Case ID":
+            - /placeholder: 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d
+            - text: /[0-9a-fA-F-]+/
+        - text: Actor (user ID)
+        - textbox "Actor (user ID)":
+            - /placeholder: 019a8f3d-1e2f-7a30-9c4d-5e6f7a8b9c0d
+        - text: Event type
+        - combobox "Event type":
+            - option "Every event type" [selected]
+        - text: Occurred from (UTC)
+        - textbox "Occurred from (UTC)"
+        - text: Occurred to (UTC)
+        - textbox "Occurred to (UTC)"
+        - button "Apply filters"
+        - button "Clear filters"
+    - button "Export the case's audit trail (CSV)"
+    - table "Audit records, newest first":
+        - caption: Audit records, newest first
+        - rowgroup:
+            - row "Occurred Event Subject Case Actor Sequence":
+                - columnheader "Occurred"
+                - columnheader "Event"
+                - columnheader "Subject"
+                - columnheader "Case"
+                - columnheader "Actor"
+                - columnheader "Sequence"
+        - rowgroup:
+            - 'row /4 Dec \d+, \d+:\d+:\d+ UTC patient-record-accessed, record 4 audit case 019ae0d4 019ae0d4 6d1b4a5f #4/':
+                - cell /4 Dec \d+, \d+:\d+:\d+ UTC/:
+                    - time: /4 Dec \d+, \d+:\d+:\d+ UTC/
+                - cell "patient-record-accessed, record 4 audit":
+                    - link "patient-record-accessed, record 4":
+                        - /url: /audit?caseId=019ae0d4-0000-7000-8000-000000000001&record=019ae0d4-a0d1-7000-8000-000000000004
+                        - text: ""
+                    - text: ""
+                - cell "case 019ae0d4"
+                - cell "019ae0d4"
+                - cell "6d1b4a5f"
+                - cell "#4"
+            - 'row /4 Dec \d+, \d+:\d+:\d+ UTC task-created, record 3 coordination task 019ae0d4 019ae0d4 System #3/':
+                - cell /4 Dec \d+, \d+:\d+:\d+ UTC/:
+                    - time: /4 Dec \d+, \d+:\d+:\d+ UTC/
+                - cell "task-created, record 3 coordination":
+                    - link "task-created, record 3":
+                        - /url: /audit?caseId=019ae0d4-0000-7000-8000-000000000001&record=019ae0d4-a0d1-7000-8000-000000000003
+                        - text: ""
+                    - text: ""
+                - cell "task 019ae0d4"
+                - cell "019ae0d4"
+                - cell "System"
+                - cell "#3"
+            - 'row /4 Dec \d+, \d+:\d+:\d+ UTC alert-raised, record 2 monitoring alert 019ae0d4 019ae0d4 System #2/':
+                - cell /4 Dec \d+, \d+:\d+:\d+ UTC/:
+                    - time: /4 Dec \d+, \d+:\d+:\d+ UTC/
+                - cell "alert-raised, record 2 monitoring":
+                    - link "alert-raised, record 2":
+                        - /url: /audit?caseId=019ae0d4-0000-7000-8000-000000000001&record=019ae0d4-a0d1-7000-8000-000000000002
+                        - text: ""
+                    - text: ""
+                - cell "alert 019ae0d4"
+                - cell "019ae0d4"
+                - cell "System"
+                - cell "#2"
+            - 'row /1 Dec \d+, \d+:\d+:\d+ UTC case-opened, record 1 care-management case 019ae0d4 019ae0d4 5c0a3f4e #1/':
+                - cell /1 Dec \d+, \d+:\d+:\d+ UTC/:
+                    - time: /1 Dec \d+, \d+:\d+:\d+ UTC/
+                - cell "case-opened, record 1 care-management":
+                    - link "case-opened, record 1":
+                        - /url: /audit?caseId=019ae0d4-0000-7000-8000-000000000001&record=019ae0d4-a0d1-7000-8000-000000000001
+                        - text: ""
+                    - text: ""
+                - cell "case 019ae0d4"
+                - cell "019ae0d4"
+                - cell "5c0a3f4e"
+                - cell "#1"
+    - status: Showing 4 records.

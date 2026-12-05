@@ -1,0 +1,32 @@
+- 'region "Review Critical threshold alert: threshold.oxygen-saturation"':
+    - 'heading "Review Critical threshold alert: threshold.oxygen-saturation" [level=2]'
+    - text: /In progress Urgent Overdue by \d+ min/
+    - time: /\(3 Dec \d+, \d+:\d+ UTC\)/
+    - region "Actions":
+        - 'button "Complete: Review Critical threshold alert: threshold.oxygen-saturation"'
+        - 'button "Reopen: Review Critical threshold alert: threshold.oxygen-saturation"'
+        - 'button "Defer: Review Critical threshold alert: threshold.oxygen-saturation"'
+        - 'button "Cancel task: Review Critical threshold alert: threshold.oxygen-saturation"'
+        - button "Assign to someone else"
+    - term: Assignee
+    - definition: You
+    - term: Case
+    - definition:
+        - link "Open the case":
+            - /url: /cases/019ae0d4-0000-7000-8000-000000000001
+    - term: Alert
+    - definition:
+        - link "View the alert in the alert queue":
+            - /url: /alerts?caseId=019ae0d4-0000-7000-8000-000000000001&status=open%2Cacknowledged%2Cresolved
+    - region "History":
+        - heading "History" [level=3]
+        - list:
+            - listitem:
+                - text: Created
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - listitem:
+                - text: Assigned to you
+                - time: /3 Dec \d+, \d+:\d+ UTC/
+            - listitem:
+                - text: Started
+                - time: /3 Dec \d+, \d+:\d+ UTC/

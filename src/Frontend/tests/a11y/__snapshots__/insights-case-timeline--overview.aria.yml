@@ -1,0 +1,62 @@
+- region "Timeline":
+    - heading "Timeline" [level=2]
+    - paragraph: What happened to this case, newest first. Times are UTC; new events show a few seconds after they happen.
+    - button "Refresh"
+    - group "Filter by category":
+        - button "All" [pressed]
+        - button "Case"
+        - button "Care plan"
+        - button "Observations"
+        - button "Alerts"
+        - button "Tasks"
+        - button "Appointments"
+        - button "Notifications"
+    - region "Today":
+        - heading "Today" [level=3]
+        - list:
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: Task
+                - paragraph: /Task alert-follow-up created, Urgent priority, due \d+-\d+-\d+ \d+:\d+ UTC/
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: Notification
+                - paragraph: In-app notification sent (alert-raised)
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: "Alert Severity: Critical"
+                - paragraph: Critical threshold alert raised (rule threshold.systolic-blood-pressure)
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: Observation
+                - paragraph: /Observation \d+-6 recorded/
+    - region "Yesterday":
+        - heading "Yesterday" [level=3]
+        - list:
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: Appointment
+                - paragraph: /FollowUpVisit appointment booked for \d+-\d+-\d+ \d+:\d+ UTC/
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: "Alert Severity: High"
+                - paragraph: High alert resolved
+    - region /Wednesday, 2 December \d+/:
+        - heading /Wednesday, 2 December \d+/ [level=3]
+        - list:
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: Care plan
+                - paragraph: /Milestone follow-up-call-\d+[hmsp]+ completed \(manually\)/
+    - region /Tuesday, 1 December \d+/:
+        - heading /Tuesday, 1 December \d+/ [level=3]
+        - list:
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: Care plan
+                - paragraph: Care plan heart-failure v1 activated with 6 milestones
+            - listitem:
+                - time: /\d+:\d+ UTC/
+                - text: Case
+                - paragraph: /Case opened, discharged on \d+-\d+-\d+/
+    - status: Showing 9 events, all of them.

@@ -1,0 +1,21 @@
+- form "Record a reading":
+    - text: Measurement
+    - combobox "Measurement":
+        - option "Choose a type"
+        - option "Heart rate" [selected]
+        - option "Systolic blood pressure"
+        - option "Diastolic blood pressure"
+        - option "Oxygen saturation in Arterial blood by Pulse oximetry"
+        - option "Body weight"
+        - option "Glucose [Mass/volume] in Blood"
+        - option "Body temperature"
+    - paragraph: The LOINC-coded types monitoring records.
+    - text: Value
+    - group:
+        - textbox "Value" [invalid]: /\d+\.\d+/
+    - paragraph: A value has at most 2 decimal places.
+    - paragraph: /In \/min \(UCUM\), from \d+ to \d+, with at most 2 decimal places\./
+    - text: Taken at (UTC)
+    - textbox "Taken at (UTC)": /\d+-\d+-03T10:\d+/
+    - paragraph: "/Now, or when the reading was taken: up to \\d+ days ago\\./"
+    - button "Record reading"

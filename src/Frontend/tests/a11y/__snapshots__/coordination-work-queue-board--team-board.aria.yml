@@ -1,0 +1,56 @@
+- region "Open (3)":
+    - heading "Open (3)" [level=2]
+    - list:
+        - listitem:
+            - 'article "Review High threshold alert: threshold.heart-rate"':
+                - text: High Alert follow-up
+                - 'heading "Review High threshold alert: threshold.heart-rate" [level=3]':
+                    - 'link "Review High threshold alert: threshold.heart-rate"':
+                        - /url: /tasks?view=team&task=019ae1b0-0000-7000-8000-000000000002
+                - time: Due in 2 h
+                - paragraph: "Assignee: You"
+                - 'button "Start: Review High threshold alert: threshold.heart-rate"'
+        - listitem:
+            - article "Follow up on missed milestone":
+                - text: Medium Missed milestone
+                - heading "Follow up on missed milestone" [level=3]:
+                    - link "Follow up on missed milestone":
+                        - /url: /tasks?view=team&task=019ae1b0-0000-7000-8000-000000000003
+                - time: /Due in \d+ h/
+                - paragraph: "Assignee: Unassigned"
+                - 'button "Start: Follow up on missed milestone"'
+                - 'button "Assign to me: Follow up on missed milestone"'
+        - listitem:
+            - article "Call the patient about the weight log":
+                - text: Low Manual
+                - heading "Call the patient about the weight log" [level=3]:
+                    - link "Call the patient about the weight log":
+                        - /url: /tasks?view=team&task=019ae1b0-0000-7000-8000-000000000005
+                - time: Due in 2 days
+                - paragraph: "Assignee: synthetic-persona-omar"
+                - 'button "Assign to me: Call the patient about the weight log"'
+- region "In progress (1)":
+    - heading "In progress (1)" [level=2]
+    - list:
+        - listitem:
+            - 'article "Review Critical threshold alert: threshold.oxygen-saturation"':
+                - text: Urgent Alert follow-up
+                - 'heading "Review Critical threshold alert: threshold.oxygen-saturation" [level=3]':
+                    - 'link "Review Critical threshold alert: threshold.oxygen-saturation"':
+                        - /url: /tasks?view=team&task=019ae1b0-0000-7000-8000-000000000001
+                - time: /Overdue by \d+ min/
+                - paragraph: "Assignee: You"
+                - 'button "Complete: Review Critical threshold alert: threshold.oxygen-saturation"'
+                - 'button "Reopen: Review Critical threshold alert: threshold.oxygen-saturation"'
+- region "Deferred (1)":
+    - heading "Deferred (1)" [level=2]
+    - list:
+        - listitem:
+            - 'article "Review Low threshold alert: threshold.heart-rate"':
+                - text: Low Alert follow-up
+                - 'heading "Review Low threshold alert: threshold.heart-rate" [level=3]':
+                    - 'link "Review Low threshold alert: threshold.heart-rate"':
+                        - /url: /tasks?view=team&task=019ae1b0-0000-7000-8000-000000000004
+                - time: Due in 2 days
+                - paragraph: "Assignee: You"
+                - 'button "Reopen: Review Low threshold alert: threshold.heart-rate"'

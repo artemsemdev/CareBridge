@@ -1,0 +1,10 @@
+- banner:
+    - heading /PT-\d+/ [level=1]
+    - text: Active
+    - term: Primary diagnosis
+    - definition: I50.9
+    - term: Discharged
+    - definition:
+        - time: /\d+ Nov \d+/
+    - term: Care plan template
+    - definition: heart-failure, version 1

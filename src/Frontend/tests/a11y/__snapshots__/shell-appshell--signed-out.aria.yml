@@ -1,0 +1,11 @@
+- link "Skip to content":
+    - /url: "#main-content"
+- banner:
+    - text: CareBridge
+    - button "Color theme"
+    - button "Sign in"
+- main:
+    - heading "Welcome" [level=1]
+    - paragraph: Synthetic page content. The screens arrive with the care coordination milestones.
+    - text: Critical High Medium Informational
+- region "Notifications alt+T"

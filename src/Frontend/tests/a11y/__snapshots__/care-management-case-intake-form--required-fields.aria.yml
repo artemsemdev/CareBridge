@@ -1,0 +1,15 @@
+- form "New case":
+    - text: Patient reference
+    - textbox "Patient reference" [invalid]
+    - paragraph: A patient reference is required.
+    - paragraph: "/The synthetic reference: PT- and 6 to \\d+ digits, for example PT-\\d+\\./"
+    - text: Primary diagnosis
+    - textbox "Primary diagnosis" [invalid]
+    - paragraph: A diagnosis code is required.
+    - paragraph: /An ICD-\d+-CM code, for example I50\.9\. It selects the care plan\./
+    - text: Discharge date
+    - textbox "Discharge date" [invalid]
+    - paragraph: A discharge date is required.
+    - paragraph: /Today or up to \d+ days ago\./
+    - button "Open case"
+    - button "Cancel"

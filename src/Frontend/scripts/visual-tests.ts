@@ -6,6 +6,7 @@
 //   pnpm test:visual                                   compare with the committed baselines
 //   pnpm test:visual:update                            write new baselines (review them before committing)
 //   pnpm test:visual -- --grep "App shell"             any further arguments go to `playwright test`
+//   node scripts/visual-tests.ts --project=a11y        the accessibility checks (#94), in the container as CI runs them
 //
 // The container is always linux/arm64, the platform of the committed baselines: Chromium's rendering can differ
 // between CPU architectures, so every run must use the same one. arm64 runs natively on Apple silicon and on CI's
@@ -57,7 +58,9 @@ const dockerArguments = [
   ...playwrightArguments,
 ];
 
-console.log(`Running the visual tests in ${image} (${platform})`);
+console.log(
+  `Running playwright test ${playwrightArguments.join(" ")} in ${image} (${platform})`,
+);
 const result = spawnSync("docker", dockerArguments, { stdio: "inherit" });
 if (result.error !== undefined) {
   console.error(`Could not start Docker: ${result.error.message}`);
