@@ -1,0 +1,594 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Event choreography and PHI classes",
+    "output": "docs/diagrams/runtime/event-choreography.dataflow.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    },
+    "legend": {
+      "entries": {
+        "emphasis": {
+          "label": "Outbox"
+        },
+        "default": {
+          "label": "Reacts (inbox)"
+        },
+        "security": {
+          "label": "BFF, best effort"
+        },
+        "dashed": {
+          "label": "Audit, insights"
+        }
+      }
+    }
+  },
+  "stages": [
+    {
+      "label": "Context: publishes, reacts"
+    },
+    {
+      "label": "Service Bus topics"
+    },
+    {
+      "label": "Record, project, push"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pubCm",
+      "type": "backend",
+      "label": "care-management",
+      "stage": 0,
+      "row": 0,
+      "explanation": "Publishes its six events through IIntegrationEventPublisher in the transaction of the change: intake (case-opened, case-status-changed, care-plan-activated), coordinator commands, and the milestone scheduler, which marks a due milestone missed after its grace period (milestone-missed). Reacts: TaskCompletedHandler and AppointmentCompletedHandler complete the milestone the task or appointment carries (a missed one too) and publish milestone-completed.",
+      "sources": [
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Features/Shared/IntegrationEventMapper.cs",
+          "line": 13,
+          "end_line": 34,
+          "label": "domain → integration events"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Features/AdvanceMilestones/AdvanceCarePlanHandler.cs",
+          "line": 11,
+          "end_line": 68,
+          "label": "milestone scheduler"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Features/CompleteMilestoneFromCoordination/TaskCompletedHandler.cs",
+          "line": 9,
+          "end_line": 48,
+          "label": "task-completed"
+        }
+      ],
+      "sublabel": "cases, plans"
+    },
+    {
+      "id": "pubMon",
+      "type": "backend",
+      "label": "monitoring",
+      "stage": 0,
+      "row": 1,
+      "explanation": "Publishes observation-recorded with each stored reading and the four alert events with each alert change, always in the same transaction (ObservationIngestion, AlertOutbox, the alert commands). Reacts: MilestoneMissedHandler raises one High missedMilestone alert per milestone (unique index ux_alerts_milestone_id) and cascades its alert-raised in the same transaction.",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/Shared/ObservationIngestion.cs",
+          "line": 9,
+          "end_line": 47,
+          "label": "observation-recorded"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/Shared/AlertOutbox.cs",
+          "line": 7,
+          "end_line": 37,
+          "label": "alert-raised"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/Shared/IntegrationEventMapper.cs",
+          "line": 14,
+          "end_line": 66,
+          "label": "mapping without values"
+        }
+      ],
+      "sublabel": "readings, alerts"
+    },
+    {
+      "id": "pubCoord",
+      "type": "backend",
+      "label": "coordination",
+      "stage": 0,
+      "row": 2,
+      "explanation": "Publishes four task events and four appointment events in the transaction of the change; appointment-missed also comes from the scheduled missed-appointment check (start + Coordination:Appointments:MissedGracePeriod, 4 hours by default). Reacts: AlertRaisedHandler creates one follow-up task per alert whose severity is at least Coordination:Tasks:MinimumAlertSeverity (Low by default) and copies a missed milestone's id onto it, so completing the task completes the milestone.",
+      "sources": [
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Features/Shared/IntegrationEventMapper.cs",
+          "line": 12,
+          "end_line": 29,
+          "label": "task and appointment events"
+        },
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Features/DetectMissedAppointments/MissedAppointmentDetector.cs",
+          "line": 11,
+          "end_line": 63,
+          "label": "missed-appointment check"
+        },
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Features/CreateAlertTasks/AlertRaisedHandler.cs",
+          "line": 15,
+          "end_line": 43,
+          "label": "AlertRaisedHandler"
+        }
+      ],
+      "sublabel": "tasks, appointments"
+    },
+    {
+      "id": "pubNotif",
+      "type": "backend",
+      "label": "notifications",
+      "stage": 0,
+      "row": 3,
+      "explanation": "Publishes notification-sent once per notification: an in-app one when it is stored, an e-mail once the provider accepted it. The address, subject and text never leave the context. Reacts: AlertEventsHandler: alert-raised to the coordinator in-app (and e-mail for High and Critical), alert-escalated to the clinician and the operations manager in-app and by e-mail. AppointmentEventsHandler: appointment-missed to the coordinator in-app.",
+      "sources": [
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Features/Shared/IntegrationEventMapper.cs",
+          "line": 10,
+          "end_line": 38,
+          "label": "notification-sent"
+        },
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Features/Notify/Notifier.cs",
+          "line": 129,
+          "end_line": 157,
+          "label": "in-app now, e-mail queued"
+        },
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Features/Notify/AlertEventsHandler.cs",
+          "line": 10,
+          "end_line": 41,
+          "label": "alert events"
+        }
+      ],
+      "sublabel": "inbox, e-mail"
+    },
+    {
+      "id": "pubBff",
+      "type": "security",
+      "label": "BFF access audit",
+      "sublabel": "no outbox",
+      "stage": 0,
+      "row": 4,
+      "explanation": "The BFF publishes the audit context's patient-record-accessed after a 2xx GET of a case-scoped route, at most once per user and case in a 5-minute window. It has no outbox: a bounded in-memory queue and a plain ServiceBusSender, retried until sent; a crash or a full queue can lose events (logged and counted).",
+      "sources": [
+        {
+          "path": "src/Bff/CareBridge.Bff/AccessAudit/AccessEventPublisher.cs",
+          "line": 18,
+          "end_line": 38,
+          "label": "why no outbox"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 226,
+          "end_line": 229,
+          "label": "only audit subscribes"
+        }
+      ]
+    },
+    {
+      "id": "topCm",
+      "type": "messagebus",
+      "label": "care-mgmt topics",
+      "sublabel": "6: 1 clinical, 5 process",
+      "tag": "6 events",
+      "stage": 1,
+      "row": 0,
+      "explanation": "carebridge.care-management.<event>.v1. Clinical codes: care-plan-activated (templateCode is the care pathway the diagnosis selected; milestone codes, kinds and due dates). Care process: case-opened (dischargedOn), case-status-changed (Open, Active, OnHold, Closed, Readmitted), milestone-completed, milestone-skipped, milestone-missed (milestone code, due date). Subscriptions: audit and insights on all six, monitoring on milestone-missed.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 107,
+          "end_line": 112,
+          "label": "topics and subscriptions"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Contracts/CarePlanActivated.cs",
+          "line": 5,
+          "end_line": 23,
+          "label": "care-plan-activated"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Contracts/CaseOpened.cs",
+          "line": 5,
+          "end_line": 21,
+          "label": "case-opened"
+        }
+      ]
+    },
+    {
+      "id": "topMon",
+      "type": "messagebus",
+      "label": "monitoring topics",
+      "sublabel": "5: all clinical",
+      "tag": "5 events",
+      "stage": 1,
+      "row": 1,
+      "explanation": "carebridge.monitoring.<event>.v1. Clinical codes, all five: observation-recorded (the LOINC code of what was measured, never the value or unit), alert-raised, alert-acknowledged, alert-resolved and alert-escalated (alert type, severity, rule code such as threshold.heart-rate). Subscriptions: audit, insights and the BFF on all alert events; coordination on alert-raised; notifications on alert-raised and alert-escalated; observation-recorded has audit and insights only.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 126,
+          "end_line": 137,
+          "label": "topics and subscriptions"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Contracts/ObservationRecorded.cs",
+          "line": 5,
+          "end_line": 28,
+          "label": "observation-recorded"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Contracts/AlertRaised.cs",
+          "line": 5,
+          "end_line": 35,
+          "label": "alert-raised"
+        }
+      ]
+    },
+    {
+      "id": "topCoord",
+      "type": "messagebus",
+      "label": "coordination topics",
+      "sublabel": "8: 6 process, 2 staff",
+      "tag": "8 events",
+      "stage": 1,
+      "row": 2,
+      "explanation": "carebridge.coordination.<event>.v1. Care process: task-created (task type code, priority, due), task-status-changed, appointment-booked (type, scheduled time), appointment-status-changed, appointment-completed, appointment-missed (reason code). Staff identity: task-assigned (assigneeUserId) and task-completed (completedByUserId), surrogate user ids derived from the token subject. Subscriptions: audit and insights on all eight; care-management on task-completed and appointment-completed; notifications on appointment-missed; the BFF on task-created, task-assigned and task-status-changed.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 113,
+          "end_line": 114,
+          "label": "completions → care-management"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 149,
+          "end_line": 162,
+          "label": "task and appointment topics"
+        },
+        {
+          "path": "src/Contexts/Coordination/Coordination.Contracts/TaskAssigned.cs",
+          "line": 5,
+          "end_line": 27,
+          "label": "task-assigned"
+        }
+      ]
+    },
+    {
+      "id": "topNotif",
+      "type": "messagebus",
+      "label": "notifications topic",
+      "sublabel": "1: staff key",
+      "tag": "1 event",
+      "stage": 1,
+      "row": 3,
+      "explanation": "carebridge.notifications.notification-sent.v1. Staff identity: recipientUserKey is the recipient's subject in the identity provider (never an address), with the channel, template code, case id and alert id. Subscriptions: audit, insights and the BFF (in-app notifications are pushed to their recipient).",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 174,
+          "end_line": 178,
+          "label": "topic and subscriptions"
+        },
+        {
+          "path": "src/Contexts/Notifications/Notifications.Contracts/NotificationSent.cs",
+          "line": 5,
+          "end_line": 42,
+          "label": "notification-sent"
+        }
+      ]
+    },
+    {
+      "id": "topAudit",
+      "type": "messagebus",
+      "label": "audit topic",
+      "sublabel": "1: staff id",
+      "tag": "1 event",
+      "stage": 1,
+      "row": 4,
+      "explanation": "carebridge.audit.patient-record-accessed.v1, the audit context's own contract. Staff identity: accessedByUserId with the case id, the route template (never the URL as sent) and a purpose code (treatment, operations, unspecified). Only audit subscribes; insights does not consume it and the BFF does not push it.",
+      "sources": [
+        {
+          "path": "src/Contexts/Audit/Audit.Contracts/PatientRecordAccessed.cs",
+          "line": 5,
+          "end_line": 42,
+          "label": "patient-record-accessed"
+        },
+        {
+          "path": "docs/architecture/event-contract-policy.md",
+          "line": 110,
+          "end_line": 168,
+          "label": "PHI policy and guard"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "database",
+      "label": "audit",
+      "sublabel": "hash-chained log",
+      "stage": 2,
+      "row": 0,
+      "explanation": "Subscribes to all 21 topics with one handler and appends one SHA-256 hash-chained record per event id; the record is exactly as PHI-free as the event's contract.",
+      "sources": [
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Features/RecordEvents/AuditedEvents.cs",
+          "line": 8,
+          "end_line": 30,
+          "label": "every contract event"
+        },
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Features/RecordEvents/AuditEventsHandler.cs",
+          "line": 16,
+          "end_line": 109,
+          "label": "append"
+        }
+      ],
+      "yOffset": 57
+    },
+    {
+      "id": "insights",
+      "type": "database",
+      "label": "insights",
+      "sublabel": "archive + read models",
+      "stage": 2,
+      "row": 2,
+      "explanation": "Subscribes to the 20 context events (not patient-record-accessed), archives each once in event_archive and projects it into the dashboard, timeline, alert, task and appointment read models.",
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/InsightsEventsHandler.cs",
+          "line": 14,
+          "end_line": 62,
+          "label": "one handler per event"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/EventProjector.cs",
+          "line": 13,
+          "end_line": 77,
+          "label": "archive + project"
+        }
+      ],
+      "yOffset": 57
+    },
+    {
+      "id": "subBff",
+      "type": "security",
+      "label": "BFF live hub",
+      "sublabel": "SignalR, no inbox",
+      "stage": 2,
+      "row": 4,
+      "explanation": "Reads its bff subscription on eight topics and pushes PHI-free ids, change and severity or priority: alertChanged, taskChanged, notificationReceived (in-app only, to the recipient). The SPA re-reads the data from the APIs.",
+      "sources": [
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEvents.cs",
+          "line": 3,
+          "end_line": 50,
+          "label": "pushed topics"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventRouter.cs",
+          "line": 7,
+          "end_line": 111,
+          "label": "push routing"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "p-cm",
+      "from": "pubCm",
+      "to": "topCm",
+      "label": "6 events",
+      "variant": "emphasis",
+      "emphasis": true
+    },
+    {
+      "id": "p-mon",
+      "from": "pubMon",
+      "to": "topMon",
+      "label": "5 events",
+      "variant": "emphasis",
+      "emphasis": true,
+      "labelDx": 3,
+      "labelDy": -28
+    },
+    {
+      "id": "p-coord",
+      "from": "pubCoord",
+      "to": "topCoord",
+      "label": "8 events",
+      "variant": "emphasis",
+      "emphasis": true
+    },
+    {
+      "id": "p-notif",
+      "from": "pubNotif",
+      "to": "topNotif",
+      "label": "1 event",
+      "variant": "emphasis",
+      "emphasis": true
+    },
+    {
+      "id": "p-bff",
+      "from": "pubBff",
+      "to": "topAudit",
+      "label": "1 event",
+      "variant": "security"
+    },
+    {
+      "id": "c-missed",
+      "from": "topCm",
+      "to": "pubMon",
+      "label": "milestone-missed",
+      "classification": "care process"
+    },
+    {
+      "id": "c-alert-task",
+      "from": "topMon",
+      "to": "pubCoord",
+      "label": "alert-raised",
+      "classification": "clinical codes"
+    },
+    {
+      "id": "c-alert-notify",
+      "from": "topMon",
+      "to": "pubNotif",
+      "label": "raised, escalated",
+      "classification": "clinical codes"
+    },
+    {
+      "id": "c-completed",
+      "from": "topCoord",
+      "to": "pubCm",
+      "label": "task/appt done",
+      "classification": "process + staff id"
+    },
+    {
+      "id": "c-appt-missed",
+      "from": "topCoord",
+      "to": "pubNotif",
+      "label": "appt-missed",
+      "classification": "care process"
+    },
+    {
+      "id": "a-cm",
+      "from": "topCm",
+      "to": "audit",
+      "label": "all 6",
+      "variant": "dashed"
+    },
+    {
+      "id": "a-mon",
+      "from": "topMon",
+      "to": "audit",
+      "label": "all 5",
+      "variant": "dashed"
+    },
+    {
+      "id": "a-coord",
+      "from": "topCoord",
+      "to": "audit",
+      "label": "all 8",
+      "variant": "dashed"
+    },
+    {
+      "id": "a-notif",
+      "from": "topNotif",
+      "to": "audit",
+      "label": "1",
+      "variant": "dashed"
+    },
+    {
+      "id": "a-access",
+      "from": "topAudit",
+      "to": "audit",
+      "label": "1",
+      "variant": "dashed"
+    },
+    {
+      "id": "i-cm",
+      "from": "topCm",
+      "to": "insights",
+      "label": "all 6",
+      "variant": "dashed"
+    },
+    {
+      "id": "i-mon",
+      "from": "topMon",
+      "to": "insights",
+      "label": "all 5",
+      "variant": "dashed"
+    },
+    {
+      "id": "i-coord",
+      "from": "topCoord",
+      "to": "insights",
+      "label": "all 8",
+      "variant": "dashed"
+    },
+    {
+      "id": "i-notif",
+      "from": "topNotif",
+      "to": "insights",
+      "label": "1",
+      "variant": "dashed"
+    },
+    {
+      "id": "l-alerts",
+      "from": "topMon",
+      "to": "subBff",
+      "label": "4 alert events",
+      "variant": "security"
+    },
+    {
+      "id": "l-tasks",
+      "from": "topCoord",
+      "to": "subBff",
+      "label": "3 task events",
+      "variant": "security"
+    },
+    {
+      "id": "l-notif",
+      "from": "topNotif",
+      "to": "subBff",
+      "label": "in-app sent",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "PHI class: clinical codes (6)",
+      "items": [
+        "care-plan-activated: care pathway (templateCode) and milestone codes, kinds, due dates",
+        "observation-recorded: LOINC code of what was measured; value and unit stay in monitoring",
+        "alert-raised, alert-acknowledged, alert-resolved, alert-escalated: alert type, severity, rule code"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "PHI class: care process (11)",
+      "items": [
+        "case-opened (discharge date), case-status-changed",
+        "milestone-completed, milestone-skipped, milestone-missed: milestone code, due date",
+        "task-created, task-status-changed; appointment-booked, appointment-status-changed, appointment-completed, appointment-missed: type and reason codes, times"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "PHI class: staff identity (4)",
+      "items": [
+        "task-assigned (assigneeUserId), task-completed (completedByUserId): surrogate GUIDs from the token subject",
+        "notification-sent: recipientUserKey, the recipient's subject in the identity provider",
+        "patient-record-accessed: accessedByUserId, route template, purpose code"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "How the classes are derived",
+      "items": [
+        "The repository has no per-event PHI label; the classes come from each contract's fields, using the field kinds of event-contract-policy.md §4",
+        "Common to all 21: no names, contact details, birth dates, record numbers, free text or reading values (PhiGuard enforces it in Event_CarriesNoPhi)",
+        "Minimized, not de-identified: every event names a case (notification-sent optionally) and dates, so the bus stays a protected channel",
+        "Class = the most revealing field kind: a coded clinical fact, else a staff user id or key, else case-process codes, statuses and times"
+      ]
+    }
+  ]
+}

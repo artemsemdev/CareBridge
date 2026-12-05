@@ -1,0 +1,621 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "A home reading to the dashboard: ingestion, rules, alert fan-out and live push",
+    "output": "docs/diagrams/runtime/observation-to-dashboard.sequence.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    },
+    "legend": {
+      "entries": {
+        "emphasis": {
+          "label": "Written in one transaction with the outbox"
+        },
+        "security": {
+          "label": "Token for the API's audience"
+        },
+        "dashed": {
+          "label": "Asynchronous: local queue or Service Bus"
+        },
+        "return": {
+          "label": "Response"
+        },
+        "default": {
+          "label": "Request, read or SignalR push"
+        }
+      }
+    }
+  },
+  "participants": [
+    {
+      "id": "device",
+      "type": "external",
+      "label": "Device sim",
+      "sublabel": "client credentials",
+      "explanation": "The device simulator (run mode only) posts batches straight to monitoring's batch API with its own client-credentials token, not through the BFF, and resends a failed batch with the same Idempotency-Key.",
+      "sources": [
+        {
+          "path": "tools/DeviceSimulator/Monitoring/MonitoringClient.cs",
+          "line": 9,
+          "end_line": 23,
+          "label": "batch client"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 231,
+          "end_line": 238,
+          "label": "simulator in the AppHost"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/RecordObservationBatch/RecordObservationBatchEndpoint.cs",
+          "line": 29,
+          "end_line": 61,
+          "label": "the batch endpoint"
+        }
+      ]
+    },
+    {
+      "id": "monApi",
+      "type": "backend",
+      "label": "Monitoring API",
+      "sublabel": "ingest + rules",
+      "explanation": "POST /api/v1/observations:batch: 1 to 500 readings, all or nothing, Idempotency-Key required. Each reading is checked for its UCUM unit and the plausible range of its LOINC type; one bad item answers 400 and stores nothing. ObservationIngestion stores the readings and stages observation-recorded and EvaluateObservationRules in one transaction, so the request never waits for the rules. EvaluateObservationRulesHandler later runs the rule catalog on the durable local queue rule-evaluation.",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Domain/Observations/Measurement.cs",
+          "line": 5,
+          "end_line": 66,
+          "label": "plausibility check"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/Shared/ObservationIngestion.cs",
+          "line": 9,
+          "end_line": 47,
+          "label": "one transaction"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/EvaluateRules/EvaluateObservationRulesHandler.cs",
+          "line": 13,
+          "end_line": 113,
+          "label": "rule evaluation"
+        }
+      ]
+    },
+    {
+      "id": "monDb",
+      "type": "database",
+      "label": "Monitoring DB",
+      "sublabel": "Postgres + outbox",
+      "explanation": "Monitoring's own database holds the observations, the alerts and Wolverine's message store: the outgoing envelopes of the outbox and the incoming envelopes of the durable local queues rule-evaluation and alert-escalation. RuleHitAlerting keeps one current alert per case and rule (a unique index decides a race); AlertOutbox stages alert-raised and, for a Critical alert, an EscalateAlert scheduled at raised time + Monitoring:Alerts:CriticalAcknowledgementSla (15 minutes by default).",
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/EvaluateRules/RuleEvaluationQueue.cs",
+          "line": 8,
+          "end_line": 53,
+          "label": "durable local queue"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/RaiseAlerts/RuleHitAlerting.cs",
+          "line": 14,
+          "end_line": 107,
+          "label": "alert + de-duplication"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Features/Shared/AlertOutbox.cs",
+          "line": 7,
+          "end_line": 37,
+          "label": "alert-raised + escalation"
+        }
+      ]
+    },
+    {
+      "id": "bus",
+      "type": "messagebus",
+      "label": "Service Bus",
+      "sublabel": "topic per event",
+      "explanation": "carebridge.monitoring.alert-raised.v1 has five subscriptions: audit, coordination, notifications, bff and insights. task-created and notification-sent each have audit, bff and insights. observation-recorded has only audit and insights. Each subscription is read independently, so a slow consumer delays only itself.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 126,
+          "end_line": 137,
+          "label": "monitoring topics"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 149,
+          "end_line": 155,
+          "label": "task topics"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 174,
+          "end_line": 178,
+          "label": "notification-sent"
+        }
+      ]
+    },
+    {
+      "id": "coord",
+      "type": "backend",
+      "label": "Coordination",
+      "sublabel": "AlertRaisedHandler",
+      "explanation": "AlertTaskCreation creates a task when the alert's severity is at least Coordination:Tasks:MinimumAlertSeverity (Low by default, so every alert), at most one per alert (unique index ux_care_tasks_alert_id). Priority follows severity (Critical → Urgent, High → High, Medium → Medium, Low → Low) and the due date is that priority's SLA after the raise time. The task, task-created and the inbox row commit together.",
+      "sources": [
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Features/CreateAlertTasks/AlertRaisedHandler.cs",
+          "line": 15,
+          "end_line": 126,
+          "label": "AlertRaisedHandler"
+        },
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Features/CreateAlertTasks/AlertTaskCreation.cs",
+          "line": 13,
+          "end_line": 83,
+          "label": "minimum severity, one per alert"
+        },
+        {
+          "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/AlertTaskPolicy.cs",
+          "line": 21,
+          "end_line": 40,
+          "label": "priority from severity"
+        }
+      ]
+    },
+    {
+      "id": "notif",
+      "type": "backend",
+      "label": "Notifications",
+      "sublabel": "AlertEventsHandler",
+      "explanation": "The Notifier routes alert-raised by Notifications:Routing: the CareCoordinator role (Cora) in-app for every severity, and by e-mail too for High and Critical. An in-app notification is delivered when stored and stages notification-sent in the same transaction; an e-mail goes to the durable local queue email-delivery, whose handler publishes notification-sent once the provider accepts it (retried after 10 s, 1, 5 and 15 min).",
+      "sources": [
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Features/Notify/AlertEventsHandler.cs",
+          "line": 10,
+          "end_line": 70,
+          "label": "AlertEventsHandler"
+        },
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Features/Notify/Notifier.cs",
+          "line": 20,
+          "end_line": 167,
+          "label": "route, store, stage"
+        },
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/appsettings.json",
+          "line": 14,
+          "end_line": 71,
+          "label": "routing rules"
+        }
+      ]
+    },
+    {
+      "id": "insights",
+      "type": "backend",
+      "label": "Insights",
+      "sublabel": "EventProjector",
+      "explanation": "Insights consumes the same events on its own subscription and, in one transaction with its inbox, archives each in event_archive and projects it: alert-raised into alert_state, the daily alert counts and the case timeline; task-created into task_state; notification-sent into the timeline. The dashboard endpoint reads these projections.",
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/EventProjector.cs",
+          "line": 13,
+          "end_line": 77,
+          "label": "archive + project"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Domain/Projections/Projector.cs",
+          "line": 96,
+          "end_line": 134,
+          "label": "alert and task rows"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/FeatureRegistration.cs",
+          "line": 48,
+          "end_line": 60,
+          "label": "dashboard endpoint"
+        }
+      ]
+    },
+    {
+      "id": "bff",
+      "type": "security",
+      "label": "BFF",
+      "sublabel": "SignalR hub",
+      "explanation": "LiveEventListener reads the bff subscription with a plain ServiceBusProcessor per topic (no inbox, no outbox: a push is a hint). LiveEventRouter turns each event into a PHI-free push of ids, change and severity or priority on /bff/hubs/live: alertChanged to roles with alerts.read, taskChanged to roles with coordination.read, notificationReceived to the recipient of an in-app notification only.",
+      "sources": [
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventListener.cs",
+          "line": 8,
+          "end_line": 77,
+          "label": "subscription bff"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEventRouter.cs",
+          "line": 7,
+          "end_line": 111,
+          "label": "who gets which push"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/Live/LiveEvents.cs",
+          "line": 3,
+          "end_line": 50,
+          "label": "pushed topics"
+        }
+      ]
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "SPA",
+      "sublabel": "live-updates",
+      "explanation": "The SPA never renders a push: it invalidates the feature's queries (a burst within 1 s shares its refetches) and reads the data from the APIs through the BFF. Alert and task pushes also re-read the dashboard after 2 s and 10 s, because insights projects the same event on its own subscription. The dashboard is also polled every 60 s while connected and every 30 s while disconnected.",
+      "sources": [
+        {
+          "path": "src/Frontend/src/app/live/live-updates.ts",
+          "line": 43,
+          "end_line": 80,
+          "label": "refetch windows"
+        },
+        {
+          "path": "src/Frontend/src/app/live/live-updates.ts",
+          "line": 158,
+          "end_line": 200,
+          "label": "push handlers"
+        },
+        {
+          "path": "src/Frontend/src/features/insights/api/insights.ts",
+          "line": 27,
+          "end_line": 57,
+          "label": "dashboard polling"
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 158,
+      "to": 418,
+      "label": "1 · Ingest: one transaction"
+    },
+    {
+      "from": 434,
+      "to": 674,
+      "label": "2 · Rules on the local queue: one transaction"
+    },
+    {
+      "from": 690,
+      "to": 1100,
+      "label": "3 · Relay and fan-out"
+    },
+    {
+      "from": 1110,
+      "to": 1546,
+      "label": "4 · Push and re-read"
+    }
+  ],
+  "messages": [
+    {
+      "id": "post-batch",
+      "from": "device",
+      "to": "monApi",
+      "label": "POST /api/v1/observations:batch",
+      "variant": "security",
+      "note": "Bearer, Idempotency-Key, 1–500 readings",
+      "y": 176
+    },
+    {
+      "id": "insert-obs",
+      "from": "monApi",
+      "to": "monDb",
+      "label": "INSERT plausible readings",
+      "variant": "emphasis",
+      "emphasis": true,
+      "note": "unit + range per LOINC type",
+      "y": 244
+    },
+    {
+      "id": "outbox-obs",
+      "from": "monApi",
+      "to": "monDb",
+      "label": "outbox: observation-recorded ×n",
+      "variant": "emphasis",
+      "emphasis": true,
+      "y": 302
+    },
+    {
+      "id": "queue-eval",
+      "from": "monApi",
+      "to": "monDb",
+      "label": "queue: EvaluateObservationRules",
+      "variant": "emphasis",
+      "emphasis": true,
+      "y": 336
+    },
+    {
+      "id": "commit-obs",
+      "from": "monDb",
+      "to": "monApi",
+      "label": "COMMIT",
+      "variant": "return",
+      "y": 370
+    },
+    {
+      "id": "ok",
+      "from": "monApi",
+      "to": "device",
+      "label": "200 OK, rules not run yet",
+      "variant": "return",
+      "y": 404
+    },
+    {
+      "id": "run-eval",
+      "from": "monDb",
+      "to": "monApi",
+      "label": "rule-evaluation → handler",
+      "variant": "dashed",
+      "note": "EvaluateObservationRulesHandler",
+      "y": 452
+    },
+    {
+      "id": "read-history",
+      "from": "monApi",
+      "to": "monDb",
+      "label": "readings + trend history",
+      "y": 510
+    },
+    {
+      "id": "insert-alert",
+      "from": "monApi",
+      "to": "monDb",
+      "label": "INSERT alert",
+      "variant": "emphasis",
+      "emphasis": true,
+      "note": "one current alert per case + rule",
+      "y": 544
+    },
+    {
+      "id": "outbox-alert",
+      "from": "monApi",
+      "to": "monDb",
+      "label": "outbox: alert-raised",
+      "variant": "emphasis",
+      "emphasis": true,
+      "note": "+ EscalateAlert at +15 min if Critical",
+      "y": 602
+    },
+    {
+      "id": "commit-alert",
+      "from": "monDb",
+      "to": "monApi",
+      "label": "COMMIT",
+      "variant": "return",
+      "y": 660
+    },
+    {
+      "id": "relay",
+      "from": "monApi",
+      "to": "bus",
+      "label": "relay alert-raised",
+      "variant": "dashed",
+      "emphasis": true,
+      "note": "Wolverine, after the commit",
+      "y": 708
+    },
+    {
+      "id": "to-coord",
+      "from": "bus",
+      "to": "coord",
+      "label": "alert-raised · sub coordination",
+      "variant": "dashed",
+      "note": "task if severity ≥ minimum (Low)",
+      "y": 766
+    },
+    {
+      "id": "task-created",
+      "from": "coord",
+      "to": "bus",
+      "label": "task-created (outbox)",
+      "variant": "dashed",
+      "note": "one task per alert",
+      "y": 824
+    },
+    {
+      "id": "to-notif",
+      "from": "bus",
+      "to": "notif",
+      "label": "alert-raised · sub notifications",
+      "variant": "dashed",
+      "note": "Cora in-app; e-mail if High+",
+      "y": 882
+    },
+    {
+      "id": "notif-sent",
+      "from": "notif",
+      "to": "bus",
+      "label": "notification-sent (outbox)",
+      "variant": "dashed",
+      "note": "in-app now, e-mail when sent",
+      "y": 940
+    },
+    {
+      "id": "to-insights",
+      "from": "bus",
+      "to": "insights",
+      "label": "3 events · sub insights",
+      "variant": "dashed",
+      "note": "archive + projections",
+      "y": 998
+    },
+    {
+      "id": "to-bff",
+      "from": "bus",
+      "to": "bff",
+      "label": "3 events · sub bff",
+      "variant": "dashed",
+      "note": "no inbox: a push is a hint",
+      "y": 1056
+    },
+    {
+      "id": "push-alert",
+      "from": "bff",
+      "to": "spa",
+      "label": "alertChanged",
+      "note": "roles with alerts.read",
+      "y": 1128
+    },
+    {
+      "id": "push-task",
+      "from": "bff",
+      "to": "spa",
+      "label": "taskChanged",
+      "note": "coordination.read",
+      "y": 1186
+    },
+    {
+      "id": "push-notif",
+      "from": "bff",
+      "to": "spa",
+      "label": "notificationReceived",
+      "note": "the recipient only",
+      "y": 1244
+    },
+    {
+      "id": "reread",
+      "from": "spa",
+      "to": "bff",
+      "label": "re-read alerts, tasks, inbox",
+      "note": "pushes within 1 s share it",
+      "y": 1302
+    },
+    {
+      "id": "get-dashboard",
+      "from": "spa",
+      "to": "bff",
+      "label": "GET dashboard",
+      "note": "2 s and 10 s after the push",
+      "y": 1360
+    },
+    {
+      "id": "proxy-dashboard",
+      "from": "bff",
+      "to": "insights",
+      "label": "GET dashboard + Bearer",
+      "variant": "security",
+      "y": 1418
+    },
+    {
+      "id": "figures",
+      "from": "insights",
+      "to": "bff",
+      "label": "figures",
+      "variant": "return",
+      "y": 1452
+    },
+    {
+      "id": "dashboard",
+      "from": "bff",
+      "to": "spa",
+      "label": "200 dashboard",
+      "variant": "return",
+      "note": "also polled every 60 s",
+      "y": 1486
+    }
+  ],
+  "activations": [
+    {
+      "participant": "monApi",
+      "from": 171,
+      "to": 409,
+      "type": "backend"
+    },
+    {
+      "participant": "monDb",
+      "from": 239,
+      "to": 375,
+      "type": "database"
+    },
+    {
+      "participant": "monApi",
+      "from": 447,
+      "to": 713,
+      "type": "backend"
+    },
+    {
+      "participant": "monDb",
+      "from": 505,
+      "to": 665,
+      "type": "database"
+    },
+    {
+      "participant": "bus",
+      "from": 703,
+      "to": 1061,
+      "type": "messagebus"
+    },
+    {
+      "participant": "coord",
+      "from": 761,
+      "to": 829,
+      "type": "backend"
+    },
+    {
+      "participant": "notif",
+      "from": 877,
+      "to": 945,
+      "type": "backend"
+    },
+    {
+      "participant": "insights",
+      "from": 993,
+      "to": 1023,
+      "type": "backend"
+    },
+    {
+      "participant": "bff",
+      "from": 1051,
+      "to": 1491,
+      "type": "security"
+    },
+    {
+      "participant": "insights",
+      "from": 1413,
+      "to": 1457,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Two outbox transactions in monitoring",
+      "items": [
+        "Ingestion: readings, observation-recorded per reading and EvaluateObservationRules commit together; the caller gets 200 before any rule runs",
+        "Rules: the alert, alert-raised and (Critical only) the scheduled EscalateAlert commit with the handled queue message",
+        "A hit that de-duplication absorbs into the current alert of its case and rule publishes nothing"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Fan-out without calls",
+      "items": [
+        "Coordination, notifications, insights, audit and the BFF each read alert-raised from their own subscription; none calls monitoring",
+        "Coordination creates a task only when severity ≥ MinimumAlertSeverity (default Low: every alert); notifications e-mail Cora only for High and Critical",
+        "Audit also records every event shown here (not drawn): one hash-chained record per event id"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Other outcomes",
+      "items": [
+        "Implausible value or wrong unit in any item: 400 listing every problem, nothing stored, no event",
+        "Same Idempotency-Key again: the first outcome is replayed, the batch is not stored twice",
+        "A Critical alert nobody acknowledges within 15 minutes publishes alert-escalated: clinician and operations manager, in-app and e-mail"
+      ]
+    }
+  ]
+}
