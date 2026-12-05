@@ -70,7 +70,7 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 
 | Need | Document |
 |---|---|
-| Product intent and scope | [PRD](docs/product/prd.md), [Domain Overview](docs/product/domain-overview.md), [Core Workflows](docs/product/core-workflows.md) |
+| Product intent and scope | [PRD](docs/product/prd.md), [Domain Overview](docs/product/domain-overview.md), [Core Workflows](docs/product/core-workflows.md), [Observation Reference](docs/domain/observation-reference.md) (LOINC codes, UCUM units, ranges and alert thresholds) |
 | Architecture | [Solution Architecture](docs/architecture/solution-architecture.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md), [Quality Attributes](docs/architecture/05-quality-attributes.md) (performance budgets, SLOs) |
 | Security | [Threat Model (STRIDE)](docs/security/threat-model.md), [OWASP ASVS 5.0 Level 2 Checklist](docs/security/asvs-l2.md), the authenticated [ZAP baseline scan](docs/security/threat-model.md#7-zap-baseline-scan), [Security Policy](SECURITY.md) |
 | Accessibility | [WCAG 2.2 AA audit of the SPA](docs/accessibility.md): scope, method, results per criterion and screen, the manual screen-reader checklist and the conformance statement |
