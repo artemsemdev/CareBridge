@@ -209,7 +209,7 @@ maps a token subject to a stable UUID, the same in every context. The appointmen
 | `carebridge.coordination.appointment-booked` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `durationMinutes`, `bookedAt`, `milestoneId`? | `:book` (after its `appointment-status-changed`) | audit; notifications (M6) |
 | `carebridge.coordination.appointment-status-changed` v1 | `appointmentId`, `caseId`, `status`, `previousStatus`, `changedAt` | Every transition (a proposal publishes nothing) | audit |
 | `carebridge.coordination.appointment-completed` v1 | `appointmentId`, `caseId`, `appointmentType`, `completedAt`, `milestoneId`? | `:complete` (after its `appointment-status-changed`) | care-management: completes the milestone; audit |
-| `carebridge.coordination.appointment-missed` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `missedAt`, `reasonCode` (`no-show`, `not-completed`), `milestoneId`? | `:markNoShow`, or the missed-appointment check; at most once per appointment | audit; notifications (M6) |
+| `carebridge.coordination.appointment-missed` v1 | `appointmentId`, `caseId`, `appointmentType`, `scheduledAt`, `missedAt`, `reasonCode` (`no-show`, `not-completed`), `milestoneId`? | `:markNoShow`, or the missed-appointment check; at most once per appointment | notifications: tells the case's coordinators in the app (#269); audit |
 
 The context consumes monitoring's `carebridge.monitoring.alert-raised` v1 on its subscription `coordination`. The
 schemas are in [contracts/events](../../../contracts/events/README.md).

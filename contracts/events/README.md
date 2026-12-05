@@ -27,7 +27,7 @@ Events are added and exported as each context is built; the catalog with the eve
 | `carebridge.coordination.appointment-booked` | 1 | coordination (#78) | audit, insights (#86) |
 | `carebridge.coordination.appointment-status-changed` | 1 | coordination (#78) | audit, insights (#86) |
 | `carebridge.coordination.appointment-completed` | 1 | coordination (contracts-first, #65; published from #78) | care-management, audit, insights (#86) |
-| `carebridge.coordination.appointment-missed` | 1 | coordination (#78) | audit, insights (#86) |
+| `carebridge.coordination.appointment-missed` | 1 | coordination (#78) | notifications (#269), audit, insights (#86) |
 | `carebridge.monitoring.observation-recorded` | 1 | monitoring (`Monitoring.Contracts`, #69) | audit (placeholder subscription), insights (#86) |
 | `carebridge.monitoring.alert-raised` | 1 | monitoring (`Monitoring.Contracts`, #72) | coordination (#77), notifications (#80), audit, insights (#86) |
 | `carebridge.monitoring.alert-acknowledged` | 1 | monitoring | audit, insights (#86) |
