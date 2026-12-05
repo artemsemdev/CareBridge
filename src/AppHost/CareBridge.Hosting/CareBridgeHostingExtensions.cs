@@ -24,6 +24,12 @@ public static class CareBridgeHostingExtensions
     /// <summary>The PostgreSQL image tag (ADR-015: PostgreSQL 18).</summary>
     public const string PostgresImageTag = "18";
 
+    /// <summary>
+    /// <c>max_connections</c> of the local PostgreSQL container (run mode only). The default, 100, is shared by every
+    /// context's API and migrator and the BFF, with two pools per API, and runs out under the performance tests' load.
+    /// </summary>
+    public const int LocalMaxConnections = 400;
+
     /// <summary>The HTTP endpoint name of a context API.</summary>
     public const string HttpEndpointName = "http";
 
@@ -55,7 +61,11 @@ public static class CareBridgeHostingExtensions
         // name; the annotation lets AddCareBridgeContext find the Azure resource again from that container.
         return server.RunAsContainer(container =>
         {
+            // One server holds every context's database and the BFF's, and each API opens two connection pools (EF Core
+            // and Wolverine's message store), so PostgreSQL's default of 100 connections runs out under load: the
+            // performance tests (#91) saw "53300: sorry, too many clients already" at 200 observations a second.
             container.WithImageTag(PostgresImageTag)
+                .WithArgs("-c", $"max_connections={LocalMaxConnections}")
                 .WithAnnotation(new SharedServerAnnotation(server.Resource));
             if (persistData)
             {
