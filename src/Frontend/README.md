@@ -625,11 +625,16 @@ pnpm 12 reads its settings from `pnpm-workspace.yaml` (each one is explained the
 - `minimumReleaseAge: 10080`: only versions published at least 7 days ago are installed, the same cooldown as
   Dependabot. pnpm picks the newest version in range that is old enough, and fails when there is none (for example
   `pnpm add vite@<a version released yesterday>`). A frozen install checks every lockfile entry again.
+  `minimumReleaseAgeExclude` lets a security fix in before then, one exact version at a time, with its advisory
+  (cross-spawn 7.1.2, minimatch 11.0.10); remove each entry once the version is 7 days old.
 - `overrides`: forces a fixed version of a vulnerable transitive dependency when no release of its parent depends on
-  one, scoped to that parent. The one entry moves the glob of Storybook's
-  `@joshwooding/vite-plugin-react-docgen-typescript` from 13 to 14.0.6+, which also replaces its minimatch 10 with
-  minimatch 11 (GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Remove an entry once the parent allows a
-  fixed version itself.
+  one, scoped to that parent. Remove an entry once the parent allows a fixed version itself. The entries:
+  - the glob of Storybook's `@joshwooding/vite-plugin-react-docgen-typescript`, from 13 to 14.0.6+, which also replaces
+    its minimatch 10 with minimatch 11 (GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4);
+  - the minimatch of StrykerJS (`@stryker-mutator/core`), from 10 to 11.0.10+ (GHSA-g3hv-75wg-m249,
+    GHSA-c859-jr93-m5j4, GHSA-3924-r96c-gp9w);
+  - the qs of StrykerJS's `typed-rest-client`, from 6.15.1 to 6.16.1+ (GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw,
+    GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx).
 - `trustPolicy: no-downgrade`: a version published with weaker trust evidence than its predecessors fails the install.
 - `strictPeerDependencies: true`: peer dependency mismatches fail the install. The one accepted mismatch,
   `peerDependencyRules`, lets openapi-typescript 7.13 (which declares `typescript: ^5.x`) use TypeScript 6.
