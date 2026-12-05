@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Notifications database (notifications)",
+    "subtitle": "EF Core model snapshot; no foreign keys across contexts.",
+    "output": "docs/diagrams/domain/notifications.erd.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "notifications",
+      "label": "notifications",
+      "sublabel": "UNIQUE (kind, source_id, recipient_key, channel)",
+      "tag": "delivery",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "alert_type",
+          "type": "varchar(32) null"
+        },
+        {
+          "name": "body",
+          "type": "varchar(4000)"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "channel",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "email_address",
+          "type": "varchar(254) null"
+        },
+        {
+          "name": "failed_attempts",
+          "type": "integer"
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)"
+        },
+        {
+          "name": "last_failed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "link",
+          "type": "varchar(500)"
+        },
+        {
+          "name": "read_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "recipient_key",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "sent_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "severity",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "source_id",
+          "type": "uuid (unique with kind, recipient, channel)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "subject",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Infrastructure/Persistence/Migrations/NotificationsDbContextModelSnapshot.cs",
+          "line": 31,
+          "end_line": 161,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Notifications/Notifications.Api/Infrastructure/Persistence/NotificationConfiguration.cs",
+          "line": 1,
+          "end_line": 71
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Keys and indexes",
+      "items": [
+        "Unique (kind, source_id, recipient_key, channel): a redelivered event never notifies the same recipient twice on a channel",
+        "Inbox index (recipient_key, created_at desc, id) where channel = InApp; unread index (recipient_key, created_at) where channel = InApp and read_at is null",
+        "source_id is the id of the alert, task or appointment from another context: no foreign key"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Conventions",
+      "items": [
+        "created_at, created_by, updated_at, updated_by and the xmin row version (optimistic concurrency, If-Match) come from ApplyCareBridgeConventions on every audited table"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Wolverine envelope tables (not entities)",
+      "items": [
+        "The EF model maps wolverine.wolverine_incoming_envelopes (durable inbox) and wolverine.wolverine_outgoing_envelopes (transactional outbox), excluded from this context's migrations",
+        "Wolverine creates and owns its schema in the migrator; an outbox row commits in the same transaction as the business rows"
+      ]
+    }
+  ]
+}

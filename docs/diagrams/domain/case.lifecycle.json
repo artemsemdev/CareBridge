@@ -1,0 +1,122 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Case lifecycle (care-management)",
+    "subtitle": "Any other status/action pair is refused: DomainError.InvalidTransition, 409 Conflict, nothing changes. Intake activates the case with its plan before the first save.",
+    "output": "docs/diagrams/domain/case.lifecycle.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "mainPath": ["open", "active", "closed"],
+  "states": [
+    {
+      "id": "open",
+      "type": "start",
+      "label": "Open",
+      "sublabel": "Case.Open at intake",
+      "tag": "transient",
+      "explanation": "Case.Open creates the case in Open and raises CaseOpened. Intake (CaseIntake) then drafts the care plan from the template and activates both through CaseLifecyclePolicy.ActivateCarePlan before anything is saved, so a stored case starts Active. The API has no separate activate action.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Cases/Case.cs", "line": 98, "end_line": 112, "label": "Case.Open" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/OpenCase/CaseIntake.cs", "line": 29, "end_line": 60, "label": "intake activates" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Cases/CaseStatus.cs", "line": 6, "end_line": 7 }
+      ]
+    },
+    {
+      "id": "active",
+      "type": "active",
+      "label": "Active",
+      "sublabel": "plan tracked, follow-up",
+      "explanation": "The care plan is active and the patient is followed up. Put on hold, close and mark readmitted are the TransitionCase actions; close and mark readmitted run through CaseLifecyclePolicy so the plan is canceled in the same transaction.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Cases/Case.cs", "line": 121, "end_line": 129, "label": "TargetStatus" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/TransitionCase/TransitionCaseHandler.cs", "line": 90, "end_line": 102, "label": "API actions" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/Shared/DomainProblems.cs", "line": 23, "end_line": 33, "label": "409 mapping" }
+      ]
+    },
+    {
+      "id": "onhold",
+      "type": "waiting",
+      "label": "OnHold",
+      "sublabel": "hold reason stored",
+      "explanation": "Follow-up is paused with a reason (HoldReason). The care plan is not changed: milestones keep falling due. Resume clears the reason.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Cases/Case.cs", "line": 136, "end_line": 149, "label": "PutOnHold / Resume" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Policies/CaseLifecyclePolicy.cs", "line": 13, "end_line": 20 }
+      ]
+    },
+    {
+      "id": "closed",
+      "type": "success",
+      "label": "Closed",
+      "sublabel": "outcome recorded",
+      "tag": "terminal",
+      "explanation": "Ended with a CaseOutcome (GoalsMet, PatientDeclined, CareTransferred, LostToFollowUp, AdministrativeClosure). EndedAt is set. A Draft or Active care plan is canceled with the reason 'The case was closed.'",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Cases/Case.cs", "line": 151, "end_line": 169, "label": "Close" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Policies/CaseLifecyclePolicy.cs", "line": 53, "end_line": 111, "label": "CloseCase / EndCase" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Cases/CaseOutcome.cs", "line": 4, "end_line": 20 }
+      ]
+    },
+    {
+      "id": "readmitted",
+      "type": "failure",
+      "label": "Readmitted",
+      "sublabel": "episode ended, no outcome",
+      "tag": "terminal",
+      "explanation": "The patient was readmitted to hospital, which ends this episode. No outcome is recorded; EndedAt is set and a Draft or Active care plan is canceled with the reason 'The patient was readmitted.'",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Cases/Case.cs", "line": 171, "end_line": 177, "label": "MarkReadmitted" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Policies/CaseLifecyclePolicy.cs", "line": 75, "end_line": 88, "label": "MarkCaseReadmitted" }
+      ]
+    }
+  ],
+  "transitions": [
+    { "id": "open-active", "from": "open", "to": "active", "label": "activate", "note": "with its Draft plan; plan has 1+ milestones", "variant": "emphasis" },
+    { "id": "active-closed", "from": "active", "to": "closed", "label": "close (outcome)" },
+    { "id": "open-closed", "from": "open", "to": "closed", "label": "close (outcome)" },
+    { "id": "active-onhold", "from": "active", "to": "onhold", "label": "put on hold (reason)" },
+    { "id": "onhold-active", "from": "onhold", "to": "active", "label": "resume" },
+    { "id": "onhold-closed", "from": "onhold", "to": "closed", "label": "close (outcome)" },
+    { "id": "active-readmitted", "from": "active", "to": "readmitted", "label": "mark readmitted", "variant": "security" },
+    { "id": "onhold-readmitted", "from": "onhold", "to": "readmitted", "label": "mark readmitted", "variant": "security" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Guards",
+      "items": [
+        "activate: CaseLifecyclePolicy.ActivateCarePlan checks the plan belongs to the case, is Draft and has at least one milestone, else 409 (rule care-plan.belongs-to-another-case / care-plan.has-no-milestones)",
+        "close: an undefined outcome is 400 ValidationFailed on 'outcome'",
+        "close and mark readmitted cancel a Draft or Active plan in the same transaction; a Completed or Canceled plan is left alone"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Refused: 409 Conflict",
+      "items": [
+        "Any other status/action pair returns DomainError.InvalidTransition, mapped to 409 ProblemDetails; nothing changes",
+        "Open: put on hold, resume, mark readmitted",
+        "Active: activate, resume. OnHold: activate, put on hold",
+        "Closed and Readmitted: every action"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Covered by tests",
+      "items": [
+        "CaseTests: allowed matrix (8 transitions) and every forbidden pair",
+        "CaseLifecyclePolicyTests: activate, close and readmit with the plan",
+        "CaseProperties: random command sequences follow the matrix",
+        "TransitionCaseTests (API): 409 for a refused action"
+      ]
+    }
+  ]
+}

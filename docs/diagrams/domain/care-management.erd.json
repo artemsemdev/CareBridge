@@ -1,0 +1,346 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Care-management database (care_management)",
+    "subtitle": "One PostgreSQL database per context. Columns, keys and indexes from the EF Core model snapshot; ids of other contexts are plain uuid columns, never foreign keys.",
+    "output": "docs/diagrams/domain/care-management.erd.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "cases",
+      "label": "cases",
+      "sublabel": "Case aggregate",
+      "tag": "cases",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "hold_reason",
+          "type": "varchar(500) null"
+        },
+        {
+          "name": "opened_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "outcome",
+          "type": "text null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "status_changed_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "status_rank",
+          "type": "integer computed"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "discharge_date",
+          "type": "date"
+        },
+        {
+          "name": "patient_ref",
+          "type": "varchar(13)"
+        },
+        {
+          "name": "primary_diagnosis",
+          "type": "varchar(8)"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Infrastructure/Persistence/Migrations/CareManagementDbContextModelSnapshot.cs",
+          "line": 215,
+          "end_line": 334,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Infrastructure/Persistence/CaseConfiguration.cs",
+          "line": 1,
+          "end_line": 82
+        }
+      ]
+    },
+    {
+      "id": "care_plans",
+      "label": "care_plans",
+      "sublabel": "CarePlan aggregate",
+      "tag": "care plans",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "activated_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "cancellation_reason",
+          "type": "varchar(500) null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "cases.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "template_code",
+          "type": "varchar(64)"
+        },
+        {
+          "name": "template_version",
+          "type": "integer"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Infrastructure/Persistence/Migrations/CareManagementDbContextModelSnapshot.cs",
+          "line": 32,
+          "end_line": 108,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Infrastructure/Persistence/Migrations/CareManagementDbContextModelSnapshot.cs",
+          "line": 434,
+          "end_line": 442,
+          "label": "fk to cases"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Infrastructure/Persistence/CarePlanConfiguration.cs",
+          "line": 1,
+          "end_line": 83
+        }
+      ]
+    },
+    {
+      "id": "milestones",
+      "label": "milestones",
+      "sublabel": "UNIQUE (care_plan_id, position)",
+      "tag": "care plans",
+      "row": 0,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "became_due_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "care_plan_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "care_plans.id"
+        },
+        {
+          "name": "code",
+          "type": "varchar(64)"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "due_date",
+          "type": "date"
+        },
+        {
+          "name": "kind",
+          "type": "text"
+        },
+        {
+          "name": "position",
+          "type": "integer (unique per plan)"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "skip_reason",
+          "type": "varchar(500) null"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "title",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "completed_by_kind",
+          "type": "text null"
+        },
+        {
+          "name": "completed_by_reference_id",
+          "type": "uuid null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Infrastructure/Persistence/Migrations/CareManagementDbContextModelSnapshot.cs",
+          "line": 110,
+          "end_line": 213,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Infrastructure/Persistence/Migrations/CareManagementDbContextModelSnapshot.cs",
+          "line": 444,
+          "end_line": 452,
+          "label": "fk to care_plans"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Infrastructure/Persistence/MilestoneConfiguration.cs",
+          "line": 1,
+          "end_line": 69
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "case-plans",
+      "from": "cases",
+      "to": "care_plans",
+      "label": "case_id (on delete restrict)",
+      "fromCardinality": "one",
+      "toCardinality": "many",
+      "toOptional": true
+    },
+    {
+      "id": "plan-milestones",
+      "from": "care_plans",
+      "to": "milestones",
+      "label": "care_plan_id (on delete cascade)",
+      "fromCardinality": "one",
+      "toCardinality": "many",
+      "toOptional": true
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Keys and indexes",
+      "items": [
+        "milestones: unique (care_plan_id, position); partial index on due_date where status IN (Pending, Due) for the milestone scheduler",
+        "care_plans.case_id is indexed but not unique: the schema allows several plans per case; intake creates one",
+        "cases: list-sort indexes on opened_at, status_rank, discharge_date and status; patient_ref prefix search (text_pattern_ops)",
+        "cases.status_rank is a stored computed column (Open 0 to Closed 4) for sorting"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Conventions",
+      "items": [
+        "created_at, created_by, updated_at, updated_by and the xmin row version (optimistic concurrency, If-Match) come from ApplyCareBridgeConventions on every audited table",
+        "Template (template_code, template_version), patient_ref, primary_diagnosis, discharge_date and completed_by_kind / completed_by_reference_id are value objects mapped as columns"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Wolverine envelope tables (not entities)",
+      "items": [
+        "The EF model maps wolverine.wolverine_incoming_envelopes (durable inbox) and wolverine.wolverine_outgoing_envelopes (transactional outbox), excluded from this context's migrations",
+        "Wolverine creates and owns its schema in the migrator; an outbox row commits in the same transaction as the business rows"
+      ]
+    }
+  ]
+}

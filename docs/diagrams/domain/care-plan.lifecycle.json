@@ -1,0 +1,173 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Care plan and milestone lifecycle (care-management)",
+    "subtitle": "Milestones change only through the plan and only while it is Active (else 409 for the plan); the one exception is a late completion. Any other move: 409 Conflict, nothing changes.",
+    "output": "docs/diagrams/domain/care-plan.lifecycle.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "mainPath": ["draft", "active", "completed"],
+  "states": [
+    {
+      "id": "draft",
+      "type": "start",
+      "label": "Plan: Draft",
+      "sublabel": "milestones fixed, untracked",
+      "tag": "care plan",
+      "explanation": "CarePlan.CreateDraft copies the template's milestones (at most 50) with their due dates, all Pending. Intake activates the draft at once, together with its case.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlan.cs", "line": 79, "end_line": 107, "label": "CreateDraft" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlanStatus.cs", "line": 4, "end_line": 17 }
+      ]
+    },
+    {
+      "id": "active",
+      "type": "active",
+      "label": "Plan: Active",
+      "sublabel": "milestones tracked",
+      "tag": "care plan",
+      "explanation": "Activate runs through CaseLifecyclePolicy.ActivateCarePlan, which also moves the case Open to Active. It needs a Draft plan of the same case with at least one milestone.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlan.cs", "line": 118, "end_line": 129, "label": "Activate" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlan.cs", "line": 283, "end_line": 293, "label": "CheckActivate" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Policies/CaseLifecyclePolicy.cs", "line": 38, "end_line": 51, "label": "ActivateCarePlan" }
+      ]
+    },
+    {
+      "id": "completed",
+      "type": "success",
+      "label": "Plan: Completed",
+      "sublabel": "every milestone resolved",
+      "tag": "care plan, terminal",
+      "explanation": "Automatic: when a milestone command leaves every milestone Completed, Missed or Skipped while the plan is Active, the plan moves to Completed and raises CarePlanCompleted once.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlan.cs", "line": 317, "end_line": 327, "label": "CompleteIfAllMilestonesResolved" }
+      ]
+    },
+    {
+      "id": "canceled",
+      "type": "failure",
+      "label": "Plan: Canceled",
+      "sublabel": "case closed or readmitted",
+      "tag": "care plan, terminal",
+      "explanation": "Cancel(reason) from Draft or Active. Its only caller is CaseLifecyclePolicy: closing the case or marking it readmitted cancels a plan that is not yet terminal. Milestones keep their status.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlan.cs", "line": 135, "end_line": 149, "label": "Cancel" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/Policies/CaseLifecyclePolicy.cs", "line": 90, "end_line": 111, "label": "EndCase" }
+      ]
+    },
+    {
+      "id": "m_pending",
+      "type": "waiting",
+      "label": "Milestone: Pending",
+      "sublabel": "not due yet",
+      "tag": "milestone",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/Milestone.cs", "line": 20, "end_line": 28, "label": "starts Pending" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/MilestoneStatus.cs", "line": 4, "end_line": 23 }
+      ]
+    },
+    {
+      "id": "m_due",
+      "type": "waiting",
+      "label": "Milestone: Due",
+      "sublabel": "due date reached",
+      "tag": "milestone",
+      "explanation": "The milestone scheduler marks a Pending milestone due once its due date is today or earlier (UTC). The domain refuses an earlier call with rule milestone.not-yet-due.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/Milestone.cs", "line": 79, "end_line": 95, "label": "MarkDue" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/AdvanceMilestones/MilestoneSchedule.cs", "line": 26, "end_line": 41, "label": "scheduler rules" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/AdvanceMilestones/AdvanceCarePlanHandler.cs", "line": 45, "end_line": 58 }
+      ]
+    },
+    {
+      "id": "m_missed",
+      "type": "failure",
+      "label": "Milestone: Missed",
+      "sublabel": "resolved, not done in time",
+      "tag": "milestone",
+      "explanation": "The scheduler marks a Due milestone missed once its due date is more than the grace period (2 days by default) in the past. Missed counts as resolved for the plan's completion; a coordination task or appointment can still complete it late (#79).",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/Milestone.cs", "line": 135, "end_line": 145, "label": "MarkMissed" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/Milestone.cs", "line": 97, "end_line": 120, "label": "late completion" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/AdvanceMilestones/MilestoneSchedulerOptions.cs", "line": 25, "end_line": 25, "label": "grace 2 days" }
+      ]
+    },
+    {
+      "id": "m_completed",
+      "type": "success",
+      "label": "Milestone: Completed",
+      "sublabel": "by coordinator, task or appointment",
+      "tag": "milestone",
+      "explanation": "CompleteMilestone from Pending or Due, by a coordinator (POST complete) or by a task-completed / appointment-completed event. Completing it again is idempotent (AlreadyCompleted), whatever the plan's status.",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlan.cs", "line": 198, "end_line": 222, "label": "CompleteMilestone" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlan.cs", "line": 301, "end_line": 315, "label": "plan must be Active" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/CompleteMilestoneFromCoordination/CoordinationMilestoneCompletion.cs", "line": 97, "end_line": 106 }
+      ]
+    },
+    {
+      "id": "m_skipped",
+      "type": "neutral",
+      "label": "Milestone: Skipped",
+      "sublabel": "does not apply, reason stored",
+      "tag": "milestone",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/Milestone.cs", "line": 122, "end_line": 133, "label": "Skip" },
+        { "path": "src/Contexts/CareManagement/CareManagement.Domain/CarePlans/CarePlan.cs", "line": 234, "end_line": 252, "label": "SkipMilestone" }
+      ]
+    }
+  ],
+  "transitions": [
+    { "id": "draft-active", "from": "draft", "to": "active", "label": "activate", "note": "with its Open case; 1+ milestones", "variant": "emphasis" },
+    { "id": "active-completed", "from": "active", "to": "completed", "label": "last milestone resolved", "note": "automatic", "variant": "emphasis" },
+    { "id": "draft-canceled", "from": "draft", "to": "canceled", "label": "cancel (case ended)", "variant": "security" },
+    { "id": "active-canceled", "from": "active", "to": "canceled", "label": "cancel (case ended)", "variant": "security" },
+    { "id": "active-pending", "from": "active", "to": "m_pending", "label": "tracks each milestone", "variant": "dashed" },
+    { "id": "pending-due", "from": "m_pending", "to": "m_due", "label": "due date reached", "note": "scheduler" },
+    { "id": "pending-completed", "from": "m_pending", "to": "m_completed", "label": "complete" },
+    { "id": "pending-skipped", "from": "m_pending", "to": "m_skipped", "label": "skip (reason)" },
+    { "id": "due-completed", "from": "m_due", "to": "m_completed", "label": "complete" },
+    { "id": "due-skipped", "from": "m_due", "to": "m_skipped", "label": "skip (reason)" },
+    { "id": "due-missed", "from": "m_due", "to": "m_missed", "label": "grace period passed", "note": "scheduler", "variant": "security" },
+    { "id": "missed-completed", "from": "m_missed", "to": "m_completed", "label": "late completion", "note": "task or appointment only" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Guards",
+      "items": [
+        "activate: plan Draft, same case, at least one milestone, else 409 (care-plan.has-no-milestones / care-plan.belongs-to-another-case)",
+        "Milestone commands need an Active plan, else 409 InvalidTransition for the plan; an unknown milestone is 404",
+        "mark due before the due date: 409 rule milestone.not-yet-due",
+        "Late completion (Missed to Completed) only from a task or appointment, also on a Completed plan, which stays Completed; a coordinator gets 409; a Canceled plan's milestones never change"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Refused: 409 Conflict",
+      "items": [
+        "Plan: activate unless Draft; cancel once Completed or Canceled",
+        "Milestone: mark due unless Pending; mark missed unless Due; skip unless Pending or Due; complete a Skipped milestone, or a Missed one by a coordinator",
+        "Completing an already Completed milestone is not refused: it returns AlreadyCompleted and changes nothing"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Covered by tests",
+      "items": [
+        "CarePlanTests: plan matrix (activate, cancel) and every refused pair",
+        "MilestoneTests: milestone matrix (9 transitions incl. late completion), inactive-plan refusals, automatic plan completion",
+        "CaseLifecyclePolicyTests and CarePlanProperties: activation with the case, cancel on close/readmit, completion iff all resolved"
+      ]
+    }
+  ]
+}

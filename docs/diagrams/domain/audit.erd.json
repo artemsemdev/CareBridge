@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Audit database (audit)",
+    "subtitle": "EF Core model snapshot; no foreign keys across contexts.",
+    "output": "docs/diagrams/domain/audit.erd.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "audit_records",
+      "label": "audit_records",
+      "sublabel": "append-only, hash-chained",
+      "tag": "audit trail",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "actor_user_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "key": "uk"
+        },
+        {
+          "name": "event_type",
+          "type": "varchar(128)"
+        },
+        {
+          "name": "event_version",
+          "type": "integer"
+        },
+        {
+          "name": "hash",
+          "type": "character(64)"
+        },
+        {
+          "name": "hash_version",
+          "type": "integer"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "payload",
+          "type": "jsonb"
+        },
+        {
+          "name": "previous_hash",
+          "type": "character(64)"
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "sequence",
+          "type": "bigint",
+          "key": "uk"
+        },
+        {
+          "name": "source",
+          "type": "varchar(128)"
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid"
+        },
+        {
+          "name": "subject_type",
+          "type": "varchar(64)"
+        },
+        {
+          "name": "trace_id",
+          "type": "varchar(32) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Infrastructure/Persistence/Migrations/AuditDbContextModelSnapshot.cs",
+          "line": 31,
+          "end_line": 156,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Infrastructure/Persistence/AuditRecordConfiguration.cs",
+          "line": 1,
+          "end_line": 76
+        },
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Infrastructure/Persistence/Migrations/20261204131418_AppendOnlyAuditRecords.cs",
+          "line": 17,
+          "end_line": 44,
+          "label": "append-only grants"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Keys and constraints",
+      "items": [
+        "Unique event_id (one record per integration event) and unique sequence (the chain order)",
+        "Check constraints: hash and previous_hash are 64 lowercase hex characters; sequence > 0",
+        "Read indexes on occurred_at, actor_user_id, case_id, event_type and subject_id, each with sequence"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Append-only",
+      "items": [
+        "The writer role carebridge_audit_writer has SELECT and INSERT only on audit_records: no UPDATE or DELETE",
+        "Each record hashes its canonical content with previous_hash, so the chain verifier detects an edit",
+        "Excluded from the CareBridge conventions: no xmin and no created/updated columns"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Wolverine envelope tables (not entities)",
+      "items": [
+        "The EF model maps wolverine.wolverine_incoming_envelopes (durable inbox) and wolverine.wolverine_outgoing_envelopes (transactional outbox), excluded from this context's migrations",
+        "Wolverine creates and owns its schema in the migrator; an outbox row commits in the same transaction as the business rows"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Alert lifecycle (monitoring)",
+    "subtitle": "Escalation is a recorded fact, not a status. Any other status/action pair is refused: DomainError.InvalidTransition, 409 Conflict, nothing changes.",
+    "output": "docs/diagrams/domain/alert.lifecycle.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "mainPath": ["open", "acknowledged", "resolved"],
+  "states": [
+    {
+      "id": "open",
+      "type": "start",
+      "label": "Open",
+      "sublabel": "raised, not looked at",
+      "tag": "triage queue",
+      "explanation": "Raised from a threshold or trend rule hit (Alert.Raise) or for a missed care-plan milestone (Alert.RaiseForMissedMilestone). While it is its case's de-duplication target for the rule, later hits of the same rule are counted as repeats (RecordRepeat) without a status change.",
+      "sources": [
+        { "path": "src/Contexts/Monitoring/Monitoring.Domain/Alerts/Alert.cs", "line": 165, "end_line": 243, "label": "Raise / RaiseForMissedMilestone" },
+        { "path": "src/Contexts/Monitoring/Monitoring.Domain/Alerts/Alert.cs", "line": 150, "end_line": 156, "label": "TargetStatus" },
+        { "path": "src/Contexts/Monitoring/Monitoring.Domain/Alerts/AlertStatus.cs", "line": 4, "end_line": 14 }
+      ]
+    },
+    {
+      "id": "acknowledged",
+      "type": "active",
+      "label": "Acknowledged",
+      "sublabel": "taken on (alerts.triage)",
+      "explanation": "Acknowledge records who (the token's subject) and when, and raises AlertAcknowledged. The queue also acknowledges in batches; each refused item reports its own conflict.",
+      "sources": [
+        { "path": "src/Contexts/Monitoring/Monitoring.Domain/Alerts/Alert.cs", "line": 300, "end_line": 315, "label": "Acknowledge" },
+        { "path": "src/Contexts/Monitoring/Monitoring.Api/Features/Shared/DomainProblems.cs", "line": 23, "end_line": 33, "label": "409 mapping" }
+      ]
+    },
+    {
+      "id": "escalated",
+      "type": "waiting",
+      "label": "Open, escalated",
+      "sublabel": "status stays Open",
+      "tag": "EscalatedAt set",
+      "explanation": "Not a separate status: the escalation scheduler records EscalatedAt on an Open Critical alert nobody acknowledged within the SLA (15 minutes by default) and raises AlertEscalated. The status stays Open, so acknowledging and resolving work as before.",
+      "sources": [
+        { "path": "src/Contexts/Monitoring/Monitoring.Domain/Alerts/Alert.cs", "line": 345, "end_line": 386, "label": "Escalate" },
+        { "path": "src/Contexts/Monitoring/Monitoring.Domain/Alerts/EscalateResult.cs", "line": 5, "end_line": 26 },
+        { "path": "src/Contexts/Monitoring/Monitoring.Api/Features/RaiseAlerts/AlertOptions.cs", "line": 21, "end_line": 21, "label": "SLA 15 min" }
+      ]
+    },
+    {
+      "id": "resolved",
+      "type": "success",
+      "label": "Resolved",
+      "sublabel": "resolution note stored",
+      "tag": "terminal",
+      "explanation": "Resolve needs a resolution note (1 to 1000 characters), records who and when, and clears the de-duplication key, so the next hit of the rule raises a new alert. Resolving an Open alert directly is the clinician's dismissal and keeps no acknowledgement.",
+      "sources": [
+        { "path": "src/Contexts/Monitoring/Monitoring.Domain/Alerts/Alert.cs", "line": 325, "end_line": 343, "label": "Resolve" },
+        { "path": "src/Contexts/Monitoring/Monitoring.Domain/Alerts/ResolutionNote.cs" }
+      ]
+    }
+  ],
+  "transitions": [
+    { "id": "open-acknowledged", "from": "open", "to": "acknowledged", "label": "acknowledge", "variant": "emphasis" },
+    { "id": "acknowledged-resolved", "from": "acknowledged", "to": "resolved", "label": "resolve (note)", "variant": "emphasis" },
+    { "id": "open-resolved", "from": "open", "to": "resolved", "label": "resolve (note): dismiss" },
+    { "id": "open-escalated", "from": "open", "to": "escalated", "label": "escalate (Critical, SLA passed)", "variant": "security" },
+    { "id": "escalated-acknowledged", "from": "escalated", "to": "acknowledged", "label": "ack" },
+    { "id": "escalated-resolved", "from": "escalated", "to": "resolved", "label": "resolve (note)" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Guards",
+      "items": [
+        "escalate: only an Open alert (else 409), only Critical (else rule alert.escalation-needs-critical), only once RaisedAt + SLA has passed (15 minutes by default; earlier is EscalationNotDue); a second escalation returns AlreadyEscalated",
+        "An escalated alert is acknowledged and resolved the same way",
+        "A repeat hit on a Resolved alert is refused (InvalidTransition); a hit of another case or rule is a validation error"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Refused: 409 Conflict",
+      "items": [
+        "Acknowledged: acknowledge, escalate",
+        "Resolved: acknowledge, resolve, escalate (and repeats)",
+        "The alert queue shows a 409 as 'already handled' and a 412 as stale"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Covered by tests",
+      "items": [
+        "AlertLifecycleTests: TargetStatus table for every status and action, each allowed move, Resolved_RefusesEveryAction, escalation (due, idempotent, not Critical, after acknowledge)",
+        "AlertProperties: any action sequence follows the state machine",
+        "AlertTriageTests (API): 409 for acknowledge twice and for a resolved alert"
+      ]
+    }
+  ]
+}
