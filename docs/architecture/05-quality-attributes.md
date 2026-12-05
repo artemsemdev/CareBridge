@@ -65,8 +65,24 @@ BFF hop and are stricter than the services' own server time.
 Each run writes its numbers to the job summary and keeps them in the workflow's `performance-<run>` artifact (k6's
 `summary.json`, 90 days), which is where the runner's trend lives.
 
-**Runner** (`performance` workflow, GitHub-hosted `ubuntu-latest`): to be re-measured with the corrected alert probe
-([#286](https://github.com/artemsemdev/CareBridge/issues/286)).
+**Runner** (`performance` workflow, GitHub-hosted `ubuntu-latest`, 4 vCPU and 16 GB, the whole AppHost and k6 on the
+same machine; [run 47485744007](https://github.com/artemsemdev/CareBridge/actions/runs/47485744007), 2026-12-05, with the
+#272 pool caps, the #280 insights fix and the corrected alert probe of
+[#286](https://github.com/artemsemdev/CareBridge/issues/286)): every budget met.
+
+| Budget | Measured on the runner | Budget |
+|---|---|---|
+| Observation batch ingestion | 36,000 observations in 180 s (200.0/s), 0 dropped iterations, 0.00 % errors | 200/s, < 1 % errors |
+| Ingestion acknowledgment | p95 41 ms (median 7 ms, p99 85 ms) | p95 < 200 ms |
+| Dashboard read (the screen's four insights reads) | p95 23 ms, 0.00 % errors | p95 < 300 ms |
+| Case list (first page, 25 cases) | p95 13 ms, 0.00 % errors | p95 < 200 ms |
+| Abnormal observation → its own alert raised | p95 62 ms (median 26 ms, 6 to 67 ms), 19 of 19 probes | p95 < 30 s |
+| Abnormal observation → its alert on the insights timeline (reported, no budget) | 19 of 19 within 60 s: median 16.1 s, p95 46.2 s | — |
+
+The runner's emulator (SQL Server 2022 on amd64) delivered every probe's `alert-raised` within the minute, where the
+local runs below lost most of them to the emulator's throttling
+([#287](https://github.com/artemsemdev/CareBridge/issues/287)); the timeline latency is the broker's delivery, not
+insights' projection.
 
 **Local reference run** (2026-12-05, 3 minutes after the 30-second warm-up, every scenario at once): an Apple Silicon
 laptop with Docker Desktop (8 GB VM) running the whole AppHost and k6. Faster than the runner, so it shows the headroom,
