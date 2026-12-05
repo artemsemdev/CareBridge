@@ -38,6 +38,7 @@ through the BFF at https://localhost:7100, which proxies the dev server (hot rel
 | `pnpm test:visual:update`           | Writes new visual baselines; review them before committing                                                                                           |
 | `pnpm test:a11y`                    | The accessibility checks against `storybook-static/`: reflow, keyboard, reduced motion, ARIA snapshots (see "Accessibility checks")                  |
 | `pnpm test:a11y:update`             | Writes new ARIA snapshots; review them before committing                                                                                             |
+| `pnpm test:mutation`                | StrykerJS mutation testing of `src/features` (`MUTATION_FEATURE=<feature>` for one folder); a reported trend (see "Tests")                           |
 | `pnpm format` / `pnpm format:check` | Prettier (with the Tailwind CSS class sorter) writes / checks every file                                                                             |
 | `pnpm api:generate`                 | Regenerates the typed API client and its MSW handlers from the OpenAPI documents in `openapi.config.ts` (see "API client")                           |
 | `pnpm api:check`                    | Regenerates into a temporary folder and fails if the committed client is out of date                                                                 |
@@ -109,6 +110,11 @@ Choices worth knowing:
 - **Browser APIs in jsdom.** Components built on Radix UI and cmdk call `matchMedia`, `ResizeObserver` and
   `scrollIntoView`, which jsdom lacks: call `stubMatchMedia()` and `stubLayoutApis()` from
   `src/shared/testing/browser-apis.ts` in a `beforeEach` (Vitest removes the stubs after each test).
+- **Mutation testing.** `pnpm test:mutation` runs StrykerJS on `src/features` (#95): `stryker.config.js` mutates the
+  feature code and runs the `unit` project's related tests against each mutant (`vitest.mutation.config.ts`, which
+  adds `src/test/mutation-setup.ts` and longer timeouts). The HTML report is
+  `../../artifacts/mutation/Frontend.features/reports/mutation-report.html`. The score is a trend, not a gate
+  (ADR-019); the mutation workflow runs one job per feature (`.github/workflows/mutation.yml`, test strategy §4.5).
 - **Pre-commit.** lefthook's `test-web` job runs `vitest related --run --project unit` on the staged `.ts`/`.tsx`
   files.
 

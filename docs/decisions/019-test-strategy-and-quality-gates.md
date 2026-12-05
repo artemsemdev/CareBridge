@@ -36,7 +36,7 @@ Adopt a **complete, enforced test pyramid** with explicit quality gates per pipe
    - **Pre-commit:** lefthook runs format, lint and gitleaks.
    - **Pull request:** required checks cover the build with warnings as errors, every fast and Docker-backed backend suite, frontend tests with coverage thresholds, Playwright `@smoke`, and the security scanners.
    - **Nightly:** the full E2E suite, k6, ZAP and image scans.
-   - **Weekly:** mutation testing.
+   - **On demand and before each release:** mutation testing (amended by #95, see [Amendments](#amendments)).
    - **Pre-release:** chaos scenarios plus everything above against `dev`.
    - **Deploy:** post-deploy smoke tests with automatic rollback.
    - **Continuous:** availability tests and SLO alerts.
@@ -44,7 +44,7 @@ Adopt a **complete, enforced test pyramid** with explicit quality gates per pipe
    A red gate blocks the merge, the release or the promotion.
 3. **Coverage and mutation targets.**
    - Line coverage must be **≥ 80 % on `*.Domain`** projects and **≥ 70 % on the SPA's `src/features`**, enforced in CI. Coverage of other code is reported but not gated.
-   - The mutation score must be **≥ 60 % on `*.Domain`** (Stryker.NET break threshold). StrykerJS results on `src/features` are reported as a trend.
+   - The mutation score must be **≥ 60 % on `*.Domain`** (Stryker.NET break threshold, checked on every mutation run and before each release). StrykerJS results on `src/features` are reported as a trend.
    - There is no 100 % mandate.
 4. **No in-memory database providers in integration tests.** Persistence and messaging tests run against real PostgreSQL (Testcontainers) and the Service Bus emulator. The EF Core in-memory provider and SQLite-as-PostgreSQL-substitute are banned in v2 test projects. Domain unit tests do not touch persistence at all.
 5. **Determinism.**
@@ -108,3 +108,16 @@ Every implementation issue lists its required suites under "Test requirements", 
 Testcontainers costs a few seconds per fixture, which is an acceptable price for tests whose results can be trusted.
 
 **Keep ADR-011 and add a separate ADR per test type:** Rejected. The test types depend on each other: gates, data policy and ownership of pipeline stages have to be decided together. One ADR plus one operational document is easier to keep consistent than many small ones.
+
+## Amendments
+
+**#95, 2026-12-05: mutation testing runs on demand and before each release, not weekly.** §2 put mutation testing in a
+weekly scheduled stage. CareBridge runs no scheduled CI for its test suites (a portfolio demo with one maintainer, and
+the full E2E suite already moved to manual dispatch), so the mutation workflow (`.github/workflows/mutation.yml`) runs
+on manual dispatch, before each release, and on pull requests that change the mutation set-up itself (the Stryker
+configurations, the scripts and the workflow). The targets of §3 are unchanged: each `*.Domain` project fails its run
+below a 60 % mutation score, and the StrykerJS score of `src/features` is reported, not gated. Stryker.NET runs the
+domain tests through its Microsoft Testing Platform runner: under VSTest an xUnit v3 project runs its tests in a child
+process that Stryker cannot reach, so only the mutation builds switch the `*.Domain.Tests` projects to the MTP build of
+xUnit v3 (`tests/Directory.Build.targets`); `dotnet test` and CI keep VSTest mode. See the
+[test strategy §4.5](../testing/test-strategy.md#45-mutation-testing).
