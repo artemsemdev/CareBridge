@@ -3,67 +3,141 @@
 CareBridge diagrams are **diagrams-as-code**. Every final diagram in this repository is produced with
 [Archify](https://github.com/tt-a1i/archify): a JSON source that is reviewed like code, rendered into a
 self-contained, explorable HTML page, and checked by Archify's validation gates. Components link to
-the source files that back them, pinned to a specific commit, so a reader can verify each claim.
+the source files that back them, pinned to a specific commit, so a reader can verify each claim. The
+[`diagrams` workflow](#ci-the-diagrams-workflow) re-renders every source on each change and fails when a committed
+render or export is out of date.
 
 ## Tooling
 
 | Item | Value |
 |---|---|
-| Archify version | **3.3.4** (`package.json` / `skill-release.json` of the installed skill, stable channel) |
-| Installation | Project-scoped for Claude Code, not global: `npx skills add https://archify.si --skill archify --skill archify-pr --agent claude-code --copy` |
-| Pinning | `skills-lock.json` at the repository root pins the content digests of the `archify` and `archify-pr` skills |
-| Location | `.claude/skills/archify/` (gitignored; reinstall with the command above, then compare against `skills-lock.json`) |
-| Requirements | Node.js 18+, Google Chrome or Chromium for the browser gate and image export |
+| Archify version | **3.3.4**, the latest stable release (`version` in the skill's `package.json` and `skill-release.json`) |
+| Pinning | [`skills-lock.json`](../../skills-lock.json) at the repository root pins the `archify` and `archify-pr` skills twice: `wellKnownDigest` is the sha256 of the archive that `archify.si` publishes, `computedHash` the content hash of the unpacked skill folder |
+| Installation | `scripts/ci/install-archify.sh`: downloads the pinned archives (content-addressed, so a pinned release stays downloadable), checks both digests and installs the skills in `.claude/skills/` (gitignored). `scripts/ci/install-archify.sh --check` only verifies an existing installation. |
+| CLI | `node .claude/skills/archify/bin/archify.mjs` (`archify doctor` checks the installation) |
+| Requirements | Node.js 18+, `curl`, `unzip`; Google Chrome or Chromium for the browser gate and the image exports (`ARCHIFY_CHROME` selects the executable) |
+| Repository scripts | `scripts/diagrams/render.sh` renders sources, `scripts/diagrams/export-images.mjs` writes the exports, `scripts/ci/verify-diagrams.sh` is the CI check, `scripts/ci/verify-diagrams.test.sh` its negative tests |
 
-Verify the installation with `node .claude/skills/archify/bin/archify.mjs doctor`.
+```bash
+scripts/ci/install-archify.sh
+node .claude/skills/archify/bin/archify.mjs doctor
+```
+
+### Upgrade Archify
+
+An upgrade is a deliberate pull request, because Archify's version decides the bytes of every render:
+
+1. Install the new release with the `skills` CLI, which rewrites `skills-lock.json`:
+   `npx skills@<version> add https://archify.si --skill archify --skill archify-pr --agent claude-code --copy`.
+   The CLI installs whatever `archify.si` publishes at that moment; check `version` in
+   `.claude/skills/archify/package.json` and the [release notes](https://github.com/tt-a1i/archify/releases).
+2. `scripts/ci/install-archify.sh --check` must pass against the new lock.
+3. Re-render every source with `scripts/diagrams/render.sh --all`, re-export the images (step 7 of
+   [Add a diagram](#add-a-diagram)), then run `scripts/ci/verify-diagrams.sh`.
+4. Update the version in the table above and commit the lock, the renders and the exports together.
 
 ## Folder convention
 
 ```text
 docs/diagrams/
-  README.md                          this file
-  <area>/<name>.<type>.json          Archify source (type = architecture, sequence, dataflow, lifecycle, erd, ...)
-  <area>/<name>.<type>.html          rendered, self-contained viewer (light/dark, source links)
-  <area>/<name>-diagnosis.html       Archify Code Analysis report (offline HTML)
-docs/images/<area>/<name>.png        PNG/WebP exports for the README, docs site and case study
+  README.md                                this file, with the index
+  <area>/<name>.<type>.json                Archify source (type: architecture, workflow, sequence, dataflow,
+                                           lifecycle, erd, tree, class, timeline, waterfall)
+  <area>/<name>.<type>.html                its render: self-contained viewer, light and dark theme, source links
+  <area>/<name>.<type>.story.json          optional guided-story brief for that diagram
+  <area>/<name>.<type>.story.html          the render with the story attached
+  <area>/<name>-diagnosis.html             Archify Code Analysis report (offline HTML), with its findings and
+                                           module graph JSON next to it
+docs/images/<area>/
+  <name>.png, <name>-dark.png              light and dark PNG exports for the README, docs site and case study
+  <name>.webp, <name>-dark.webp            the same as WebP
 ```
 
-- Each diagram gets one `<name>.<type>.json` source and its `<name>.<type>.html` render, side by side.
-- Repository-backed diagrams set `meta.repository` (URL + 40-character commit) and give each component
-  `sources` with repository-relative paths and line ranges. Regenerate after the pinned code changes.
-- Static exports live in `docs/images/`, never next to the sources.
-- Archify writes delivery, finalize and browser-check receipts with absolute local paths. They are
-  ignored by `docs/diagrams/.gitignore` and are recreated on every `finalize`.
+| Area | Holds | Diagram types |
+|---|---|---|
+| `architecture/` | System context, containers, Azure deployment topology, the Code Analysis reports | architecture, code analysis |
+| `runtime/` | Request and event flows between components at run time | sequence, dataflow |
+| `domain/` | Aggregate state machines, data models, user workflows | lifecycle, erd, workflow |
+| `repository/` | Repository and solution structure | tree |
+| `delivery/` | How the rewrite was delivered and how the system performs: roadmap, trace timings, guided stories | timeline, waterfall, stories |
+| `legacy/` | The v0.6 baseline ([below](#legacy-baseline-v06)); historical, its content no longer changes | architecture, code analysis |
 
-## Regenerate and validate
+- `<name>` is kebab-case and says what the diagram shows (`system-context`, `discharge-to-care-plan`). The export
+  stem is `<name>` without the type.
+- Exports live in `docs/images/<area>/`, never next to the sources. They are generated, never hand-drawn.
+- Archify's delivery, finalize, browser-check and story-draft receipts record absolute local paths. They are
+  ignored by [`docs/diagrams/.gitignore`](.gitignore) and recreated on every render; scratch and review output goes
+  to `.archify/` (gitignored too).
 
-Run all commands from the repository root (`A=.claude/skills/archify/bin/archify.mjs`).
+## Add a diagram
 
-```bash
-# Render and pass every gate (schema + layout validation, deliver, strict provenance check, real-browser check)
-node $A finalize architecture docs/diagrams/legacy/v0.6-architecture.architecture.json \
-  docs/diagrams/legacy/v0.6-architecture.architecture.html \
-  --repo-root . --quality showcase --out-dir .archify/review --json
+Follow these steps in order. Run every command from the repository root.
 
-# Individual gates, when you need them
-node $A validate architecture docs/diagrams/legacy/v0.6-architecture.architecture.json --quality showcase --repo-root .
-node $A check docs/diagrams/legacy/v0.6-architecture.architecture.html --require-provenance
+1. **Install the pinned toolchain:** `scripts/ci/install-archify.sh`. Read the skill's
+   `.claude/skills/archify/SKILL.md` and the references it points to for your diagram type
+   (`references/authoring-defaults.md`, `references/repository-authoring.md`, the schema and example from its
+   Type router).
+2. **Choose the path:** `docs/diagrams/<area>/<name>.<type>.json`, with the area from the
+   [table above](#folder-convention).
+3. **Pin the evidence commit.** A repository-backed diagram cites files and line ranges at one commit, and that
+   commit must be on `master`: run `git fetch origin && git rev-parse origin/master` and use that 40-character
+   SHA. Never pin a commit of your own branch: squash merging discards branch commits, and the citations would
+   stop verifying on `master`. Read each cited file at that commit (`git show <sha>:<path>`), not in your working
+   tree.
+4. **Write the source.** Besides the content, set:
 
-# Static exports (Archify SVG export, then rasterize with headless Chrome at 2x)
-node .claude/skills/archify/bin/export-svg.mjs docs/diagrams/legacy/v0.6-architecture.architecture.html .archify/v0.6-architecture.light.svg light
-node .claude/skills/archify/bin/export-svg.mjs docs/diagrams/legacy/v0.6-architecture.architecture.html .archify/v0.6-architecture.dark.svg dark
+   ```json
+   "meta": {
+     "title": "…",
+     "output": "docs/diagrams/<area>/<name>.<type>.html",
+     "locale": "en",
+     "quality_profile": "showcase",
+     "repository": {
+       "url": "https://github.com/artemsemdev/CareBridge.git",
+       "provider": "github",
+       "link_mode": "web",
+       "revision": "<the 40-character SHA from step 3>"
+     }
+   }
+   ```
 
-# Architecture Diagnosis (Code Analysis) of the v0.6 SPA, deleted at #89: run it in a checkout of the v0.6-legacy tag
-node $A code-analysis prepare src/web/carebridge-ui --out .archify/spa-analysis --language ts --locale en
-# -> .archify/spa-analysis/analysis/repo.analysis.html, copied to docs/diagrams/legacy/v0.6-spa-diagnosis.html
-```
+   `quality_profile` is `showcase` unless the skill says otherwise (a dense first ERD pass may use `standard`);
+   the render and CI both use the profile the source declares. Give each primary element its `sources` (at most
+   three ranges, repository-relative paths). Values that are not measured stay labeled as illustrative, as the
+   skill describes (for example `meta.evidence: "illustrative"` on a waterfall without a recorded trace).
+5. **Render:** `scripts/diagrams/render.sh docs/diagrams/<area>/<name>.<type>.json`. This runs
+   `archify finalize <type> <source> <render> --repo-root . --quality <profile> --out-dir .archify/review/<new folder>`:
+   schema and layout validation, a check of every cited path and line range at the pinned commit, delivery,
+   `check --require-provenance` and the real-browser gate. On a failure, read the printed receipt, repair the
+   source as the skill's delivery contract describes, and run the script again (each run gets its own review folder).
+6. **Optional story:** `node .claude/skills/archify/bin/archify.mjs story draft docs/diagrams/<area>/<name>.<type>.html docs/diagrams/<area>/<name>.<type>.story.json`
+   writes a brief to complete (and a `<name>.<type>.story.source.json` map of the diagram's IDs, which is gitignored);
+   `scripts/diagrams/render.sh` then attaches it as `<name>.<type>.story.html`. A story video
+   (`archify story video`, see the skill's `references/story-authoring.md`) is an export: write it to
+   `docs/images/<area>/`.
+7. **Export the images:** `node scripts/diagrams/export-images.mjs docs/diagrams/<area>/<name>.<type>.html docs/images/<area>/<name>`
+   writes `<name>.png`, `<name>-dark.png`, `<name>.webp` and `<name>-dark.webp` through the viewer's own
+   export. Open them and check that they read at the size the README or the docs site shows them.
+8. **Add the index row** to your area's table under [Index](#index), in this form (story links only when there is
+   a story):
 
-`--repo-root .` makes Archify verify every cited path and line range against the committed bytes at the
-pinned revision. `finalize` exits non-zero if any gate fails.
+   ```markdown
+   | <What it shows> | <type> | [json](<area>/<name>.<type>.json), [story](<area>/<name>.<type>.story.json) | [html](<area>/<name>.<type>.html), [story](<area>/<name>.<type>.story.html) | [png](../images/<area>/<name>.png), [dark png](../images/<area>/<name>-dark.png), [webp](../images/<area>/<name>.webp), [dark webp](../images/<area>/<name>-dark.webp) | `<first 7 characters of the pinned SHA>` |
+   ```
 
-The committed diagnosis report embeds a "Recheck after edits" command. Archify writes it with absolute
-local paths, so the committed copy replaces it with the repo-relative command shown above. Nothing else
-in the report was changed.
+9. **Verify:** `scripts/ci/verify-diagrams.sh` must pass. Commit the source, the render, the story files, the
+   exports and this README together; never commit `.archify/` or the receipts (both gitignored).
+
+To change a diagram later, edit its source, move `meta.repository.revision` to the current `origin/master` when
+the cited code changed (recheck every cited range at that commit), and repeat steps 5 to 9.
+
+**Code Analysis reports** (`<name>-diagnosis.html`) are not rendered from a source: `archify code-analysis prepare
+src/Frontend --out .archify/spa-analysis --language ts --locale en` analyzes the working tree, so run it in a clean
+checkout of the commit you name in the index row. Copy `.archify/spa-analysis/analysis/repo.analysis.html` to
+`docs/diagrams/architecture/<name>-diagnosis.html`, replace the absolute paths in its "Recheck after edits" command
+with the repository-relative `code-analysis prepare` command, and take the PNG export as a headless Chrome screenshot at 2x:
+`"$CHROME" --headless --screenshot="$PWD/docs/images/architecture/<name>.png" --window-size=1600,1000 --force-device-scale-factor=2 "file://$PWD/docs/diagrams/architecture/<name>-diagnosis.html"`.
+CI cannot regenerate these reports; it checks that each one has an index row and that its linked files exist.
 
 ### Code Analysis covers JS/TS, not C#
 
@@ -71,14 +145,85 @@ Archify Code Analysis supports JavaScript/TypeScript, Python, Java, Go, Rust and
 It therefore runs on the React SPA only. The .NET service boundaries are enforced by **ArchUnitNET**
 tests instead (see the v2 test strategy in [`docs/v2/rewrite-plan.md`](../v2/rewrite-plan.md)).
 
+## CI: the diagrams workflow
+
+[`.github/workflows/diagrams.yml`](../../.github/workflows/diagrams.yml) runs on pull requests and pushes to
+`master` that change `docs/diagrams/**`, `docs/images/**`, `skills-lock.json` or the diagram scripts, and on manual
+dispatch. It is not a required check. Its `diagrams` job:
+
+1. installs the skills pinned in `skills-lock.json` and verifies both digests (`scripts/ci/install-archify.sh`);
+2. runs `scripts/ci/verify-diagrams.sh`: `archify doctor`; for every `<name>.<type>.json` source `validate`
+   (`--repo-root .`, at the source's quality profile), `deliver` into a scratch folder, `check --require-provenance`
+   and `browser-check --require-provenance` on that delivery, then a byte comparison with the committed render;
+   the same comparison for an attached story; a failure for any render without a source; and the index check:
+   every local link in the index tables resolves (so a missing export fails) and every source, render, story and
+   diagnosis report has a row;
+3. runs `scripts/ci/verify-diagrams.test.sh`, which breaks a copy of the diagrams in each of those ways (a source
+   changed without a new render, a render edited by hand, a missing render, a render without a source, a missing
+   export, a missing index row, a story brief changed without a new story) and expects each to fail, and checks
+   that an unchanged copy and a correctly attached story pass.
+
+Archify renders deterministically: the same source and the same Archify version give the same bytes, so the
+byte comparison is what detects a source that changed without a regenerated render. The committed render carries
+no provenance sidecar of its own (`*.delivery.json` records absolute paths and is gitignored); its byte identity
+with the fresh delivery that passed `check --require-provenance` stands in for it. The exports are not
+byte-reproducible across machines (fonts and the Chrome version change the pixels), so CI checks only that every
+linked export exists; regenerate them with step 7 whenever you re-render. Run the same checks locally with
+`scripts/ci/verify-diagrams.sh` and `scripts/ci/verify-diagrams.test.sh`.
+
+## PR walkthrough diagrams (archify-pr)
+
+The `archify-pr` skill (installed with `archify`) turns a material pull request into change-marked before/after
+diagrams and an optional animated walkthrough. [CONTRIBUTING.md](../../CONTRIBUTING.md#diagrams-and-pr-walkthrough-diagrams)
+says when to use it and how; nothing posts on a pull request without the author asking for it.
+
 ## Index
+
+One table per area. Each row links the source, the render and the exports; [`verify-diagrams.sh`](../../scripts/ci/verify-diagrams.sh)
+fails when a linked file is missing or a source, render, story or diagnosis report has no row. The v2 diagrams are
+planned in [`docs/v2/rewrite-plan.md` section 7](../v2/rewrite-plan.md#7-archify-diagram-plan).
+
+### architecture
+
+Planned: v2 system context, containers and Azure deployment ([#102](https://github.com/artemsemdev/CareBridge/issues/102)); the "after" SPA Architecture Diagnosis ([#105](https://github.com/artemsemdev/CareBridge/issues/105)).
+
+| Diagram | Type | Source | Render | Export | Pinned commit |
+|---|---|---|---|---|---|
+
+### runtime
+
+Planned: sequence and dataflow diagrams of the core flows ([#103](https://github.com/artemsemdev/CareBridge/issues/103)).
+
+| Diagram | Type | Source | Render | Export | Pinned commit |
+|---|---|---|---|---|---|
+
+### domain
+
+Planned: lifecycles, ERDs and the coordinator workflow ([#104](https://github.com/artemsemdev/CareBridge/issues/104)).
+
+| Diagram | Type | Source | Render | Export | Pinned commit |
+|---|---|---|---|---|---|
+
+### repository
+
+Planned: the repository and solution tree ([#104](https://github.com/artemsemdev/CareBridge/issues/104)).
+
+| Diagram | Type | Source | Render | Export | Pinned commit |
+|---|---|---|---|---|---|
+
+### delivery
+
+Planned: roadmap timeline, trace waterfall and the guided story ([#105](https://github.com/artemsemdev/CareBridge/issues/105)).
+
+| Diagram | Type | Source | Render | Export | Pinned commit |
+|---|---|---|---|---|---|
+
+### legacy
 
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
 | v0.6 as-is architecture (the "before") | architecture | [json](legacy/v0.6-architecture.architecture.json) | [html](legacy/v0.6-architecture.architecture.html) | [png](../images/legacy/v0.6-architecture.png), [dark png](../images/legacy/v0.6-architecture-dark.png) | `0296234` |
 | v0.6 SPA Architecture Diagnosis | code analysis | [findings](legacy/v0.6-spa-diagnosis.findings.json), [module graph](legacy/v0.6-spa-diagnosis.module-graph.json) | [html](legacy/v0.6-spa-diagnosis.html) | [png](../images/legacy/v0.6-spa-diagnosis.png) | working tree at `0296234` (clean) |
-
-The v2 diagrams planned in [`docs/v2/rewrite-plan.md` section 7](../v2/rewrite-plan.md#7-archify-diagram-plan) will be added here as they land.
 
 ## Legacy baseline (v0.6)
 

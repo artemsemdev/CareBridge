@@ -1,0 +1,89 @@
+# Verifies the Archify diagrams-as-code in docs/diagrams (#101): the pinned Archify skill, every source, every render
+# and the index with its exports in docs/images (docs/diagrams/README.md, docs/deployment/ci-cd.md "Diagrams workflow").
+# Not a required check: it runs only when the diagrams, their exports or the toolchain change, and on demand.
+name: Diagrams
+
+on:
+  pull_request:
+    paths:
+      - "docs/diagrams/**"
+      - "docs/images/**"
+      - skills-lock.json
+      - scripts/ci/install-archify.sh
+      - scripts/ci/skill-folder-hash.mjs
+      - scripts/ci/verify-diagrams.sh
+      - scripts/ci/verify-diagrams.test.sh
+      - "scripts/diagrams/**"
+      - .github/workflows/diagrams.yml
+  push:
+    branches: [master]
+    paths:
+      - "docs/diagrams/**"
+      - "docs/images/**"
+      - skills-lock.json
+      - scripts/ci/install-archify.sh
+      - scripts/ci/skill-folder-hash.mjs
+      - scripts/ci/verify-diagrams.sh
+      - scripts/ci/verify-diagrams.test.sh
+      - "scripts/diagrams/**"
+      - .github/workflows/diagrams.yml
+  workflow_dispatch:
+
+# Least privilege: the token can only read the repository. The job needs no secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  diagrams:
+    name: diagrams
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # ubuntu-latest has Google Chrome on the PATH, which Archify's browser gate finds. Chrome runs without its
+      # sandbox here: Ubuntu 24.04's AppArmor policy can deny the user namespaces the sandbox needs on a runner. The
+      # runner is ephemeral, the job holds no secrets and a read-only token, and Chrome only loads the renders that
+      # the job itself just wrote from the repository's sources.
+      ARCHIFY_CHROME_NO_SANDBOX: "1"
+    steps:
+      # Full history: repository-backed diagrams cite files and line ranges at a pinned commit (meta.repository),
+      # and `archify validate --repo-root .` reads those bytes from the Git object store.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+
+      - name: Show the browser
+        run: google-chrome --version
+
+      # ShellCheck is preinstalled on ubuntu-latest.
+      - name: Lint the diagram scripts
+        run: |
+          shellcheck scripts/ci/install-archify.sh scripts/ci/verify-diagrams.sh scripts/ci/verify-diagrams.test.sh \
+            scripts/diagrams/render.sh
+          node --check scripts/ci/skill-folder-hash.mjs
+          node --check scripts/diagrams/export-images.mjs
+
+      # Downloads the archify and archify-pr archives pinned in skills-lock.json, checks each archive's sha256
+      # (wellKnownDigest) and the unpacked folder's content hash (computedHash), and installs them in .claude/skills.
+      - name: Install the pinned Archify skills (skills-lock.json)
+        run: scripts/ci/install-archify.sh
+
+      # archify doctor; validate, deliver, check --require-provenance and browser-check --require-provenance for
+      # every source; a stale or hand-edited render fails; every index link (exports included) must exist.
+      - name: Verify the diagrams
+        run: scripts/ci/verify-diagrams.sh
+
+      # Breaks a copy of the diagrams in each way the verification must catch (stale render, missing export, ...)
+      # and expects each to fail.
+      - name: Test the verification (negative cases)
+        run: scripts/ci/verify-diagrams.test.sh

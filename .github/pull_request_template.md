@@ -3,6 +3,7 @@
 ## Summary
 
 <!-- What changed, in a few bullets. Call out breaking, schema or infrastructure changes. -->
+<!-- A material change (cross-context topology, messaging or state machine, schema, API or event contract) can get an archify-pr walkthrough as a PR comment, never in this description: see CONTRIBUTING.md, "Diagrams and PR walkthrough diagrams". -->
 
 ## Why
 
@@ -33,6 +34,7 @@ Closes #
 
 - [ ] Tests added or updated, and the [Definition of Done test checklist](https://github.com/artemsemdev/CareBridge/blob/master/docs/testing/test-strategy.md#10-definition-of-done-test-checklist) is met
 - [ ] Docs and ADRs updated where behavior, contracts or architecture changed
+- [ ] Diagrams in `docs/diagrams` re-rendered and re-exported if their sources changed (`scripts/ci/verify-diagrams.sh`)
 - [ ] CI is green with zero warnings
 - [ ] No secrets, credentials or tokens in code, config, logs or screenshots
 - [ ] No real PHI: synthetic data only

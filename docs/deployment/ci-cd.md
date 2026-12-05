@@ -2,7 +2,7 @@
 
 **Document type:** Pipeline reference
 **Status:** Living document
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-05
 
 ---
 
@@ -24,6 +24,7 @@ is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 | [`performance.yml`](../../.github/workflows/performance.yml) | Manual dispatch; pull requests that change `tests/performance/**`, its AppHost runner or the workflow (no scheduled runs) | `performance`: the k6 scenarios in `tests/performance` against the whole AppHost on the runner; a missed budget ([quality attributes](../architecture/05-quality-attributes.md#performance-budgets)) fails the run; the budget table in the job summary; k6's summary, server spans, a probe trace and the AppHost logs as an artifact for 90 days. Not a required check. | [#91](https://github.com/artemsemdev/CareBridge/issues/91) |
 | [`mutation.yml`](../../.github/workflows/mutation.yml) | Manual dispatch (before each release); pull requests that change the mutation set-up; no scheduled runs | Mutation testing: Stryker.NET on each `*.Domain` project (fails below 60 %), StrykerJS on each feature of `src/features` (trend); HTML reports as `mutation-*` artifacts, the scores and the README badge line in the summary ([test strategy §4.5](../testing/test-strategy.md#45-mutation-testing)) | [#95](https://github.com/artemsemdev/CareBridge/issues/95) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
+| [`diagrams.yml`](../../.github/workflows/diagrams.yml) | Pull requests and pushes to `master` that change `docs/diagrams/**`, `docs/images/**`, `skills-lock.json` or the diagram scripts; manual dispatch (no scheduled runs) | `diagrams`: installs the Archify skills pinned in `skills-lock.json` and verifies their digests, runs `archify doctor`, validates every diagram source, re-renders it and runs the strict provenance and real-browser gates, fails on a stale render, a render without a source or a missing linked export, and runs the verification's negative tests ([Diagrams workflow](#diagrams-workflow)). Not a required check. | [#101](https://github.com/artemsemdev/CareBridge/issues/101) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 | [`dependency-review.yml`](../../.github/workflows/dependency-review.yml) | Every pull request | Blocks new dependencies with high or critical vulnerabilities or strong copyleft licenses | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -412,6 +413,29 @@ statuses, `ingress traffic set` and revision activation on real apps, and how AR
 multiple-revision app on a redeployment; Entra External ID's sign-in pages as the page object expects them and the
 personas signing in through them.
 
+## Diagrams workflow
+
+[`diagrams.yml`](../../.github/workflows/diagrams.yml) ([#101](https://github.com/artemsemdev/CareBridge/issues/101))
+keeps the Archify diagrams-as-code in [`docs/diagrams`](../diagrams/README.md) in sync with their sources. It runs
+on pull requests and pushes to `master` that change `docs/diagrams/**`, `docs/images/**`, `skills-lock.json`,
+`scripts/diagrams/**`, its own scripts in `scripts/ci` or the workflow, and on manual dispatch. It is not a required
+check, because it does not run on every pull request. The token is read-only and the job needs no secret.
+
+| Step | What it proves | Reproduce locally |
+|---|---|---|
+| Install | `scripts/ci/install-archify.sh` downloads the `archify` and `archify-pr` archives pinned in `skills-lock.json` from `archify.si` (content-addressed by their sha256), checks each archive against `wellKnownDigest` and the unpacked folder against `computedHash` (computed like the `skills` CLI, `scripts/ci/skill-folder-hash.mjs`), and installs them in `.claude/skills`. | `scripts/ci/install-archify.sh` (`--check` verifies an existing installation) |
+| Verify | `scripts/ci/verify-diagrams.sh`: `archify doctor`; for every `docs/diagrams/<area>/<name>.<type>.json`, `validate` with `--repo-root .` (every cited path and line range at the pinned commit) at the source's quality profile, `deliver` into a scratch folder, `check --require-provenance` and `browser-check --require-provenance` on that delivery, and a byte comparison with the committed render (and the attached story, if any). A source changed without a regenerated render, or a render edited by hand, fails. So does an HTML file without a source (Code Analysis reports, `*-diagnosis.html`, excepted), a link in the index of `docs/diagrams/README.md` to a missing file (exports included), and a source, render, story or report without an index row. | `scripts/ci/verify-diagrams.sh` |
+| Negative tests | `scripts/ci/verify-diagrams.test.sh` breaks a copy of the diagrams in each of those ways and expects each to fail; an unchanged copy and a correctly attached story must pass. | `scripts/ci/verify-diagrams.test.sh` |
+
+The byte comparison works because Archify renders deterministically for a given version; the committed renders
+have no provenance sidecar of their own (it records absolute paths and is gitignored). The checkout fetches the full
+history (`fetch-depth: 0`), because repository-backed diagrams cite files at a pinned commit on `master` and Archify
+reads those bytes from the Git object store. The browser gate uses the Google Chrome of `ubuntu-latest` with
+`ARCHIFY_CHROME_NO_SANDBOX=1`: Ubuntu 24.04's AppArmor policy can deny the user namespaces that Chrome's sandbox
+needs, and the job only opens the renders it just wrote. Without a browser the gate fails instead of being skipped.
+The PNG and WebP exports are not byte-reproducible across machines, so the job checks that every linked export
+exists, not its pixels.
+
 ## Releases
 
 Releases are not cut by a workflow. The maintainer runs [`scripts/release.sh`](../../scripts/release.sh)
@@ -598,6 +622,8 @@ schemas). These parts can only be proven on GitHub:
 - dependency review, which needs a pull request and the dependency graph;
 - the Dependabot labels, groups and cooldown, on the next weekly run;
 - the `web-coverage-comment` pull request comment (posted, then updated in place) on the first pull request;
+- the `diagrams` job's browser gate with the runner's Google Chrome (verified locally on macOS; the byte-identical
+  render was also verified on Linux, in a `node:lts` container on linux/amd64);
 - the GHCR push of the images, their build provenance and SBOM attestations, and `gh attestation verify` against the
   pushed digests, on the first push to `master` ([container images](container-images.md#verified-only-on-master));
 - the deploy workflow: on GitHub only that it is skipped (green) without the Azure variables; everything else needs a

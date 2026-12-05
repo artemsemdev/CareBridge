@@ -261,6 +261,24 @@ The reports are in `artifacts/mutation/<project>/reports/` (gitignored); open `m
 
 **The README badge** is a static [shields.io](https://shields.io) badge with the score of all `*.Domain` projects together. Nothing updates it automatically, so the workflow needs no secret, no token with write access and no external dashboard: after a run on `master`, copy the badge line from the `summary` job's summary into `README.md` when the rounded score changed.
 
+## Diagrams and PR walkthrough diagrams
+
+The diagrams in [`docs/diagrams`](docs/diagrams/README.md) are [Archify](https://github.com/tt-a1i/archify) diagrams-as-code: a JSON source, its rendered HTML and PNG/WebP exports in `docs/images`. [docs/diagrams/README.md](docs/diagrams/README.md) explains how to install the pinned toolchain (`scripts/ci/install-archify.sh`) and has the step-by-step checklist for adding or changing a diagram. [`.github/workflows/diagrams.yml`](.github/workflows/diagrams.yml) runs on every pull request that touches the diagrams, their exports or the toolchain and fails when a render is stale or a linked export is missing; reproduce it with `scripts/ci/verify-diagrams.sh` and `scripts/ci/verify-diagrams.test.sh`. It is not a required check.
+
+**PR walkthrough diagrams.** The pinned toolchain also installs the `archify-pr` skill, which turns a pull request into change-marked before/after diagrams and an optional animated walkthrough. Use it for a *material* pull request, one that:
+
+- changes the topology or responsibilities across two or more layers or three or more modules (for example a new integration event between contexts, a new BFF route to a context API);
+- changes messaging behavior: the outbox, a subscription, retries, idempotency, dead-lettering, or a state machine's transitions;
+- changes a database schema or migration, a public API contract (OpenAPI) or an integration event contract.
+
+Do not use it for documentation, dependency updates, formatting, tests alone, or a small edit of one or two files.
+
+How: from Claude Code with the skills installed, ask the agent to visualize the pull request with `archify-pr`; it follows `.claude/skills/archify-pr/references/pr-workflow.md`. By hand, run the same steps with `node .claude/skills/archify-pr/bin/archify-pr.mjs`: `pr preflight --repo-root . --base origin/master --json` (prints the policy below and whether the diff looks material), write the `pr-pack.json` manifest that the workflow reference describes, then `pr validate <pr-pack.json> --repo-root . --json`, `pr build <pr-pack.json> --out-dir .archify/pr-<number> --repo-root . --json`, `pr attach <number> --manifest .archify/pr-<number>/pr-pack.receipt.json --target comment --dry-run --json`, and the same `pr attach` without `--dry-run`. `pr attach` uploads the images with your own `gh` login and keeps one comment that later runs update.
+
+Attach to a **comment**, not the description: squash merges use the pull request description as the commit message on `master`, which must not carry a diagram pack. Nothing posts diagrams automatically: no workflow runs `archify-pr`, and a repository rule cannot switch it to proactive mode (Archify treats such a rule as `ask`). The policy line that `pr preflight` reads from this file:
+
+[archify pr: ask, target=comment]
+
 ## Definition of Done
 
 A change is done when all of the following are true. Tick what applies in the pull request, and say why for any item that does not apply.

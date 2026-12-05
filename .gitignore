@@ -67,3 +67,6 @@ dist-ssr/
 *.tfstate
 *.tfstate.backup
 *.tfplan
+
+# Archify scratch and review output (docs/diagrams/README.md); the installed skills live in .claude/skills
+.archify/
