@@ -9,6 +9,9 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   # GHSA-ghv9-86vm-4v8m (critical, command injection on Windows), fixed in 7.1.0; transitive through ESLint.
   - cross-spawn@7.1.2
+  # GHSA-3924-r96c-gp9w (low, a proto key bypasses the cache-key weighting of the shared matcher cache), minimatch
+  # 11.0.6 to 11.0.9, fixed in 11.0.10; transitive through ESLint, typescript-eslint, glob 14 and StrykerJS.
+  - minimatch@11.0.10
 
 # Forced versions of transitive dependencies, each scoped to the one parent that pulls in the vulnerable version.
 # Remove each entry once the parent depends on a fixed version itself (`pnpm why <package>` shows the parent).
@@ -22,6 +25,18 @@ overrides:
   # this once @storybook/react-vite allows the plugin's 0.9.1+, which uses tinyglobby instead of glob. The other old
   # minimatch, 5.1.9 (openapi-typescript > @redocly/openapi-core), is below both minimatch advisories (from 7.0.0).
   "@joshwooding/vite-plugin-react-docgen-typescript>glob": ^14.0.6
+  # GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (fixed in minimatch 11.0.1 and 11.0.8; minimatch 10 has no fixed
+  # release), and GHSA-3924-r96c-gp9w (fixed in 11.0.10). StrykerJS (`pnpm test:mutation`, #95) 10.1.1, the latest
+  # release, depends on minimatch ~10.2.4. It calls only `minimatch(path, pattern, { dot })` and `new Minimatch(pattern,
+  # { dot, flipNegate, nocase })` with `match(path, partial)`, `negate` and `hasMagic()`, which minimatch 11 keeps (11
+  # removed `makeRe`, `AST` and the `debug` option). Remove this once @stryker-mutator/core allows minimatch 11.
+  "@stryker-mutator/core>minimatch": ^11.0.10
+  # GHSA-4mjr-xmp4-gh2g (fixed in qs 6.16.0), GHSA-6pq8-jhm2-2vcw (6.16.1), GHSA-q8mj-m7cp-5q26 (6.15.2) and
+  # GHSA-x5fp-wj9c-mxmx (6.15.4), all DoS or limit bypasses in qs.parse and qs.stringify. StrykerJS 10.1.1 depends on
+  # typed-rest-client ~2.3.0 (its dashboard reporter), whose latest 2.3 release, 2.3.1, pins qs 6.15.1; typed-rest-client
+  # 3.1 depends on qs ^6.16.1 but is a major version Stryker does not allow. A qs minor update keeps the API. Remove this
+  # once @stryker-mutator/core allows a typed-rest-client that depends on qs 6.16.1 or later.
+  "typed-rest-client>qs": ^6.16.1
 
 # Fail when a package's trust level drops compared with its earlier releases (for example, a version published
 # without the provenance or trusted publisher its predecessors had), a common sign of a compromised account.
