@@ -23,6 +23,7 @@ import {
   TaskViewNav,
 } from "@/features/coordination/tasks/TaskQueueParts";
 import { TaskTable } from "@/features/coordination/tasks/TaskTable";
+import { useTaskBoard } from "@/features/coordination/tasks/use-task-board";
 import { useTaskActions } from "@/features/coordination/tasks/use-task-actions";
 import type { TaskResponse } from "@/shared/api/generated/coordination";
 import { hasPermission } from "@/shared/auth/permissions";
@@ -38,8 +39,9 @@ const route = getRouteApi("/tasks");
  *
  * - **Views** (`?view=`): assigned to me (the default), due soon, overdue, unassigned and everyone; **filters** for
  *   status, priority, type and case; all in the address (`task-queue-search.ts`).
- * - **Board or list** (`?layout=list`): columns by status (`TaskBoard`), or a table (`TaskTable`); "Load more" follows
- *   the API's cursor in both.
+ * - **Board or list** (`?layout=list`): columns by status (`TaskBoard`), or a table (`TaskTable`). The board reads each
+ *   column on its own (`useTaskBoard`: one query per status, #305) with a "Load more" per column; the list reads the
+ *   whole queue in one query with one "Load more". Both follow the API's cursor.
  * - **Changes**: start, complete and reopen from a card or a row; every action, assignment included, in the drawer
  *   (`?task=<id>`, `TaskDrawer`). With `coordination.write` (Cora) the lifecycle actions, with `coordination.assign`
  *   (Cora, Omar) the assignment; a read-only role (Dr. Lee) sees the same queue without them. Every change sends the
@@ -57,11 +59,24 @@ export function TaskQueuePage() {
   };
   const view = taskViewOf(search);
   const layout = taskLayoutOf(search);
-  const query = useInfiniteQuery({
-    ...taskQueueQueryOptions(toTaskQueueQuery(search)),
+  const queueQuery = toTaskQueueQuery(search);
+  const list = useInfiniteQuery({
+    ...taskQueueQueryOptions(queueQuery),
     placeholderData: keepPreviousData,
+    enabled: layout === "list",
   });
-  const tasks = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const board = useTaskBoard(queueQuery, layout === "board");
+  // The queries on screen: the list's one, or one per column of the board.
+  const queries = layout === "list" ? [list] : board.queries;
+  const failed = queries.find(
+    (query) => query.isError && !query.isFetchNextPageError,
+  );
+  const tasks = queries.flatMap(
+    (query) => query.data?.pages.flatMap((page) => page.items) ?? [],
+  );
+  // Nothing to show yet. A board column read after the others (a status added to the filter) says so in its place.
+  const pending =
+    tasks.length === 0 && queries.some((query) => query.isPending);
   const actions = useTaskActions();
   const knownAssignees = [
     ...new Set(
@@ -79,7 +94,7 @@ export function TaskQueuePage() {
     search,
     abilities,
     pending: actions.pending,
-    busy: query.isPlaceholderData,
+    busy: queries.some((query) => query.isPlaceholderData),
     onAction: (task: TaskResponse, action: TaskAction) => {
       void actions.act(task, action);
     },
@@ -115,17 +130,21 @@ export function TaskQueuePage() {
         />
       )}
 
-      {query.isPending ? (
+      {pending ? (
         <LoadingSkeleton variant="cards" rows={3} label="Loading tasks…" />
-      ) : query.isError && !query.isFetchNextPageError ? (
+      ) : failed !== undefined ? (
         <ProblemDetailsAlert
-          problem={toProblemDetails(query.error)}
+          problem={toProblemDetails(failed.error)}
           action={
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                void query.refetch();
+                for (const query of queries) {
+                  if (query.isError) {
+                    void query.refetch();
+                  }
+                }
               }}
             >
               Try again
@@ -143,20 +162,28 @@ export function TaskQueuePage() {
       ) : (
         <div className="flex flex-col gap-4">
           {layout === "board" ? (
-            <TaskBoard tasks={tasks} {...shared} />
+            <>
+              <TaskBoard columns={board.columns} {...shared} />
+              <TaskQueueFooter
+                count={tasks.length}
+                hasMore={board.columns.some((column) => column.hasMore)}
+              />
+            </>
           ) : (
-            <TaskTable tasks={tasks} {...shared} />
-          )}
-          <TaskQueueFooter
-            count={tasks.length}
-            hasMore={query.hasNextPage}
-            loading={query.isFetchingNextPage}
-            onLoadMore={() => {
-              void query.fetchNextPage();
-            }}
-          />
-          {query.isFetchNextPageError && (
-            <ProblemDetailsAlert problem={toProblemDetails(query.error)} />
+            <>
+              <TaskTable tasks={tasks} {...shared} />
+              <TaskQueueFooter
+                count={tasks.length}
+                hasMore={list.hasNextPage}
+                loading={list.isFetchingNextPage}
+                onLoadMore={() => {
+                  void list.fetchNextPage();
+                }}
+              />
+              {list.isFetchNextPageError && (
+                <ProblemDetailsAlert problem={toProblemDetails(list.error)} />
+              )}
+            </>
           )}
         </div>
       )}

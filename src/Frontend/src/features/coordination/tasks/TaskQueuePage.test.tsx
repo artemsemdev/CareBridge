@@ -2,6 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  buildTask,
+  coraSubject,
   manyTasks,
   sampleTasks,
   taskFixtureCaseId,
@@ -216,7 +218,7 @@ describe("the work queue", () => {
   it("switches to the list in the address, pages with Load more, and back to the board", async () => {
     serve(new TaskApiFake(manyTasks(30)));
     const { router, user } = await renderQueue("/tasks?view=team");
-    await screen.findByRole("region", { name: "Open (25)" });
+    await screen.findByRole("region", { name: "Open (25+)" });
 
     await user.click(screen.getByRole("button", { name: "List" }));
 
@@ -244,6 +246,57 @@ describe("the work queue", () => {
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ view: "team" });
     });
+  });
+
+  it("reads each column of the board on its own, so a full column hides no other status (#305)", async () => {
+    // 30 open tasks due first fill the first page of the whole queue: the task in progress, due last, is on page 2.
+    const fake = serve(
+      new TaskApiFake([
+        ...manyTasks(30),
+        buildTask(31, {
+          status: "inProgress",
+          title: "Started, due last",
+          dueInMinutes: 600,
+          assigneeId: coraSubject,
+          startedAt: "2026-12-03T09:00:00.000Z",
+        }),
+      ]),
+    );
+    const { user } = await renderQueue("/tasks?view=team");
+
+    const inProgress = await screen.findByRole("region", {
+      name: "In progress (1)",
+    });
+    expect(
+      within(inProgress).getByRole("heading", {
+        level: 3,
+        name: "Started, due last",
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Deferred (0)" })).toBeVisible();
+    // Each column asks for its own status.
+    expect(
+      fake.listRequests.map((url) => url.searchParams.getAll("status")).sort(),
+    ).toEqual([["deferred"], ["inProgress"], ["open"]]);
+
+    // The open column has more than a page: its count says so, and its own "Load more" reads the rest.
+    const open = screen.getByRole("region", { name: "Open (25+)" });
+    expect(within(open).getAllByRole("article")).toHaveLength(25);
+    expect(
+      within(inProgress).queryByRole("button", { name: /^Load more/ }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      within(open).getByRole("button", { name: "Load more: Open" }),
+    );
+
+    expect(
+      await screen.findByRole("region", { name: "Open (30)" }),
+    ).toBeVisible();
+    expect(within(column("Open")).getAllByRole("article")).toHaveLength(30);
+    expect(
+      within(column("Open")).queryByRole("button", { name: /^Load more/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Showing all 31 tasks.")).toBeVisible();
   });
 
   it("says when a view is empty", async () => {

@@ -31,22 +31,6 @@ export const caseTabLabels: Record<CaseTab, string> = {
   audit: "Audit",
 };
 
-/** The tabs whose data belongs to a bounded context that has not been rewritten yet (docs/v2/rewrite-plan.md). */
-export type PlaceholderCaseTab = Exclude<
-  CaseTab,
-  | "overview"
-  | "care-plan"
-  | "observations"
-  | "tasks"
-  | "appointments"
-  | "timeline"
-  | "audit"
->;
-
-export const placeholderCaseTabs = [
-  "alerts",
-] as const satisfies readonly PlaceholderCaseTab[];
-
 /**
  * The tabs of another context's data, each listed only with its read permission (else a link opens the Overview). The
  * Audit tab links to the audit log filtered to the case, which needs `audit.read` (the operations manager; the auditor
@@ -54,6 +38,7 @@ export const placeholderCaseTabs = [
  */
 export const caseTabPermissions: Partial<Record<CaseTab, Permission>> = {
   observations: "observations.read",
+  alerts: "alerts.read",
   tasks: "coordination.read",
   appointments: "coordination.read",
   timeline: "insights.read",

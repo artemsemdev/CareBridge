@@ -6,6 +6,6 @@
     - button "Sign in"
 - main:
     - heading "Welcome" [level=1]
-    - paragraph: Synthetic page content. The screens arrive with the care coordination milestones.
+    - paragraph: Synthetic page content. These stories show the shell around a screen, not the screen.
     - text: Critical High Medium Informational
 - region "Notifications alt+T"
