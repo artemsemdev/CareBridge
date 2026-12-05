@@ -11,6 +11,12 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  appendResourceUsage,
+  captureContainerLogs,
+  describeContainers,
+  tailOf,
+} from "./containers.ts";
 import { allPersonas } from "./personas.ts";
 
 /**
@@ -88,10 +94,21 @@ export interface RunningAppHost {
   readonly logFile: string;
   /** The Aspire log of the run, with every resource's output: `stop` copies it here, generated secrets masked. */
   readonly aspireLogFile: string;
+  /**
+   * The run's container diagnostics (support/containers.ts): `stop` writes the Service Bus emulator's and its SQL
+   * Server's Docker logs here (`messaging.log`, `messaging-mssql.log`), every container's with `allContainerLogs`, and
+   * `recordResourceUsage` their memory use (`stats.txt`).
+   */
+  readonly containerLogsDirectory: string;
   /** Whether the AppHost process is still running. */
   isRunning(): boolean;
-  /** Stops the AppHost and waits until its containers are gone. */
-  stop(): Promise<void>;
+  /** Appends the CPU and memory use of the run's containers to `stats.txt`, under a heading. */
+  recordResourceUsage(heading: string): void;
+  /**
+   * Stops the AppHost and waits until its containers are gone. Before that it saves the emulator's and its SQL
+   * Server's logs, and every container's with `allContainerLogs` (for a start that failed).
+   */
+  stop(options?: { allContainerLogs?: boolean }): Promise<void>;
 }
 
 /** Docker containers that exist now (IDs), to tell this run's containers from others afterwards. */
@@ -104,23 +121,6 @@ function listContainers(): Set<string> {
   } catch {
     return new Set();
   }
-}
-
-function describeContainers(ids: readonly string[]): string {
-  if (ids.length === 0) {
-    return "";
-  }
-  return execFileSync(
-    "docker",
-    [
-      "ps",
-      "--all",
-      "--format",
-      "{{.ID}} {{.Names}} {{.Image}} {{.Status}}",
-      ...ids.flatMap((id) => ["--filter", `id=${id}`]),
-    ],
-    { encoding: "utf8" },
-  ).trim();
 }
 
 /** ANSI escape sequences (colours, bold), which the Aspire CLI writes even when its output is a file. */
@@ -184,6 +184,8 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
   rmSync(aspireLogFile, { force: true });
   const secretsFile = path.join(results, "aspire-secrets.json");
   rmSync(secretsFile, { force: true });
+  const containerLogsDirectory = path.join(results, "containers");
+  rmSync(containerLogsDirectory, { recursive: true, force: true });
 
   const parameters: Record<string, string> = {};
   const testEnvironment: Record<string, string> = {};
@@ -241,6 +243,9 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
   ];
 
   const containersBefore = listContainers();
+  /** The containers this run created (DCP names them after their resources, `messaging-mssql-jmsvsmfq`). */
+  const runContainers = () =>
+    [...listContainers()].filter((id) => !containersBefore.has(id));
   const log = openSync(logFile, "w");
   const child: ChildProcess = spawn(
     "dotnet",
@@ -311,9 +316,30 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
     deviceSimulatorSecret: parameters["keycloak-device-simulator-secret"] ?? "",
     logFile,
     aspireLogFile,
+    containerLogsDirectory,
     isRunning: () => !exited,
-    async stop() {
+    recordResourceUsage(heading: string) {
+      appendResourceUsage(
+        runContainers(),
+        path.join(containerLogsDirectory, "stats.txt"),
+        heading,
+      );
+    },
+    async stop(stopOptions?: { allContainerLogs?: boolean }) {
       process.removeListener("exit", killOnExit);
+      // The containers' logs go with them when DCP removes them: save them first (#276).
+      const containers = runContainers();
+      appendResourceUsage(
+        containers,
+        path.join(containerLogsDirectory, "stats.txt"),
+        "before stopping",
+      );
+      captureContainerLogs({
+        ids: containers,
+        directory: containerLogsDirectory,
+        secrets: Object.values(parameters),
+        all: stopOptions?.allContainerLogs ?? false,
+      });
       if (!exited) {
         // Ctrl+C: the AppHost stops its resources and DCP removes the containers.
         signal("SIGINT");
@@ -338,8 +364,7 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
       const deadline = Date.now() + 120_000;
       let leftover: string[];
       do {
-        const current = listContainers();
-        leftover = [...current].filter((id) => !containersBefore.has(id));
+        leftover = runContainers();
         if (leftover.length === 0) {
           return;
         }
@@ -348,11 +373,32 @@ export function startAppHost(options: AppHostOptions): RunningAppHost {
 
       throw new Error(
         "Containers started during the E2E run are still there after the AppHost stopped:\n" +
-          `${describeContainers(leftover)}\n` +
+          `${describeContainers(leftover)
+            .map(
+              (container) =>
+                `${container.id} ${container.name} ${container.image} ${container.status}`,
+            )
+            .join("\n")}\n` +
           `Remove them with: docker rm --force ${leftover.join(" ")}`,
       );
     },
   };
+}
+
+/**
+ * The last lines of the Service Bus emulator's and its SQL Server's logs, once `stop` has saved them: the usual reason
+ * the context APIs and the BFF stay `Waiting` is an emulator that never answers its health check (#276).
+ */
+export function messagingLogTail(running: RunningAppHost, lines = 25): string {
+  return ["messaging", "messaging-mssql"]
+    .map((resource) => {
+      const file = path.join(running.containerLogsDirectory, `${resource}.log`);
+      const content = tailOf(file, lines);
+      return content === undefined
+        ? `${resource}: no container log (the container never started, or was gone before stop).`
+        : `The last lines of ${resource}'s container log (results/containers/${resource}.log):\n${content}`;
+    })
+    .join("\n\n");
 }
 
 /** The last lines of the run's log, for an error message: the Aspire log once `stop` has copied it. */

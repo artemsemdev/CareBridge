@@ -1,4 +1,8 @@
-import { appHostLogTail, startAppHost } from "./support/apphost.ts";
+import {
+  appHostLogTail,
+  messagingLogTail,
+  startAppHost,
+} from "./support/apphost.ts";
 import { environment } from "./support/environment.ts";
 import { allPersonas } from "./support/personas.ts";
 import { waitUntilReady } from "./support/readiness.ts";
@@ -61,15 +65,18 @@ export default async function globalSetup(): Promise<
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await appHost.stop();
+    // Every container's log, not only the emulator's and its SQL Server's (#276).
+    await appHost.stop({ allContainerLogs: true });
     throw new Error(
-      `${message}\n\nThe last lines of the AppHost's log (results/ has all of it):\n${appHostLogTail(appHost)}`,
+      `${message}\n\nThe last lines of the AppHost's log (results/ has all of it):\n${appHostLogTail(appHost)}` +
+        `\n\n${messagingLogTail(appHost)}`,
       { cause: error },
     );
   }
   log(
     `the AppHost is ready after ${String(Math.round((Date.now() - started) / 1000))} s`,
   );
+  appHost.recordResourceUsage("ready");
 
   // The workers start after the global setup and inherit its environment: that is how the tests learn the passwords.
   Object.assign(process.env, appHost.testEnvironment);

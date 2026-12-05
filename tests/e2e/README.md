@@ -263,6 +263,11 @@ test.describe("the inbox", () => {
 - **The AppHost:** `results/apphost.log` is the `dotnet run` output; `results/aspire.log` is the Aspire log of the run,
   with every resource's output (BFF, Keycloak, Vite, migrators), secrets masked. While the run is going, the Aspire
   dashboard is on http://localhost:15000 (its login link is in `results/apphost.log`).
+- **The containers:** the Aspire log has the AppHost's side of the containers, not what they print. Before it stops the
+  AppHost, the teardown saves `docker logs` of the Service Bus emulator and its SQL Server in
+  `results/containers/messaging.log` and `messaging-mssql.log`, after every run; when the start fails, every container's
+  log too. `containers.txt` lists the run's containers and `stats.txt` their CPU and memory use when the AppHost was
+  ready and before it stopped. Passwords are masked (the emulator logs its SQL connection string).
 - **CI:** each run uploads `playwright-report/`, `test-results/` and `results/` as the `e2e-smoke` (pull requests) or
   `e2e-full` artifact, whatever the outcome, and the job summary lists the failed and flaky tests.
 
