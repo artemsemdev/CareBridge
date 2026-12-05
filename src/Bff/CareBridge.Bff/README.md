@@ -116,7 +116,9 @@ cache is the same.
   | `Referrer-Policy` | `no-referrer` |
   | `Permissions-Policy` | every powerful feature off (camera, geolocation, microphone, payment, USB, ...), `fullscreen=(self)` |
   | `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` | `same-origin` |
-  | `Strict-Transport-Security` | outside Development (`UseHsts`) |
+  | `Cross-Origin-Embedder-Policy` | `require-corp` (#93) |
+  | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`, outside Development and never for loopback hosts (`UseHsts`) |
+  | `Cache-Control` | `no-store` on `/api` and `/bff` responses that set no policy of their own (#93) |
 
   While the BFF proxies the Vite dev server (Aspire run mode only), the CSP also allows `'unsafe-inline'` scripts and
   styles for React Refresh and Vite's injected CSS, and drops `upgrade-insecure-requests`.

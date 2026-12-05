@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Bff.Tests.Infrastructure;
 using CareBridge.Bff;
+using CareBridge.Bff.Authentication;
 using CareBridge.Bff.Endpoints;
 using CareBridge.BuildingBlocks.Security;
 using CareBridge.BuildingBlocks.Testing.Auth;
@@ -68,6 +69,20 @@ public sealed class SessionTests(BffHost host) : IClassFixture<BffHost>
         // Query is the default response mode of the code flow, so the handler sends no response_mode (never form_post).
         (query.TryGetValue("response_mode", out var responseMode) ? responseMode.ToString() : "query").ShouldBe("query");
         query["scope"].ToString().Split(' ').ShouldBe(["openid", "profile"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task Login_SetsTheCorrelationAndNonceCookies_WithTheSecurePrefix()
+    {
+        using var browser = Factory.CreateBrowser();
+
+        using var response = await browser.GetAsync(new Uri("/bff/login?returnUrl=/cases", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        var cookies = response.Headers.GetValues("Set-Cookie").ToList();
+        cookies.ShouldContain(cookie => cookie.StartsWith(BffAuthenticationExtensions.CorrelationCookiePrefix, StringComparison.Ordinal));
+        cookies.ShouldContain(cookie => cookie.StartsWith(BffAuthenticationExtensions.NonceCookiePrefix, StringComparison.Ordinal));
+        cookies.ShouldAllBe(cookie => cookie.StartsWith("__Secure-", StringComparison.Ordinal) || cookie.StartsWith("__Host-", StringComparison.Ordinal));
+        cookies.ShouldAllBe(cookie => cookie.Contains("secure", StringComparison.OrdinalIgnoreCase) && cookie.Contains("httponly", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

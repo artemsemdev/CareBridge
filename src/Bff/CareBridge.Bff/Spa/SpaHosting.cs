@@ -57,10 +57,15 @@ internal static partial class SpaHosting
         {
             FileProvider = files,
             ContentTypeProvider = new FileExtensionContentTypeProvider(),
-            OnPrepareResponse = context => context.Context.Response.Headers.CacheControl =
-                context.Context.Request.Path.StartsWithSegments(HashedAssetsPath, StringComparison.Ordinal)
-                    ? ImmutableCacheControl
-                    : RevalidateCacheControl,
+            OnPrepareResponse = context =>
+            {
+                var response = context.Context.Response;
+                response.Headers.CacheControl =
+                    context.Context.Request.Path.StartsWithSegments(HashedAssetsPath, StringComparison.Ordinal)
+                        ? ImmutableCacheControl
+                        : RevalidateCacheControl;
+                response.ContentType = WithCharset(response.ContentType);
+            },
         });
 
         return files;
@@ -99,6 +104,24 @@ internal static partial class SpaHosting
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return Task.CompletedTask;
         }).AllowAnonymous().WithoutSession();
+    }
+
+    /// <summary>
+    /// Adds <c>charset=utf-8</c> to a text type without one (ASVS 5.0 4.1.1, #93): Vite writes every text file in UTF-8,
+    /// and the static files middleware names no charset for <c>text/javascript</c>, <c>text/css</c> or <c>text/html</c>.
+    /// </summary>
+    /// <param name="contentType">The content type the middleware chose.</param>
+    /// <returns>The content type with a charset, or the original for binary types.</returns>
+    public static string? WithCharset(string? contentType)
+    {
+        if (string.IsNullOrEmpty(contentType) || contentType.Contains("charset=", StringComparison.OrdinalIgnoreCase))
+        {
+            return contentType;
+        }
+
+        var isText = contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+            || contentType is "application/javascript" or "application/json" or "application/manifest+json" or "image/svg+xml";
+        return isText ? contentType + "; charset=utf-8" : contentType;
     }
 
     [LoggerMessage(EventId = 50, Level = LogLevel.Warning, Message = "No SPA build at {Root}: the BFF serves only the API. Build src/Frontend or set Bff:Spa:DevServerAddress.")]

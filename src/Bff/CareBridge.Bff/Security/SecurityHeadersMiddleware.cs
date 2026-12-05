@@ -5,7 +5,9 @@ namespace CareBridge.Bff.Security;
 /// <summary>
 /// Adds the browser security headers to every response, the SPA's and the proxied APIs' alike (#49): a strict
 /// Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, X-Frame-Options, Permissions-Policy and the
-/// cross-origin isolation headers. HSTS is added by <c>UseHsts</c> outside Development.
+/// cross-origin isolation headers (COOP, CORP and, since the threat model of #93, COEP). HSTS is added by
+/// <c>UseHsts</c> outside Development. Responses of <c>/api</c> and <c>/bff</c>, which carry patient data and session
+/// state, get <c>Cache-Control: no-store</c> unless the endpoint set its own policy (ASVS 5.0 14.3.2, #93).
 /// </summary>
 internal sealed class SecurityHeadersMiddleware(RequestDelegate next, string contentSecurityPolicy)
 {
@@ -39,6 +41,9 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, string con
         + "picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), "
         + "xr-spatial-tracking=()";
 
+    /// <summary>The cache policy of API and BFF responses: never stored by the browser or an intermediary.</summary>
+    public const string NoStore = "no-store";
+
     public Task InvokeAsync(HttpContext context)
     {
         context.Response.OnStarting(() =>
@@ -51,7 +56,14 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, string con
             headers["Permissions-Policy"] = PermissionsPolicy;
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
             headers["Cross-Origin-Resource-Policy"] = "same-origin";
+            // Every resource the app loads is its own (CORP same-origin above), so requiring CORP costs nothing and
+            // completes cross-origin isolation (ZAP 90004, Spectre).
+            headers["Cross-Origin-Embedder-Policy"] = "require-corp";
             headers["X-Permitted-Cross-Domain-Policies"] = "none";
+            if (BffPaths.IsApiOrBff(context.Request) && string.IsNullOrEmpty(headers.CacheControl))
+            {
+                headers.CacheControl = NoStore;
+            }
 
             // Downstream services and the dev server must not reveal their stack through the BFF.
             headers.Remove("Server");
