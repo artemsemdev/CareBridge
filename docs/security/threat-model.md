@@ -202,7 +202,7 @@ Status: **Mitigated** (controls in place with evidence, residual risk low), **Pa
 | T-E7-1 | S, T | A forged or altered event | Only the contexts hold send rights (Data Sender in Azure, no Manage); the emulator locally has a fixed development key (local only); each consumer validates against its contract types and dead-letters unknown messages ([`CareBridgeMessagingExtensions`][messaging]) | Messages are not signed: anyone with send rights on the namespace can publish any event | Accepted (R4) |
 | T-E7-2 | R, T | Replayed or duplicated events | Durable inbox keyed by message id; idempotent handlers ([`InboxTests`][inbox-tests]) | None known | Mitigated |
 | T-E7-3 | I | PHI or tokens in events | Contract test `Event_CarriesNoPhi` ([`PhiGuard`][phi-guard]); no tokens in messages; the envelope subject is never a name | None known | Mitigated |
-| T-E7-4 | D | Poison messages block a consumer | Retries with cool-down, then dead-letter; `DeadLetterMonitor` gauge, Degraded health and runbook ([`failed-message-processing.md`](../runbooks/failed-message-processing.md)) | None known | Mitigated |
+| T-E7-4 | D | Poison messages block a consumer | Retries with cool-down, then dead-letter; `DeadLetterMonitor` gauge, Degraded health and runbook ([`dead-letter-replay.md`](../runbooks/dead-letter-replay.md)) | None known | Mitigated |
 
 ### E8 Device ingestion path
 

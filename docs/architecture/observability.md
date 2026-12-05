@@ -4,7 +4,7 @@
 **Status:** Living document
 **Last updated:** 2026-12-05
 
-This document describes how CareBridge is observed in operation — what signals are emitted, how they are collected, and how engineers use them to understand system health and investigate issues. For related runbooks, see [docs/runbooks/](../runbooks/). How the code emits telemetry today (ServiceDefaults, the `CareBridge.*` meters, trace context through messages, PHI rules, the Aspire dashboard) is in the developer guide [docs/developer/observability.md](../developer/observability.md).
+This document describes how CareBridge is observed in operation — what signals are emitted, how they are collected, and how engineers use them to understand system health and investigate issues. For the runbooks (local stack and Azure), see [docs/runbooks](../runbooks/README.md). How the code emits telemetry today (ServiceDefaults, the `CareBridge.*` meters, trace context through messages, PHI rules, the Aspire dashboard) is in the developer guide [docs/developer/observability.md](../developer/observability.md).
 
 ---
 
@@ -60,8 +60,11 @@ seen activity shows up under its service.
 
 The SLO burn-rate alerts are the alerting of the deployed demo (severities 1 to 3, [quality attributes](05-quality-attributes.md#burn-rate-alerts)).
 Dead letters, the audit chain's `broken` outcome and dropped access-audit events are charted in the workbook but have no
-alert rule yet; each one costs a log alert rule ($0.50–1.50 a month) and is left for the game day of #98. The table in
-[Alerts](#alerts) below is the v0.6 design.
+alert rule yet; each one costs a log alert rule ($0.50–1.50 a month). The game day of #98 kept them on the workbook and
+in the incident checklist for now and proposed a dead-letter rule as a follow-up
+([decision](../runbooks/game-days/2026-12-05-insights-database-unavailable.md#follow-ups)). Which runbook answers which
+alert is in the [runbooks index](../runbooks/README.md#alert-or-symptom-to-runbook). The table in [Alerts](#alerts)
+below is the v0.6 design.
 
 ---
 
@@ -297,6 +300,11 @@ is the v0.6 list of suggestions.
 ---
 
 ## Operational Troubleshooting Flows
+
+These flows are the v0.6 design (Grafana, Cosmos DB, the deleted services). The v2 procedures, for the local stack and
+for Azure Container Apps, are the [runbooks](../runbooks/README.md): [service degradation](../runbooks/service-degradation.md)
+for a slow or failing service, [high alert volume](../runbooks/high-alert-volume.md) for alerts, and the
+[incident response toolbox](../runbooks/incident-response.md#toolbox) for where to look.
 
 ### "Dashboard is slow"
 
