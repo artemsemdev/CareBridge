@@ -1,23 +1,36 @@
 #!/usr/bin/env bash
-# Installs the Archify skills (archify, archify-pr) pinned in skills-lock.json into .claude/skills/ (gitignored) and
-# verifies them (#101). Used by the diagrams CI job and by anyone who authors diagrams locally.
+# Installs the Archify skills (archify, archify-pr) into .claude/skills/ (gitignored) from immutable GitHub sources and
+# verifies them against skills-lock.json (#101). Used by the diagrams CI job and by anyone who authors diagrams locally.
 #
 #   scripts/ci/install-archify.sh           # install, or keep an existing install whose content hash matches the lock
 #   scripts/ci/install-archify.sh --check   # verify the existing install only; download nothing
 #
-# skills-lock.json pins each skill twice:
-#   wellKnownDigest  sha256 of the archive that archify.si publishes. The archive is content-addressed
-#                    (<sourceUrl>/.well-known/agent-skills/<skill>.<sha256>.zip), so a pinned archive stays
-#                    downloadable after newer releases; the script verifies the download against this digest.
-#   computedHash     hash of the unpacked skill folder, as the `skills` CLI computes it
-#                    (scripts/ci/skill-folder-hash.mjs). Checked after unpacking and on every --check.
+# Sources, pinned below:
+#   archify      the archify.zip asset of the GitHub release (https://github.com/tt-a1i/archify/releases), verified
+#                against its pinned sha256 before it is unpacked.
+#   archify-pr   has no release asset: its folder in the Archify repository at the release's commit, fetched by
+#                commit SHA (a sparse, blob-filtered git fetch of that one folder).
+# Then each unpacked folder must match the `computedHash` that skills-lock.json records for it: the content hash the
+# `skills` CLI computes (scripts/ci/skill-folder-hash.mjs). That hash is also what --check verifies.
 #
-# Upgrading Archify is a deliberate change: install the new release with the `skills` CLI (docs/diagrams/README.md,
-# "Upgrade Archify"), commit the rewritten skills-lock.json, and regenerate every diagram in the same pull request.
+# archify.si's .well-known download (what `npx skills add https://archify.si` uses, and the `wellKnownDigest` in
+# skills-lock.json) is not used: it serves only its current archives, and it repackaged 3.3.4 after its release.
 #
-# Requirements: Node.js 18+, curl, unzip, sha256sum or shasum.
+# Upgrading Archify is a deliberate change (docs/diagrams/README.md, "Upgrade Archify"): set the version, commit and
+# sha256 below, update the two computedHash values in skills-lock.json, and regenerate every diagram in the same pull
+# request.
+#
+# Requirements: Node.js 18+, curl, unzip, git 2.35+ (sparse-checkout --no-cone), sha256sum or shasum.
 # Exit codes: 0 installed and verified, 1 download or verification failed, 2 usage or missing tools.
 set -euo pipefail
+
+# Pinned Archify release (https://github.com/tt-a1i/archify/releases/tag/v3.3.4).
+archify_version="3.3.4"
+archify_repository="https://github.com/tt-a1i/archify"
+# The commit that the v3.3.4 tag points to (gh api repos/tt-a1i/archify/commits/v3.3.4 --jq .sha).
+archify_commit="0bca221f87be336615c56f1e93dcb16a038e5ec7"
+# sha256 of the release's archify.zip asset (the "digest" in gh release view v3.3.4 --repo tt-a1i/archify --json assets).
+archify_zip_sha256="5fe3dc8ea44ba520fb85bdd7ab7f0ceff6ee8c8957eef91d6540dc947d8c5f99"
 
 usage() {
   echo "Usage: $0 [--check]" >&2
@@ -34,7 +47,11 @@ esac
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
-for tool in node curl unzip; do
+required_tools=(node)
+if [ "$check_only" = false ]; then
+  required_tools+=(curl unzip git)
+fi
+for tool in "${required_tools[@]}"; do
   if ! command -v "$tool" > /dev/null 2>&1; then
     echo "error: '$tool' is required" >&2
     exit 2
@@ -52,15 +69,15 @@ fi
 skills_dir=".claude/skills"
 skills=(archify archify-pr)
 
-# Reads one field of a skill's entry in skills-lock.json.
-lock_field() {
+# The computedHash that skills-lock.json records for a skill.
+locked_hash() {
   node -e '
     const lock = JSON.parse(require("fs").readFileSync("skills-lock.json", "utf8"));
-    const value = lock.skills?.[process.argv[1]]?.[process.argv[2]];
-    if (typeof value !== "string" || value === "") process.exit(1);
+    const value = lock.skills?.[process.argv[1]]?.computedHash;
+    if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value)) process.exit(1);
     process.stdout.write(value);
-  ' "$1" "$2" || {
-    echo "error: skills-lock.json has no '$2' for the '$1' skill" >&2
+  ' "$1" || {
+    echo "error: skills-lock.json has no computedHash for the '$1' skill" >&2
     exit 1
   }
 }
@@ -74,9 +91,54 @@ installed_hash() {
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# fetch_archify: the release asset, verified and unpacked into $work/archify. (The fetch functions run in the main
+# shell, not in a command substitution, so that set -e stops them at the first failing command.)
+fetch_archify() {
+  local archive="$work/archify.zip" url="$archify_repository/releases/download/v$archify_version/archify.zip"
+  echo "archify: downloading $url"
+  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 --max-time 300 \
+    --output "$archive" "$url"
+  local actual
+  actual="$(sha256 "$archive")"
+  if [ "$actual" != "$archify_zip_sha256" ]; then
+    echo "error: archify.zip sha256 $actual does not match the pinned $archify_zip_sha256" >&2
+    exit 1
+  fi
+  unzip -q "$archive" -d "$work/archify-zip"
+  if [ ! -f "$work/archify-zip/archify/SKILL.md" ]; then
+    echo "error: archify.zip has no archify/SKILL.md" >&2
+    exit 1
+  fi
+  mv "$work/archify-zip/archify" "$work/archify"
+}
+
+# fetch_archify_pr: the archify-pr folder of the Archify repository at the pinned commit, into $work/archify-pr.
+fetch_archify_pr() {
+  local clone="$work/archify-repo"
+  echo "archify-pr: fetching archify-pr/ at $archify_repository/tree/$archify_commit"
+  # No user or system git configuration (URL rewrites, credential helpers): an anonymous fetch of a public repository.
+  local git=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 git)
+  "${git[@]}" -c init.defaultBranch=main init --quiet "$clone"
+  "${git[@]}" -C "$clone" remote add origin "$archify_repository.git"
+  "${git[@]}" -C "$clone" sparse-checkout set --no-cone archify-pr/
+  "${git[@]}" -C "$clone" fetch --quiet --depth 1 --filter=blob:none origin "$archify_commit"
+  "${git[@]}" -C "$clone" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+  local fetched
+  fetched="$("${git[@]}" -C "$clone" rev-parse HEAD)"
+  if [ "$fetched" != "$archify_commit" ]; then
+    echo "error: fetched commit $fetched, expected $archify_commit" >&2
+    exit 1
+  fi
+  if [ ! -f "$clone/archify-pr/SKILL.md" ]; then
+    echo "error: the Archify repository has no archify-pr/SKILL.md at $archify_commit" >&2
+    exit 1
+  fi
+  mv "$clone/archify-pr" "$work/archify-pr"
+}
+
 status=0
 for skill in "${skills[@]}"; do
-  expected_hash="$(lock_field "$skill" computedHash)"
+  expected_hash="$(locked_hash "$skill")"
   actual_hash="$(installed_hash "$skill")"
   if [ "$actual_hash" = "$expected_hash" ]; then
     echo "$skill: installed, matches skills-lock.json ($expected_hash)"
@@ -92,41 +154,29 @@ for skill in "${skills[@]}"; do
     continue
   fi
 
-  source_url="$(lock_field "$skill" sourceUrl)"
-  digest="$(lock_field "$skill" wellKnownDigest)"
-  digest_hex="${digest#sha256:}"
-  if [ "$digest_hex" = "$digest" ] || ! [[ "$digest_hex" =~ ^[0-9a-f]{64}$ ]]; then
-    echo "error: the wellKnownDigest of $skill is not a sha256 digest: $digest" >&2
-    exit 1
-  fi
-  archive_url="${source_url%/}/.well-known/agent-skills/$skill.$digest_hex.zip"
-  archive="$work/$skill.zip"
-  echo "$skill: downloading $archive_url"
-  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 --max-time 120 \
-    --output "$archive" "$archive_url"
-
-  archive_hash="$(sha256 "$archive")"
-  if [ "$archive_hash" != "$digest_hex" ]; then
-    echo "error: $skill archive sha256 $archive_hash does not match the wellKnownDigest $digest_hex in skills-lock.json" >&2
-    exit 1
-  fi
-
+  case "$skill" in
+    archify) fetch_archify ;;
+    archify-pr) fetch_archify_pr ;;
+  esac
   unpacked="$work/$skill"
-  unzip -q "$archive" -d "$unpacked"
   unpacked_hash="$(node scripts/ci/skill-folder-hash.mjs "$unpacked")"
   if [ "$unpacked_hash" != "$expected_hash" ]; then
-    echo "error: unpacked $skill computedHash $unpacked_hash does not match skills-lock.json ($expected_hash)" >&2
+    echo "error: $skill from Archify $archify_version has computedHash $unpacked_hash, but skills-lock.json records $expected_hash" >&2
     exit 1
   fi
 
   mkdir -p "$skills_dir"
   rm -rf "${skills_dir:?}/$skill"
   mv "$unpacked" "$skills_dir/$skill"
-  echo "$skill: installed and verified (archive sha256 $digest_hex, computedHash $expected_hash)"
+  echo "$skill: installed and verified (Archify $archify_version, computedHash $expected_hash)"
 done
 
 if [ "$status" -ne 0 ]; then
   exit "$status"
 fi
 version="$(node -p 'require("./.claude/skills/archify/package.json").version')"
+if [ "$version" != "$archify_version" ]; then
+  echo "error: the installed archify is version $version, the script pins $archify_version" >&2
+  exit 1
+fi
 echo "Archify $version is installed in $skills_dir/archify (CLI: node $skills_dir/archify/bin/archify.mjs)"

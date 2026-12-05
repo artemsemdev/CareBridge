@@ -12,10 +12,10 @@ render or export is out of date.
 | Item | Value |
 |---|---|
 | Archify version | **3.3.4**, the latest stable release (`version` in the skill's `package.json` and `skill-release.json`) |
-| Pinning | [`skills-lock.json`](../../skills-lock.json) at the repository root pins the `archify` and `archify-pr` skills twice: `wellKnownDigest` is the sha256 of the archive that `archify.si` publishes, `computedHash` the content hash of the unpacked skill folder |
-| Installation | `scripts/ci/install-archify.sh`: downloads the pinned archives (content-addressed, so a pinned release stays downloadable), checks both digests and installs the skills in `.claude/skills/` (gitignored). `scripts/ci/install-archify.sh --check` only verifies an existing installation. |
+| Pinning | `scripts/ci/install-archify.sh` pins the release: its version, the commit its tag points to and the sha256 of its `archify.zip` asset. [`skills-lock.json`](../../skills-lock.json) at the repository root records the `computedHash` (content hash of the unpacked skill folder) of `archify` and `archify-pr`; every installation is checked against it. Its `wellKnownDigest` fields record what `archify.si` served at the first install and are not used. |
+| Installation | `scripts/ci/install-archify.sh`: downloads `archify` from the [GitHub release](https://github.com/tt-a1i/archify/releases/tag/v3.3.4) asset `archify.zip` (checked against the pinned sha256) and `archify-pr`, which has no release asset, from the `archify-pr/` folder of the Archify repository at the release's commit; checks both folders against `computedHash` and installs them in `.claude/skills/` (gitignored). `scripts/ci/install-archify.sh --check` only verifies an existing installation. `archify.si` is not used: it serves only its current archives and repackaged 3.3.4 after the release. |
 | CLI | `node .claude/skills/archify/bin/archify.mjs` (`archify doctor` checks the installation) |
-| Requirements | Node.js 18+, `curl`, `unzip`; Google Chrome or Chromium for the browser gate and the image exports (`ARCHIFY_CHROME` selects the executable) |
+| Requirements | Node.js 18+, `curl`, `unzip`, git 2.35+; Google Chrome or Chromium for the browser gate and the image exports (`ARCHIFY_CHROME` selects the executable) |
 | Repository scripts | `scripts/diagrams/render.sh` renders sources, `scripts/diagrams/export-images.mjs` writes the exports, `scripts/ci/verify-diagrams.sh` is the CI check, `scripts/ci/verify-diagrams.test.sh` its negative tests |
 
 ```bash
@@ -27,11 +27,13 @@ node .claude/skills/archify/bin/archify.mjs doctor
 
 An upgrade is a deliberate pull request, because Archify's version decides the bytes of every render:
 
-1. Install the new release with the `skills` CLI, which rewrites `skills-lock.json`:
-   `npx skills@<version> add https://archify.si --skill archify --skill archify-pr --agent claude-code --copy`.
-   The CLI installs whatever `archify.si` publishes at that moment; check `version` in
-   `.claude/skills/archify/package.json` and the [release notes](https://github.com/tt-a1i/archify/releases).
-2. `scripts/ci/install-archify.sh --check` must pass against the new lock.
+1. In `scripts/ci/install-archify.sh`, set `archify_version`, `archify_commit`
+   (`gh api repos/tt-a1i/archify/commits/v<version> --jq .sha`) and `archify_zip_sha256` (the `digest` of
+   `archify.zip` in `gh release view v<version> --repo tt-a1i/archify --json assets`). Read the
+   [release notes](https://github.com/tt-a1i/archify/releases).
+2. Unpack the new `archify.zip` and the repository's `archify-pr/` folder at that commit, compute each folder's hash
+   with `node scripts/ci/skill-folder-hash.mjs <folder>`, and write them to the `computedHash` fields of
+   `skills-lock.json`. `scripts/ci/install-archify.sh` must then install and verify both.
 3. Re-render every source with `scripts/diagrams/render.sh --all`, re-export the images (step 7 of
    [Add a diagram](#add-a-diagram)), then run `scripts/ci/verify-diagrams.sh`.
 4. Update the version in the table above and commit the lock, the renders and the exports together.
@@ -151,7 +153,7 @@ tests instead (see the v2 test strategy in [`docs/v2/rewrite-plan.md`](../v2/rew
 `master` that change `docs/diagrams/**`, `docs/images/**`, `skills-lock.json` or the diagram scripts, and on manual
 dispatch. It is not a required check. Its `diagrams` job:
 
-1. installs the skills pinned in `skills-lock.json` and verifies both digests (`scripts/ci/install-archify.sh`);
+1. installs the pinned Archify release and checks both skills against `skills-lock.json` (`scripts/ci/install-archify.sh`);
 2. runs `scripts/ci/verify-diagrams.sh`: `archify doctor`; for every `<name>.<type>.json` source `validate`
    (`--repo-root .`, at the source's quality profile), `deliver` into a scratch folder, `check --require-provenance`
    and `browser-check --require-provenance` on that delivery, then a byte comparison with the committed render;

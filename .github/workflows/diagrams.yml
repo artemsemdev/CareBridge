@@ -73,9 +73,10 @@ jobs:
           node --check scripts/ci/skill-folder-hash.mjs
           node --check scripts/diagrams/export-images.mjs
 
-      # Downloads the archify and archify-pr archives pinned in skills-lock.json, checks each archive's sha256
-      # (wellKnownDigest) and the unpacked folder's content hash (computedHash), and installs them in .claude/skills.
-      - name: Install the pinned Archify skills (skills-lock.json)
+      # Downloads archify from the pinned GitHub release asset (sha256 pinned in the script) and archify-pr from the
+      # Archify repository at the release's commit, checks each folder's content hash against skills-lock.json
+      # (computedHash), and installs them in .claude/skills.
+      - name: Install the pinned Archify skills
         run: scripts/ci/install-archify.sh
 
       # archify doctor; validate, deliver, check --require-provenance and browser-check --require-provenance for
