@@ -5,7 +5,8 @@
     memory and checked for determinism, its fixed ids against care management's demo seeder and the device simulator,
     its literals against care management's template catalog and monitoring's observation types and rule catalog, and
     its readings against monitoring's rules (they raise exactly the alerts the dataset plans). Also the reset's table
-    selection, the reading batches and the options.
+    selection, the reading batches and the options. Properties/ holds the CsCheck properties of the generator's invariants
+    for any seed, day and number of patients (#113, ADR-019 layer 2).
   -->
 
   <PropertyGroup>
@@ -14,6 +15,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="CsCheck" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3.mtp-off" />
