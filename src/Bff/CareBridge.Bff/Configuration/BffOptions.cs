@@ -77,6 +77,9 @@ public sealed class BffOptions
     /// <summary>Gets or sets the access auditing of case-scoped reads (#85).</summary>
     public BffAccessAuditOptions AccessAudit { get; set; } = new();
 
+    /// <summary>Gets or sets the timeout and circuit breaker of the calls to the context APIs (#92).</summary>
+    public BffResilienceOptions Resilience { get; set; } = new();
+
     /// <summary>Gets the scope that asks for a token for <paramref name="audience"/>.</summary>
     /// <param name="audience">The context audience, for example <c>carebridge-care-management</c>.</param>
     /// <returns>The scope.</returns>
@@ -139,6 +142,31 @@ public sealed class BffAccessAuditOptions
     /// unreachable for long), further events are dropped, logged and counted; the reads themselves still succeed.
     /// </summary>
     public int QueueCapacity { get; set; } = 10_000;
+}
+
+/// <summary>
+/// How the BFF protects the browser from a slow or failing context API (#92, <c>Proxy/ContextCircuitBreakerMiddleware.cs</c>):
+/// a call that gets no response for <see cref="Timeout"/> ends with <c>504</c>; one circuit breaker per context opens when
+/// at least <see cref="FailureRatio"/> of at least <see cref="MinimumThroughput"/> calls in <see cref="SamplingDuration"/>
+/// failed (no response, a timeout or a 5xx), and while it is open the BFF answers <c>503</c> with <c>Retry-After</c> at
+/// once, without calling the context, for <see cref="BreakDuration"/>. Then one trial call decides whether it closes.
+/// </summary>
+public sealed class BffResilienceOptions
+{
+    /// <summary>Gets or sets how long the BFF waits for a context API to send data before it answers <c>504</c>. Default 30 s.</summary>
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Gets or sets the share of failed calls (0 to 1, exclusive of 0) that opens a context's circuit. Default 0.5.</summary>
+    public double FailureRatio { get; set; } = 0.5;
+
+    /// <summary>Gets or sets the fewest calls in <see cref="SamplingDuration"/> before the circuit may open. Default 10.</summary>
+    public int MinimumThroughput { get; set; } = 10;
+
+    /// <summary>Gets or sets the window in which failures are counted. Default 30 s.</summary>
+    public TimeSpan SamplingDuration { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Gets or sets how long an open circuit answers <c>503</c> before it lets a trial call through. Default 15 s.</summary>
+    public TimeSpan BreakDuration { get; set; } = TimeSpan.FromSeconds(15);
 }
 
 /// <summary>A v2 context API behind the BFF.</summary>

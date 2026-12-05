@@ -85,6 +85,21 @@ internal sealed partial class BffOptionsValidator : IValidateOptions<BffOptions>
             failures.Add("Bff:AccessAudit:QueueCapacity must be positive.");
         }
 
+        var resilience = options.Resilience;
+        if (resilience.Timeout <= TimeSpan.Zero)
+        {
+            failures.Add("Bff:Resilience:Timeout must be positive.");
+        }
+
+        // Polly's own limits for the circuit breaker: a ratio in (0, 1], at least 2 calls, a window and a break of at
+        // least 0.5 s.
+        if (resilience.FailureRatio is <= 0 or > 1 || resilience.MinimumThroughput < 2
+            || resilience.SamplingDuration < TimeSpan.FromMilliseconds(500) || resilience.BreakDuration < TimeSpan.FromMilliseconds(500))
+        {
+            failures.Add("Bff:Resilience: FailureRatio must be in (0, 1], MinimumThroughput at least 2, and SamplingDuration and "
+                + "BreakDuration at least 0.5 seconds.");
+        }
+
         foreach (var (context, route) in options.Contexts)
         {
             if (!ContextName().IsMatch(context))

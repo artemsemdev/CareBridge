@@ -1,10 +1,12 @@
 using Azure.Monitor.OpenTelemetry.Exporter;
 using CareBridge.BuildingBlocks.Observability;
+using CareBridge.ServiceDefaults.Chaos;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -61,16 +63,46 @@ public static class ServiceDefaultsExtensions
 
         builder.Services.AddServiceDiscovery();
 
+        // Fault injection for the resilience tests (#92): only in Testing or Development and only when Chaos:Enabled is
+        // true; anywhere else that setting stops the host here.
+        var chaos = builder.AddCareBridgeChaos();
+
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
             // Retry, circuit breaker and timeouts with the Microsoft.Extensions.Http.Resilience defaults.
             http.AddStandardResilienceHandler();
+
+            // Innermost, so the standard handler's retries and circuit breaker see the injected faults as real ones.
+            if (chaos)
+            {
+                http.AddResilienceHandler("carebridge-chaos", (pipeline, context) =>
+                    pipeline.AddCareBridgeChaos(context.ServiceProvider.GetRequiredService<IOptionsMonitor<CareBridgeChaosOptions>>()));
+            }
 
             // Resolve logical names such as http://care-management through Aspire service discovery.
             http.AddServiceDiscovery();
         });
 
         return builder;
+    }
+
+    /// <summary>
+    /// Registers <see cref="CareBridgeChaosOptions"/> and, when chaos is on (<see cref="CareBridgeChaos.IsActive"/>), a
+    /// start-up warning. Called by <see cref="AddServiceDefaults{TBuilder}"/>.
+    /// </summary>
+    /// <param name="builder">The host builder.</param>
+    /// <returns><see langword="true"/> when the chaos strategies are to be added to the host's HTTP clients.</returns>
+    private static bool AddCareBridgeChaos<TBuilder>(this TBuilder builder)
+        where TBuilder : IHostApplicationBuilder
+    {
+        var active = CareBridgeChaos.IsActive(builder.Configuration, builder.Environment);
+        builder.Services.AddOptions<CareBridgeChaosOptions>().BindConfiguration(CareBridgeChaosOptions.SectionName);
+        if (active)
+        {
+            builder.Services.AddHostedService<ChaosStartupWarning>();
+        }
+
+        return active;
     }
 
     /// <summary>

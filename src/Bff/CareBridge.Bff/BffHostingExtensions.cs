@@ -11,6 +11,7 @@ using CareBridge.Bff.Sessions;
 using CareBridge.Bff.Spa;
 using CareBridge.Bff.Tokens;
 using CareBridge.BuildingBlocks.Data;
+using CareBridge.ServiceDefaults.Chaos;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +23,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Configuration;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace CareBridge.Bff;
 
@@ -105,6 +107,14 @@ public static class BffHostingExtensions
             .AddTransformFactory<ContextLocationTransform>()
             .AddServiceDiscoveryDestinationResolver();
 
+        // A timeout and a circuit breaker per context (#92); with chaos on (resilience tests only), the forwarder's HTTP
+        // client gets the injected latency and faults, which YARP's own client would otherwise never see.
+        services.AddSingleton<ContextCircuitBreakers>();
+        if (CareBridgeChaos.IsActive(builder.Configuration, builder.Environment))
+        {
+            services.Replace(ServiceDescriptor.Singleton<IForwarderHttpClientFactory, ChaosForwarderHttpClientFactory>());
+        }
+
         return builder;
     }
 
@@ -152,6 +162,8 @@ public static class BffHostingExtensions
                 // First, so it sees the final status of every proxied read, including a 401 from the token middleware.
                 proxy.UseMiddleware<PatientRecordAccessMiddleware>();
                 proxy.UseMiddleware<AccessTokenMiddleware>();
+                // Around the forwarding: 503 at once while a context's circuit is open, ProblemDetails for 502 and 504.
+                proxy.UseMiddleware<ContextCircuitBreakerMiddleware>();
                 proxy.UseSessionAffinity();
                 proxy.UseLoadBalancing();
                 proxy.UsePassiveHealthChecks();
