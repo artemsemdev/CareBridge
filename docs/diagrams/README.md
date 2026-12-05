@@ -57,11 +57,11 @@ docs/images/<area>/
 
 | Area | Holds | Diagram types |
 |---|---|---|
-| `architecture/` | System context, containers, Azure deployment topology, the Code Analysis reports | architecture, code analysis |
+| `architecture/` | System context, containers, Azure deployment topology | architecture |
 | `runtime/` | Request and event flows between components at run time | sequence, dataflow |
 | `domain/` | Aggregate state machines, data models, user workflows | lifecycle, erd, workflow |
 | `repository/` | Repository and solution structure | tree |
-| `delivery/` | How the rewrite was delivered and how the system performs: roadmap, trace timings, guided stories | timeline, waterfall, stories |
+| `delivery/` | How the rewrite was delivered and how the system performs: roadmap, trace timings, the "after" Code Analysis | timeline, waterfall, code analysis |
 | `legacy/` | The v0.6 baseline ([below](#legacy-baseline-v06)); historical, its content no longer changes | architecture, code analysis |
 
 - `<name>` is kebab-case and says what the diagram shows (`system-context`, `discharge-to-care-plan`). The export
@@ -136,9 +136,10 @@ the cited code changed (recheck every cited range at that commit), and repeat st
 **Code Analysis reports** (`<name>-diagnosis.html`) are not rendered from a source: `archify code-analysis prepare
 src/Frontend --out .archify/spa-analysis --language ts --locale en` analyzes the working tree, so run it in a clean
 checkout of the commit you name in the index row. Copy `.archify/spa-analysis/analysis/repo.analysis.html` to
-`docs/diagrams/architecture/<name>-diagnosis.html`, replace the absolute paths in its "Recheck after edits" command
+`docs/diagrams/<area>/<name>-diagnosis.html` (and `analysis/findings.json` and `analysis/module-graph.json` to
+`<name>-diagnosis.findings.json` and `<name>-diagnosis.module-graph.json` next to it), replace the absolute paths in its "Recheck after edits" command
 with the repository-relative `code-analysis prepare` command, and take the PNG export as a headless Chrome screenshot at 2x:
-`"$CHROME" --headless --screenshot="$PWD/docs/images/architecture/<name>.png" --window-size=1600,1000 --force-device-scale-factor=2 "file://$PWD/docs/diagrams/architecture/<name>-diagnosis.html"`.
+`"$CHROME" --headless --screenshot="$PWD/docs/images/<area>/<name>.png" --window-size=1600,1000 --force-device-scale-factor=2 "file://$PWD/docs/diagrams/<area>/<name>-diagnosis.html"`.
 CI cannot regenerate these reports; it checks that each one has an index row and that its linked files exist.
 
 ### Code Analysis covers JS/TS, not C#
@@ -187,7 +188,8 @@ planned in [`docs/v2/rewrite-plan.md` section 7](../v2/rewrite-plan.md#7-archify
 
 ### architecture
 
-Planned: the "after" SPA Architecture Diagnosis ([#105](https://github.com/artemsemdev/CareBridge/issues/105)).
+The containers diagram has a guided story; it and the "after" SPA Architecture Diagnosis are indexed under
+[delivery](#delivery).
 
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
@@ -234,10 +236,16 @@ The solution at folder level: the top-level folders, the projects of `src/` and 
 
 ### delivery
 
-Planned: roadmap timeline, trace waterfall and the guided story ([#105](https://github.com/artemsemdev/CareBridge/issues/105)).
+The rewrite from v0.6 to v2.0 on one clock, one measured trace of an abnormal reading, the guided story of the
+containers diagram and the "after" SPA Architecture Diagnosis, compared with the v0.6 baseline
+[below](#spa-architecture-diagnosis-before-and-after).
 
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
+| Rewrite roadmap v0.6 to v2.0: legacy tag, M0 to M7 and their alpha releases, the strangler-fig cutovers, M8 in progress and M9 planned | timeline | [json](delivery/rewrite-roadmap.timeline.json) | [html](delivery/rewrite-roadmap.timeline.html) | [png](../images/delivery/rewrite-roadmap.png), [dark png](../images/delivery/rewrite-roadmap-dark.png), [webp](../images/delivery/rewrite-roadmap.webp), [dark webp](../images/delivery/rewrite-roadmap-dark.webp) | `21003e1` |
+| Abnormal reading to live push: one measured trace (local `aspire run`, Service Bus emulator, 2026-12-05) through monitoring, coordination, notifications, insights, audit and the SignalR pushes; raw trace in [`docs/architecture/traces`](../architecture/traces/abnormal-reading-to-live-push.trace.json) | waterfall | [json](delivery/alert-latency.waterfall.json) | [html](delivery/alert-latency.waterfall.html) | [png](../images/delivery/alert-latency.png), [dark png](../images/delivery/alert-latency-dark.png), [webp](../images/delivery/alert-latency.webp), [dark webp](../images/delivery/alert-latency-dark.webp) | `21003e1` |
+| Guided story of the v2 containers: the request flow, a reading becoming an alert, the contexts reacting, the live push (about 3 minutes; the 1080p video is a [release asset](#story-video)) | architecture story | [story](architecture/containers.architecture.story.json) | [story](architecture/containers.architecture.story.html) | [poster png](../images/delivery/containers-story-poster.png) | `d2c2c1e` (the containers diagram) |
+| v2 SPA Architecture Diagnosis (the "after", compared with the [v0.6 baseline](#spa-architecture-diagnosis-v06)) | code analysis | [findings](delivery/v2-spa-diagnosis.findings.json), [module graph](delivery/v2-spa-diagnosis.module-graph.json) | [html](delivery/v2-spa-diagnosis.html) | [png](../images/delivery/v2-spa-diagnosis.png) | working tree at `21003e1` (clean) |
 
 ### legacy
 
@@ -295,9 +303,82 @@ Top findings:
    missing layering, not tangled dependencies.
 
 These are static maintenance signals, not proof of defects. They feed the v2 SPA rewrite (feature
-folders, generated API client, tests), and the v2 "after" diagnosis will be compared against this baseline.
+folders, generated API client, tests), and the v2 "after" diagnosis is compared with this baseline [below](#spa-architecture-diagnosis-before-and-after).
 `CasesPage`, `CaseDetailPage` and `CaseTimeline` were deleted at the care-management cutover (#68);
 the v2 SPA's case list and case detail pages replace them. `AlertsPage` was deleted at the monitoring
 cutover (#76); the v2 SPA's alert queue and the case page's observations tab replace it. `TasksPage`
 was deleted at the coordination cutover (#83); the v2 SPA's work queue (#82) replaces it. The numbers
 above are the baseline at `0296234`.
+
+## SPA Architecture Diagnosis: before and after
+
+![Archify Code Analysis of the v2 SPA](../images/delivery/v2-spa-diagnosis.png)
+
+The "after" report ([html](delivery/v2-spa-diagnosis.html)) is the same analysis as the [v0.6 baseline](#spa-architecture-diagnosis-v06),
+run on `src/Frontend` in a clean working tree at `21003e1`:
+`archify code-analysis prepare src/Frontend --out .archify/spa-analysis --language ts --locale en`. Both runs used the
+same analyzer (`@archify/code-analysis 0.1.0-dev.1`), the same TypeScript adapter (`typescript@5.9.3`), the same
+configuration digest and the same six rules (import cycles, module cycles, hubs, concentration, internal leaks,
+function complexity; complexity is info from 15 and a warning from 25), and both leave out files the analyzer
+classifies as tests or generated (110 test files in v2).
+
+The analyzer does not classify the generated OpenAPI clients (`src/shared/api/generated`), TanStack Router's
+`routeTree.gen.ts`, the Storybook stories or the per-feature API fakes as generated or test code, so the report counts
+them. The "production code" column leaves them out (and the tooling scripts and configs). That split is a
+classification by path made for this comparison from the same run's data, not an Archify output.
+
+| Measure | v0.6 `src/web/carebridge-ui` (`0296234`) | v2 `src/Frontend`, whole report (`21003e1`) | v2 production code only |
+|---|---|---|---|
+| Files analyzed | 16 | 424 | 289 |
+| Source lines | 2,455 | 48,639 | 25,394 |
+| Functions | 105 | 1,577 | 952 |
+| Modules (depth 2) | 8 | 15 | — |
+| Resolved file-to-file dependencies | 25 | 1,239 | — |
+| Findings | 6: 0 errors, 1 warning, 5 info | 28: 1 error, 7 warnings, 20 info | — |
+| Findings by rule | complexity 4, concentration 1, internal leak 1 | complexity 18, internal leak 5, concentration 4, module cycle 1 | — |
+| Import cycles (file level) | 0 | 0 | 0 |
+| Module cycles | 0 | 1 (through `routeTree.gen.ts` and stories) | — |
+| Largest module's share of lines | `src/pages` 67% (1,635 of 2,455) | `src/features` 52%, `src/shared` 41% | `src/features` 68%, in 6 context folders; the largest, monitoring, 19% |
+| Strongest module edge | pages → api, 12 imports | features → shared, 408 imports | — |
+| Highest function complexity | 24, `CaseDetailPage` (237 lines) | 28, `AuditApiFake.list` (a test fake) | 18, `runQueueShortcut` and `shortcutFor` (alert queue keyboard shortcuts) |
+| Functions at complexity 15 or more | 4 of 105 (3.8%) | 18 of 1,577 (1.1%) | 9 of 952 (0.9%) |
+| Largest hand-written file | `CaseDetailPage.tsx`, 680 lines | — | `shared/ui/sidebar.tsx`, 704 lines (shadcn/ui); next `app/live/live-updates.ts`, 325 |
+| Mean file size | 153 lines | 115 lines | 88 lines |
+| Case detail page | 680-line file, complexity 24, 237-line component | — | 209-line file, complexity 11, 151-line component |
+
+What changed:
+
+1. **The hotspot moved out of the screens.** In v0.6 the most complex function was a page component (24). In v2 the
+   three complexity warnings are test and tooling code (`AuditApiFake.list` 28, `TaskApiFake.list` 25 and
+   `exampleFromSchema` in `scripts/api/msw-handlers.ts` 25); in production code the highest is 18, and 0.9% of
+   functions reach 15 against 3.8% before.
+2. **Concentration is split by context.** `src/features` holds 68% of the production lines, the same share
+   `src/pages` had, but in six bounded-context folders (monitoring 19%, coordination 15%, care-management 14%,
+   insights 10%, audit 6%, notifications 3%), each with its own `api/` hooks over the generated client. Two of the
+   four concentration warnings are generated clients over 1,500 lines (`coordination.ts` 2,883, `monitoring.ts` 2,184).
+3. **Layering replaced direct calls.** v0.6 pages called the hand-written `api/client.ts` directly (pages → api, 12
+   imports). In v2 features go through `src/shared` (408 imports), and only `routes` and `app` import from features.
+4. **One module cycle, no file cycles (error).** `src → src/app → src` through six modules: `main.tsx` imports
+   `app/App.tsx`, `app/router.tsx` imports the generated `routeTree.gen.ts`, which imports `routes/*`, and
+   `routes/__root.tsx` imports `app/router.tsx` for a type. Stories close two more loops (`shared/tour` stories import
+   `app/demo/tour-steps.ts`; `.storybook` and `shared` import each other). It is a package-level loop created by the
+   router's generated file, not a runtime import cycle.
+5. **Internal leaks (5 info).** `src/shared` has no barrel file: 44 of its 126 files are imported directly (the
+   shadcn/ui and `shared/api` style). `src/app`, `src/features` and `.storybook` have no entry file either.
+
+The SPA grew about tenfold in production lines (2,455 to 25,394) while the mean file shrank from 153 to 88 lines.
+As for the baseline, these are static maintenance signals, not proof of defects.
+
+## Story video
+
+The guided story of the containers diagram
+([story html](architecture/containers.architecture.story.html), [brief](architecture/containers.architecture.story.json))
+walks through the request flow, an abnormal reading becoming an alert, the contexts reacting on their own
+subscriptions and the SignalR push, in about 3 minutes. Open the story HTML and press Play, or export it from its
+Export menu (1080p WebM or MP4).
+
+[![Poster frame of the CareBridge v2 story video](../images/delivery/containers-story-poster.png)](architecture/containers.architecture.story.html)
+
+The 1080p video export is too large for git; it is attached to the v2.0.0 GitHub release instead. To export it
+again, run `scripts/diagrams/render.sh docs/diagrams/architecture/containers.architecture.json` and use the story
+page's Export menu, or call `Archify.story.exportVideo({ format: "mp4" })` in its page.

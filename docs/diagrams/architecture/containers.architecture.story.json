@@ -1,0 +1,144 @@
+{
+  "version": 2,
+  "title": "CareBridge v2: a request and an abnormal reading through the containers",
+  "eyebrow": "CAREBRIDGE V2",
+  "intro": "One browser, one BFF, six bounded contexts with a database each, and one Service Bus between them. Follow a coordinator's request, then a heart-rate reading, through every container.",
+  "outro": "Requests go through the BFF; facts travel as events. Each context owns its data, commits its outbox in the same transaction, and reacts on its own subscription.",
+  "closingTitle": "Synchronous at the edge, event-driven inside",
+  "scenes": [
+    {
+      "title": "Request flow: the browser only talks to the BFF",
+      "label": "Request flow",
+      "points": [
+        {
+          "anchor": "spa",
+          "via": "spa-bff",
+          "title": "The SPA holds no token",
+          "text": "The React SPA calls the BFF over HTTPS with the session cookie and an X-CSRF header. It never sees an access token, so a script in the page has nothing to steal.",
+          "caption": "Cora opens her work queue: the SPA calls the BFF with its cookie."
+        },
+        {
+          "anchor": "bff",
+          "via": "bff-keycloak",
+          "title": "Sign-in is the BFF's job",
+          "text": "The BFF runs the OIDC authorization code flow with PKCE against Keycloak locally (Entra ID in Azure), keeps the tokens server-side and exchanges them for one token per API audience.",
+          "caption": "The BFF signs Cora in with Keycloak and keeps the tokens."
+        },
+        {
+          "anchor": "bffdb",
+          "via": "bff-bffdb",
+          "title": "Sessions survive restarts",
+          "text": "The session tickets and the data-protection keys live in the BFF's own PostgreSQL database, so a restarted BFF still knows every signed-in browser.",
+          "caption": "Sessions and keys are stored in bff-db."
+        },
+        {
+          "anchor": "care-management",
+          "via": ["bff-care-management", "care-management-store"],
+          "title": "YARP proxies /api/{context}",
+          "text": "The BFF forwards /api/care-management to the care-management API with a bearer token for that audience. The API checks the permission from the token's roles and reads only its own database.",
+          "caption": "The request is proxied to one context API, which reads its own database."
+        }
+      ]
+    },
+    {
+      "title": "Event flow: a reading becomes an alert",
+      "label": "A reading arrives",
+      "points": [
+        {
+          "anchor": "devsim",
+          "via": ["devsim-keycloak", "devsim-monitoring"],
+          "title": "Devices bypass the BFF",
+          "text": "The device feed takes a client-credentials token from Keycloak and posts batches of readings straight to monitoring's batch API. The device simulator plays that feed locally.",
+          "caption": "A heart rate of 135 /min is posted to monitoring."
+        },
+        {
+          "anchor": "monitoring",
+          "via": "monitoring-store",
+          "title": "Data and events commit together",
+          "text": "Monitoring stores the reading, stages observation-recorded in its outbox and queues the rule evaluation, all in one PostgreSQL transaction, then answers 200 before any rule runs.",
+          "caption": "One transaction: the reading, the outbox message and the rule-evaluation job."
+        },
+        {
+          "anchor": "monitoring-db",
+          "title": "The rule fires",
+          "text": "The rule-evaluation handler reads the reading and its history, finds the heart rate above the threshold of 120, stores an alert and stages alert-raised in the same transaction.",
+          "caption": "The heart-rate rule raises an alert; alert-raised waits in the outbox."
+        },
+        {
+          "anchor": "bus",
+          "via": "monitoring-pub",
+          "title": "The outbox relays to a topic",
+          "text": "Wolverine sends the staged event to the topic carebridge.monitoring.alert-raised.v1. If the bus is down, the event stays in the outbox and is sent later: nothing is lost between the commit and the publish.",
+          "caption": "alert-raised is published to its Service Bus topic."
+        }
+      ]
+    },
+    {
+      "title": "Event flow: every context reacts on its own subscription",
+      "label": "Contexts react",
+      "action": "parallel",
+      "points": [
+        {
+          "anchor": "coordination",
+          "via": ["coordination-sub", "coordination-pub"],
+          "title": "Coordination opens a task",
+          "text": "Coordination reads alert-raised from its subscription into its durable inbox, creates a follow-up task for the case and publishes task-created through its own outbox.",
+          "caption": "Coordination turns the alert into a task."
+        },
+        {
+          "anchor": "notifications",
+          "via": ["notifications-sub", "notifications-mailpit", "notifications-pub"],
+          "title": "Notifications tells the care team",
+          "text": "Notifications routes the alert to the recipients, adds it to their in-app inbox, sends the e-mail (Mailpit locally) and publishes notification-sent.",
+          "caption": "Notifications writes the inbox entry and sends the e-mail."
+        },
+        {
+          "anchor": "insights",
+          "via": "insights-sub",
+          "title": "Insights projects read models",
+          "text": "Insights archives every context event and updates the case timeline and the dashboard figures, so the read side never queries another context's database.",
+          "caption": "Insights updates the timeline and the dashboard projections."
+        },
+        {
+          "anchor": "audit",
+          "via": "audit-sub",
+          "title": "Audit chains every event",
+          "text": "Audit subscribes to all 21 topics and appends each event to a hash-chained log, so a changed or removed entry breaks the chain.",
+          "caption": "Audit appends every event to its hash chain."
+        }
+      ]
+    },
+    {
+      "title": "Live updates: the screen changes without a refresh",
+      "label": "Live updates",
+      "points": [
+        {
+          "anchor": "bff",
+          "via": ["bff-sub", "bff-spa"],
+          "title": "The BFF pushes ids over SignalR",
+          "text": "The BFF has its own subscriptions to the alert, task and notification-sent topics and pushes a small message with ids to the signed-in users who may see it, by role or by user.",
+          "caption": "The BFF pushes alertChanged, taskChanged and notificationReceived over SignalR."
+        },
+        {
+          "anchor": "spa",
+          "via": ["spa-bff", "bff-insights"],
+          "title": "The SPA re-reads through the BFF",
+          "text": "A push carries ids, not data. The SPA invalidates its queries and re-reads the alerts, tasks, inbox and dashboard through the BFF, with the same permission checks as any request.",
+          "caption": "The SPA re-reads; the dashboard now shows the new alert and task."
+        }
+      ]
+    },
+    {
+      "title": "Every hop is traced",
+      "label": "Observability",
+      "points": [
+        {
+          "anchor": "dashboard",
+          "title": "One trace across the contexts",
+          "text": "Every process exports OpenTelemetry logs, metrics and traces to the Aspire dashboard. Wolverine carries the trace context through the outbox and Service Bus, so the reading, the alert and every consumer's handling appear in one trace.",
+          "caption": "The Aspire dashboard shows the whole path as one distributed trace."
+        }
+      ]
+    }
+  ]
+}

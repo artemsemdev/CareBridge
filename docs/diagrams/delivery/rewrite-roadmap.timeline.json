@@ -1,0 +1,424 @@
+{
+  "schema_version": 1,
+  "diagram_type": "timeline",
+  "meta": {
+    "title": "CareBridge rewrite roadmap: v0.6 to v2.0",
+    "subtitle": "Observed from git tags, commits and GitHub milestones (UTC). M0 to M7 are released; M8 is in progress and M9 is planned, as of the pinned commit on 2026-12-05.",
+    "output": "docs/diagrams/delivery/rewrite-roadmap.timeline.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "evidence": "observed",
+    "timezone": "UTC",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "21003e11d52f60dc274e6d638e59f9046b6af48f"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "width": 1600,
+    "breaks": "auto"
+  },
+  "lanes": [
+    {
+      "id": "legacy",
+      "label": "v0.6 (legacy)"
+    },
+    {
+      "id": "plan",
+      "label": "Plan and decisions"
+    },
+    {
+      "id": "release",
+      "label": "Milestones and releases"
+    },
+    {
+      "id": "cutover",
+      "label": "Strangler-fig cutovers"
+    }
+  ],
+  "events": [
+    {
+      "id": "v06_done",
+      "at": "2026-04-02T19:05:47Z",
+      "title": "v0.6 complete: stage 6 of its plan (.NET 9)",
+      "detail": "v0.6 was built from 2026-03-27 (first commit, the product requirements) to 2026-04-02, when the last stage of its delivery plan, hardening and observability, completed (commit d4c3d62, which the v0.6-legacy tag points to): 9 services and a gateway on .NET 9, SQL Server and RabbitMQ.",
+      "lane": "legacy",
+      "sources": [
+        {
+          "path": "docs/archive/v0.6/delivery/delivery-plan.md",
+          "line": 70,
+          "end_line": 75,
+          "label": "Stage 6"
+        },
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 36,
+          "end_line": 45,
+          "label": "v0.6 inventory"
+        },
+        {
+          "path": "docs/product/prd.md",
+          "line": 1,
+          "end_line": 8,
+          "label": "PRD"
+        }
+      ]
+    },
+    {
+      "id": "tag_legacy",
+      "at": "2026-12-02T01:13:59Z",
+      "title": "Tag v0.6-legacy",
+      "detail": "The v0.6 baseline is frozen and released as an archived pre-release; .NET 9 had reached end of support on 2026-11-10.",
+      "lane": "legacy",
+      "kind": "change",
+      "sources": [
+        {
+          "path": "CHANGELOG.md",
+          "line": 269,
+          "end_line": 273,
+          "label": "0.6-legacy"
+        },
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 15,
+          "end_line": 17,
+          "label": "Why rewrite"
+        }
+      ]
+    },
+    {
+      "id": "adr013",
+      "at": "2026-12-02T01:16:37Z",
+      "title": "ADR-013: strangler-fig rewrite on trunk",
+      "detail": "Accepted 2026-12-02 (#117): replace one bounded context at a time, then delete its legacy services.",
+      "lane": "plan",
+      "kind": "change",
+      "sources": [
+        {
+          "path": "docs/decisions/013-strangler-fig-rewrite.md",
+          "line": 1,
+          "end_line": 17,
+          "label": "ADR-013"
+        },
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 177,
+          "end_line": 184,
+          "label": "Migration strategy"
+        }
+      ]
+    },
+    {
+      "id": "m0",
+      "at": "2026-12-02T01:59:48Z",
+      "title": "M0 Discovery and Decisions closed",
+      "detail": "15 issues: legacy tag, credential cleanup, ADR-013 to ADR-019, test strategy, workflow and ruleset, baseline Archify diagrams, messaging spike. No release.",
+      "lane": "plan",
+      "kind": "change",
+      "sources": [
+        {
+          "path": "ROADMAP.md",
+          "line": 24,
+          "label": "M0"
+        },
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 204,
+          "label": "M0 plan"
+        }
+      ]
+    },
+    {
+      "id": "apphost_legacy",
+      "at": "2026-12-02T02:52:38Z",
+      "title": "Aspire AppHost runs v0.6 beside v2",
+      "detail": "#148: the Aspire 17 AppHost orchestrates the v2 infrastructure and the legacy services, so the app keeps working during the rewrite.",
+      "lane": "cutover",
+      "kind": "action",
+      "sources": [
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 182,
+          "label": "Build beside legacy"
+        }
+      ]
+    },
+    {
+      "id": "alpha1",
+      "at": "2026-12-02T07:25:45Z",
+      "title": "M1 Platform Foundation: v2.0.0-alpha.1",
+      "detail": "18 issues: .NET 11 toolchain, Aspire 17 AppHost, building blocks (PostgreSQL, Wolverine outbox over Service Bus, OpenTelemetry), CI with 15 required checks, security workflows, release automation.",
+      "lane": "release",
+      "kind": "recovery",
+      "sources": [
+        {
+          "path": "CHANGELOG.md",
+          "line": 211,
+          "label": "2.0.0-alpha.1"
+        },
+        {
+          "path": "ROADMAP.md",
+          "line": 23,
+          "label": "M1"
+        }
+      ]
+    },
+    {
+      "id": "alpha2",
+      "at": "2026-12-02T21:24:40Z",
+      "title": "M2 Walking Skeleton: v2.0.0-alpha.2",
+      "detail": "14 issues: Keycloak personas, YARP BFF with an OIDC cookie session, the v2 SPA foundation, test harnesses, Azure templates (a reference, never deployed).",
+      "lane": "release",
+      "kind": "recovery",
+      "sources": [
+        {
+          "path": "CHANGELOG.md",
+          "line": 179,
+          "label": "2.0.0-alpha.2"
+        },
+        {
+          "path": "ROADMAP.md",
+          "line": 22,
+          "label": "M2"
+        }
+      ]
+    },
+    {
+      "id": "cut68",
+      "at": "2026-12-03T05:40:25Z",
+      "title": "Cutover #68: care management",
+      "detail": "PR #217: the BFF routes to the care-management context; the legacy Case and Care Plan services, their tests, databases and pages are deleted.",
+      "lane": "cutover",
+      "kind": "action",
+      "sources": [
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 189,
+          "label": "Cutover #68"
+        }
+      ]
+    },
+    {
+      "id": "alpha3",
+      "at": "2026-12-03T06:03:44Z",
+      "title": "M3 Care Management: v2.0.0-alpha.3",
+      "detail": "15 issues: Case and CarePlan aggregates, intake, care plan templates, outbox events, the case pages of the v2 SPA.",
+      "lane": "release",
+      "kind": "recovery",
+      "sources": [
+        {
+          "path": "CHANGELOG.md",
+          "line": 147,
+          "label": "2.0.0-alpha.3"
+        },
+        {
+          "path": "ROADMAP.md",
+          "line": 21,
+          "label": "M3"
+        }
+      ]
+    },
+    {
+      "id": "cut76",
+      "at": "2026-12-03T17:38:10Z",
+      "title": "Cutover #76: monitoring",
+      "detail": "PR #234: the legacy Observation Service and Care-Gap Engine, their tests, databases and the legacy alerts page are deleted.",
+      "lane": "cutover",
+      "kind": "action",
+      "sources": [
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 190,
+          "label": "Cutover #76"
+        }
+      ]
+    },
+    {
+      "id": "alpha4",
+      "at": "2026-12-03T18:44:30Z",
+      "title": "M4 Monitoring and Care Gaps: v2.0.0-alpha.4",
+      "detail": "11 issues: observation catalog, versioned rules with a trend rule, alerts with de-duplication and escalation, the device simulator, the alert queue.",
+      "lane": "release",
+      "kind": "recovery",
+      "sources": [
+        {
+          "path": "CHANGELOG.md",
+          "line": 112,
+          "label": "2.0.0-alpha.4"
+        },
+        {
+          "path": "ROADMAP.md",
+          "line": 20,
+          "label": "M4"
+        }
+      ]
+    },
+    {
+      "id": "cut83",
+      "at": "2026-12-04T05:21:50Z",
+      "title": "Cutover #83: coordination and notifications",
+      "detail": "PR #246: the legacy Task, Appointment and Notification services are deleted, and with them the legacy SQL Server and migrator.",
+      "lane": "cutover",
+      "kind": "action",
+      "sources": [
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 191,
+          "label": "Cutover #83"
+        }
+      ]
+    },
+    {
+      "id": "alpha5",
+      "at": "2026-12-04T07:02:44Z",
+      "title": "M5 Coordination and Notifications: v2.0.0-alpha.5",
+      "detail": "8 issues: tasks with SLAs, appointments, notifications with e-mail, live updates over SignalR in the BFF (ADR-020), the work queue.",
+      "lane": "release",
+      "kind": "recovery",
+      "sources": [
+        {
+          "path": "CHANGELOG.md",
+          "line": 82,
+          "label": "2.0.0-alpha.5"
+        },
+        {
+          "path": "ROADMAP.md",
+          "line": 19,
+          "label": "M5"
+        }
+      ]
+    },
+    {
+      "id": "cut89",
+      "at": "2026-12-04T20:46:44Z",
+      "title": "Cutover #89: last legacy code deleted",
+      "detail": "PR #258: the legacy Audit and Reporting services, the gateway, the shared libraries, the legacy SPA, RabbitMQ and Docker Compose are deleted. The solution holds v2 projects only.",
+      "lane": "cutover",
+      "kind": "action",
+      "sources": [
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 192,
+          "label": "Cutover #89"
+        }
+      ]
+    },
+    {
+      "id": "alpha6",
+      "at": "2026-12-04T21:35:22Z",
+      "title": "M6 Audit and Insights: v2.0.0-alpha.6",
+      "detail": "7 issues: hash-chained append-only audit, access audit, insights read models with rebuild, the operations dashboard and the audit explorer.",
+      "lane": "release",
+      "kind": "recovery",
+      "sources": [
+        {
+          "path": "CHANGELOG.md",
+          "line": 47,
+          "label": "2.0.0-alpha.6"
+        },
+        {
+          "path": "ROADMAP.md",
+          "line": 18,
+          "label": "M6"
+        }
+      ]
+    },
+    {
+      "id": "alpha7",
+      "at": "2026-12-05T07:00:43Z",
+      "title": "M7 Production Hardening: v2.0.0-alpha.7",
+      "detail": "17 issues: Playwright journeys, k6 performance budgets, chaos tests, STRIDE and ASVS, WCAG 2.2 AA, mutation testing, SLOs and cost guardrails in the Azure templates, runbooks.",
+      "lane": "release",
+      "kind": "recovery",
+      "sources": [
+        {
+          "path": "CHANGELOG.md",
+          "line": 12,
+          "label": "2.0.0-alpha.7"
+        },
+        {
+          "path": "ROADMAP.md",
+          "line": 17,
+          "label": "M7"
+        }
+      ]
+    },
+    {
+      "id": "m8",
+      "at": "2026-12-05T14:05:45Z",
+      "title": "M8 Portfolio Launch in progress (6 of 16 closed)",
+      "detail": "Status at the pinned commit (21003e1, 2026-12-05): 6 of 16 milestone issues closed. Remaining: demo data, final diagrams and story video, docs, README, case study and the v2.0.0 release. Not finished.",
+      "lane": "release",
+      "sources": [
+        {
+          "path": "ROADMAP.md",
+          "line": 9,
+          "label": "Now: M8"
+        },
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 212,
+          "label": "M8 plan"
+        }
+      ]
+    },
+    {
+      "id": "m9",
+      "at": "2026-12-05T14:05:45Z",
+      "title": "M9 Stretch planned (0 of 4 closed)",
+      "detail": "Status at the pinned commit: not started. FHIR R4 intake and export, Kubernetes deployment validated on kind. First to be cut if the schedule slips.",
+      "lane": "plan",
+      "sources": [
+        {
+          "path": "ROADMAP.md",
+          "line": 13,
+          "label": "Next: M9"
+        },
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 213,
+          "label": "M9 plan"
+        },
+        {
+          "path": "docs/v2/rewrite-plan.md",
+          "line": 218,
+          "label": "Scope cut line"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Where the times come from",
+      "items": [
+        "Releases: the creation time of each git tag v2.0.0-alpha.N; the GitHub release and the milestone closed within two minutes of it.",
+        "M0: the time its GitHub milestone closed. Cutovers: the merge commit of each cutover PR on master.",
+        "v0.6: the commit the v0.6-legacy tag points to, and the time the tag was created.",
+        "M8 and M9: their state at the pinned commit (2026-12-05 14:05 UTC), not a completion."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Plan against actual",
+      "items": [
+        "The rewrite plan forecast M0 for 2026-12-18 and M7 for 2027-07-16, at about four focused days a week.",
+        "M0 to M7 closed between 2026-12-02 and 2026-12-05.",
+        "The plan's due dates for M8 (2027-08-20) and M9 (2027-09-10) are unchanged."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Reading the axis",
+      "items": [
+        "One clock in UTC for every lane. The hatched band compresses the quiet months between v0.6 and the rewrite; inside each segment distances are proportional.",
+        "Colours: green, a released milestone; orange, a step of the strangler fig; blue, a decision or a tag; grey, v0.6 work or a milestone not finished."
+      ]
+    }
+  ]
+}
