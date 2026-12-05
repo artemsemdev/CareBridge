@@ -637,6 +637,13 @@ reports any violation, `color-contrast` included, in the light or the dark theme
 - **Router.** A component that renders a `Link` or reads the location needs a router: add the decorator
   `withRouter(path)` from `.storybook/router.tsx` (`ForbiddenPage.stories.tsx`). It renders the story at `path`, without
   the app's routes.
+- **Empty and error states.** A component that shows data (a table, a list, cards, a chart) has an `Empty` and an
+  `Error` story, from the existing fixtures. Where the component renders the state itself, the story sets its props
+  (`AppointmentList` with no appointments, `NotificationPanel` with an `error`). Where the page renders it in the
+  component's place, the story renders what the page renders: the feature's empty part (`CaseListEmpty`,
+  `TaskQueueEmpty`, `AlertQueueEmpty`), the dashboard's `SectionState`, or `FailedRequest` from
+  `.storybook/request-states.tsx`, the problem details of a synthetic 503 with "Try again", as the pages show a
+  failed request.
 - **Accessibility exceptions** are per story and need a reason: `parameters: { a11y: { config: { rules: [{ id:
   "region", enabled: false }] } } }` with a comment. Never set `a11y.test` to `"todo"` or `"off"` to get a story green.
 - **Visual baselines.** Tag a story `tags: ["visual"]` to give it a screenshot baseline in both themes

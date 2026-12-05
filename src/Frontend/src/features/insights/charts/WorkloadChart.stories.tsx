@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { workloadRows } from "@/features/insights/charts/chart-data";
 import { WorkloadChart } from "@/features/insights/charts/WorkloadChart";
+import { SectionState } from "@/features/insights/dashboard/SectionState";
 import {
   coraSubject,
   manyWorkloadItems,
   sampleWorkloadItems,
 } from "@/features/insights/testing/insights-fixtures";
+import { unavailableError } from "../../../../.storybook/request-states";
 
 const meta = {
   title: "Insights/Workload by coordinator",
@@ -44,6 +46,30 @@ export const Empty: Story = {
       canvas.getByText("No open tasks: nobody has work waiting."),
     ).toBeVisible();
     await expect(canvas.queryByRole("img")).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * The workload failed to load: the dashboard's `SectionState` shows the request's problem details with "Try again" in
+ * the chart's place.
+ */
+export const Error: Story = {
+  render: (args) => (
+    <div className="max-w-3xl">
+      <SectionState
+        section={{ status: "error", error: unavailableError, retry: fn() }}
+        loadingLabel="Loading the workload…"
+      >
+        {() => <WorkloadChart {...args} />}
+      </SectionState>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(canvas.queryByRole("img")).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
   },
 };
 

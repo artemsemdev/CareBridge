@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { TaskSlaChart } from "@/features/insights/charts/TaskSlaChart";
+import { SectionState } from "@/features/insights/dashboard/SectionState";
 import {
   buildTaskSla,
   busySlaActivity,
   fixtureDay,
   sampleSlaActivity,
 } from "@/features/insights/testing/insights-fixtures";
+import { unavailableError } from "../../../../.storybook/request-states";
 
 const meta = {
   title: "Insights/Task SLA compliance",
@@ -47,6 +49,30 @@ export const Empty: Story = {
       ),
     ).toBeVisible();
     await expect(canvas.queryByRole("img")).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * The SLA statistics failed to load: the dashboard's `SectionState` shows the request's problem details with
+ * "Try again" in the chart's place, while the other charts stay.
+ */
+export const Error: Story = {
+  render: (args) => (
+    <div className="max-w-3xl">
+      <SectionState
+        section={{ status: "error", error: unavailableError, retry: fn() }}
+        loadingLabel="Loading task SLA compliance…"
+      >
+        {() => <TaskSlaChart {...args} />}
+      </SectionState>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(canvas.queryByRole("img")).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
   },
 };
 

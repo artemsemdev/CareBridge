@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
+import { TaskQueueEmpty } from "@/features/coordination/tasks/TaskQueueParts";
 import { TaskTable } from "@/features/coordination/tasks/TaskTable";
 import {
   coraSubject,
@@ -7,6 +8,7 @@ import {
   taskFixtureNow,
 } from "@/features/coordination/testing/task-fixtures";
 import { withFixedNow } from "../../../../.storybook/clock";
+import { FailedRequest } from "../../../../.storybook/request-states";
 import { waitForStory, withRouter } from "../../../../.storybook/router";
 
 const meta = {
@@ -56,5 +58,34 @@ export const Busy: Story = {
   play: async ({ canvasElement }) => {
     await waitForStory(canvasElement);
     await expect(canvasElement.querySelector("[aria-busy]")).not.toBeNull();
+  },
+};
+
+/**
+ * No task in the view: the queue page shows `TaskQueueEmpty` in the table's place, worded for the view (here the
+ * team's). When filters are set it says that they match nothing and offers to clear them instead.
+ */
+export const Empty: Story = {
+  render: () => (
+    <TaskQueueEmpty view="team" filtered={false} onClearFilters={fn()} />
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(
+      canvas.getByRole("heading", { name: "No tasks" }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
+  },
+};
+
+/** The queue failed to load: the page shows the request's problem details with "Try again" in the table's place. */
+export const Error: Story = {
+  render: () => <FailedRequest onRetry={fn()} />,
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
   },
 };

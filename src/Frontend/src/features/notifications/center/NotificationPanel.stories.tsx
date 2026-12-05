@@ -7,6 +7,7 @@ import {
   notificationId,
   sampleNotifications,
 } from "@/features/notifications/testing/notification-fixtures";
+import { unavailableError } from "../../../../.storybook/request-states";
 
 /**
  * The bell's panel as the popover shows it (`NotificationBellButton` renders it in a portal, which a screenshot of the
@@ -127,6 +128,35 @@ export const Empty: Story = {
     await expect(
       canvas.getByRole("heading", { name: "No notifications" }),
     ).toBeVisible();
+  },
+};
+
+/**
+ * The list failed to load: the request's problem details (`role="alert"`) with "Try again" in the list's place, rather
+ * than a skeleton that never ends. The heading, the unread count and the link to the inbox stay.
+ */
+export const Error: Story = {
+  tags: ["visual"],
+  args: { notifications: undefined, error: unavailableError, onRetry: fn() },
+  // Assertions only: the visual baseline is taken after the play function, so it must leave no focus or hover behind.
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(canvas.queryByRole("list")).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole("link", { name: "View all notifications" }),
+    ).toBeVisible();
+  },
+};
+
+/** "Try again" asks the page to load the list again. */
+export const RetriesAfterError: Story = {
+  args: { notifications: undefined, error: unavailableError, onRetry: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
   },
 };
 

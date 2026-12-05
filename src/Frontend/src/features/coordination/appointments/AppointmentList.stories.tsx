@@ -7,6 +7,7 @@ import {
   sampleAppointments,
 } from "@/features/coordination/testing/appointment-fixtures";
 import { taskFixtureNow } from "@/features/coordination/testing/task-fixtures";
+import { FailedRequest } from "../../../../.storybook/request-states";
 
 const byStart = [...sampleAppointments].sort(
   (a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt),
@@ -37,7 +38,8 @@ function item(canvasElement: HTMLElement, id: string) {
     `li[data-appointment-id="${id}"]`,
   );
   if (found === null) {
-    throw new Error(`No appointment ${id}`);
+    // globalThis: this module's `Error` is the Error story.
+    throw new globalThis.Error(`No appointment ${id}`);
   }
   return found;
 }
@@ -105,6 +107,21 @@ export const Empty: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("heading", { name: "No appointments" }),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * The appointments failed to load: the Appointments tab shows the request's problem details with "Try again" in the
+ * list's place.
+ */
+export const Error: Story = {
+  render: () => <FailedRequest onRetry={fn()} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(canvas.queryByRole("list")).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
     ).toBeVisible();
   },
 };

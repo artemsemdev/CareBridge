@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { AlertsPerDayChart } from "@/features/insights/charts/AlertsPerDayChart";
+import { SectionState } from "@/features/insights/dashboard/SectionState";
 import {
   buildAlertStats,
   busyAlertActivity,
   fixtureDay,
   sampleAlertActivity,
 } from "@/features/insights/testing/insights-fixtures";
+import { unavailableError } from "../../../../.storybook/request-states";
 
 const meta = {
   title: "Insights/Alerts per day",
@@ -53,6 +55,30 @@ export const Empty: Story = {
     await expect(
       canvas.queryByRole("button", { name: /Show table/ }),
     ).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * The alert statistics failed to load: the dashboard's `SectionState` shows the request's problem details with
+ * "Try again" in the chart's place, while the other charts stay.
+ */
+export const Error: Story = {
+  render: (args) => (
+    <div className="max-w-3xl">
+      <SectionState
+        section={{ status: "error", error: unavailableError, retry: fn() }}
+        loadingLabel="Loading alerts per day…"
+      >
+        {() => <AlertsPerDayChart {...args} />}
+      </SectionState>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(canvas.queryByRole("img")).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
   },
 };
 

@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardListIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { RefreshCwIcon, XIcon } from "lucide-react";
 import { carePlanQueryOptions } from "@/features/care-management/api/care-plan";
 import { CarePlanView } from "@/features/care-management/care-plan/CarePlanView";
+import { NoCarePlan } from "@/features/care-management/care-plan/NoCarePlan";
 import { useMilestoneActions } from "@/features/care-management/care-plan/use-milestone-actions";
 import type { MilestoneActionNotice } from "@/features/care-management/care-plan/use-milestone-actions";
-import { EmptyState } from "@/shared/states/EmptyState";
 import { LoadingSkeleton } from "@/shared/states/LoadingSkeleton";
 import { toProblemDetails } from "@/shared/states/problem";
 import { ProblemDetailsAlert } from "@/shared/states/ProblemDetailsAlert";
@@ -41,13 +41,7 @@ export function CarePlanTab({
   const actions = useMilestoneActions(caseId, query.data);
 
   if (!hasPlan) {
-    return (
-      <EmptyState
-        icon={ClipboardListIcon}
-        title="No care plan"
-        description="This case has no care plan, so it has no milestones."
-      />
-    );
+    return <NoCarePlan />;
   }
   if (query.isPending) {
     return <LoadingSkeleton variant="list" label="Loading the care plan…" />;

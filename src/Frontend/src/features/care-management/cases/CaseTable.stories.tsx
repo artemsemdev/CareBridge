@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
+import { CaseListEmpty } from "@/features/care-management/cases/CaseListEmpty";
 import { CaseTable } from "@/features/care-management/cases/CaseTable";
 import { sampleCaseload } from "@/features/care-management/testing/case-fixtures";
-import { withRouter } from "../../../../.storybook/router";
+import { FailedRequest } from "../../../../.storybook/request-states";
+import { waitForStory, withRouter } from "../../../../.storybook/router";
 
 const meta = {
   title: "Care Management/Case table",
@@ -74,5 +76,39 @@ export const Busy: Story = {
       "aria-busy",
       "true",
     );
+  },
+};
+
+/**
+ * No case yet: the caseload page shows `CaseListEmpty` in the table's place, which points a care coordinator to New
+ * case. When filters are set it says that they match nothing and offers to clear them instead.
+ */
+export const Empty: Story = {
+  render: () => (
+    <CaseListEmpty filtered={false} canOpenCases onClearFilters={fn()} />
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(
+      canvas.getByRole("heading", { name: "No cases yet" }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText("Open the first case with New case."),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
+  },
+};
+
+/** The caseload failed to load: the page shows the request's problem details with "Try again" in the table's place. */
+export const Error: Story = {
+  render: () => <FailedRequest onRetry={fn()} />,
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      "Something went wrong (HTTP 503)",
+    );
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
   },
 };

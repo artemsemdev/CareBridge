@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { CaseAlertsCard } from "@/features/monitoring/alerts/CaseAlertsCard";
 import {
   atRealTime,
@@ -8,7 +8,8 @@ import {
 } from "@/features/monitoring/testing/alert-fixtures";
 import { fixtureCaseId } from "@/features/monitoring/testing/observation-fixtures";
 import { LoadingSkeleton } from "@/shared/states/LoadingSkeleton";
-import { withRouter } from "../../../../.storybook/router";
+import { FailedRequest } from "../../../../.storybook/request-states";
+import { waitForStory, withRouter } from "../../../../.storybook/router";
 
 const meta = {
   title: "Monitoring/Case alerts panel",
@@ -55,12 +56,33 @@ export const JustRaised: Story = {
   },
 };
 
-/** No open alert for the case. */
-export const NoAlerts: Story = {
+/** No open alert for the case: the card says so in words, under its heading. */
+export const Empty: Story = {
   args: { alerts: [] },
   play: async ({ canvas }) => {
     await expect(
       canvas.getByText("No open alerts for this case."),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * The alerts failed to load: the card keeps its heading and the link to the queue, and `CaseAlertsPanel` passes the
+ * request's problem details with "Try again" as the placeholder in the list's place.
+ */
+export const Error: Story = {
+  args: {
+    alerts: undefined,
+    placeholder: <FailedRequest onRetry={fn()} />,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await waitForStory(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("(HTTP 503)");
+    await expect(
+      canvas.queryByRole("list", { name: "Alerts" }),
+    ).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: "Try again" }),
     ).toBeVisible();
   },
 };
