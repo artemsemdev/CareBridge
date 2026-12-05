@@ -1,7 +1,7 @@
 # Messaging
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-05
 
 This guide describes how a v2 bounded context publishes and consumes integration events: Wolverine 6 over Azure
 Service Bus, a transactional outbox and a durable inbox in the context's own PostgreSQL database, retries with
@@ -203,7 +203,19 @@ queue declared in IaC (ADR-016 §3); none needs it yet.
 Where the dead letter goes: with the durable inbox, the broker message is already completed once it is persisted, so
 Wolverine dead-letters into its own `wolverine_dead_letters` table. A message can still land in the native Service Bus
 dead-letter sub-queue of a subscription if it fails before it is persisted, for example when `MaxDeliveryCount` is
-exceeded or its time to live expires.
+exceeded or its time to live expires. Each context drains those sub-queues into the same table
+(`EnableDeadLetterQueueRecovery()`, #92), over the transport's own client (no extra AMQP connection), so every dead
+letter of a context is in one place and is replayed the same way.
+
+**When the database is down** (#92, `tests/Resilience.Tests`): a request that needs it fails fast with `503`
+problem+json and `Retry-After` (`ApiExceptionHandler` maps a transient `DbException` anywhere in the exception chain),
+and nothing is committed. A message that arrives meanwhile cannot be stored in the inbox: Wolverine pauses the
+listener until the database answers again and hands the message back to the broker. On Service Bus without system
+queues that hand-back is a copy sent to the **topic** with the same `wolverine-envelope-id`, so every subscriber of the
+topic receives it once more; each one's inbox, keyed by that envelope id, discards the copy if it already handled the
+message. The outbox keeps what was committed before the outage and relays it once the broker and the database answer.
+An envelope sent while the database was down cannot be deleted from the outbox afterwards. It stays there, already
+delivered, until Wolverine relays it again at the next start, and the inboxes discard that copy too.
 
 ## 8. Dead letters
 
@@ -224,23 +236,11 @@ It publishes them in three ways, all visible in the Aspire dashboard:
 
 In Azure the gauge feeds the DLQ alert (ADR-008).
 
-**Replay runbook (outline).** To be completed with the v2 operations runbooks:
-
-1. **Find.** The alert or the gauge names the context and the store. Query the dead letters through Wolverine's API
-   (`IMessageStore.DeadLetters.QueryAsync`) or the `wolverine_dead_letters` table: message type, exception type and
-   message, time. For native dead letters, peek the subscription's `$DeadLetterQueue` in the Azure portal or with
-   Service Bus Explorer.
-2. **Diagnose.** Group by exception type. A contract violation (`JsonException`, unknown type) needs a code or contract
-   fix; a downstream outage needs the dependency back.
-3. **Fix** the cause and deploy if needed.
-4. **Replay** with `IMessageStore.DeadLetters.ReplayAsync(new DeadLetterEnvelopeQuery(ids))`, which moves the envelopes
-   back into the inbox, where the normal handler, inbox de-duplication and error policy apply. Native dead letters are
-   resubmitted to the subscription with Service Bus Explorer or a small tool, never re-published to the topic (that
-   would reach every subscriber).
-5. **Discard** what must not be processed with `DiscardAsync`, and record why.
-6. **Verify** that the gauge returns to 0 and the health check to `Healthy`.
-
-An operator endpoint or CLI for steps 1, 4 and 5 is not part of #39.
+**Inspect, replay, purge.** With the dead-letter tool `carebridge-dead-letters` (`tools/DeadLetters`, #92), which
+reads the context's database only and never prints a payload; the procedure is the
+[dead-letter replay runbook](../runbooks/dead-letter-replay.md). A replay marks the rows replayable; the running
+context's durability agent moves them back into its inbox and handles them for its own listener only, so no other
+subscriber of the topic sees the message again. `DeadLetterAdmin` in the building block is the API behind the tool.
 
 ## 9. Wire format, scheduling and tracing
 

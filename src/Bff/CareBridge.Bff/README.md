@@ -160,6 +160,8 @@ everything as environment variables; there is no secret in `appsettings.json`.
 | `RateLimiting:PermitLimit`, `:Window` | `300`, `00:01:00` | |
 | `MaxRequestBodySize` | `1048576` | |
 | `AccessAudit:Window`, `:QueueCapacity` | `00:05:00` (at most an hour; `00:00:00` audits every read), `10000` | |
+| `Resilience:Timeout` | `00:00:30` | How long a proxied call may wait for a context's response headers ([Context resilience](#context-resilience)) |
+| `Resilience:FailureRatio`, `:MinimumThroughput`, `:SamplingDuration`, `:BreakDuration` | `0.5`, `10`, `00:00:30`, `00:00:15` | The per-context circuit breaker |
 
 `ConnectionStrings:bff-db` comes from the AppHost's database reference. `ConnectionStrings:messaging` comes from
 `bff.WithLiveUpdates(messaging)` and `bff.WithAccessAuditing(messaging)`: the emulator's connection string locally, the
@@ -219,6 +221,25 @@ severity or priority, never PHI. The hub has no hub methods: clients cannot invo
 - **One replica in Azure** (`maxReplicas: 1`): connections and events must meet in one process until Azure SignalR
   Service replaces self-hosting (ADR-020 says when and how).
 
+### Context resilience
+
+A slow or failing context must not tie up the BFF or make the SPA wait (#92). Every proxied call to a context has:
+
+- **A timeout.** YARP gives up when the context has not sent its response headers within `Bff:Resilience:Timeout`
+  (`ActivityTimeout` of the context's cluster) and the BFF answers `504` "Service timed out". A context that cannot be
+  reached at all gets `502` "Service unreachable". Both are RFC 9457 problems with the `traceId`.
+- **A circuit breaker per context** (`ContextCircuitBreakerMiddleware`, Polly). Timeouts, connection failures and
+  `5xx` answers count as failures; `4xx` answers do not. When at least half of the calls in the sampling window
+  (and at least `MinimumThroughput` of them) failed, the circuit opens for `BreakDuration`: calls to that context are
+  answered at once with `503` "Service temporarily unavailable", with `Retry-After` and `Cache-Control: no-store`,
+  without reaching the context. After the break one call goes through (half-open); if it succeeds, the circuit closes.
+  Each context has its own circuit, so a slow monitoring API does not affect care-management.
+
+`tests/Bff.Tests/ContextResilienceTests.cs` drives this with the chaos strategies of the service defaults
+(`Chaos:*`, [observability guide](../../../docs/developer/observability.md#7-chaos-strategies-tests-only)), which the BFF
+wraps around its proxy's handler to the contexts when chaos is on: injected latency opens the circuit, the open
+circuit answers fast, and the circuit closes once the latency is gone.
+
 ### Adding a context
 
 When a context ships (M3), add one line to the AppHost:
@@ -255,6 +276,8 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
   Ava finds the one access record in the audit log.
 - `tests/CareBridge.AppHost.Tests`: how the AppHost wires the BFF (`AppHostBffModelTests`) and, in the smoke test,
   that `/bff/login` on the running AppHost redirects to the realm.
+- `tests/Bff.Tests/ContextResilienceTests.cs` (no Docker): the timeout, the circuit breaker and its problems
+  ([Context resilience](#context-resilience)), and that chaos cannot be switched on in Production.
 
 ## Not done here
 

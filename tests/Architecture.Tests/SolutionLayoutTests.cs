@@ -43,7 +43,8 @@ public sealed class SolutionLayoutTests
     /// </summary>
     private static readonly string[] V2ProjectFolders =
     [
-        "src/AppHost/", "src/Bff/", "src/BuildingBlocks/", "src/Contexts/", "src/ServiceDefaults/", "tests/", "tools/DeviceSimulator/",
+        "src/AppHost/", "src/Bff/", "src/BuildingBlocks/", "src/Contexts/", "src/ServiceDefaults/", "tests/",
+        "tools/DeadLetters/", "tools/DeviceSimulator/",
     ];
 
     /// <summary>

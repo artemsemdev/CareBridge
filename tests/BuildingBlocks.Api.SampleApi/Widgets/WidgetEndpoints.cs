@@ -229,8 +229,23 @@ internal sealed class DiagnosticsEndpointGroup : IEndpointGroup
 
     public static string Tag => "Diagnostics";
 
-    public static void MapEndpoints(RouteGroupBuilder group) =>
+    public static void MapEndpoints(RouteGroupBuilder group)
+    {
         group.MapGet("/failure", string () => throw new InvalidOperationException(SecretLookingMessage))
             .WithName("Fail")
             .ExcludeFromDescription();
+
+        // A database that is restarting: the driver's transient failure, wrapped as EF Core and Wolverine wrap it.
+        group.MapGet("/database-unavailable", string () => throw new InvalidOperationException(
+                "Saving failed.", new SyntheticDatabaseException(SecretLookingMessage)))
+            .WithName("FailDatabase")
+            .ExcludeFromDescription();
+    }
+}
+
+/// <summary>A transient database failure, as a driver reports a server that is restarting.</summary>
+/// <param name="message">The message.</param>
+internal sealed class SyntheticDatabaseException(string message) : System.Data.Common.DbException(message)
+{
+    public override bool IsTransient => true;
 }

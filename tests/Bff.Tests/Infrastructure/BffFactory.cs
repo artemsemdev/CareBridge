@@ -15,7 +15,7 @@ using Microsoft.Extensions.Hosting;
 namespace Bff.Tests.Infrastructure;
 
 /// <summary>
-/// The real BFF host (Production environment) in front of a <see cref="FakeOidcProvider"/> and an <see cref="EchoApi"/>
+/// The real BFF host (Production environment unless a test asks for another) in front of a <see cref="FakeOidcProvider"/> and an <see cref="EchoApi"/>
 /// that stands in for the v2 context APIs. Sessions and Data Protection keys live in an EF
 /// Core InMemory database of their own; everything else is the production composition. Settings can be overridden per
 /// factory, for example a small rate limit.
@@ -41,6 +41,7 @@ public sealed class BffFactory : WebApplicationFactory<Program>
     private readonly EchoApi _echo;
     private readonly IReadOnlyDictionary<string, string?> _settings;
     private readonly Action<IServiceCollection>? _configureServices;
+    private readonly string _environment;
     private readonly string _databaseName = $"bff-{Guid.NewGuid():N}";
 
     /// <summary>Initializes a new instance of the <see cref="BffFactory"/> class.</summary>
@@ -48,16 +49,19 @@ public sealed class BffFactory : WebApplicationFactory<Program>
     /// <param name="echo">The downstream API.</param>
     /// <param name="settings">Configuration overrides, for example <c>Bff:RateLimiting:PermitLimit</c>.</param>
     /// <param name="configureServices">Extra service changes, applied last.</param>
+    /// <param name="environment">The host environment; Production by default, Testing for the chaos tests (#92).</param>
     public BffFactory(
         FakeOidcProvider provider,
         EchoApi echo,
         IReadOnlyDictionary<string, string?>? settings = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        string? environment = null)
     {
         _provider = provider;
         _echo = echo;
         _settings = settings ?? new Dictionary<string, string?>();
         _configureServices = configureServices;
+        _environment = environment ?? Environments.Production;
         ClientOptions.BaseAddress = BaseAddress;
         ClientOptions.AllowAutoRedirect = false;
         ClientOptions.HandleCookies = true;
@@ -109,7 +113,7 @@ public sealed class BffFactory : WebApplicationFactory<Program>
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.UseEnvironment(Environments.Production);
+        builder.UseEnvironment(_environment);
 
         var settings = new Dictionary<string, string?>
         {

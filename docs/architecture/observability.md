@@ -259,7 +259,7 @@ milestones. The traces that run today are described in the
 
 | Alert | Condition | Severity | Action |
 |---|---|---|---|
-| DLQ messages detected | Any DLQ count > 0 for any subscription | Warning | Investigate via [Failed Message Processing runbook](../runbooks/failed-message-processing.md) |
+| DLQ messages detected | Any DLQ count > 0 for any subscription | Warning | Investigate via the [dead-letter replay runbook](../runbooks/dead-letter-replay.md) |
 | High error rate | Error rate > 5% for any service over 5 min | Critical | Check service health, recent deployments |
 | High p95 latency | p95 > 2x baseline for any API service over 5 min | Warning | Check downstream dependencies, resource pressure |
 | Pod restart loop | Pod restart count > 3 in 5 min | Critical | Check pod logs, OOM kill events, startup probe failures |
@@ -361,7 +361,7 @@ DLQ messages are inspected manually and either:
 1. **Replayed** after fixing the root cause (consumer bug, downstream outage).
 2. **Discarded** with an audit note if the message is permanently invalid.
 
-No automatic DLQ replay in MVP. See [Failed Message Processing runbook](../runbooks/failed-message-processing.md).
+No automatic DLQ replay: an operator replays or purges with the dead-letter tool (`tools/DeadLetters`, #92). See the [dead-letter replay runbook](../runbooks/dead-letter-replay.md).
 
 ---
 

@@ -668,6 +668,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The resilience and chaos scenarios (#92, test strategy row 15): a broker outage during intake, a PostgreSQL
+  # restart and a poison message replayed with the dead-letter tool, against the real CareManagement API on
+  # Testcontainers. A job of its own, in parallel with integration-tests, so neither gets near its time-out.
+  resilience-tests:
+    name: resilience-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # A missing Docker endpoint fails the scenarios instead of skipping them.
+      CAREBRIDGE_REQUIRE_DOCKER: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          aspire-cli: "false"
+
+      - name: Build
+        run: dotnet build tests/Resilience.Tests/Resilience.Tests.csproj --configuration Release
+
+      - name: Run the resilience scenarios (Category=Integration)
+        run: scripts/ci/run-tests.sh resilience --no-build
+
+      - name: Write the test summary
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/trx-summary.py --title "Resilience tests" artifacts/test-results/resilience >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-resilience
+          path: artifacts/test-results/resilience
+          if-no-files-found: warn
+          retention-days: 14
+
   apphost-smoke:
     name: apphost-smoke
     runs-on: ubuntu-latest
@@ -786,7 +826,7 @@ jobs:
   # (test strategy §4.2). A required check since the first *.Domain project (#61); other coverage is reported only.
   coverage:
     name: coverage
-    needs: [unit-tests, architecture-tests, contract-tests, integration-tests, apphost-smoke]
+    needs: [unit-tests, architecture-tests, contract-tests, integration-tests, resilience-tests, apphost-smoke]
     # Also report coverage when a test job failed, from the results that exist.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest

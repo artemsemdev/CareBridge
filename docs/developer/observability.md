@@ -1,7 +1,7 @@
 # Observability
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-05
 
 This guide describes the telemetry a CareBridge process emits and the rules for adding to it: logs, metrics and traces
 through OpenTelemetry, W3C trace context through messages, the `CareBridge.*` domain metrics, and what must never appear
@@ -205,3 +205,24 @@ next export (Aspire sets `OTEL_METRIC_EXPORT_INTERVAL` to one second); the dimen
 (severity, alert type, observation source). The dashboard's command-line API (`aspire otel`) covers logs,
 spans and traces, not metrics, so metrics are checked in the **Metrics** page; the export tests above cover the
 pipeline in CI.
+
+---
+
+## 7. Chaos strategies (tests only)
+
+The service defaults carry Polly's chaos strategies (`Polly.Simmy`) for the resilience tests (#92,
+[test strategy](../testing/test-strategy.md) row 15). They are injected into every outgoing `HttpClient` of a service
+(innermost, so the standard resilience handler's retries and circuit breaker see the injected failures), and into the
+BFF's proxy handler to the contexts.
+
+| Key (`Chaos:*`) | Default | Meaning |
+|---|---|---|
+| `Enabled` | `false` | Turns the strategies on. **Only in the `Testing` and `Development` environments**: in any other environment the service refuses to start when it is `true`. |
+| `LatencyInjectionRate`, `Latency` | `0`, `00:00:02` | The share of calls (0 to 1) delayed, and by how much |
+| `FaultInjectionRate` | `0` | The share of calls that fail with a connection error (`HttpRequestException`) |
+| `OutcomeInjectionRate`, `OutcomeStatusCode` | `0`, `503` | The share of calls answered with that status code, without reaching the server |
+
+The rates are read on every call, so a test changes them while the host runs (reload its configuration). Nothing in the
+AppHost, `appsettings*.json` or the Bicep sets `Chaos:*`; a service with chaos on logs a warning at start-up. The tests:
+`tests/Resilience.Tests/ChaosGuardTests.cs` (the guard and the injection) and `tests/Bff.Tests/ContextResilienceTests.cs`
+(the BFF's circuit breaker under injected latency and faults).

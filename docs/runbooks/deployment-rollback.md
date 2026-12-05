@@ -119,5 +119,5 @@ After rollback, verify:
 1. **Notify the team.** Include: what was rolled back, why, and current system status.
 2. **Investigate root cause.** What caused the deployment to fail?
 3. **Fix forward.** Fix the issue, add a regression test, and redeploy.
-4. **Check DLQ.** Replay any messages that failed during the bad deployment or rollback.
+4. **Check DLQ.** Replay any messages that failed during the bad deployment or rollback ([dead-letter replay](dead-letter-replay.md)).
 5. **Update deployment process** if the failure reveals a gap (missing smoke test, insufficient validation gate).

@@ -409,7 +409,7 @@ Every Service Bus subscription has a dead-letter queue (DLQ).
 - **Replay:** Manual replay after root cause is fixed. Verify consumer idempotency before replaying.
 - **No automatic DLQ replay** in MVP. Automatic replay risks reprocessing poison messages in a loop.
 
-See [Failed Message Processing runbook](../runbooks/failed-message-processing.md).
+See the [dead-letter replay runbook](../runbooks/dead-letter-replay.md) and the dead-letter tool (`tools/DeadLetters`, #92).
 
 ---
 

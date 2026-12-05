@@ -1,6 +1,7 @@
 using CareBridge.Bff.Configuration;
 using CareBridge.Bff.Sessions;
 using Yarp.ReverseProxy.Configuration;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace CareBridge.Bff.Proxy;
 
@@ -10,7 +11,8 @@ namespace CareBridge.Bff.Proxy;
 /// <list type="bullet">
 /// <item><description>
 /// <b>v2 contexts:</b> <c>/api/{name}/{**rest}</c> to <c>{address}/api/{rest}</c>, authenticated, with an access token
-/// for the context's audience (<see cref="AccessTokenMiddleware"/>). The response's relative <c>Location</c>
+/// for the context's audience (<see cref="AccessTokenMiddleware"/>), the <c>Bff:Resilience:Timeout</c> and a circuit
+/// breaker per context (<see cref="ContextCircuitBreakerMiddleware"/>). The response's relative <c>Location</c>
 /// (<c>/api/v1/cases/42</c> after a <c>201</c>) is rewritten back to the browser's path,
 /// <c>/api/{name}/v1/cases/42</c> (<see cref="ContextLocationTransform"/>).
 /// </description></item>
@@ -27,6 +29,9 @@ internal static class ProxyRoutes
 {
     /// <summary>The route metadata key that holds the audience of a context route.</summary>
     public const string AudienceMetadata = "CareBridge.Audience";
+
+    /// <summary>The route metadata key that holds the context name of a context route (its circuit breaker, #92).</summary>
+    public const string ContextMetadata = "CareBridge.Context";
 
     /// <summary>YARP's built-in policy name that requires an authenticated user (the default policy).</summary>
     private const string AuthenticatedPolicy = "default";
@@ -66,7 +71,11 @@ internal static class ProxyRoutes
                 ClusterId = clusterId,
                 Match = new RouteMatch { Path = $"{ContextPrefix(contextName)}/{{**rest}}" },
                 AuthorizationPolicy = AuthenticatedPolicy,
-                Metadata = new Dictionary<string, string> { [AudienceMetadata] = Audience(contextName, context) },
+                Metadata = new Dictionary<string, string>
+                {
+                    [AudienceMetadata] = Audience(contextName, context),
+                    [ContextMetadata] = contextName,
+                },
                 Transforms =
                 [
                     .. ApiTransforms,
@@ -74,7 +83,11 @@ internal static class ProxyRoutes
                     Transform(ContextLocationTransform.Key, ContextPrefix(contextName)),
                 ],
             });
-            clusters.Add(Cluster(clusterId, context.Address ?? $"https+http://{contextName}"));
+            clusters.Add(Cluster(clusterId, context.Address ?? $"https+http://{contextName}") with
+            {
+                // A context that sends nothing for this long gets 504 (ContextCircuitBreakerMiddleware writes the problem).
+                HttpRequest = new ForwarderRequestConfig { ActivityTimeout = options.Resilience.Timeout },
+            });
         }
 
         if (options.Spa.DevServerAddress is { } devServer)

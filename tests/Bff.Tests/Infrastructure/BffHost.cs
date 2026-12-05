@@ -25,6 +25,9 @@ public class BffHost : IAsyncLifetime
     /// <summary>Gets the configuration overrides of this fixture's BFF.</summary>
     protected virtual IReadOnlyDictionary<string, string?> Settings { get; } = new Dictionary<string, string?>();
 
+    /// <summary>Gets the environment of this fixture's BFF: Production unless a subclass needs another (#92).</summary>
+    protected virtual string HostEnvironment => Microsoft.Extensions.Hosting.Environments.Production;
+
     /// <summary>Changes this fixture's BFF services, after the test defaults.</summary>
     /// <param name="services">The services.</param>
     protected virtual void ConfigureServices(IServiceCollection services)
@@ -36,7 +39,7 @@ public class BffHost : IAsyncLifetime
     {
         _provider = await FakeOidcProvider.StartAsync();
         _echo = await EchoApi.StartAsync();
-        _factory = new BffFactory(_provider, _echo, Settings, ConfigureServices);
+        _factory = new BffFactory(_provider, _echo, Settings, ConfigureServices, HostEnvironment);
         _ = _factory.Server;
     }
 
