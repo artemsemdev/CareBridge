@@ -29,6 +29,7 @@ is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 | [`gitleaks.yml`](../../.github/workflows/gitleaks.yml) | Every pull request, every push to `master`, manual dispatch | Secret scan of the pull request's commits, or of the full history on `master` | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 | [`trivy.yml`](../../.github/workflows/trivy.yml) | Every pull request, every push to `master`, weekly, manual dispatch | Trivy filesystem scan: vulnerabilities, secrets, misconfigurations | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 | [`scorecard.yml`](../../.github/workflows/scorecard.yml) | Every push to `master`, weekly, branch protection changes, manual dispatch | OpenSSF Scorecard; publishes the README badge | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| [`zap.yml`](../../.github/workflows/zap.yml) | Manual dispatch (before a release), pull requests that change `.zap/**`, the workflow, `tests/e2e/scripts/zap-scan.ts` or the BFF's `Security/` middleware; no scheduled runs | `zap-baseline`: authenticated OWASP ZAP baseline scan of the BFF and the SPA against the AppHost ([ZAP baseline scan](#zap-baseline-scan)) | [#93](https://github.com/artemsemdev/CareBridge/issues/93) |
 
 [Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions (workflows and the
 composite actions in `.github/actions/*`), NuGet packages, the npm packages of both SPAs and of the E2E tests (pnpm for the v2 SPA and `tests/e2e`), and
@@ -414,7 +415,8 @@ authored by the maintainer; CI only validates the configuration (`release-config
 ## Security workflows
 
 Five workflows ([#45](https://github.com/artemsemdev/CareBridge/issues/45)) check the code, the dependencies and the
-repository itself. They follow the CI conventions: `permissions: contents: read` at the top, a write permission only
+repository itself, and a sixth, `zap.yml` ([#93](https://github.com/artemsemdev/CareBridge/issues/93)), scans the
+running application. They follow the CI conventions: `permissions: contents: read` at the top, a write permission only
 on the job that needs it, every action pinned to a full commit SHA, `persist-credentials: false`, a timeout on every
 job and superseded pull request runs cancelled. Results go to the job summaries and, for the scanners, to the
 **Security tab** (code scanning), where each tool has its own category.
@@ -426,6 +428,24 @@ job and superseded pull request runs cancelled. Results go to the job summaries 
 | `gitleaks.yml` | `gitleaks` | Fails on any finding not accepted in `.gitleaks.toml` or `.gitleaksignore` | none | Job summary (redacted) |
 | `trivy.yml` | `trivy-fs` | Fails on HIGH or CRITICAL findings not accepted in `.trivyignore.yaml`; vulnerabilities without a fixed version are reported but do not fail | `security-events: write` | Security tab (category `trivy-fs`, every severity), job summary (HIGH and CRITICAL), `trivy-fs` artifact |
 | `scorecard.yml` | `scorecard` | Not a gate; fails only when the Scorecard API rejects the results | `security-events: write`, `id-token: write` | Security tab (category `scorecard`), [badge](https://scorecard.dev/viewer/?uri=github.com/artemsemdev/CareBridge), job summary |
+| `zap.yml` | `zap-baseline` | Fails on a ZAP alert of medium or higher risk not accepted in `.zap/rules.tsv`, or when no `/api` request of the scan succeeded | none | Job summary, `zap-baseline` artifact (HTML, JSON and Markdown reports, AppHost logs) |
+
+### ZAP baseline scan
+
+`zap.yml` (#93) runs [`tests/e2e/scripts/zap-scan.ts`](../../tests/e2e/scripts/zap-scan.ts) on a standard runner. The
+script starts the AppHost as the E2E global setup does, but with `--AppHost:IncludeWeb=false` and
+`Bff__Spa__RootPath` pointing at the `pnpm build` output, so the BFF serves the SPA as a deployment does (production
+CSP, no Vite dev server). It signs a persona in through Keycloak's form with Playwright (Omar by default; the dispatch
+input chooses another), opens every screen of the navigation and a demo case with each tab, and records the same-origin
+GET requests. ZAP's `zap-baseline.py` (image pinned by digest) then spiders the BFF and runs its passive rules, with
+[`.zap/hooks.py`](../../.zap/hooks.py) adding the session cookie and `X-CSRF: 1` to every request and requesting the
+recorded URLs. The cookie reaches the container as an environment variable only. Nothing is attacked: the baseline
+scan sends only GET requests (logout and the live hub are excluded).
+
+Run it locally from `tests/e2e` after `dotnet build CareBridge.slnx -c Release` and `pnpm build` in `src/Frontend`:
+`E2E_BUILD_CONFIGURATION=Release node scripts/zap-scan.ts` (Docker required; on macOS the container reaches the BFF at
+`host.docker.internal`). Results are in `tests/e2e/results/zap`. Findings and the reasons for each accepted rule are in
+the [threat model](../security/threat-model.md#7-zap-baseline-scan).
 
 CodeQL runs as **advanced setup** (this workflow). GitHub's CodeQL **default setup** must stay disabled
 (Settings → Code security → CodeQL analysis): the two cannot run side by side.
@@ -581,6 +601,6 @@ schemas). These parts can only be proven on GitHub:
 | Capability | Issue |
 |---|---|
 | Promoting the attested GHCR images to Azure Container Registry by digest instead of building them in the deploy job ([container images](container-images.md#azure-container-registry-59)) | #59 follow-up |
-| Nightly and weekly gates (E2E, k6, ZAP, mutation testing) | [Test strategy §4.1](../testing/test-strategy.md#41-gates) |
+| On-demand gates (k6, mutation testing); the full E2E suite and the ZAP scan exist (`e2e-full.yml`, `zap.yml`) and run by hand, never on a schedule | [Test strategy §4.1](../testing/test-strategy.md#41-gates) |
 
 The gates each stage must pass are defined in the [test strategy §4](../testing/test-strategy.md#4-quality-gates-per-pipeline-stage).

@@ -1,0 +1,104 @@
+# Authenticated OWASP ZAP baseline scan (#93, docs/security/threat-model.md): the BFF and the SPA of the Aspire AppHost
+# on the runner, signed in as a persona. tests/e2e/scripts/zap-scan.ts starts the AppHost with the production SPA build
+# (not the Vite dev server), signs the persona in through Keycloak with Playwright, records the pages and /api routes
+# the SPA calls on every screen, and runs ZAP's baseline (spider and passive rules, no attacks) in Docker with the
+# session cookie and the X-CSRF header added by .zap/hooks.py. The gate fails on any finding of medium or higher risk
+# that .zap/rules.tsv does not accept with a reason, and when no /api request succeeded (an unauthenticated scan).
+#
+# When it runs: by hand (Actions → "ZAP baseline scan" → Run workflow), for example before a release, and on pull
+# requests that change the scan or the BFF's security middleware, so a change to them is exercised before it merges.
+# No schedule: CareBridge is a portfolio demo and never deployed, so there is no environment to scan besides this one.
+#
+# Supply chain: every action is pinned to a full commit SHA with its release in a comment, as in ci.yml; the ZAP image
+# is pinned by digest (its release in the comment). The job only reads the repository.
+name: ZAP baseline scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      persona:
+        description: The persona whose session the scan uses (omar's role opens every screen).
+        type: choice
+        options: [omar, cora, drLee, ava]
+        default: omar
+  pull_request:
+    paths:
+      - .zap/**
+      - .github/workflows/zap.yml
+      - tests/e2e/scripts/zap-scan.ts
+      - src/Bff/CareBridge.Bff/Security/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: true
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_XMLDOC_MODE: skip
+  ASPIRE_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  zap-baseline:
+    name: zap-baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CAREBRIDGE_REQUIRE_DOCKER: true
+      E2E_BUILD_CONFIGURATION: Release
+      # ZAP 2.17.1 (the multi-platform index of ghcr.io/zaproxy/zaproxy:2.17.1, also :stable on 2026-12-05).
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+      ZAP_PERSONA: ${{ inputs.persona || 'omar' }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET and the Aspire CLI
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Build
+        run: dotnet build CareBridge.slnx --configuration Release
+
+      - name: Prepare the end-to-end tests (pnpm, Chromium, development certificate)
+        uses: ./.github/actions/prepare-e2e
+
+      # The scan covers what a deployment serves: the BFF serves this build from wwwroot, with the strict CSP.
+      - name: Build the SPA
+        working-directory: src/Frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Pull the ZAP image
+        run: docker pull "${ZAP_IMAGE}"
+
+      - name: Run the authenticated baseline scan
+        working-directory: tests/e2e
+        run: node scripts/zap-scan.ts
+
+      - name: Write the scan summary
+        if: ${{ !cancelled() }}
+        working-directory: tests/e2e
+        run: |
+          if [ -f results/zap/summary.md ]; then
+            cat results/zap/summary.md >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "### OWASP ZAP baseline scan: no summary (the scan did not run; see the step log)" >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      # The HTML, JSON and Markdown reports, the URLs the scan seeded and the AppHost logs. The session cookie is in
+      # none of them: it reaches ZAP as an environment variable only, and the session dies with the run's containers.
+      - name: Upload the reports and the AppHost logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-baseline
+          path: tests/e2e/results
+          if-no-files-found: warn
+          retention-days: 14

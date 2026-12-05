@@ -1,0 +1,9 @@
+# ZAP baseline rule configuration for the authenticated scan (#93): tests/e2e/scripts/zap-scan.ts, .github/workflows/zap.yml.
+#
+# Format (zap-baseline.py -c): <rule id or alert reference><TAB><IGNORE|INFO|WARN|FAIL><TAB>(<rule name>)<TAB><reason>
+# Rules not listed here are WARN. The scan script's gate fails on every alert of medium or higher risk, unless its rule
+# id or its alert reference (for example 10055-4, one finding of the CSP rule) is IGNORE here. Every IGNORE names its
+# reason, and the risk it accepts is in docs/security/threat-model.md (section 7, "ZAP baseline scan").
+10055-6	IGNORE	(CSP: style-src unsafe-inline)	Accepted risk R5: Radix primitives set inline style attributes and Radix/Sonner insert style elements at run time; script-src stays 'self' without unsafe-inline, so no script can be injected through it.
+10035	IGNORE	(Strict-Transport-Security Header Not Set)	The AppHost runs the BFF in Development, where UseHsts is off so a localhost certificate never pins the browser; outside Development the BFF sends max-age=31536000; includeSubDomains on SPA and proxied API responses (tests/Bff.Tests/SpaHostingTests.cs).
+10024	IGNORE	(Information Disclosure - Sensitive Information in URL)	The OIDC callback carries the single-use authorization code in the query on purpose (response_mode=query, BffAuthenticationExtensions): PKCE-bound, redeemed once by the BFF, never sent onward (Referrer-Policy: no-referrer) and the BFF redirects away at once.
