@@ -14,6 +14,8 @@ param budget_monthly_usd string = '50'
 
 param budget_alert_email string
 
+param alert_email string = 'none'
+
 resource rg 'Microsoft.Resources/resourceGroups@2023-07-01' = {
   name: resourceGroupName
   location: location
@@ -123,6 +125,48 @@ module budget 'budget/budget.bicep' = {
     budgetName: 'cb-dev-budget'
     monthlyBudgetUsd: budget_monthly_usd
     alertEmail: budget_alert_email
+  }
+}
+
+module alert_routing 'alert-routing/alert-routing.bicep' = {
+  name: 'alert-routing'
+  scope: rg
+  params: {
+    location: location
+    namePrefix: 'cb-dev'
+    alertEmail: alert_email
+    tagsJson: '{"app":"carebridge","cost-center":"carebridge-portfolio","env":"dev","owner":"artemsemdev"}'
+  }
+}
+
+module slo_alerts 'slo-alerts/slo-alerts.bicep' = {
+  name: 'slo-alerts'
+  scope: rg
+  params: {
+    location: location
+    namePrefix: 'cb-dev'
+    appInsightsId: appinsights.outputs.id
+    workspaceId: logs.outputs.logAnalyticsWorkspaceId
+    actionGroupId: alert_routing.outputs.id
+    containerAppsDefaultDomain: aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
+    demoHoursStartUtc: '8'
+    demoHoursEndUtc: '20'
+    demoWeekdaysOnly: 'true'
+    tagsJson: '{"app":"carebridge","cost-center":"carebridge-portfolio","env":"dev","owner":"artemsemdev"}'
+  }
+}
+
+module workbook 'workbook/workbook.bicep' = {
+  name: 'workbook'
+  scope: rg
+  params: {
+    location: location
+    namePrefix: 'cb-dev'
+    workspaceId: logs.outputs.logAnalyticsWorkspaceId
+    demoHoursStartUtc: '8'
+    demoHoursEndUtc: '20'
+    demoWeekdaysOnly: 'true'
+    tagsJson: '{"app":"carebridge","cost-center":"carebridge-portfolio","env":"dev","owner":"artemsemdev"}'
   }
 }
 
@@ -491,6 +535,8 @@ output bff_dataprotection_key_keyUri string = bff_dataprotection_key.outputs.key
 output messaging_serviceBusEndpoint string = messaging.outputs.serviceBusEndpoint
 
 output messaging_serviceBusHostName string = messaging.outputs.serviceBusHostName
+
+output appinsights_appInsightsConnectionString string = appinsights.outputs.appInsightsConnectionString
 
 output bff_identity_clientId string = bff_identity.outputs.clientId
 

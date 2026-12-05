@@ -27,6 +27,8 @@ param monitoring_api_client_id_value string
 
 param bff_oidc_client_id_value string
 
+param appinsights_outputs_appinsightsconnectionstring string
+
 param monitoring_identity_outputs_clientid string
 
 param aca_outputs_azure_container_registry_endpoint string
@@ -134,6 +136,10 @@ resource monitoring 'Microsoft.App/containerApps@2025-10-02-preview' = {
             {
               name: 'CareBridge__Security__AllowHttpMetadata'
               value: 'false'
+            }
+            {
+              name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
+              value: appinsights_outputs_appinsightsconnectionstring
             }
             {
               name: 'AZURE_CLIENT_ID'

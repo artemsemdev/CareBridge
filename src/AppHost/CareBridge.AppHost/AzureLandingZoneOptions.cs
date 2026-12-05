@@ -15,8 +15,27 @@ namespace CareBridge.AppHost;
 /// <param name="Owner">Value of the <c>owner</c> tag.</param>
 /// <param name="CostCenter">Value of the <c>cost-center</c> tag.</param>
 /// <param name="LogDailyCapGb">Daily ingestion cap of the Log Analytics workspace in GB (ADR-017, cost guardrail 4).</param>
-internal sealed partial record AzureLandingZoneOptions(string Environment, string Owner, string CostCenter, double LogDailyCapGb)
+/// <param name="DemoHoursStartUtc">
+/// First hour (UTC, inclusive) of the demo hours: the hours in which the demo is meant to be up and the SLOs are measured
+/// (#96, docs/architecture/05-quality-attributes.md).
+/// </param>
+/// <param name="DemoHoursEndUtc">Hour (UTC, exclusive) at which the demo hours end.</param>
+/// <param name="DemoWeekdaysOnly">Demo hours are on Monday to Friday only; otherwise every day.</param>
+internal sealed partial record AzureLandingZoneOptions(
+    string Environment,
+    string Owner,
+    string CostCenter,
+    double LogDailyCapGb,
+    int DemoHoursStartUtc = AzureLandingZoneOptions.DefaultDemoHoursStartUtc,
+    int DemoHoursEndUtc = AzureLandingZoneOptions.DefaultDemoHoursEndUtc,
+    bool DemoWeekdaysOnly = true)
 {
+    /// <summary>The default start of the demo hours, 08:00 UTC.</summary>
+    public const int DefaultDemoHoursStartUtc = 8;
+
+    /// <summary>The default end of the demo hours, 20:00 UTC.</summary>
+    public const int DefaultDemoHoursEndUtc = 20;
+
     public const string SectionName = "AzureLandingZone";
 
     /// <summary>The application prefix of every Azure resource name (<c>cb-&lt;env&gt;-&lt;type&gt;</c>).</summary>
@@ -45,11 +64,23 @@ internal sealed partial record AzureLandingZoneOptions(string Environment, strin
 
         var section = configuration.GetSection(SectionName);
 
+        var demoHoursStart = section.GetValue(nameof(DemoHoursStartUtc), DefaultDemoHoursStartUtc);
+        var demoHoursEnd = section.GetValue(nameof(DemoHoursEndUtc), DefaultDemoHoursEndUtc);
+        if (demoHoursStart < 0 || demoHoursEnd > 24 || demoHoursStart >= demoHoursEnd)
+        {
+            throw new InvalidOperationException(
+                $"{SectionName}:{nameof(DemoHoursStartUtc)} ({demoHoursStart}) and {nameof(DemoHoursEndUtc)} ({demoHoursEnd}) must be " +
+                "whole hours with 0 <= start < end <= 24.");
+        }
+
         return new AzureLandingZoneOptions(
             Environment: environment,
             Owner: section.GetValue<string>(nameof(Owner)) ?? "unassigned",
             CostCenter: section.GetValue<string>(nameof(CostCenter)) ?? "unassigned",
-            LogDailyCapGb: section.GetValue(nameof(LogDailyCapGb), 0.5));
+            LogDailyCapGb: section.GetValue(nameof(LogDailyCapGb), 0.5),
+            DemoHoursStartUtc: demoHoursStart,
+            DemoHoursEndUtc: demoHoursEnd,
+            DemoWeekdaysOnly: section.GetValue(nameof(DemoWeekdaysOnly), true));
     }
 
     /// <summary>The tags of every resource: <c>app</c>, <c>env</c>, <c>owner</c> and <c>cost-center</c>.</summary>
@@ -60,6 +91,9 @@ internal sealed partial record AzureLandingZoneOptions(string Environment, strin
         ["owner"] = Owner,
         ["cost-center"] = CostCenter,
     };
+
+    /// <summary>The name prefix of the environment's resources, <c>cb-&lt;env&gt;</c>.</summary>
+    public string ResourceNamePrefix => $"{NamePrefix}-{Environment}";
 
     /// <summary>The resource group of the environment, <c>cb-&lt;env&gt;-rg</c>.</summary>
     public string ResourceGroup => $"{NamePrefix}-{Environment}-rg";

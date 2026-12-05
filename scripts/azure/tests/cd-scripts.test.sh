@@ -430,6 +430,23 @@ for value in 00000000-0000-0000-0000-000000000003 00000000-0000-0000-0000-000000
 done
 end
 
+begin "deploy.sh passes the optional alert e-mail as the alert-email parameter (#96), without printing it"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" CAREBRIDGE_ALERT_EMAIL=oncall@example.com "$scripts/deploy.sh" dev --dry-run
+expect_status 0
+expect_output "Parameters__alert-email=..."
+if grep -q -F -- "oncall@example.com" <<<"$output"; then
+  fail "the dry run printed the alert e-mail. Output:"$'\n'"$output"
+fi
+end
+
+begin "deploy.sh deploys without an alert e-mail: the parameter keeps the AppHost's default (no receiver)"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev --dry-run
+expect_status 0
+if grep -q -F -- "Parameters__alert-email" <<<"$output"; then
+  fail "alert-email was passed although CAREBRIDGE_ALERT_EMAIL is unset. Output:"$'\n'"$output"
+fi
+end
+
 begin "deploy.sh refuses --key-vault-only together with --migration-jobs"
 run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev --key-vault-only --migration-jobs
 expect_status 2

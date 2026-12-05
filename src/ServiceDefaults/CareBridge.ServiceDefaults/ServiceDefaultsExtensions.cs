@@ -1,3 +1,4 @@
+using Azure.Monitor.OpenTelemetry.Exporter;
 using CareBridge.BuildingBlocks.Observability;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -40,6 +41,12 @@ public static class ServiceDefaultsExtensions
     private const string DeploymentEnvironmentAttribute = "deployment.environment.name";
 
     /// <summary>
+    /// Set by the AppHost on every app when it is published to Azure (#96): the Application Insights connection string
+    /// (<c>WithReference(appInsights)</c>). Never set locally, so <c>aspire run</c> and the tests export nothing to Azure.
+    /// </summary>
+    public const string ApplicationInsightsConnectionStringVariable = "APPLICATIONINSIGHTS_CONNECTION_STRING";
+
+    /// <summary>
     /// Adds OpenTelemetry, default health checks, service discovery and the standard resilience handler
     /// for every <see cref="System.Net.Http.HttpClient"/> created through <c>IHttpClientFactory</c>.
     /// </summary>
@@ -68,7 +75,8 @@ public static class ServiceDefaultsExtensions
 
     /// <summary>
     /// Configures OpenTelemetry logging, metrics and tracing (docs/developer/observability.md). The OTLP exporter is
-    /// enabled only when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set (the Aspire AppHost sets it to the dashboard).
+    /// enabled only when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set (the Aspire AppHost sets it to the dashboard), and the
+    /// Azure Monitor exporter only when <see cref="ApplicationInsightsConnectionStringVariable"/> is set (in Azure, #96).
     /// </summary>
     /// <remarks>
     /// Every <c>ActivitySource</c> and <c>Meter</c> named <c>CareBridge.*</c> is registered
@@ -133,6 +141,15 @@ public static class ServiceDefaultsExtensions
         if (useOtlpExporter)
         {
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
+        }
+
+        // Azure (#96): the same logs, metrics and traces go to the environment's workspace-based Application Insights, where
+        // the workbook and the SLO alerts read them (docs/architecture/observability.md). Spans become AppRequests and
+        // AppDependencies rows, the CareBridge.* and Wolverine instruments AppMetrics rows named after the instrument.
+        var applicationInsights = builder.Configuration[ApplicationInsightsConnectionStringVariable];
+        if (!string.IsNullOrWhiteSpace(applicationInsights))
+        {
+            builder.Services.AddOpenTelemetry().UseAzureMonitorExporter(options => options.ConnectionString = applicationInsights);
         }
 
         return builder;

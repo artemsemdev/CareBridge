@@ -58,6 +58,11 @@
 
   <ItemGroup Label="ServiceDefaults">
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
+    <!--
+      Verified on nuget.org on 2026-12-05. The Azure Monitor exporter (not the ASP.NET Core distro, which brings its own
+      instrumentation and sampling) sends the same OpenTelemetry signals to Application Insights in Azure (#96).
+    -->
+    <PackageVersion Include="Azure.Monitor.OpenTelemetry.Exporter" Version="1.10.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
   </ItemGroup>

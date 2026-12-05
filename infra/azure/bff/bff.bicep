@@ -29,6 +29,8 @@ param messaging_outputs_servicebusendpoint string
 
 param messaging_outputs_servicebushostname string
 
+param appinsights_outputs_appinsightsconnectionstring string
+
 param bff_identity_outputs_clientid string
 
 param aca_outputs_azure_container_registry_endpoint string
@@ -223,6 +225,10 @@ resource bff 'Microsoft.App/containerApps@2025-10-02-preview' = {
             {
               name: 'MESSAGING_URI'
               value: messaging_outputs_servicebusendpoint
+            }
+            {
+              name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
+              value: appinsights_outputs_appinsightsconnectionstring
             }
             {
               name: 'AZURE_CLIENT_ID'

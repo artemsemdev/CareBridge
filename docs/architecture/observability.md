@@ -2,9 +2,66 @@
 
 **Document type:** Observability architecture
 **Status:** Living document
-**Last updated:** 2026-03-31
+**Last updated:** 2026-12-05
 
 This document describes how CareBridge is observed in operation — what signals are emitted, how they are collected, and how engineers use them to understand system health and investigate issues. For related runbooks, see [docs/runbooks/](../runbooks/). How the code emits telemetry today (ServiceDefaults, the `CareBridge.*` meters, trace context through messages, PHI rules, the Aspire dashboard) is in the developer guide [docs/developer/observability.md](../developer/observability.md).
+
+---
+
+## Azure Monitor in the deployed demo (#96)
+
+What the Azure templates in `infra/azure` provision for operating the demo, and what they read. This is the v2 design;
+the sections after it are the v0.6 design (Grafana, Prometheus, AKS) kept for reference. CareBridge is never deployed
+from this repository, so none of it runs against a real subscription; it is compiled, linted and tested offline
+([Azure landing zone](../deployment/azure.md#how-it-is-verified-locally)).
+
+| Piece | Module in `infra/azure` | What it is |
+|---|---|---|
+| Export | every app module (`APPLICATIONINSIGHTS_CONNECTION_STRING`) | The AppHost gives the BFF and the six context APIs the connection string of the workspace-based Application Insights `cb-<env>-appi`; ServiceDefaults then adds the Azure Monitor exporter (`UseAzureMonitorExporter`) next to OTLP. Locally the variable is never set, so `aspire run` sends nothing to Azure. The migration jobs are left out. |
+| Action group | `alert-routing/` | `cb-<env>-ag-ops`, notified by every alert. Its e-mail receiver is the deployment input `CAREBRIDGE_ALERT_EMAIL` (parameter `alert-email`); without it there is no receiver. |
+| SLOs | `slo-alerts/` | The standard availability test `cb-<env>-webtest-bff` and six burn-rate alerts, defined in [quality attributes](05-quality-attributes.md#service-level-objectives). |
+| Workbook | `workbook/` | **CareBridge operations (cb-&lt;env&gt;)**: RED per service, the SLOs, the availability test, the domain metrics and messaging health. |
+
+### How the signals land in the workspace
+
+| OpenTelemetry signal | Table | Used for |
+|---|---|---|
+| Server spans (ASP.NET Core) | `AppRequests`: `AppRoleName` is the service (`bff`, `care-management`, `monitoring`, `coordination`, `notifications`, `audit`, `insights`), `ResultCode`, `DurationMs`, `ItemCount` | RED per service; both SLOs |
+| Client spans (HTTP, Npgsql, Service Bus, Wolverine) | `AppDependencies` | Failed dependency calls per service |
+| Metrics of the `CareBridge.*` and `Wolverine` meters | `AppMetrics`: `Name` is the instrument, `Sum` and `ItemCount` per export interval, `Properties` holds the tags | Domain metrics, dead letters, Wolverine throughput |
+| Logs | `AppTraces` | Investigation (KQL) |
+| Availability test | `AppAvailabilityResults` | Availability SLO |
+
+`ItemCount` restores counts when traces are sampled; every query sums it instead of counting rows.
+
+### Metric catalog: what the workbook charts
+
+The instruments the code defines, by meter. `AppHostAzureMonitorTests` (in `tests/CareBridge.AppHost.Tests`) fails when
+the code adds an instrument without a workbook panel, or the workbook queries a name the code does not define.
+
+| Meter | Instruments (tags) |
+|---|---|
+| `CareBridge.Monitoring` | `carebridge.observations.recorded` (`carebridge.observation.source`), `carebridge.rule_hits.recorded` (`carebridge.rule.kind`, `carebridge.rule_hit.severity`), `carebridge.rule_hits.deduplicated` (`carebridge.deduplication.outcome`), `carebridge.alerts.raised` (`carebridge.alert.type`, `carebridge.alert.severity`), `carebridge.alerts.transitioned` (`carebridge.alert.action`) |
+| `CareBridge.CareManagement` | `carebridge.cases.opened`, `carebridge.cases.transitioned` (`carebridge.case.status`), `carebridge.milestones.transitioned` (`carebridge.milestone.status`), `carebridge.care_plans.completed`, `carebridge.milestone_completions.received` (`carebridge.completion.source`, `carebridge.completion.outcome`) |
+| `CareBridge.Coordination` | `carebridge.tasks.created` (`carebridge.task.type`, `carebridge.task.priority`), `carebridge.tasks.assigned`, `carebridge.tasks.transitioned` (`carebridge.task.action`), `carebridge.appointments.created` (`carebridge.appointment.type`), `carebridge.appointments.transitioned` (`carebridge.appointment.action`), `carebridge.appointments.missed` (`carebridge.appointment.missed_reason`) |
+| `CareBridge.Notifications` | `carebridge.notifications.created` (`carebridge.notification.channel`, `carebridge.notification.kind`), `carebridge.notifications.delivered` (`carebridge.notification.channel`), `carebridge.delivery_attempts.failed` (`carebridge.delivery_attempt.outcome`) |
+| `CareBridge.Audit` | `carebridge.audit_records.appended`, `carebridge.audit_chain.verifications` (`carebridge.audit_chain.outcome`) |
+| `CareBridge.Insights` | `carebridge.events.projected` (`carebridge.event.category`), `carebridge.events.skipped` (`carebridge.event.category`) |
+| `CareBridge.Bff.Live` | `carebridge.bff.live.pushes` (`carebridge.live.method`) |
+| `CareBridge.Bff.AccessAudit` | `carebridge.bff.access_audit.events` (`carebridge.access_audit.outcome`) |
+| `CareBridge.Messaging` | `carebridge.messaging.dead_letters`, a gauge (`carebridge.dead_letter.store`, `messaging.destination.subscription.name`) |
+| `Wolverine` (WolverineFx 6.67) | `wolverine-messages-succeeded`, `wolverine-execution-failure`, `wolverine-messages-sent`, `wolverine-dead-letter-queue`, `wolverine-execution-time`, `wolverine-inbox-count`, `wolverine-outbox-count`, `wolverine-scheduled-count` |
+
+The same names appear in the Aspire dashboard (Metrics) when the stack runs locally, which is how the workbook's
+queries are checked against real telemetry without Azure: run the AppHost, use the demo, and every name above that has
+seen activity shows up under its service.
+
+### Alerts in Azure
+
+The SLO burn-rate alerts are the alerting of the deployed demo (severities 1 to 3, [quality attributes](05-quality-attributes.md#burn-rate-alerts)).
+Dead letters, the audit chain's `broken` outcome and dropped access-audit events are charted in the workbook but have no
+alert rule yet; each one costs a log alert rule ($0.50–1.50 a month) and is left for the game day of #98. The table in
+[Alerts](#alerts) below is the v0.6 design.
 
 ---
 
@@ -216,6 +273,10 @@ Alerts route to email and Teams webhook (simulated for portfolio). In production
 ---
 
 ## SLI/SLO Suggestions
+
+The v2 SLOs that are implemented, availability 99.5 % and BFF latency p95 < 500 ms in demo hours with burn-rate alerts
+(#96), are defined in [quality attributes](05-quality-attributes.md#service-level-objectives). The table below is the
+v0.6 list of suggestions.
 
 | SLI | Measurement | SLO Target | Error Budget (Monthly) |
 |---|---|---|---|
