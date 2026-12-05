@@ -109,6 +109,7 @@ $context_dir/$name.Api/Infrastructure/Persistence/${name}DbContext.cs
 $context_dir/$name.Api/Infrastructure/Persistence/Migrations/${name}DbContextModelSnapshot.cs
 $context_dir/$name.Api/Infrastructure/Telemetry/${name}Telemetry.cs
 tests/$name.Api.Tests/Security/AuthorizationMatrixTests.cs
+tests/$name.Domain.Tests/stryker-config.json
 contracts/events/carebridge.$kebab.example-item-opened.v1.schema.json
 tests/Contracts.Tests/Snapshots/carebridge.$kebab.example-item-opened.v1.schema.verified.json"
 for file in $generated; do

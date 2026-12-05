@@ -1,0 +1,27 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!--
+    Mutation testing (#95, scripts/ci/run-mutation.sh). Stryker.NET switches mutants on inside the process that runs
+    the tests. Under VSTest an xUnit v3 test project runs as its own executable, outside the test host where Stryker's
+    data collector lives, so no mutant would ever be active and every one would survive. Stryker's Microsoft Testing
+    Platform runner (test-runner "mtp" in stryker-config.json) talks to the test executable itself, which needs the MTP
+    build of xUnit v3.
+
+    The test projects use xunit.v3.mtp-off because VSTest-mode `dotnet test`, which CI and scripts/ci/run-tests.sh
+    use, refuses MTP projects on the .NET 10 SDK and later (Directory.Packages.props). So run-mutation.sh sets
+    CareBridgeMutationTesting=true, and only for that build the *.Domain.Tests projects swap to xunit.v3.mtp-v2 with
+    the MTP command line. The swapped package graph gets its own lock file under obj/, outside locked mode, so the
+    committed packages.lock.json files stay as they are and an ordinary build restores them again.
+  -->
+  <PropertyGroup Condition="'$(CareBridgeMutationTesting)' == 'true' And $(MSBuildProjectName.EndsWith('.Domain.Tests'))">
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <RestoreLockedMode>false</RestoreLockedMode>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/obj/packages.mutation.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(CareBridgeMutationTesting)' == 'true' And $(MSBuildProjectName.EndsWith('.Domain.Tests'))">
+    <PackageReference Remove="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+  </ItemGroup>
+</Project>

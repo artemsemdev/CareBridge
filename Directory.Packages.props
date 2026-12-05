@@ -160,6 +160,9 @@
       while legacy xUnit v2 projects were in the solution. Those went at the legacy cutover (#89), so 'dotnet test' can
       now switch to Microsoft Testing Platform (global.json "test" runner) and these projects to the default xunit.v3
       package; that switch is not made yet.
+      xunit.v3.mtp-v2 (same version as xunit.v3.mtp-off) is used only by the mutation-testing builds, which swap the
+      *.Domain.Tests projects to it for Stryker.NET's Microsoft Testing Platform runner (tests/Directory.Build.targets,
+      #95).
     -->
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
@@ -172,6 +175,7 @@
     -->
     <PackageVersion Include="Verify.XunitV3" Version="32.0.1" />
     <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
   </ItemGroup>
 
   <ItemGroup Label="Tests (v2): test foundation (#43)">
