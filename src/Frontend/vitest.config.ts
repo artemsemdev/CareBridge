@@ -38,6 +38,29 @@ function storybookProject(
   };
 }
 
+/**
+ * The "unit" project: the app's tests in jsdom (`pnpm test`, `pnpm test:coverage`). Exported for the mutation tests
+ * (vitest.mutation.config.ts), which run this project only.
+ */
+export const unitProject: TestProjectInlineConfiguration = {
+  extends: true,
+  test: {
+    name: "unit",
+    // jsdom rather than happy-dom: it is the DOM that React Testing Library, user-event and axe-core are
+    // tested against, and it implements the APIs axe-core relies on. Layout, paint and real CSS are out of
+    // reach of both; the Storybook projects below and Playwright (#56) cover those in a real browser.
+    environment: "jsdom",
+    // The app's tests, and the tests of the build scripts (scripts/api: the API client generator), which
+    // choose the Node environment with a `@vitest-environment node` comment.
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
+    setupFiles: ["./src/test/setup.ts"],
+    // Every test starts with fresh mocks and stubs; a test never depends on what an earlier one left behind.
+    restoreMocks: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+  },
+};
+
 // Vitest reuses the app's Vite config (plugins, the "@" alias), so components are tested as the app compiles them,
 // React Compiler included. See README.md, "Tests" and "Storybook".
 //
@@ -49,24 +72,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       projects: [
-        {
-          extends: true,
-          test: {
-            name: "unit",
-            // jsdom rather than happy-dom: it is the DOM that React Testing Library, user-event and axe-core are
-            // tested against, and it implements the APIs axe-core relies on. Layout, paint and real CSS are out of
-            // reach of both; the Storybook projects below and Playwright (#56) cover those in a real browser.
-            environment: "jsdom",
-            // The app's tests, and the tests of the build scripts (scripts/api: the API client generator), which
-            // choose the Node environment with a `@vitest-environment node` comment.
-            include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
-            setupFiles: ["./src/test/setup.ts"],
-            // Every test starts with fresh mocks and stubs; a test never depends on what an earlier one left behind.
-            restoreMocks: true,
-            unstubEnvs: true,
-            unstubGlobals: true,
-          },
-        },
+        unitProject,
         storybookProject("storybook", "light"),
         // Storybook's own test widget (`pnpm storybook`, VITEST_STORYBOOK=true) runs a single project, which it
         // renames; there the light project is enough.

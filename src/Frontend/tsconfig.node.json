@@ -28,6 +28,8 @@
   "include": [
     "vite.config.ts",
     "vitest.config.ts",
+    "vitest.mutation.config.ts",
+    "stryker.config.js",
     "coverage-thresholds.ts",
     "openapi.config.ts",
     "eslint.config.js",
