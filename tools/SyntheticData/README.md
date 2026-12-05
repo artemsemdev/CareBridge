@@ -118,6 +118,17 @@ dotnet test tests/SyntheticData.Tests     # no Docker
   - the outcomes against `CaseOutcome`.
 - The readings against monitoring's `RuleCatalog`: they raise exactly the planned episodes.
 - The batches, the reset's table selection and statement, and the settings.
+- Properties (CsCheck, #113), for any seed, a day from 2026 to 2035 and 0 to 120 generated patients:
+  - the dataset is deterministic;
+  - every discharge date is in the past, within the history;
+  - every case has exactly one care plan, the template intake selects, and keeps it active unless its end cancels it;
+  - every reading lies between discharge and today, is a measurement monitoring accepts, and the readings raise exactly
+    the planned alerts;
+  - milestones are completed or skipped only once due, and appointments are in the future;
+  - outcomes carry their reasons, every case has its fixed id, and the generated free text is visibly synthetic;
+  - the batches partition the readings, each case in one batch.
+
+  A failure prints a seed; add it as `seed:` to the property to replay the case.
 
 `tests/CareBridge.AppHost.Tests` checks the resource and the job (`AppHostDemoResetModelTests`) and the connection budget.
 `tests/Identity.Integration.Tests` gets the client's tokens from the real realm.
