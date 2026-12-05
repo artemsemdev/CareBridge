@@ -36,6 +36,12 @@ public static class BffPaths
     public const string DemoSignIn = "/bff/demo/sign-in";
 
     /// <summary>
+    /// The demo status (#99): synthetic data, the dataset's seed and when the demo was last reset. Anonymous, never about a
+    /// patient or a user.
+    /// </summary>
+    public const string DemoStatus = "/bff/demo/status";
+
+    /// <summary>
     /// The live hub (#81): SignalR, server-to-client pushes. <c>{hub}/negotiate</c> and long polling carry
     /// <see cref="CsrfHeader"/>; the WebSocket upgrade, which a browser cannot give a header, must come from the BFF's
     /// own origin.

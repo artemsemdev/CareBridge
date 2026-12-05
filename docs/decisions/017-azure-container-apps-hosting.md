@@ -178,8 +178,9 @@ migration job:
 | Context APIs | 6 apps × 2 revisions × 2 replicas | 2 (EF Core, Wolverine) | 7 | 336 |
 | BFF | 1 app × 2 revisions × 1 replica | 1 (EF Core) | 20 | 40 |
 | Migration job | one at a time, one replica | 2 (EF Core, Wolverine's tables) | 5 | 10 |
+| Demo reset job (#99, added later) | one replica, counted in full | 1 per database, 7 databases | 1 | 7 |
 | Operators (psql, pg_dump) | reserved | | | 10 |
-| **Total** | | | | **396 ≤ 414** |
+| **Total** | | | | **403 ≤ 414** (396 before #99) |
 
 Before #272 the same worst case was 24,270 connections (six APIs × 2 revisions × 10 replicas × 2 pools × 100, the BFF's
 2 × 30, a migrator's 2 × 100 and the operators). `AppHostPostgresConnectionBudgetTests` recomputes the table from the

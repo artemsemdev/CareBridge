@@ -37,7 +37,7 @@ public sealed class CoordinationAuthorizationFactory : WebApplicationFactory<Pro
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseEnvironment(Environments.Production);
-        builder.UseCareBridgeTestTokens(Tokens, CoordinationApiFactory.Audience);
+        builder.UseCareBridgeTestTokens(Tokens, CoordinationApiFactory.Audience, [MachineClients.SyntheticData]);
 
         // Placeholders without credentials: nothing connects to them.
         builder.UseSetting($"ConnectionStrings:{CoordinationDbContext.ConnectionName}", "Host=localhost;Database=unused");

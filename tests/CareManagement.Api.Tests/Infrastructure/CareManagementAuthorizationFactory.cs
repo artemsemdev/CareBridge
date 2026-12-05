@@ -37,7 +37,7 @@ public sealed class CareManagementAuthorizationFactory : WebApplicationFactory<P
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseEnvironment(Environments.Production);
-        builder.UseCareBridgeTestTokens(Tokens, CareManagementApiFactory.Audience);
+        builder.UseCareBridgeTestTokens(Tokens, CareManagementApiFactory.Audience, [MachineClients.SyntheticData]);
 
         // Placeholders without credentials: nothing connects to them.
         builder.UseSetting($"ConnectionStrings:{CareManagementDbContext.ConnectionName}", "Host=localhost;Database=unused");

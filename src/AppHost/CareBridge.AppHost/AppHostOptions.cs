@@ -30,6 +30,11 @@ namespace CareBridge.AppHost;
 /// How long the Service Bus emulator may take to become healthy after its container starts before the AppHost restarts
 /// it, once (#276, CareBridgeServiceBusEmulatorWatchdog). Default 3 minutes; zero turns the restart off. Run mode only.
 /// </param>
+/// <param name="GenerateDemoData">
+/// Run the synthetic data generator (#99, resource <c>demo-reset</c>) as soon as the APIs are up, which empties the demo
+/// data and populates the synthetic demo dataset. Default <see langword="false"/>: it waits in the dashboard for its
+/// <b>Reset demo data</b> command (tools/SyntheticData/README.md). Run mode only.
+/// </param>
 internal sealed record AppHostOptions(
     bool IncludeWeb,
     bool PersistData,
@@ -37,7 +42,8 @@ internal sealed record AppHostOptions(
     bool UseAzureSqlEdge,
     bool StartDeviceSimulator,
     bool DemoSignIn,
-    TimeSpan ServiceBusEmulatorRestartAfter)
+    TimeSpan ServiceBusEmulatorRestartAfter,
+    bool GenerateDemoData)
 {
     public const string SectionName = "AppHost";
 
@@ -56,6 +62,7 @@ internal sealed record AppHostOptions(
             DemoSignIn: section.GetValue(nameof(DemoSignIn), true),
             ServiceBusEmulatorRestartAfter: section.GetValue(
                 nameof(ServiceBusEmulatorRestartAfter),
-                CareBridgeServiceBusEmulatorWatchdog.DefaultRestartAfter));
+                CareBridgeServiceBusEmulatorWatchdog.DefaultRestartAfter),
+            GenerateDemoData: section.GetValue(nameof(GenerateDemoData), false));
     }
 }

@@ -21,7 +21,7 @@ export interface paths {
     put?: never;
     /**
      * Open a case at intake
-     * @description Opens a post-discharge case, selects the care-plan template for its primary diagnosis and activates the plan, in one transaction: the new case is active and its milestones are scheduled from the discharge date. Send an Idempotency-Key so that a retry does not open a second case.
+     * @description Opens a post-discharge case, selects the care-plan template for its primary diagnosis and activates the plan, in one transaction: the new case is active and its milestones are scheduled from the discharge date. Send an Idempotency-Key so that a retry does not open a second case. A client may choose the case id (id); a taken id is a 409.
      */
     post: operations["OpenCase"];
     delete?: never;
@@ -330,6 +330,11 @@ export interface components {
        * @description The discharge date: today or up to 365 days ago.
        */
       dischargeDate: null | string;
+      /**
+       * Format: uuid
+       * @description Optional: the id of the new case, chosen by the client, for example the synthetic data generator's fixed demo ids. Omit it for a generated one. 409 when a case has it already.
+       */
+      id?: null | string;
     };
     PagedResponseOfCaseListItem: {
       items: components["schemas"]["CaseListItem"][];

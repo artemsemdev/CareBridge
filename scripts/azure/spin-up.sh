@@ -5,7 +5,8 @@
 #
 #   1. start the PostgreSQL server if the stop schedule has stopped it (postgres-power.sh; nothing when torn down)
 #   2. provision the Key Vault (deploy.sh --key-vault-only)
-#   3. check that the vault holds the BFF's client secret, which infra/entra/setup-entra.ps1 writes. A torn-down
+#   3. check that the vault holds the BFF's client secret, which infra/entra/setup-entra.ps1 writes, and the demo-reset
+#      job's (synthetic-data-client-secret, #99), which is written by hand (infra/entra/README.md). A torn-down
 #      environment's vault is purged, so after a teardown the script stops here (exit 3) with what to run; run it
 #      again afterwards
 #   4. deploy and run the migration jobs (deploy.sh --migration-jobs, run-migration-jobs.sh)
@@ -25,7 +26,7 @@
 #   GITHUB_OUTPUT    when set (GitHub Actions), the BFF's URL is written to it as 'url'
 #
 # Exit status: 0 when the environment is up, 2 for wrong usage or a missing prerequisite, 3 when the Key Vault lacks
-# the BFF's client secret, 1 when a step fails.
+# the BFF's or the demo reset's client secret, 1 when a step fails.
 #
 # Status: a reference for your own subscription. This project does not deploy to Azure, so the script has never run
 # against it (out of scope); it is tested against a fake 'az' and a fake 'aspire' (scripts/azure/tests/cd-scripts.test.sh).
@@ -56,6 +57,7 @@ scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 az_cli="${AZ:-az}"
 resource_group="${AZURE_RESOURCE_GROUP:-cb-$environment-rg}"
 client_secret=bff-oidc-client-secret
+demo_reset_secret=synthetic-data-client-secret
 
 step() {
   echo
@@ -68,7 +70,7 @@ step "1/6 PostgreSQL: start the server if the stop schedule has stopped it"
 step "2/6 Key Vault"
 "$scripts/deploy.sh" "$environment" --key-vault-only
 
-step "3/6 The BFF's client secret in the Key Vault"
+step "3/6 The client secrets in the Key Vault"
 vault="$("$az_cli" keyvault list --resource-group "$resource_group" \
   --query "[?tags.\"aspire-resource-name\"=='keyvault'].name | [0]" --output tsv)"
 if [ -z "$vault" ]; then
@@ -90,6 +92,19 @@ EOF
   exit 3
 fi
 echo "$vault holds $client_secret."
+if ! "$az_cli" keyvault secret show --vault-name "$vault" --name "$demo_reset_secret" --query id --output tsv >/dev/null 2>&1; then
+  cat >&2 <<EOF
+The Key Vault $vault has no secret '$demo_reset_secret' yet: the client secret of the synthetic data generator's app
+registration, which the demo-reset job reads (#99). Create the secret in the external tenant and write it into the vault,
+then run this script again:
+
+  az keyvault secret set --vault-name $vault --name $demo_reset_secret --file <file with the secret> --encoding utf-8
+
+(see infra/entra/README.md, "Synthetic data generator").
+EOF
+  exit 3
+fi
+echo "$vault holds $demo_reset_secret."
 
 step "4/6 Migration jobs"
 "$scripts/deploy.sh" "$environment" --migration-jobs

@@ -276,7 +276,7 @@ describe("the synthetic-data banner", () => {
     });
   });
 
-  it("shows without a reset time before #99's endpoint exists", async () => {
+  it("shows without a reset time when the BFF reports no status", async () => {
     renderRoute("/", { user: demoPersonas.cora });
 
     await screen.findByRole("navigation", { name: "Main" });

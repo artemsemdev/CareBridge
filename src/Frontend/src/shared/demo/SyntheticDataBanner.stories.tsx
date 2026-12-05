@@ -28,7 +28,7 @@ export const WithResetTime: Story = {
   },
 };
 
-/** Before the first reset, or while the BFF has no status endpoint (`404`): the notice alone. */
+/** Before the first reset, or when the BFF reports no status: the notice alone. */
 export const WithoutResetTime: Story = {
   args: { lastResetAt: null },
   play: async ({ canvas }) => {

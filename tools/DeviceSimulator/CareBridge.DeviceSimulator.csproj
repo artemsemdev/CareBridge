@@ -15,6 +15,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DeviceSimulator.Tests" />
+    <!-- The synthetic data generator's tests check that its story patients continue as the simulator's scenarios (#99). -->
+    <InternalsVisibleTo Include="SyntheticData.Tests" />
   </ItemGroup>
 
   <ItemGroup>

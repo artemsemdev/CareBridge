@@ -68,7 +68,8 @@ public static class CareBridgePostgresConnectionBudget
     /// <summary>
     /// Caps the pools that <paramref name="app"/> opens on <paramref name="database"/> at <paramref name="maxPoolSize"/>
     /// connections each. The cap is added to the app's connection string by <see cref="ApplyPostgresPoolCaps"/>, after
-    /// every other change to it.
+    /// every other change to it. An app with several databases (the demo reset, #99) gets one cap per database; a second
+    /// cap on the same database replaces the first.
     /// </summary>
     /// <typeparam name="TResource">The app's resource type.</typeparam>
     /// <param name="app">The app (a context API, a migrator or the BFF).</param>
@@ -85,7 +86,14 @@ public static class CareBridgePostgresConnectionBudget
         ArgumentNullException.ThrowIfNull(database);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxPoolSize, 1);
 
-        return app.WithAnnotation(new PostgresPoolCapAnnotation(database.Resource.Name, maxPoolSize), ResourceAnnotationMutationBehavior.Replace);
+        foreach (var previous in app.Resource.Annotations.OfType<PostgresPoolCapAnnotation>()
+                     .Where(cap => cap.DatabaseResourceName == database.Resource.Name)
+                     .ToList())
+        {
+            app.Resource.Annotations.Remove(previous);
+        }
+
+        return app.WithAnnotation(new PostgresPoolCapAnnotation(database.Resource.Name, maxPoolSize), ResourceAnnotationMutationBehavior.Append);
     }
 
     /// <summary>
@@ -102,25 +110,29 @@ public static class CareBridgePostgresConnectionBudget
 
         foreach (var app in builder.Resources.OfType<IResourceWithEnvironment>().ToList())
         {
-            if (!app.TryGetLastAnnotation<PostgresPoolCapAnnotation>(out var cap))
+            foreach (var cap in app.Annotations.OfType<PostgresPoolCapAnnotation>().ToList())
             {
-                continue;
+                ApplyPoolCap(builder, app, cap);
             }
-
-            string[] names = [$"ConnectionStrings__{cap.DatabaseResourceName}", $"ConnectionStrings__{cap.DatabaseResourceName.Replace('-', '_')}"];
-            builder.CreateResourceBuilder(app).WithEnvironment(context =>
-            {
-                foreach (var name in names.Distinct(StringComparer.Ordinal))
-                {
-                    if (context.EnvironmentVariables.TryGetValue(name, out var connectionString))
-                    {
-                        context.EnvironmentVariables[name] = WithMaxPoolSize(connectionString, cap.MaxPoolSize);
-                    }
-                }
-            });
         }
 
         return builder;
+    }
+
+    /// <summary>Adds the cap to the app's connection strings of one database, both names, after every other change to them.</summary>
+    private static void ApplyPoolCap(IDistributedApplicationBuilder builder, IResourceWithEnvironment app, PostgresPoolCapAnnotation cap)
+    {
+        string[] names = [$"ConnectionStrings__{cap.DatabaseResourceName}", $"ConnectionStrings__{cap.DatabaseResourceName.Replace('-', '_')}"];
+        builder.CreateResourceBuilder(app).WithEnvironment(context =>
+        {
+            foreach (var name in names.Distinct(StringComparer.Ordinal))
+            {
+                if (context.EnvironmentVariables.TryGetValue(name, out var connectionString))
+                {
+                    context.EnvironmentVariables[name] = WithMaxPoolSize(connectionString, cap.MaxPoolSize);
+                }
+            }
+        });
     }
 
     /// <summary>The connection string followed by <c>;Maximum Pool Size=n</c>, as an expression Aspire resolves in either mode.</summary>

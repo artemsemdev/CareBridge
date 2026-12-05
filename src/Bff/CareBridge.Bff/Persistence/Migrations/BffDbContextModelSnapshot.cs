@@ -16,7 +16,7 @@ partial class BffDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202100423_InitialCreate";
+    public override string LastMigrationId => "20261205122310_AddDemoRuns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,31 @@ partial class BffDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("CareBridge.Bff.Demo.DemoRun", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<int>("Seed")
+                    .HasColumnType("integer")
+                    .HasColumnName("seed");
+
+                b.HasKey("Id")
+                    .HasName("pk_demo_runs");
+
+                b.HasIndex("CompletedAt")
+                    .HasDatabaseName("ix_demo_runs_completed_at");
+
+                b.ToTable("demo_runs");
+
+                b.HasAnnotation("CareBridge:ExcludedFromConventions", true);
+            });
 
         modelBuilder.Entity("CareBridge.Bff.Sessions.UserSession", b =>
             {

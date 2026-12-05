@@ -524,6 +524,35 @@ module insights_roles_postgres 'insights-roles-postgres/insights-roles-postgres.
   }
 }
 
+module demo_reset_identity 'demo-reset-identity/demo-reset-identity.bicep' = {
+  name: 'demo-reset-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module demo_reset_roles_keyvault 'demo-reset-roles-keyvault/demo-reset-roles-keyvault.bicep' = {
+  name: 'demo-reset-roles-keyvault'
+  scope: rg
+  params: {
+    location: location
+    keyvault_outputs_name: keyvault.outputs.name
+    principalId: demo_reset_identity.outputs.principalId
+  }
+}
+
+module demo_reset_roles_postgres 'demo-reset-roles-postgres/demo-reset-roles-postgres.bicep' = {
+  name: 'demo-reset-roles-postgres'
+  scope: rg
+  params: {
+    location: location
+    postgres_outputs_name: postgres.outputs.name
+    principalId: demo_reset_identity.outputs.principalId
+    principalName: demo_reset_identity.outputs.principalName
+  }
+}
+
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
 
 output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_ID
@@ -607,3 +636,7 @@ output insights_migrator_identity_clientId string = insights_migrator_identity.o
 output insights_identity_id string = insights_identity.outputs.id
 
 output insights_identity_clientId string = insights_identity.outputs.clientId
+
+output demo_reset_identity_id string = demo_reset_identity.outputs.id
+
+output demo_reset_identity_clientId string = demo_reset_identity.outputs.clientId

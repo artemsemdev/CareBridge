@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!--
+    The synthetic data generator and demo reset (#99, ADR-010): empties the demo data of every context database, then
+    builds a deterministic synthetic caseload with Bogus from a fixed seed (about 60 cases, 30 days of history) and
+    populates it through the contexts' public APIs with its own client credentials identity, so the integration events,
+    alerts, tasks, notifications, insights projections and audit records build up as they do in production. A job: it
+    runs once and exits with 0 or 1. The AppHost adds it as the resource demo-reset (run mode) and the Container Apps
+    job demo-reset (Azure, manual trigger only). It references the building blocks and ServiceDefaults, never a context:
+    the API calls, codes and template milestones are literals checked by its tests. See README.md.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>CareBridge.SyntheticData</RootNamespace>
+    <!-- Container image carebridge-demo-reset (#58, Directory.Build.targets): the AppHost resource name. -->
+    <CareBridgeImageName>demo-reset</CareBridgeImageName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SyntheticData.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Bogus" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Data\CareBridge.BuildingBlocks.Data.csproj" />
+    <ProjectReference Include="..\..\src\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

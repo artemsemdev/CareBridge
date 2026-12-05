@@ -83,6 +83,9 @@ public sealed class BffOptions
     /// <summary>Gets or sets the one-click sign-in as a demo persona (#100). Off unless the AppHost turns it on.</summary>
     public BffDemoSignInOptions DemoSignIn { get; set; } = new();
 
+    /// <summary>Gets or sets the demo status (#99).</summary>
+    public BffDemoOptions Demo { get; set; } = new();
+
     /// <summary>Gets the scope that asks for a token for <paramref name="audience"/>.</summary>
     /// <param name="audience">The context audience, for example <c>carebridge-care-management</c>.</param>
     /// <returns>The scope.</returns>
@@ -91,6 +94,16 @@ public sealed class BffOptions
         ArgumentException.ThrowIfNullOrEmpty(audience);
         return (ApiScopeTemplate ?? AudiencePlaceholder).Replace(AudiencePlaceholder, audience, StringComparison.Ordinal);
     }
+}
+
+/// <summary>The demo status of <c>GET /bff/demo/status</c> (#99).</summary>
+public sealed class BffDemoOptions
+{
+    /// <summary>
+    /// Gets or sets the seed the status reports before the synthetic data generator has run: the generator's default, 99.
+    /// After a run, the run's own seed.
+    /// </summary>
+    public int Seed { get; set; } = 99;
 }
 
 /// <summary>The identity provider of the BFF (ADR-018 §2).</summary>

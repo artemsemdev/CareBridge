@@ -25,6 +25,8 @@ The context images (`carebridge-care-management`, `carebridge-monitoring`, `care
 `carebridge-notifications`, `carebridge-audit`, `carebridge-insights` and their migrators) follow the same pattern
 ([How a context gets its images](#how-a-context-gets-its-images)). The device simulator's image is a demo tool: it is
 built, scanned and pushed to GHCR like the others, but the AppHost does not publish it and nothing deploys it to Azure.
+The synthetic data generator's image, `carebridge-demo-reset` (`tools/SyntheticData`, #99), is built the same way; the
+AppHost publishes it as the manually triggered Container Apps job `demo-reset` ([Demo reset](azure.md#demo-reset)).
 
 Sizes are for `linux/amd64`, the platform CI builds and Azure Container Apps runs, measured on 2026-12-02. "Compressed"
 is the sum of the image's gzip-compressed layers: what the registry stores and what a node downloads. "On disk" is
@@ -122,6 +124,9 @@ met by keeping images framework-dependent and untrimmed.
     `200` and serves the SPA as described above. `/health/ready` needs the database and is not probed.
   - `device-simulator`: starts with placeholder client credentials (an `https://login.invalid` authority) and an
     unreachable monitoring address, and answers `/health/live` with `200` while its batches wait for a retry.
+  - `demo-reset`: a job that needs every context API, database and the identity provider, so the smoke test runs it
+    with `--plan`, which builds the synthetic dataset in memory, prints its summary and exits with `0` without
+    connecting to anything.
   - `bff-migrator`: runs the way its Container Apps job runs before a deployment (#59), with only
     `ConnectionStrings__bff-db`, against an empty `postgres:18` container with a password generated for the run. It
     must exit with `0` and leave its tables (3) and the EF Core migration history behind. It then runs a second time
@@ -268,7 +273,8 @@ the database owner, which its `audit-append-only` health check reports as Degrad
 A tool gets an image the same way: the device simulator (#73) sets `<CareBridgeImageName>device-simulator</CareBridgeImageName>`
 in `tools/DeviceSimulator/CareBridge.DeviceSimulator.csproj`, and `images.yml` builds, smoke-tests, scans and publishes
 `carebridge-device-simulator` with no workflow change, because the image list is computed by `container-images.sh list`.
-Its smoke test needs placeholder client credentials, which `smoke_http` passes for that name.
+Its smoke test needs placeholder client credentials, which `smoke_http` passes for that name. The demo reset (#99,
+`tools/SyntheticData`) sets `<CareBridgeImageName>demo-reset</CareBridgeImageName>`; its smoke test is `smoke_plan`.
 
 ## Azure Container Registry (#59)
 

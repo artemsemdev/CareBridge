@@ -37,5 +37,10 @@ internal sealed partial record OpenCaseRequest : IValidatableObject
         {
             yield return new ValidationResult(discharge.Problem, [nameof(DischargeDate)]);
         }
+
+        if (Id == Guid.Empty)
+        {
+            yield return new ValidationResult("The id must not be the empty GUID; omit it for a generated one.", [nameof(Id)]);
+        }
     }
 }

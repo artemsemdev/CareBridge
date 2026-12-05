@@ -162,11 +162,27 @@ public sealed class MachineClientTests : IAsyncLifetime
     [Fact]
     public void ApplicationRoles_GrantOnlyWhatTheirClientNeeds_AndAreNoPersonaRole()
     {
-        ApplicationRoles.All.ShouldBe([ApplicationRoles.ObservationsIngest]);
+        ApplicationRoles.All.ShouldBe([ApplicationRoles.ObservationsIngest, ApplicationRoles.SyntheticDataGenerate]);
         ApplicationRoles.All.ShouldAllBe(role => !Roles.All.Contains(role));
         ApplicationRolePermissions.ByRole.Keys.ShouldBe(ApplicationRoles.All, ignoreOrder: true);
         ApplicationRolePermissions.ByRole[ApplicationRoles.ObservationsIngest].ShouldBe([Permissions.Observations.Record]);
         ApplicationRolePermissions.Grants(ApplicationRoles.ObservationsIngest, Permissions.Observations.Read).ShouldBeFalse();
+
+        // The synthetic data generator (#99) builds the demo through care management, monitoring and coordination; it
+        // reads no observation and nothing of notifications, insights, audit or administration.
+        ApplicationRolePermissions.ByRole[ApplicationRoles.SyntheticDataGenerate].ShouldBe(
+            [
+                Permissions.Cases.Read, Permissions.Cases.Write, Permissions.CarePlans.Read, Permissions.CarePlans.Write,
+                Permissions.Observations.Record, Permissions.Alerts.Read, Permissions.Alerts.Triage,
+                Permissions.Coordination.Read, Permissions.Coordination.Write, Permissions.Coordination.Assign,
+            ],
+            ignoreOrder: true);
+        ApplicationRolePermissions.ByRole[ApplicationRoles.SyntheticDataGenerate].ShouldAllBe(
+            permission => !permission.StartsWith("notifications.", StringComparison.Ordinal)
+                && !permission.StartsWith("insights.", StringComparison.Ordinal)
+                && !permission.StartsWith("audit.", StringComparison.Ordinal)
+                && !permission.StartsWith("admin.", StringComparison.Ordinal)
+                && permission != Permissions.Observations.Read);
         ApplicationRolePermissions.Grants(Roles.CareCoordinator, Permissions.Observations.Record).ShouldBeFalse();
         Should.Throw<ArgumentException>(() => ApplicationRolePermissions.RolesWith("observations.delete"));
     }
@@ -175,7 +191,7 @@ public sealed class MachineClientTests : IAsyncLifetime
     public void PermissionPolicies_RolesGranting_ArePersonaRolesThenApplicationRoles()
     {
         PermissionPolicies.RolesGranting(Permissions.Observations.Record)
-            .ShouldBe([Roles.CareCoordinator, Roles.Clinician, ApplicationRoles.ObservationsIngest]);
+            .ShouldBe([Roles.CareCoordinator, Roles.Clinician, ApplicationRoles.ObservationsIngest, ApplicationRoles.SyntheticDataGenerate]);
         PermissionPolicies.RolesGranting(Permissions.Observations.Read).ShouldBe(RolePermissions.RolesWith(Permissions.Observations.Read));
     }
 

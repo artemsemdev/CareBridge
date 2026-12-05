@@ -16,6 +16,7 @@ public sealed class EndpointAuthorizationTests(SpaBffHost host) : IClassFixture<
         "/bff/login",                // starts the sign-in
         "/bff/logout",               // succeeds even when the session has already expired
         "/bff/logout/end-session",   // the navigation to the identity provider's logout
+        "/bff/demo/status",          // the demo banner (#99, #100): synthetic flag, seed, last reset; no patient or user data
         "{*path:nonfile}",           // the SPA shell, index.html: the post-login navigation carries no SameSite=Strict cookie
         "{**path:file}",             // 404 for a file the SPA build does not contain
     ];

@@ -3,9 +3,9 @@ using System.Collections.Frozen;
 namespace CareBridge.BuildingBlocks.Security;
 
 /// <summary>
-/// The application role to permission matrix of the machine clients (ADR-018 §3, #73), next to the persona matrix of
+/// The application role to permission matrix of the machine clients (ADR-018 §3, #73, #99), next to the persona matrix of
 /// <see cref="RolePermissions"/>, which stays exactly the ADR-018 §4 table. Least privilege: each application role grants
-/// the one permission its client needs. The permission policies accept a role from either matrix
+/// only the permissions its client needs. The permission policies accept a role from either matrix
 /// (<see cref="Authorization.PermissionPolicies.RolesGranting"/>).
 /// </summary>
 public static class ApplicationRolePermissions
@@ -14,6 +14,24 @@ public static class ApplicationRolePermissions
     {
         // The device simulator records readings through the monitoring API and may read nothing back.
         [ApplicationRoles.ObservationsIngest] = [Permissions.Observations.Record],
+
+        // The synthetic data generator (#99) opens the demo cases and works their plans, records the readings, triages the
+        // alerts they raise and works the tasks and appointments, as a coordinator and a clinician would. It reads back
+        // only what it must act on (a case, a plan's milestones, the alerts and their tasks), never observations,
+        // notifications, insights or the audit log.
+        [ApplicationRoles.SyntheticDataGenerate] =
+        [
+            Permissions.Cases.Read,
+            Permissions.Cases.Write,
+            Permissions.CarePlans.Read,
+            Permissions.CarePlans.Write,
+            Permissions.Observations.Record,
+            Permissions.Alerts.Read,
+            Permissions.Alerts.Triage,
+            Permissions.Coordination.Read,
+            Permissions.Coordination.Write,
+            Permissions.Coordination.Assign,
+        ],
     }.ToFrozenDictionary(entry => entry.Key, entry => entry.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
 
     /// <summary>Gets the matrix: each application role and the permissions it grants.</summary>

@@ -80,11 +80,13 @@ public sealed class AppHostDeviceSimulatorModelTests
 
         Assert.Equal("carebridge-device-simulator", monitoring["CareBridge__Security__MachineClients__0"]);
         Assert.Equal("carebridge-bff", monitoring["CareBridge__Security__AuthorizedParty"]);
-        Assert.DoesNotContain(careManagement.Keys, key => key.StartsWith("CareBridge__Security__MachineClients", StringComparison.Ordinal));
+        // Care management trusts the synthetic data generator (#99) only, never the device simulator.
+        Assert.DoesNotContain(careManagement, variable => variable.Key.StartsWith("CareBridge__Security__MachineClients", StringComparison.Ordinal)
+            && variable.Value == "carebridge-device-simulator");
     }
 
     [Fact]
-    public async Task PublishModel_HasNoDeviceSimulator_AndMonitoringTrustsTheBffOnly()
+    public async Task PublishModel_HasNoDeviceSimulator_AndMonitoringTrustsTheBffAndTheDemoResetOnly()
     {
         await using var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(
             ["--operation", "publish", "--publisher", "default", "--environment", "dev", "--output-path", Path.GetTempPath(),
@@ -93,7 +95,10 @@ public sealed class AppHostDeviceSimulatorModelTests
 
         Assert.DoesNotContain(appHost.Resources, resource => resource.Name is "device-simulator" or "keycloak-device-simulator-secret");
         var monitoring = await GetEnvironmentAsync(Assert.Single(appHost.Resources, resource => resource.Name == "monitoring"));
-        Assert.DoesNotContain(monitoring.Keys, key => key.StartsWith("CareBridge__Security__MachineClients", StringComparison.Ordinal));
+        // Its only machine client in Azure is the demo reset's app registration (#99).
+        var machineClient = Assert.Single(monitoring, variable => variable.Key.StartsWith("CareBridge__Security__MachineClients", StringComparison.Ordinal));
+        Assert.Equal("CareBridge__Security__MachineClients__0", machineClient.Key);
+        Assert.Equal("{synthetic-data-client-id.value}", machineClient.Value);
     }
 
     private static Task<IDistributedApplicationTestingBuilder> CreateRunModelAsync(params string[] arguments) =>

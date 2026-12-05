@@ -41,6 +41,13 @@ public static class CareBridgeIdentityHostingExtensions
     public const string DeviceSimulatorClientId = "carebridge-device-simulator";
 
     /// <summary>
+    /// The client ID of the synthetic data generator and demo reset (#99, tools/SyntheticData): a confidential client with a
+    /// service account and the client credentials grant only, whose application role <c>SyntheticData.Generate</c> lets it
+    /// populate the demo through the care management, monitoring and coordination APIs, with one token per audience.
+    /// </summary>
+    public const string SyntheticDataClientId = "carebridge-synthetic-data";
+
+    /// <summary>
     /// The configuration section a machine client reads its client credentials from, as an environment variable prefix:
     /// <c>Authority</c>, <c>ClientId</c>, <c>ClientSecret</c>, <c>Scope</c> and <c>AllowHttpMetadata</c>
     /// (<see cref="WithCareBridgeClientCredentials{TResource}"/>).
@@ -75,12 +82,17 @@ public static class CareBridgeIdentityHostingExtensions
     ];
 
     /// <summary>
-    /// Gets the machine clients of the realm (ADR-018 §3, #73): confidential clients that call one context API with a
-    /// client credentials token of their own.
+    /// Gets the machine clients of the realm (ADR-018 §3, #73, #99): confidential clients that call context APIs with
+    /// client credentials tokens of their own, one per audience.
     /// </summary>
     public static IReadOnlyList<CareBridgeMachineClientAccount> MachineClients { get; } =
     [
-        new(DeviceSimulatorClientId, "carebridge-monitoring", "keycloak-device-simulator-secret", "CAREBRIDGE_DEVICE_SIMULATOR_CLIENT_SECRET"),
+        new(DeviceSimulatorClientId, ["carebridge-monitoring"], "keycloak-device-simulator-secret", "CAREBRIDGE_DEVICE_SIMULATOR_CLIENT_SECRET"),
+        new(
+            SyntheticDataClientId,
+            ["carebridge-care-management", "carebridge-monitoring", "carebridge-coordination"],
+            "keycloak-synthetic-data-secret",
+            "CAREBRIDGE_SYNTHETIC_DATA_CLIENT_SECRET"),
     ];
 
     /// <summary>
@@ -173,7 +185,8 @@ public static class CareBridgeIdentityHostingExtensions
     /// <summary>
     /// Makes a context API accept a machine client's own client credentials tokens besides the BFF's user tokens
     /// (<c>CareBridge:Security:MachineClients</c>, #73). The security building block then checks that such a token carries
-    /// application roles only. The client must be one of <see cref="MachineClients"/> and its audience the context's own.
+    /// application roles only. The client must be one of <see cref="MachineClients"/> and the context's audience one of its
+    /// audiences.
     /// </summary>
     /// <param name="context">The context's resources.</param>
     /// <param name="clientId">The client ID; one of <see cref="MachineClients"/>.</param>
@@ -202,19 +215,37 @@ public static class CareBridgeIdentityHostingExtensions
         ArgumentNullException.ThrowIfNull(api);
         var account = FindMachineClient(clientId);
         var audience = AudienceFor(contextName);
-        if (!string.Equals(account.Audience, audience, StringComparison.Ordinal))
+        if (!account.Audiences.Contains(audience, StringComparer.Ordinal))
         {
             throw new ArgumentException(
-                $"The realm issues tokens of '{account.ClientId}' for '{account.Audience}' only, so '{contextName}' ({audience}) "
-                + "would never receive one.",
+                $"The realm issues tokens of '{account.ClientId}' for {string.Join(", ", account.Audiences.Select(a => $"'{a}'"))} only, "
+                + $"so '{contextName}' ({audience}) would never receive one.",
                 nameof(clientId));
         }
 
-        // One trusted machine client per context so far; a second one would take index 1.
-        return api.WithEnvironment($"{SecuritySection}__MachineClients__0", account.ClientId);
+        return api.WithEnvironment($"{SecuritySection}__MachineClients__{MachineClientIndex(audience, account.ClientId)}", account.ClientId);
     }
 
-    private static CareBridgeMachineClientAccount FindMachineClient(string clientId)
+    /// <summary>
+    /// The index of a machine client in a context's <c>CareBridge:Security:MachineClients</c> list: its position among the
+    /// <see cref="MachineClients"/> that may call the context, so two trusted clients never take the same index, whichever
+    /// is trusted first, locally or in Azure.
+    /// </summary>
+    /// <param name="audience">The context's audience.</param>
+    /// <param name="clientId">The client ID.</param>
+    /// <returns>The index.</returns>
+    public static int MachineClientIndex(string audience, string clientId) =>
+        MachineClients
+            .Where(client => client.Audiences.Contains(audience, StringComparer.Ordinal))
+            .Select((client, index) => (client.ClientId, index))
+            .First(entry => string.Equals(entry.ClientId, clientId, StringComparison.Ordinal))
+            .index;
+
+    /// <summary>Finds a machine client of the realm.</summary>
+    /// <param name="clientId">The client ID.</param>
+    /// <returns>The client.</returns>
+    /// <exception cref="ArgumentException">It is not one of <see cref="MachineClients"/>.</exception>
+    internal static CareBridgeMachineClientAccount FindMachineClient(string clientId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
         return MachineClients.FirstOrDefault(client => string.Equals(client.ClientId, clientId, StringComparison.Ordinal))
@@ -325,12 +356,15 @@ public static class CareBridgeIdentityHostingExtensions
 /// <param name="PasswordVariable">The environment variable the realm file reads the password from.</param>
 public sealed record CareBridgePersonaAccount(string UserName, string PasswordParameterName, string PasswordVariable);
 
-/// <summary>A machine client of the CareBridge realm (#73): a confidential client with a service account.</summary>
+/// <summary>A machine client of the CareBridge realm (#73, #99): a confidential client with a service account.</summary>
 /// <param name="ClientId">The client ID, for example <c>carebridge-device-simulator</c>.</param>
-/// <param name="Audience">The one context audience its tokens are for, for example <c>carebridge-monitoring</c>.</param>
+/// <param name="Audiences">
+/// The context audiences its tokens are for, for example <c>carebridge-monitoring</c>: a default client scope of a client
+/// with one audience, optional client scopes it requests one at a time for a client with several.
+/// </param>
 /// <param name="SecretParameterName">The secret parameter that holds the client secret, for example <c>keycloak-device-simulator-secret</c>.</param>
 /// <param name="SecretVariable">The environment variable the realm file reads the client secret from.</param>
-public sealed record CareBridgeMachineClientAccount(string ClientId, string Audience, string SecretParameterName, string SecretVariable);
+public sealed record CareBridgeMachineClientAccount(string ClientId, IReadOnlyList<string> Audiences, string SecretParameterName, string SecretVariable);
 
 /// <summary>
 /// The identity provider the v2 context APIs trust (ADR-018 §2): Keycloak in run mode

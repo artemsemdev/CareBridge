@@ -24,7 +24,7 @@ import { demoHandlers } from "@/shared/demo/testing/demo-handlers";
  *   `POST /bff/logout` answers a logout URL. A test signs a persona in with `server.use(sessionHandler(demoPersonas.cora))`
  *   or `renderRoute(path, { user })` (src/test/router.tsx).
  * - The BFF's demo endpoints (#100): the one-click demo sign-in is off (`GET /bff/demo/personas` answers `401`) and
- *   `GET /bff/demo/status` answers `404`, as before #99. `demoPersonasHandler` and `demoStatusHandler` change them.
+ *   `GET /bff/demo/status` answers `404` (no status). `demoPersonasHandler` and `demoStatusHandler` change them.
  * - A single test changes the API for itself with `server.use(...)`; the setup resets those after every test.
  *
  * Any request no handler answers fails the test (`onUnhandledFrame: "error"` in src/test/setup.ts).

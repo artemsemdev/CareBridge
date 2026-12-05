@@ -111,6 +111,7 @@ jobs:
       CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID: ${{ vars.CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID }}
       CAREBRIDGE_AUDIT_API_CLIENT_ID: ${{ vars.CAREBRIDGE_AUDIT_API_CLIENT_ID }}
       CAREBRIDGE_INSIGHTS_API_CLIENT_ID: ${{ vars.CAREBRIDGE_INSIGHTS_API_CLIENT_ID }}
+      CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID: ${{ vars.CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID }}
       CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID: ${{ vars.CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID }}
       CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME: ${{ vars.CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME }}
     steps:
@@ -145,12 +146,12 @@ jobs:
           status=0
           scripts/azure/spin-up.sh "${arguments[@]}" || status=$?
           if [ "$status" -eq 3 ]; then
-            echo "::error::The Key Vault has no BFF client secret yet: run infra/entra/setup-entra.ps1 as the log above shows, then run this workflow again."
+            echo "::error::The Key Vault lacks a client secret: write it as the log above shows, then run this workflow again."
             {
-              echo "### Waiting for infra/entra/setup-entra.ps1"
+              echo "### Waiting for a client secret in the Key Vault"
               echo
-              echo "The environment's Key Vault is provisioned but has no \`bff-oidc-client-secret\` (a new vault, for example after a teardown)."
-              echo "Run \`infra/entra/setup-entra.ps1\` with the vault name from the log, then run Spin up again."
+              echo "The environment's Key Vault is provisioned but lacks \`bff-oidc-client-secret\` or \`synthetic-data-client-secret\` (a new vault, for example after a teardown)."
+              echo "Run \`infra/entra/setup-entra.ps1\`, or write the demo reset's secret, as the log shows, then run Spin up again."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$status"

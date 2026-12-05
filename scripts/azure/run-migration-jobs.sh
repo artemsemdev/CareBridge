@@ -12,8 +12,10 @@
 #   --dry-run    print the 'az containerapp job start' calls instead of making them; wait for nothing
 #
 # The jobs are the AppHost's migrators (PublishAsMigrationJob in src/AppHost/CareBridge.Hosting): every module in
-# infra/azure that declares a 'Microsoft.App/jobs' resource. infra/azure is the AppHost's own output, kept identical by
-# the azure-infra drift check, and every environment has the same jobs, so the list holds for dev and demo.
+# infra/azure that declares a 'Microsoft.App/jobs' resource and is named '*-migrator'. The other job, 'demo-reset' (#99,
+# the synthetic data generator), is never started by a deployment: an operator starts it by hand (docs/deployment/azure.md,
+# "Demo reset"). infra/azure is the AppHost's own output, kept identical by the azure-infra drift check, and every
+# environment has the same jobs, so the list holds for dev and demo.
 #
 # Environment:
 #   AZ                   the Azure CLI to run (default: az); the tests point it at a fake (scripts/azure/tests)
@@ -36,11 +38,14 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 az_cli="${AZ:-az}"
 poll_interval="${POLL_INTERVAL:-10}"
 
-# The migration jobs, in a stable order.
+# The migration jobs, in a stable order: the '*-migrator' jobs only, never the manual demo-reset job.
 list_jobs() {
-  local file
+  local file name
   while IFS= read -r file; do
-    basename "$(dirname "$file")"
+    name="$(basename "$(dirname "$file")")"
+    case "$name" in
+      *-migrator) echo "$name" ;;
+    esac
   done < <(grep -l -E "^resource [A-Za-z0-9_]+ 'Microsoft\.App/jobs@" "$repo_root"/infra/azure/*/*.bicep 2>/dev/null | LC_ALL=C sort)
 }
 

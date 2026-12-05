@@ -31,8 +31,10 @@ What `AddCareBridgeSecurity` does:
   ServiceDefaults health probes (`/health/live`, `/health/ready`) opt out with `AllowAnonymous()`.
 - Registers `ICurrentActor`, which reads the actor from the validated token only, never from a header or the body.
 
-Client credentials (machine-to-machine) tokens: one machine client exists, the device simulator, which records readings
-through monitoring; see [security.md](../../../docs/developer/security.md#6-client-credentials).
+Client credentials (machine-to-machine) tokens: two machine clients exist. The device simulator records readings through
+monitoring (`ApplicationRoles.ObservationsIngest`). The synthetic data generator populates the demo through care
+management, monitoring and coordination (`ApplicationRoles.SyntheticDataGenerate`, #99). See
+[security.md](../../../docs/developer/security.md#6-client-credentials).
 
 Dependencies: the ASP.NET Core shared framework and `Microsoft.AspNetCore.Authentication.JwtBearer`. Like every
 building block it never references a context (`tests/Architecture.Tests`), and a context's `*.Domain` project may not

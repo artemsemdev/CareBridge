@@ -241,7 +241,7 @@ when it was checked) is shown and requested only with `audit.verify`, and the CS
   and leaves the chosen persona in `sessionStorage`, and the landing page signs it in when the sign-out is back. The
   product tour (`ProductTour`, its steps per role in `src/app/demo/tour-steps.ts`) starts once after a one-click
   sign-in and from the user menu. The synthetic-data banner shows on every page, with the demo data's last reset from
-  `GET /bff/demo/status` (#99) when it answers. The tests and stories mock all three (`src/shared/demo/testing`); by
+  `GET /bff/demo/status` (#99). The tests and stories mock all three (`src/shared/demo/testing`); by
   default the demo sign-in is off and the status `404`.
 - **No development user.** Every build reads the user from the BFF, so the app needs the BFF: run it with
   `aspire run` and open https://localhost:7100. `pnpm dev` on its own has no BFF behind `/bff/user` and shows
