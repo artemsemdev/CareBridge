@@ -1,11 +1,16 @@
 import { spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   closeSync,
   existsSync,
+  fstatSync,
+  ftruncateSync,
   mkdirSync,
   openSync,
   readFileSync,
+  readSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import path from "node:path";
 
@@ -94,10 +99,9 @@ export function appendResourceUsage(
     ...ids,
   ]).trim();
   mkdirSync(path.dirname(file), { recursive: true });
-  const previous = existsSync(file) ? readFileSync(file, "utf8") : "";
-  writeFileSync(
+  appendFileSync(
     file,
-    `${previous}## ${heading} (${new Date().toISOString()})\n${usage}\n\n`,
+    `## ${heading} (${new Date().toISOString()})\n${usage}\n\n`,
   );
 }
 
@@ -139,7 +143,8 @@ export function captureContainerLogs(options: {
       options.directory,
       `${resourceNameOf(container.name)}.log`,
     );
-    const descriptor = openSync(file, "w");
+    // One descriptor for docker's output and the masking pass, so the file is never reopened by path.
+    const descriptor = openSync(file, "w+");
     try {
       spawnSync(
         "docker",
@@ -148,13 +153,17 @@ export function captureContainerLogs(options: {
           stdio: ["ignore", descriptor, descriptor],
         },
       );
+      const raw = Buffer.alloc(fstatSync(descriptor).size);
+      readSync(descriptor, raw, 0, raw.length, 0);
+      ftruncateSync(descriptor, 0);
+      writeSync(
+        descriptor,
+        maskSecrets(raw.toString("utf8"), options.secrets),
+        0,
+      );
     } finally {
       closeSync(descriptor);
     }
-    writeFileSync(
-      file,
-      maskSecrets(readFileSync(file, "utf8"), options.secrets),
-    );
     written.push(file);
   }
   return written;
