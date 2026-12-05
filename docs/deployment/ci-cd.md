@@ -318,6 +318,9 @@ The run then fails, and the job summary lists the revisions it went back to. A f
 earlier, with no app changed, so there is nothing to roll back. After a successful run, `retire` deactivates the older
 revisions; an inactive revision costs nothing.
 
+Rolling back by hand after a run that passed (with the run's capture file, or without it), and what to check
+afterwards, is the [deployment rollback runbook](../runbooks/deployment-rollback.md).
+
 ### One-time setup
 
 For a fork or copy that deploys to its own subscription; this repository does none of it. In order:

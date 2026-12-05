@@ -145,7 +145,7 @@ terraform apply -var-file=environments/prod.tfvars
 
 AKS Workload Identity. Each pod gets a federated token scoped to its managed identity. No connection strings, passwords, or API keys stored in GitHub or Kubernetes.
 
-See [Azure Architecture — Workload Identity](../architecture/azure-architecture.md#aks-workload-identity).
+See [Azure Architecture — Workload Identity](../architecture/azure-architecture.md#9-aks-workload-identity).
 
 ---
 
@@ -169,4 +169,4 @@ See [Azure Architecture — Workload Identity](../architecture/azure-architectur
 - **Database:** Forward-only by convention. Create a new migration to fix issues.
 - **Immediate response time:** Rollback should complete within 5 minutes.
 
-See [Deployment Rollback runbook](../runbooks/deployment-rollback.md).
+The v2 procedure (Container Apps revisions, no Helm) is the [deployment rollback runbook](../runbooks/deployment-rollback.md).

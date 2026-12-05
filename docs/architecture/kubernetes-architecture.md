@@ -378,7 +378,7 @@ helm rollback case-service <revision> -n carebridge-app
 kubectl rollout status deployment/case-service -n carebridge-app
 ```
 
-See [Deployment Rollback Runbook](../runbooks/deployment-rollback.md).
+The v2 procedure (Container Apps revisions, no Helm) is the [deployment rollback runbook](../runbooks/deployment-rollback.md).
 
 ---
 
@@ -415,7 +415,7 @@ metadata:
     azure.workload.identity/use: "true"
 ```
 
-The corresponding pod spec references this ServiceAccount, and Azure AD issues a federated token scoped to the specific managed identity. See [Azure Architecture — Workload Identity](azure-architecture.md#aks-workload-identity) for identity-to-resource mappings.
+The corresponding pod spec references this ServiceAccount, and Azure AD issues a federated token scoped to the specific managed identity. See [Azure Architecture — Workload Identity](azure-architecture.md#9-aks-workload-identity) for identity-to-resource mappings.
 
 ---
 
