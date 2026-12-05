@@ -13,7 +13,7 @@ function ConfigurationPage() {
   return (
     <PlaceholderPage
       title="Configuration"
-      description="Notification templates, alert thresholds and the demo data reset. They arrive with the monitoring (M4), notifications (M5) and launch (M8) milestones."
+      description="Notification templates and alert thresholds cannot be changed from this screen yet."
     />
   );
 }

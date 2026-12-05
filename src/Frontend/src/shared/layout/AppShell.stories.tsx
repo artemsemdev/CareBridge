@@ -13,8 +13,8 @@ function PlaceholderPage({ title }: { title: string }) {
     <div className="flex max-w-3xl flex-col gap-3">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       <p className="text-muted-foreground">
-        Synthetic page content. The screens arrive with the care coordination
-        milestones.
+        Synthetic page content. These stories show the shell around a screen,
+        not the screen.
       </p>
       <div className="flex flex-wrap gap-2">
         <SeverityBadge severity="critical" />

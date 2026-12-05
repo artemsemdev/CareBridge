@@ -9,8 +9,8 @@ interface PlaceholderPageProps {
 }
 
 /**
- * A screen that is routed and guarded but not built yet (the walking skeleton, M2). Each one is replaced by its
- * bounded context's feature in the milestone the description names.
+ * A screen that is routed and guarded but not built yet: Appointments (the schedule across cases) and Configuration.
+ * Its description says what is missing and, where it exists, where to do it instead.
  */
 export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
   return (

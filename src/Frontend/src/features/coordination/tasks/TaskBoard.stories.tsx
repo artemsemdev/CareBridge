@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
+import { activeTaskStatuses } from "@/features/coordination/api/tasks";
 import { TaskBoard } from "@/features/coordination/tasks/TaskBoard";
+import type { TaskBoardColumn } from "@/features/coordination/tasks/TaskBoard";
 import { TaskQueueEmpty } from "@/features/coordination/tasks/TaskQueueParts";
 import {
   coraSubject,
@@ -8,16 +10,34 @@ import {
   taskFixtureNow,
   taskId,
 } from "@/features/coordination/testing/task-fixtures";
+import type {
+  CareTaskStatus,
+  TaskResponse,
+} from "@/shared/api/generated/coordination";
 import { withFixedNow } from "../../../../.storybook/clock";
 import { FailedRequest } from "../../../../.storybook/request-states";
 import { waitForStory, withRouter } from "../../../../.storybook/router";
+
+/** The board's columns for `tasks`, as the page's per-status queries give them: one per active status, all read. */
+function columnsOf(
+  tasks: readonly TaskResponse[],
+  more: Partial<Record<CareTaskStatus, boolean>> = {},
+  onLoadMore: () => void = fn(),
+): TaskBoardColumn[] {
+  return activeTaskStatuses.map((status) => ({
+    status,
+    tasks: tasks.filter((task) => task.status === status),
+    hasMore: more[status] === true,
+    onLoadMore,
+  }));
+}
 
 const meta = {
   title: "Coordination/Work queue/Board",
   component: TaskBoard,
   decorators: [withFixedNow(taskFixtureNow), withRouter("/tasks?view=team")],
   args: {
-    tasks: sampleTasks,
+    columns: columnsOf(sampleTasks),
     search: { view: "team" },
     abilities: { canWrite: true, canAssign: true, subject: coraSubject },
     onAction: fn(),
@@ -119,9 +139,33 @@ export const ReadOnly: Story = {
   },
 };
 
+/**
+ * Each column pages on its own (#305): a column with more tasks than its first page says so in its count ("3+") and ends
+ * with its own "Load more", while the other columns show all of theirs.
+ */
+export const MoreInAColumn: Story = {
+  args: { columns: columnsOf(sampleTasks, { open: true }) },
+  play: async ({ canvas, canvasElement, args, userEvent }) => {
+    await waitForStory(canvasElement);
+    const open = within(canvas.getByRole("region", { name: "Open (3+)" }));
+    await expect(
+      canvas.getByRole("region", { name: "In progress (1)" }),
+    ).toBeVisible();
+    await expect(
+      canvas.getAllByRole("button", { name: /^Load more/ }),
+    ).toHaveLength(1);
+    await userEvent.click(
+      open.getByRole("button", { name: "Load more: Open" }),
+    );
+    await expect(args.columns[0]?.onLoadMore).toHaveBeenCalledOnce();
+  },
+};
+
 /** A column with nothing in it says so. */
 export const EmptyColumns: Story = {
-  args: { tasks: sampleTasks.filter((task) => task.status === "open") },
+  args: {
+    columns: columnsOf(sampleTasks.filter((task) => task.status === "open")),
+  },
   play: async ({ canvas, canvasElement }) => {
     await waitForStory(canvasElement);
     await expect(

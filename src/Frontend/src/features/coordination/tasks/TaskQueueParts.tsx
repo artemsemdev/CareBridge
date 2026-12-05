@@ -142,17 +142,20 @@ export function TaskQueueEmpty({
   return <EmptyState icon={ClipboardCheckIcon} {...emptyTexts[view]} />;
 }
 
-/** Below the tasks: how many are shown, politely announced when it changes, and "Load more" while the API has more. */
+/**
+ * Below the tasks: how many are shown, politely announced when it changes, and "Load more" while the API has more. The
+ * board leaves `onLoadMore` out: each of its columns has its own "Load more".
+ */
 export function TaskQueueFooter({
   count,
   hasMore,
-  loading,
+  loading = false,
   onLoadMore,
 }: {
   count: number;
   hasMore: boolean;
-  loading: boolean;
-  onLoadMore: () => void;
+  loading?: boolean;
+  onLoadMore?: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -161,11 +164,13 @@ export function TaskQueueFooter({
         aria-live="polite"
         className="text-sm text-muted-foreground"
       >
-        {hasMore
-          ? `Showing the first ${String(count)} tasks.`
-          : `Showing all ${String(count)} ${count === 1 ? "task" : "tasks"}.`}
+        {!hasMore
+          ? `Showing all ${String(count)} ${count === 1 ? "task" : "tasks"}.`
+          : onLoadMore === undefined
+            ? `Showing ${String(count)} tasks. A column whose count ends in "+" has more.`
+            : `Showing the first ${String(count)} tasks.`}
       </p>
-      {hasMore && (
+      {hasMore && onLoadMore !== undefined && (
         <Button variant="outline" disabled={loading} onClick={onLoadMore}>
           {loading ? "Loading more…" : "Load more"}
         </Button>

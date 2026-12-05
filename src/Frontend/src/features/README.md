@@ -109,8 +109,9 @@ every `taskChanged` push, and `api/appointments.ts` (a case's appointments, prop
 
 - the work queue (`tasks/TaskQueuePage.tsx`, `/tasks`), for `coordination.read`: the views "Assigned to me" (the
   default: the user's work), due soon, overdue, unassigned and everyone, as links in the address; the filters
-  (`tasks/task-queue-search.ts`; the active statuses by default); a board with a column per status chosen or a list
-  (TanStack Table); each card or row with its priority, type, SLA (`components/TaskDue.tsx`: due in, overdue by, on a
+  (`tasks/task-queue-search.ts`; the active statuses by default); a board with a column per status chosen, each read
+  by its own query (`tasks/use-task-board.ts`, `status=<status>`, #305) with its own "Load more" and a count that ends
+  in "+" while the API has more, or a list (TanStack Table) read in one query; each card or row with its priority, type, SLA (`components/TaskDue.tsx`: due in, overdue by, on a
   minute clock) and assignee. No drag and drop: a status changes only through its action.
 - the task drawer (`tasks/TaskDrawer.tsx`, `?task=<id>`, so it deep-links): the task, where it comes from (the alert,
   the milestone), its actions and its history. Actions follow the state machine and the assignment rules
