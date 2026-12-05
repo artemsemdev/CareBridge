@@ -11,6 +11,7 @@ import {
   toAlertListParams,
 } from "@/features/monitoring/alerts/alert-queue-search";
 import { batchOutcomeLabels } from "@/features/monitoring/alerts/batch-outcome";
+import { repoPath } from "@/test/repo-path";
 
 const caseGuid = "019ae1a0-0000-7000-8000-000000000001";
 
@@ -91,7 +92,7 @@ describe("the alert queue's search params", () => {
 
 // The snapshot openapi.config.ts generates the client from (paths relative to src/Frontend, where Vitest runs).
 const document = JSON.parse(
-  readFileSync("../../contracts/openapi/monitoring.v1.json", "utf8"),
+  readFileSync(repoPath("contracts/openapi/monitoring.v1.json"), "utf8"),
 ) as { components: { schemas: Record<string, { enum?: string[] }> } };
 
 function apiEnum(name: string): string[] {

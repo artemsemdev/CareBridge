@@ -12,6 +12,7 @@ import {
 } from "@/features/care-management/intake/open-case-schema";
 import type { OpenCaseFormOutput } from "@/features/care-management/intake/open-case-schema";
 import type { OpenCaseRequest } from "@/shared/api/generated/care-management";
+import { repoPath } from "@/test/repo-path";
 
 // The intake schema is written by hand from the API's rules (open-case-schema.ts explains why). These tests keep it in
 // step with the OpenAPI document the client is generated from, so a change to the API's request fails here.
@@ -41,7 +42,7 @@ interface SchemaObject {
 
 // The snapshot openapi.config.ts generates the client from (paths relative to src/Frontend, where Vitest runs).
 const document = JSON.parse(
-  readFileSync("../../contracts/openapi/care-management.v1.json", "utf8"),
+  readFileSync(repoPath("contracts/openapi/care-management.v1.json"), "utf8"),
 ) as {
   components: { schemas: Record<string, SchemaObject> };
   paths: Record<

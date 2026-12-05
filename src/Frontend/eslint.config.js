@@ -114,6 +114,8 @@ export default defineConfig([
     "storybook-static",
     "playwright-report",
     "test-results",
+    // StrykerJS's sandbox, a copy of the app with mutated sources (#95).
+    ".stryker-tmp",
   ]),
   {
     // Every file is type-checked: src through tsconfig.app.json, the tests through tsconfig.test.json, the stories

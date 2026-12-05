@@ -4,10 +4,11 @@ import {
   auditEventTypes,
   shortEventType,
 } from "@/features/audit/explorer/audit-event-types";
+import { repoPath } from "@/test/repo-path";
 
 describe("auditEventTypes", () => {
   it("are the event types of contracts/events, which the audit log records", () => {
-    const committed = readdirSync("../../contracts/events")
+    const committed = readdirSync(repoPath("contracts/events"))
       .filter((file) => file.endsWith(".schema.json"))
       .map((file) => file.replace(/\.v\d+\.schema\.json$/, ""));
 

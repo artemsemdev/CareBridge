@@ -6,3 +6,6 @@ test-results/
 # Screenshots Vitest's browser mode takes of failing Storybook tests. The visual baselines in tests/visual/__screenshots__
 # are committed.
 src/**/__screenshots__/
+# Mutation testing (#95, pnpm test:mutation): StrykerJS's sandbox, a copy of the app with mutated sources. The reports
+# go to ../../artifacts/mutation, which the root .gitignore covers.
+.stryker-tmp/

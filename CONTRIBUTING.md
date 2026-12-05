@@ -247,6 +247,20 @@ Where to read the results:
 
 `scripts/ci/run-tests.sh` writes the same TRX files and coverage locally to `artifacts/test-results/<suite>/`; summarize them with `python3 scripts/ci/trx-summary.py artifacts/test-results/<suite>`. The script builds in Release unless `CONFIGURATION` is set. Test projects are selected by name (`tests/**/*Tests.csproj`), so a new context's `<Context>.Domain.Tests`, `.Api.Tests` and `.Integration.Tests` projects run in the right jobs without workflow changes.
 
+### Mutation testing
+
+[`.github/workflows/mutation.yml`](.github/workflows/mutation.yml) runs mutation testing (#95, [test strategy §4.5](docs/testing/test-strategy.md#45-mutation-testing)): Stryker.NET on every `*.Domain` project and StrykerJS on the SPA's `src/features`. It runs on demand (Actions → "Mutation testing" → Run workflow), before each release, and on pull requests that change the mutation set-up (the Stryker configurations, `scripts/ci/run-mutation.sh`, `scripts/ci/mutation-summary.py`, `tests/Directory.Build.targets`, the workflow); there is no schedule. It is not a required check.
+
+| Check (job) | What it proves | Reproduce locally |
+|---|---|---|
+| `domain (<Context>)` | The context's domain tests kill at least 60 % of the mutants of `<Context>.Domain` (Stryker.NET's break threshold, ADR-019). Uploads the HTML and JSON report as `mutation-<Context>.Domain`. | `dotnet tool restore && scripts/ci/run-mutation.sh <Context>` (every context without an argument; `MUTATION_CONCURRENCY=4` on a busy machine) |
+| `web (<feature>)` | The StrykerJS score of `src/features/<feature>`, a reported trend with no threshold. Uploads `mutation-Frontend.features.<feature>`. | `cd src/Frontend && MUTATION_FEATURE=<feature> pnpm test:mutation` (all of `src/features` without the variable) |
+| `summary` | Writes every score to the run's summary and fails when a `*.Domain` project is below 60 % or has no report. | `python3 scripts/ci/mutation-summary.py artifacts/mutation` |
+
+The reports are in `artifacts/mutation/<project>/reports/` (gitignored); open `mutation-report.html`. Run the workflow before a release and after changing domain rules or their tests.
+
+**The README badge** is a static [shields.io](https://shields.io) badge with the score of all `*.Domain` projects together. Nothing updates it automatically, so the workflow needs no secret, no token with write access and no external dashboard: after a run on `master`, copy the badge line from the `summary` job's summary into `README.md` when the rounded score changed.
+
 ## Definition of Done
 
 A change is done when all of the following are true. Tick what applies in the pull request, and say why for any item that does not apply.

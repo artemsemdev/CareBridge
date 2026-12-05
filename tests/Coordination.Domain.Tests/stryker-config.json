@@ -1,0 +1,14 @@
+{
+  "stryker-config": {
+    "project": "Coordination.Domain.csproj",
+    "test-projects": ["Coordination.Domain.Tests.csproj"],
+    "test-runner": "mtp",
+    "mutation-level": "Standard",
+    "reporters": ["progress", "html", "json", "markdown"],
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 60
+    }
+  }
+}

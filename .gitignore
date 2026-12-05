@@ -42,6 +42,10 @@ coverage-report/
 *.cobertura.xml
 lcov.info
 
+# Mutation testing (#95): Stryker.NET writes to artifacts/mutation through scripts/ci/run-mutation.sh, or to
+# StrykerOutput/ when it runs on its own. StrykerJS's folders are in src/Frontend/.gitignore.
+StrykerOutput/
+
 # NuGet
 *.nupkg
 *.snupkg

@@ -373,6 +373,42 @@ Summary - CareBridge
   Method coverage: 55.2% (79 of 143)
 ```
 
+### Mutation testing
+
+Coverage says which lines ran; mutation testing says whether a test would fail if a line changed. Stryker changes the
+code one small mutation at a time (`>=` becomes `>`, a condition becomes `true`, a statement disappears) and runs the
+tests against each mutant. A mutant that no test fails on has **survived**: the tests do not pin that behavior down.
+The gate is a mutation score of at least 60 % on every `*.Domain` project
+([strategy §4.5](test-strategy.md#45-mutation-testing)).
+
+```bash
+dotnet tool restore                                       # Stryker.NET is a local tool
+scripts/ci/run-mutation.sh Monitoring                     # one context; no argument: every *.Domain project
+MUTATION_CONCURRENCY=4 scripts/ci/run-mutation.sh         # fewer parallel test runs on a busy machine
+python3 scripts/ci/mutation-summary.py artifacts/mutation # the score table
+```
+
+Each context's configuration is `tests/<Context>.Domain.Tests/stryker-config.json`; the report to read is
+`artifacts/mutation/<Context>.Domain/reports/mutation-report.html`, which shows every surviving mutant in its source.
+
+Stryker.NET runs the tests through its Microsoft Testing Platform runner. Under VSTest an xUnit v3 project runs its
+tests in a child process, where Stryker cannot switch mutants on (every mutant would survive), so the builds that
+`run-mutation.sh` starts set `CareBridgeMutationTesting=true`, and `tests/Directory.Build.targets` then swaps the
+`*.Domain.Tests` projects from `xunit.v3.mtp-off` to `xunit.v3.mtp-v2` with the MTP command line. The swapped package
+graph is written to `obj/packages.mutation.lock.json`; the committed lock files and `dotnet test` are unaffected.
+
+When a mutant survives, read it as a question about the tests: is the behavior it changes something the domain
+promises (then add the assertion or the case that pins it down), or is it equivalent, unreachable or cosmetic (an
+exception message, a `ToString`)? Do not write a test only to kill a mutant; a test that asserts nothing a reader
+cares about raises the score without making the suite better.
+
+In the SPA, `pnpm test:mutation` runs StrykerJS on `src/features` (`MUTATION_FEATURE=<feature>` for one feature
+folder), with the Vitest runner on the `unit` project; the score is a reported trend, not a gate. StrykerJS runs the
+tests in a copy of `src/Frontend` (`.stryker-tmp/sandbox-*`), so a test that reads a file outside the SPA, such as a
+contract under `contracts/` or a context's README, takes its path from `repoPath("contracts/...")`
+(`src/test/repo-path.ts`), never from a path relative to the working directory: `../../contracts` would point into
+`src/Frontend` in the sandbox.
+
 ## 8. Frontend tests (the v2 SPA)
 
 The v2 SPA in `src/Frontend` is tested with **Vitest 5** in **jsdom**, **React Testing Library**,
