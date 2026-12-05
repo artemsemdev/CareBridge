@@ -6,6 +6,7 @@ import {
   maxDischargeAgeInDays,
   normalizeDiagnosisCode,
   openCaseFields,
+  openCaseFieldsNotOffered,
   openCaseMessages,
   openCaseSchema,
   toIsoDate,
@@ -64,14 +65,28 @@ const properties = requestSchema.properties ?? {};
 const openCase = document.paths["/api/v1/cases"]?.post;
 
 describe("the intake schema and the OpenAPI document", () => {
-  it("has exactly the request's fields, all required", () => {
+  it("has exactly the request's fields, all required, besides the ones it never offers", () => {
     expect([...Object.keys(properties)].sort()).toEqual(
-      [...openCaseFields].sort(),
+      [...openCaseFields, ...openCaseFieldsNotOffered].sort(),
     );
     expect([...(requestSchema.required ?? [])].sort()).toEqual(
       [...openCaseFields].sort(),
     );
     expectTypeOf<OpenCaseFormOutput>().toExtend<OpenCaseRequest>();
+  });
+
+  it("never sends the client-chosen case id (#99), which the document makes optional", () => {
+    expect(properties.id?.format).toBe("uuid");
+    expect(requestSchema.required ?? []).not.toContain("id");
+    expectTypeOf<OpenCaseFormOutput>().not.toHaveProperty("id");
+    expect(
+      schema.parse({
+        patientRef: "PT-000123",
+        primaryDiagnosis: "I50.9",
+        dischargeDate: "2026-11-28",
+        id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+      }),
+    ).not.toHaveProperty("id");
   });
 
   it("applies the rules the document describes", () => {

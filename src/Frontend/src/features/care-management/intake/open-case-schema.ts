@@ -16,11 +16,23 @@ import type { OpenCaseRequest } from "@/shared/api/generated/care-management";
  * The client check is a convenience: the API validates again and its field errors are shown on the same fields.
  */
 
-/** The intake fields, in form order. They are `OpenCaseRequest`'s properties, which the API's field errors name. */
+/**
+ * The intake fields, in form order. They are `OpenCaseRequest`'s required properties, which the API's field errors
+ * name.
+ */
 export const openCaseFields = [
   "patientRef",
   "primaryDiagnosis",
   "dischargeDate",
+] as const satisfies readonly (keyof OpenCaseRequest)[];
+
+/**
+ * `OpenCaseRequest`'s optional properties that the form never offers or sends. `id` (#99) lets a client choose the new
+ * case's id; the synthetic data generator opens its fixed demo cases with it. A case opened at intake always gets an
+ * id the API generates.
+ */
+export const openCaseFieldsNotOffered = [
+  "id",
 ] as const satisfies readonly (keyof OpenCaseRequest)[];
 
 export type OpenCaseField = (typeof openCaseFields)[number];
