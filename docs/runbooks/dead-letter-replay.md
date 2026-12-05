@@ -8,9 +8,23 @@
 
 ## When to use it
 
+- The Azure alert `cb-<env>-wolverine-dead-letters` fired (#278, severity 3): a context reports rows in its
+  `wolverine_dead_letters` table, usually handler failures. Its search results name the context (`Context`, the
+  `AppRoleName`) and the count; continue below. It resolves by itself when the context's count is back to 0, but also
+  when the context scales to zero and stops reporting, so check with `list` even after it resolved.
+- The Azure alert `cb-<env>-servicebus-dead-letters` fired (#278, severity 3): a topic's subscription holds dead-lettered
+  messages in its native dead-letter sub-queue. The alert names the topic (`EntityName`), not the subscription; each
+  subscription is named after the context that reads it ([messaging guide §5](../developer/messaging.md#5-topology)).
+  Most often the context is down or scaled to zero and has not drained its sub-queue yet: once it runs, the messages
+  move into its `wolverine_dead_letters` table, this alert resolves at its next evaluation (every 15 minutes) and the
+  Wolverine alert above takes over; then continue below.
+  The BFF's `bff` subscriptions are the exception: the live-update listener dead-letters a malformed event natively and
+  nothing drains it, so the alert stays until someone inspects and deletes it with Service Bus Explorer in the portal
+  (this tool reads a context's database only).
 - The `messaging-dead-letters` health check of a context is `Degraded`, or the `carebridge.messaging.dead_letters`
-  gauge is above 0 (Aspire dashboard locally; in Azure the workbook's *Dead letters per service and store* panel.
-  There is no alert rule for it yet: look at it during every incident, [runbooks](README.md#alert-or-symptom-to-runbook)).
+  gauge is above 0 (Aspire dashboard locally; in Azure the workbook's *Dead letters per service and store* panel,
+  which the [runbooks](README.md#alert-or-symptom-to-runbook) check in every incident: the alerts above miss a context
+  that is scaled to zero).
 - A context logs "dead letters grew" warnings.
 - After an outage, a bad deployment or a rollback, to hand back what failed meanwhile
   ([deployment rollback](deployment-rollback.md), [incident response](incident-response.md)).

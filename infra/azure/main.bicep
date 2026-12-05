@@ -138,6 +138,7 @@ module slo_alerts 'slo-alerts/slo-alerts.bicep' = {
     workspaceId: logs.outputs.logAnalyticsWorkspaceId
     actionGroupId: alert_routing.outputs.id
     containerAppsDefaultDomain: aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
+    serviceBusNamespaceId: messaging.outputs.id
     demoHoursStartUtc: '8'
     demoHoursEndUtc: '20'
     demoWeekdaysOnly: 'true'

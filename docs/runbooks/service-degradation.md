@@ -225,7 +225,8 @@ The incident is over when all of these hold, not when the first request succeeds
 4. **Dead letters 0** in every context: `q <database> "select count(*) from wolverine.wolverine_dead_letters"`, or the
    [dead-letter tool](dead-letter-replay.md#6-verify); the `messaging-dead-letters` checks are `Healthy` and the gauge
    is 0. While a context's database was away its dead-letter monitor could not count ("counting dead letters failed"),
-   so check after the recovery, not during it.
+   and the gauge, with the `cb-<env>-wolverine-dead-letters` alert that reads it, repeated the last count: check after
+   the recovery, not during it.
 5. **No event lost, none handled twice:** what the producer committed, each consumer has, once. Insights' archive
    (`event_archive`) and audit's log (`audit_records`) keep every event they handled, keyed by event id; the event
    type is stored without its version (`carebridge.monitoring.observation-recorded`, the version is in

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests of the deploy workflow's scripts (#59) against a fake Azure CLI (scripts/azure/tests/fake-az), a fake Aspire
 # CLI, curl and pnpm: the migration jobs, the revision capture, the switch to the new revisions, the health wait, the
-# rollback and the clean-up, the post-deployment smoke script, deploy.sh --migration-jobs, teardown.sh (#57), and
-# postgres-power.sh and spin-up.sh (#97). Nothing
-# here talks to Azure. Run by the azure-infra job in .github/workflows/ci.yml.
+# rollback and the clean-up, the post-deployment smoke script, deploy.sh --migration-jobs and the alert rules deploy.sh
+# deploys (#278), teardown.sh (#57), and postgres-power.sh and spin-up.sh (#97). Nothing here talks to Azure. Run by the
+# azure-infra job in .github/workflows/ci.yml.
 #
 #   scripts/azure/tests/cd-scripts.test.sh
 set -euo pipefail
@@ -404,6 +404,46 @@ begin "deploy.sh deploys the whole environment"
 run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev
 expect_status 0
 expect_call "aspire deploy --apphost src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj --environment dev --non-interactive"
+end
+
+# 'aspire deploy' applies infra/azure/main.bicep, so the alert rules it deploys are the ones wired there.
+begin "deploy.sh deploys the Service Bus dead-letter alert with the SLO alerts, routed to the action group (#278)"
+main_bicep="$repo_root/infra/azure/main.bicep"
+slo_bicep="$repo_root/infra/azure/slo-alerts/slo-alerts.bicep"
+# The slo_alerts module block of main.bicep: from its declaration to the next module.
+slo_module="$(sed -n "/^module slo_alerts 'slo-alerts\/slo-alerts.bicep'/,/^}/p" "$main_bicep")"
+for wiring in "serviceBusNamespaceId: messaging.outputs.id" "actionGroupId: alert_routing.outputs.id"; do
+  grep -q -F -- "$wiring" <<<"$slo_module" || fail "main.bicep's slo_alerts module lacks '$wiring'."
+done
+dead_letter_alert="$(sed -n "/^resource deadLetterAlert 'Microsoft.Insights\/metricAlerts@/,/^}/p" "$slo_bicep")"
+[ -n "$dead_letter_alert" ] || fail "slo-alerts.bicep has no deadLetterAlert metric alert."
+for property in "metricNamespace: 'Microsoft.ServiceBus/namespaces'" "metricName: 'DeadletteredMessages'" \
+  "name: 'EntityName'" "timeAggregation: 'Maximum'" "operator: 'GreaterThan'" "threshold: 0" "severity: 3" \
+  "evaluationFrequency: 'PT15M'" "windowSize: 'PT15M'" "serviceBusNamespaceId" "actionGroupId: actionGroupId" \
+  "docs/runbooks/dead-letter-replay.md"; do
+  grep -q -F -- "$property" <<<"$dead_letter_alert" || fail "the dead-letter alert lacks '$property'."
+done
+[ -f "$repo_root/docs/runbooks/dead-letter-replay.md" ] || fail "the alert's runbook docs/runbooks/dead-letter-replay.md is missing."
+end
+
+begin "deploy.sh deploys the alert on the contexts' wolverine_dead_letters tables, routed to the action group (#278)"
+grep -q -F -- "workspaceId: logs.outputs.logAnalyticsWorkspaceId" <<<"$slo_module" ||
+  fail "main.bicep's slo_alerts module does not pass the Log Analytics workspace."
+wolverine_alert="$(sed -n "/^resource wolverineDeadLetterAlert 'Microsoft.Insights\/scheduledQueryRules@2023-12-01'/,/^}/p" "$slo_bicep")"
+[ -n "$wolverine_alert" ] || fail "slo-alerts.bicep has no wolverineDeadLetterAlert log alert."
+for property in "name: '\${namePrefix}-wolverine-dead-letters'" "kind: 'LogAlert'" "severity: 3" "workspaceId" \
+  "evaluationFrequency: 'PT15M'" "windowSize: 'PT15M'" "query: trim(wolverineDeadLettersQuery)" \
+  "timeAggregation: 'Count'" "operator: 'GreaterThan'" "threshold: 0" "autoMitigate: true" "actionGroupId" \
+  "docs/runbooks/dead-letter-replay.md"; do
+  grep -q -F -- "$property" <<<"$wolverine_alert" || fail "the Wolverine dead-letter alert lacks '$property'."
+done
+# The query: the dead-letter gauge of the Wolverine store, latest value per context, above 0.
+wolverine_query="$(sed -n "/^var wolverineDeadLettersQuery = '''/,/^'''/p" "$slo_bicep")"
+for clause in 'AppMetrics' '| where Name == "carebridge.messaging.dead_letters"' \
+  '| where tostring(Properties["carebridge.dead_letter.store"]) == "wolverine"' \
+  '| summarize arg_max(TimeGenerated, Sum) by AppRoleName' '| where Sum > 0'; do
+  grep -q -F -- "$clause" <<<"$wolverine_query" || fail "the Wolverine dead-letter query lacks '$clause'."
+done
 end
 
 begin "deploy.sh refuses a full deployment without a context API's client ID (#203)"

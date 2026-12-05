@@ -18,6 +18,20 @@
 // never burns the budget. A long window needs a minimum number of events, so one failed request on an idle demo does not
 // page anyone. The rules notify the action group of alert-routing.bicep.
 //
+// Next to them, two dead-letter alerts (#278), severity 3, on the same action group, with the runbook
+// docs/runbooks/dead-letter-replay.md; between them they cover both places a dead letter can be (docs/developer/messaging.md
+// section 8):
+//
+//   servicebus-dead-letters  metric alert on the Service Bus namespace's DeadletteredMessages, the maximum over 15 minutes
+//                            split by EntityName (one time series per topic): a message in a subscription's native
+//                            dead-letter sub-queue. A running context drains its sub-queues into wolverine_dead_letters
+//                            (#92), so this catches above all a context that is down or scaled to zero.
+//   wolverine-dead-letters   log alert on the workspace: the latest carebridge.messaging.dead_letters gauge of each
+//                            context for the store "wolverine" (the rows of its wolverine_dead_letters table, where handler
+//                            failures land) is above 0. It sees a context only while it runs and exports the gauge.
+//
+// Both fire at any hour, not only in demo hours, and resolve by themselves when their condition clears.
+//
 // A hand-written module that the AppHost adds with AddBicepTemplate("slo-alerts", "azure/slo-alerts.bicep") when it is
 // published; aspire publish copies it into infra/azure/slo-alerts/.
 
@@ -35,6 +49,9 @@ param actionGroupId string
 
 @description('Default domain of the Container Apps environment; the BFF\'s public FQDN is bff.<domain>.')
 param containerAppsDefaultDomain string
+
+@description('Resource ID of the Service Bus namespace (messaging module output id), whose dead letters alert.')
+param serviceBusNamespaceId string
 
 @description('Start of demo hours, hour of the day in UTC (inclusive).')
 param demoHoursStartUtc string
@@ -250,8 +267,115 @@ resource burnRateAlerts 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [f
   }
 }]
 
+// One time series per topic ('*' takes in topics added later), about $0.10 each a month
+// (docs/architecture/05-quality-attributes.md "What the SLOs cost").
+resource deadLetterAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: '${namePrefix}-servicebus-dead-letters'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'A Service Bus topic has dead-lettered messages in a subscription\'s dead-letter sub-queue (#278). Find the context, the cause and replay or purge with the runbook docs/runbooks/dead-letter-replay.md.'
+    severity: 3
+    enabled: true
+    scopes: [
+      serviceBusNamespaceId
+    ]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          criterionType: 'StaticThresholdCriterion'
+          name: 'dead-lettered-messages'
+          metricNamespace: 'Microsoft.ServiceBus/namespaces'
+          metricName: 'DeadletteredMessages'
+          dimensions: [
+            {
+              name: 'EntityName'
+              operator: 'Include'
+              values: [
+                '*'
+              ]
+            }
+          ]
+          timeAggregation: 'Maximum'
+          operator: 'GreaterThan'
+          threshold: 0
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: [
+      {
+        actionGroupId: actionGroupId
+      }
+    ]
+  }
+}
+
+// The rows of each context's wolverine_dead_letters table, as its dead-letter monitor counts them every 30 seconds and
+// the Azure Monitor exporter writes the gauge to AppMetrics (Sum is the value, AppRoleName the context). Fires (one row
+// per context) while a context's latest count in the window is above 0. The native sub-queues (store "servicebus") are
+// left to deadLetterAlert above.
+var wolverineDeadLettersQuery = '''
+AppMetrics
+| where TimeGenerated > ago(15m)
+| where Name == "carebridge.messaging.dead_letters"
+| where tostring(Properties["carebridge.dead_letter.store"]) == "wolverine"
+| summarize arg_max(TimeGenerated, Sum) by AppRoleName
+| where Sum > 0
+| project Context = AppRoleName, DeadLetters = Sum, LastReported = TimeGenerated
+'''
+
+// One rule without dimensions, so one time series ($0.50 a month at a 15-minute frequency); the alert's search results
+// name the contexts.
+resource wolverineDeadLetterAlert 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = {
+  name: '${namePrefix}-wolverine-dead-letters'
+  location: location
+  tags: tags
+  kind: 'LogAlert'
+  properties: {
+    displayName: 'Dead letters in a context\'s wolverine_dead_letters table'
+    description: 'A context reports dead letters in its wolverine_dead_letters table (handler failures, #278). Find the cause and replay or purge with the runbook docs/runbooks/dead-letter-replay.md.'
+    severity: 3
+    enabled: true
+    scopes: [
+      workspaceId
+    ]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT15M'
+    criteria: {
+      allOf: [
+        {
+          query: trim(wolverineDeadLettersQuery)
+          timeAggregation: 'Count'
+          operator: 'GreaterThan'
+          threshold: 0
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: {
+      actionGroups: [
+        actionGroupId
+      ]
+    }
+  }
+}
+
 @description('The URL the availability test probes.')
 output availabilityTestUrl string = availabilityTestUrl
 
 @description('Names of the burn-rate alert rules.')
 output burnRateAlertNames array = [for (rule, i) in rules: burnRateAlerts[i].name]
+
+@description('Name of the Service Bus dead-letter alert rule.')
+output deadLetterAlertName string = deadLetterAlert.name
+
+@description('Name of the alert rule on the contexts\' wolverine_dead_letters tables.')
+output wolverineDeadLetterAlertName string = wolverineDeadLetterAlert.name

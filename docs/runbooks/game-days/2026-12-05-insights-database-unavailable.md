@@ -151,7 +151,9 @@ lost or handled twice**, and nothing else was affected: audit, coordination and 
   #96). This failure produced no dead letters, so it adds no evidence either way. Decision: keep them on the workbook
   and in the incident checklist for now, and add one scheduled query rule in a follow-up, not in #98 (it changes the
   AppHost, the generated Bicep and `AppHostAzureMonitorTests`): `carebridge.messaging.dead_letters` above 0 for
-  15 minutes, severity 3, evaluated every 15 minutes, to `cb-<env>-ag-ops` (about $0.50 a month).
+  15 minutes, severity 3, evaluated every 15 minutes, to `cb-<env>-ag-ops` (about $0.50 a month). **Done in #278**
+  for dead letters: that rule (`cb-<env>-wolverine-dead-letters`) and a metric alert on the broker's dead-letter
+  sub-queues (`cb-<env>-servicebus-dead-letters`); the audit chain and access-audit events still have none.
 - The emulator's start-up flake: [#276](https://github.com/artemsemdev/CareBridge/issues/276).
 - Connection exhaustion on the Azure server, the realistic cause of this failure in Azure:
   [#272](https://github.com/artemsemdev/CareBridge/issues/272).

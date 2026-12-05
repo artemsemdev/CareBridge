@@ -44,7 +44,8 @@ When in doubt, pick the higher one and lower it later. Data loss is always SEV1,
 4. **Is it the platform?** Azure: [Azure status](https://azure.status.microsoft) and Service Health for the region,
    the PostgreSQL server's state (stopped by the [stop schedule](../deployment/azure.md#cost-guardrails-97)?). Locally:
    Docker running, `docker ps` shows the `postgres`, emulator and Keycloak containers.
-5. **Is data at risk?** Dead letters (`messaging-dead-letters` health check, the gauge), a growing backlog, the audit
+5. **Is data at risk?** Dead letters (`messaging-dead-letters` health check, the gauge; in Azure also the two
+   dead-letter alerts, which miss a context's table while it is scaled to zero), a growing backlog, the audit
    chain. Anything that can lose events raises the severity.
 6. **Pick the runbook** from the [index](README.md#alert-or-symptom-to-runbook) and follow it. Post the first update
    ([template](#communication)).

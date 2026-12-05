@@ -174,6 +174,58 @@ Analytics workspace (`infra/azure/slo-alerts/`). They notify the environment's a
 (`infra/azure/alert-routing/`), whose e-mail receiver is the deployment input `CAREBRIDGE_ALERT_EMAIL` (Aspire parameter
 `alert-email`). Without it the action group has no receiver and the alerts show in the portal only (Monitor > Alerts).
 
+### Dead-letter alerts
+
+Not SLOs, but they live next to them in `infra/azure/slo-alerts/` and notify the same action group (#278). A dead letter
+can be in two places ([messaging guide §7–8](../developer/messaging.md#7-error-policy)), and each has its rule:
+
+| | `cb-<env>-servicebus-dead-letters` | `cb-<env>-wolverine-dead-letters` |
+|---|---|---|
+| Kind | Metric alert on the Service Bus namespace | Log alert (scheduled query rule) on the Log Analytics workspace |
+| Watches | The subscriptions' native dead-letter sub-queues: `MaxDeliveryCount` exceeded, time to live expired | Each context's `wolverine_dead_letters` table: handler failures (three attempts, or a non-transient error at once) and the sub-queue messages the context drained |
+| Signal | `DeadletteredMessages` (`Microsoft.ServiceBus/namespaces`), aggregation **Maximum**, split by `EntityName`: one time series per topic, topics added later included | The `carebridge.messaging.dead_letters` gauge in `AppMetrics`, store `wolverine`: the latest value per context (`AppRoleName`) |
+| Condition | Greater than 0 | At least one context's latest value greater than 0 (one result row or more) |
+| Window, frequency | 15 minutes, every 15 minutes, at any hour | 15 minutes, every 15 minutes, at any hour |
+| Severity | 3 (ticket); resolves by itself | 3 (ticket); resolves by itself |
+| Runbook | [Dead-letter replay](../runbooks/dead-letter-replay.md), named in the description | The same |
+
+The log alert's query:
+
+```kusto
+AppMetrics
+| where TimeGenerated > ago(15m)
+| where Name == "carebridge.messaging.dead_letters"
+| where tostring(Properties["carebridge.dead_letter.store"]) == "wolverine"
+| summarize arg_max(TimeGenerated, Sum) by AppRoleName
+| where Sum > 0
+| project Context = AppRoleName, DeadLetters = Sum, LastReported = TimeGenerated
+```
+
+**What the gauge counts.** Each context's dead-letter monitor (`DeadLetterMonitor`, every
+`Messaging:DeadLetterPollInterval`, 30 s) reads the number of rows in its `wolverine_dead_letters` table from Wolverine's
+message store and publishes it with the tag `carebridge.dead_letter.store=wolverine`; the Azure Monitor exporter writes
+it to `AppMetrics` with the value in `Sum`. A replayed row leaves the count once the context moves it back into its
+inbox, a purged one at once. The rule has no dimensions, so it is one time series; the alert's search results name the
+contexts.
+
+**What each one misses, and why both exist.** The log alert sees a context only while it runs and exports the gauge:
+
+- **Scaled to zero or down.** No rows reach the workspace, so the rule sees nothing and resolves after two clear
+  evaluations, although the rows are still in the table: resolved does not mean handled. A context scales to zero
+  5 minutes after its last HTTP request and exports metrics about once a minute (the exporter's default), so it
+  usually reports a dead letter before it goes quiet; one in the last minute or so before it scales in is seen only
+  when it next runs. Messages the broker dead-letters for a context that is not running stay in the sub-queue, where
+  the metric alert sees them.
+- **Database down.** Counting fails (logged, retried every interval) and the gauge keeps reporting the last count it
+  took, so it is stale until the database answers. Nothing can be dead-lettered into the table meanwhile either:
+  Wolverine pauses the listener and the broker keeps the messages.
+- **Just started.** Until the first count, the context reports no value.
+- **Ingestion stopped.** At the workspace's daily cap (0.5 GB) no rows arrive and the rule stays quiet.
+
+The metric alert reads the broker, so it needs no running context, but a running context drains the sub-queues into
+its table, where only the log alert sees them. The `bff` subscriptions are drained by nobody (the BFF has no
+Wolverine inbox), so their dead letters keep the metric alert firing until someone deletes them.
+
 ### Where to see them
 
 The operations workbook, **CareBridge operations (cb-&lt;env&gt;)** (`infra/azure/workbook/`), shows both SLOs over the last
@@ -191,8 +243,10 @@ Prices from the [Azure Retail Prices API](https://prices.azure.com/api/retail/pr
 | 2 log alert rules evaluated every 5 minutes | "Alerts System Log Monitored at 5 Minute Frequency" $1.50 | $3.00 |
 | 4 log alert rules evaluated every 15 minutes or less often | "Alerts System Log Monitored at 15 Minute Frequency" $0.50 | $2.00 |
 | Action group e-mails | "Emails": first 1,000 a month free | $0 |
+| Service Bus dead-letter alert (#278): one time series per topic, 21 topics | "Alerts Metric Monitored" $0.10 per time series a month (the meter's first 10 a month are free, $1.10 if nothing else uses them) | $2.10 |
+| Wolverine dead-letter alert (#278): 1 log alert rule evaluated every 15 minutes, no dimensions | "Alerts System Log Monitored at 15 Minute Frequency" $0.50 | $0.50 |
 | Workbook | No charge | $0 |
-| **Total** | | **$11.57** |
+| **Total** | | **$14.17** |
 
 The telemetry itself is ingested into the environment's Log Analytics workspace, under its daily cap
 (`AzureLandingZone:LogDailyCapGb`, 0.5 GB). If the cap is reached, ingestion stops until the next day and the SLO
