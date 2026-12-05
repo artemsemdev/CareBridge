@@ -6,6 +6,7 @@
 #   scripts/ci/run-tests.sh architecture    # tests/Architecture.Tests
 #   scripts/ci/run-tests.sh contract        # tests/Contracts.Tests
 #   scripts/ci/run-tests.sh integration     # Category=Integration and *.Integration.Tests (needs Docker)
+#   scripts/ci/run-tests.sh resilience      # tests/Resilience.Tests, Category=Integration (needs Docker; #92)
 #   scripts/ci/run-tests.sh apphost         # tests/CareBridge.AppHost.Tests (needs Docker and the Aspire CLI)
 #
 # Extra arguments go to every 'dotnet test' call (CI passes --no-build after building the solution).
@@ -19,7 +20,7 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: $0 unit|architecture|contract|integration|apphost [dotnet test arguments...]" >&2
+  echo "Usage: $0 unit|architecture|contract|integration|resilience|apphost [dotnet test arguments...]" >&2
   exit 2
 }
 
@@ -35,6 +36,10 @@ results="artifacts/test-results/$suite"
 
 # Suites that own a whole project, so the other suites leave it out.
 dedicated='/(Architecture\.Tests|Contracts\.Tests|CareBridge\.AppHost\.Tests)/'
+
+# The resilience scenarios (#92) take PostgreSQL and the broker away and wait for recovery: they run in their own job,
+# in parallel with the integration tests, which leave them out. Their tests without Docker run in the unit suite.
+resilience='/Resilience\.Tests/'
 
 all_test_projects() {
   find tests -name '*Tests.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | LC_ALL=C sort
@@ -52,7 +57,10 @@ case "$suite" in
     projects="tests/Contracts.Tests/Contracts.Tests.csproj"
     ;;
   integration)
-    projects="$(all_test_projects | grep -v -E "$dedicated")"
+    projects="$(all_test_projects | grep -v -E "$dedicated" | grep -v -E "$resilience")"
+    ;;
+  resilience)
+    projects="tests/Resilience.Tests/Resilience.Tests.csproj"
     ;;
   apphost)
     projects="tests/CareBridge.AppHost.Tests/CareBridge.AppHost.Tests.csproj"
@@ -69,6 +77,7 @@ filter_for() {
     unit:*) echo "Category!=Integration" ;;
     integration:*.Integration.Tests.csproj) echo "" ;;
     integration:*) echo "Category=Integration" ;;
+    resilience:*) echo "Category=Integration" ;;
     *) echo "" ;;
   esac
 }

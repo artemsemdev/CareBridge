@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -47,6 +48,31 @@ public class PostgresFixture : IAsyncLifetime
 
     /// <summary>Gets the connection string of the server's default <c>postgres</c> database.</summary>
     public string ServerConnectionString => EnsureStarted()._container.GetConnectionString();
+
+    /// <summary>
+    /// Gets the server's address on the host. It changes when the server restarts (<see cref="StartServerAsync"/>):
+    /// put a <see cref="TcpProxy"/> in front of it when a service must keep one address across a restart.
+    /// </summary>
+    public DnsEndPoint ServerEndPoint
+    {
+        get
+        {
+            var container = EnsureStarted()._container;
+            return new DnsEndPoint(container.Hostname, container.GetMappedPublicPort(PostgreSqlBuilder.PostgreSqlPort));
+        }
+    }
+
+    /// <summary>Stops the server, as a crash or a restart does: every connection drops. The data stays.</summary>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>A task that completes when the server is stopped.</returns>
+    public Task StopServerAsync(CancellationToken cancellationToken = default) =>
+        EnsureStarted()._container.StopAsync(cancellationToken);
+
+    /// <summary>Starts the server again after <see cref="StopServerAsync"/>, with its data, and waits until it is ready.</summary>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>A task that completes when the server accepts connections.</returns>
+    public Task StartServerAsync(CancellationToken cancellationToken = default) =>
+        EnsureStarted()._container.StartAsync(cancellationToken);
 
     /// <inheritdoc />
     public virtual async ValueTask InitializeAsync()

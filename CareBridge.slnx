@@ -124,6 +124,7 @@
     <Project Path="tests/Notifications.Api.Tests/Notifications.Api.Tests.csproj" />
     <Project Path="tests/Notifications.Domain.Tests/Notifications.Domain.Tests.csproj" />
     <Project Path="tests/Notifications.Integration.Tests/Notifications.Integration.Tests.csproj" />
+    <Project Path="tests/Resilience.Tests/Resilience.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/acceptance-cases/">
     <File Path="tests/AcceptanceCases/README.md" />
