@@ -18,13 +18,19 @@
 // never burns the budget. A long window needs a minimum number of events, so one failed request on an idle demo does not
 // page anyone. The rules notify the action group of alert-routing.bicep.
 //
-// Next to them, the dead-letter alert (#278): a metric alert on the Service Bus namespace's DeadletteredMessages, the
-// maximum over 15 minutes split by EntityName (one time series per topic), that fires while any topic has a message in
-// a subscription's dead-letter sub-queue, at any hour, and resolves once the sub-queues are empty. It sees the broker's
-// sub-queues only: a running context drains them into its wolverine_dead_letters table (#92), so the alert catches above
-// all the dead letters of a context that is down or scaled to zero, which nobody would otherwise see. Handler failures
-// that Wolverine stores in that table directly never reach the broker's sub-queue (docs/developer/messaging.md
-// section 8). Severity 3, the same action group; the runbook is docs/runbooks/dead-letter-replay.md.
+// Next to them, two dead-letter alerts (#278), severity 3, on the same action group, with the runbook
+// docs/runbooks/dead-letter-replay.md; between them they cover both places a dead letter can be (docs/developer/messaging.md
+// section 8):
+//
+//   servicebus-dead-letters  metric alert on the Service Bus namespace's DeadletteredMessages, the maximum over 15 minutes
+//                            split by EntityName (one time series per topic): a message in a subscription's native
+//                            dead-letter sub-queue. A running context drains its sub-queues into wolverine_dead_letters
+//                            (#92), so this catches above all a context that is down or scaled to zero.
+//   wolverine-dead-letters   log alert on the workspace: the latest carebridge.messaging.dead_letters gauge of each
+//                            context for the store "wolverine" (the rows of its wolverine_dead_letters table, where handler
+//                            failures land) is above 0. It sees a context only while it runs and exports the gauge.
+//
+// Both fire at any hour, not only in demo hours, and resolve by themselves when their condition clears.
 //
 // A hand-written module that the AppHost adds with AddBicepTemplate("slo-alerts", "azure/slo-alerts.bicep") when it is
 // published; aspire publish copies it into infra/azure/slo-alerts/.
@@ -308,6 +314,60 @@ resource deadLetterAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   }
 }
 
+// The rows of each context's wolverine_dead_letters table, as its dead-letter monitor counts them every 30 seconds and
+// the Azure Monitor exporter writes the gauge to AppMetrics (Sum is the value, AppRoleName the context). Fires (one row
+// per context) while a context's latest count in the window is above 0. The native sub-queues (store "servicebus") are
+// left to deadLetterAlert above.
+var wolverineDeadLettersQuery = '''
+AppMetrics
+| where TimeGenerated > ago(15m)
+| where Name == "carebridge.messaging.dead_letters"
+| where tostring(Properties["carebridge.dead_letter.store"]) == "wolverine"
+| summarize arg_max(TimeGenerated, Sum) by AppRoleName
+| where Sum > 0
+| project Context = AppRoleName, DeadLetters = Sum, LastReported = TimeGenerated
+'''
+
+// One rule without dimensions, so one time series ($0.50 a month at a 15-minute frequency); the alert's search results
+// name the contexts.
+resource wolverineDeadLetterAlert 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = {
+  name: '${namePrefix}-wolverine-dead-letters'
+  location: location
+  tags: tags
+  kind: 'LogAlert'
+  properties: {
+    displayName: 'Dead letters in a context\'s wolverine_dead_letters table'
+    description: 'A context reports dead letters in its wolverine_dead_letters table (handler failures, #278). Find the cause and replay or purge with the runbook docs/runbooks/dead-letter-replay.md.'
+    severity: 3
+    enabled: true
+    scopes: [
+      workspaceId
+    ]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT15M'
+    criteria: {
+      allOf: [
+        {
+          query: trim(wolverineDeadLettersQuery)
+          timeAggregation: 'Count'
+          operator: 'GreaterThan'
+          threshold: 0
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+        }
+      ]
+    }
+    autoMitigate: true
+    actions: {
+      actionGroups: [
+        actionGroupId
+      ]
+    }
+  }
+}
+
 @description('The URL the availability test probes.')
 output availabilityTestUrl string = availabilityTestUrl
 
@@ -316,3 +376,6 @@ output burnRateAlertNames array = [for (rule, i) in rules: burnRateAlerts[i].nam
 
 @description('Name of the Service Bus dead-letter alert rule.')
 output deadLetterAlertName string = deadLetterAlert.name
+
+@description('Name of the alert rule on the contexts\' wolverine_dead_letters tables.')
+output wolverineDeadLetterAlertName string = wolverineDeadLetterAlert.name

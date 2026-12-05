@@ -59,17 +59,23 @@ seen activity shows up under its service.
 ### Alerts in Azure
 
 The SLO burn-rate alerts are the alerting of the deployed demo (severities 1 to 3, [quality attributes](05-quality-attributes.md#burn-rate-alerts)),
-with one more rule next to them: the **dead-letter alert** `cb-<env>-servicebus-dead-letters` (#278), a metric alert on
-the Service Bus namespace's `DeadletteredMessages` (maximum, split by topic, above 0 over 15 minutes, severity 3) that
-notifies the same action group and names the [dead-letter replay runbook](../runbooks/dead-letter-replay.md)
-([quality attributes](05-quality-attributes.md#dead-letter-alert)), the follow-up the game day of #98 proposed
-([decision](../runbooks/game-days/2026-12-05-insights-database-unavailable.md#follow-ups)). It sees the broker's
-dead-letter sub-queues, which a running context drains while it runs, so it catches above all a context that is down
-or scaled to zero; handler failures stored in `wolverine_dead_letters` show on the `carebridge.messaging.dead_letters`
-gauge and in the workbook, without an alert rule. The audit chain's `broken` outcome and dropped access-audit events
-are also charted in the workbook without an alert rule; each would cost a log alert rule ($0.50–1.50 a month). Which
-runbook answers which alert is in the [runbooks index](../runbooks/README.md#alert-or-symptom-to-runbook). The table in [Alerts](#alerts)
-below is the v0.6 design.
+with two **dead-letter alerts** next to them (#278, severity 3, the same action group, the
+[dead-letter replay runbook](../runbooks/dead-letter-replay.md) in their description,
+[quality attributes](05-quality-attributes.md#dead-letter-alerts)), the follow-up the game day of #98 proposed
+([decision](../runbooks/game-days/2026-12-05-insights-database-unavailable.md#follow-ups)):
+
+- `cb-<env>-servicebus-dead-letters`, a metric alert on the Service Bus namespace's `DeadletteredMessages` (maximum,
+  split by topic, above 0 over 15 minutes). It sees the broker's dead-letter sub-queues, which a running context
+  drains, so it catches above all a context that is down or scaled to zero.
+- `cb-<env>-wolverine-dead-letters`, a log alert every 15 minutes on `AppMetrics`: the latest
+  `carebridge.messaging.dead_letters` value of each context for the store `wolverine` is above 0. It catches handler
+  failures, but only while the context runs and exports the gauge; when the context scales to zero the alert resolves
+  with the rows still in the table.
+
+The audit chain's `broken` outcome and dropped access-audit events are charted in the workbook without an alert rule;
+each would cost a log alert rule ($0.50–1.50 a month). Which runbook answers which alert is in the
+[runbooks index](../runbooks/README.md#alert-or-symptom-to-runbook). The table in [Alerts](#alerts) below is the v0.6
+design.
 
 ---
 
@@ -353,8 +359,9 @@ for appointments or milestones yet.
 
 ### Monitoring
 - **Grafana panel:** DLQ message count per Service Bus subscription, updated every 30 seconds.
-- **Azure Monitor alert:** Fires when any DLQ count > 0. In v2 this is the metric alert `cb-<env>-servicebus-dead-letters`
-  (#278, [above](#alerts-in-azure)), per topic rather than per subscription.
+- **Azure Monitor alert:** Fires when any DLQ count > 0. In v2 these are the metric alert
+  `cb-<env>-servicebus-dead-letters` on the broker, per topic rather than per subscription, and the log alert
+  `cb-<env>-wolverine-dead-letters` on each context's `wolverine_dead_letters` table (#278, [above](#alerts-in-azure)).
 
 ### Investigation
 ```bash

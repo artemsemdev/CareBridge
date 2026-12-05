@@ -234,14 +234,19 @@ It publishes them in three ways, all visible in the Aspire dashboard:
 | Health check | `messaging-dead-letters`: `Degraded` while any dead letter exists, with the counts as data. A degraded readiness probe still answers HTTP 200, so dead letters never take a replica out of rotation. |
 | Log | A warning each time the total grows, naming the context and both counts |
 
-**Alert in Azure** (#278). The metric alert `cb-<env>-servicebus-dead-letters` (`infra/azure/slo-alerts/`) fires,
-severity 3, when the namespace's `DeadletteredMessages` metric is above 0 for any topic over 15 minutes, and notifies
-the environment's action group with the [dead-letter replay runbook](../runbooks/dead-letter-replay.md) in its
-description ([quality attributes](../architecture/05-quality-attributes.md#dead-letter-alert)). It reads the broker, not
-the gauge: it sees the native dead-letter sub-queues, which a running context drains into `wolverine_dead_letters`
-while it runs, so it fires above all for a context that is down or scaled to zero. Handler failures dead-lettered into
-the table directly never reach the broker's sub-queue; in Azure they show on the gauge, charted in the operations
-workbook, which the [runbooks](../runbooks/README.md#alert-or-symptom-to-runbook) check in every incident.
+**Alerts in Azure** (#278). Two rules in `infra/azure/slo-alerts/`, severity 3, evaluated every 15 minutes, notify the
+environment's action group with the [dead-letter replay runbook](../runbooks/dead-letter-replay.md) in their
+description ([quality attributes](../architecture/05-quality-attributes.md#dead-letter-alerts)); the gauge is also
+charted in the operations workbook:
+
+| Rule | Reads | Fires when | Blind while |
+|---|---|---|---|
+| `cb-<env>-servicebus-dead-letters` (metric alert) | The broker: the namespace's `DeadletteredMessages`, per topic | A topic's subscription has a message in its native dead-letter sub-queue | A running context has drained the sub-queue into its table (the other rule takes over) |
+| `cb-<env>-wolverine-dead-letters` (log alert) | The gauge above in `AppMetrics`, store `wolverine`, latest value per context | A context's table has a row | The context is scaled to zero or down (no gauge is exported; the alert resolves with the rows still there), or its database is down (the gauge repeats the last count) |
+
+So a handler failure raises the log alert, and a message the broker dead-letters for a context that is not running
+raises the metric alert. The `bff` subscriptions have no inbox and nothing drains them: their dead letters keep the
+metric alert firing until they are deleted in the portal.
 
 **Inspect, replay, purge.** With the dead-letter tool `carebridge-dead-letters` (`tools/DeadLetters`, #92), which
 reads the context's database only and never prints a payload; the procedure is the

@@ -110,14 +110,14 @@ contexts at 0.25 vCPU / 0.5 GiB, BFF at 0.5 vCPU / 1 GiB). What changed in the a
 | Container Registry Basic | "Basic Registry Unit" $0.1666/day | $5.07 | $5.07 |
 | Log Analytics + Application Insights ingestion | First 5 GB/month free, then $2.30/GB; daily cap 0.5 GB | $0 | $7.00 |
 | Monitoring of #96: availability test (13,133 runs), six log alert rules | "Standard Web Test Execution" $0.0005/run; "Alerts System Log Monitored at 5 Minute Frequency" $1.50, "... at 15 Minute Frequency" $0.50 ([quality attributes](../architecture/05-quality-attributes.md#what-the-slos-cost)) | $11.57 | $11.57 |
-| Dead-letter alert of #278: a metric alert, one time series per topic (21) | "Alerts Metric Monitored" $0.10 per time series a month ([quality attributes](../architecture/05-quality-attributes.md#dead-letter-alert)) | $2.10 | $2.10 |
+| Dead-letter alerts of #278: a metric alert with one time series per topic (21), a log alert rule every 15 minutes | "Alerts Metric Monitored" $0.10 per time series a month; "Alerts System Log Monitored at 15 Minute Frequency" $0.50 ([quality attributes](../architecture/05-quality-attributes.md#dead-letter-alerts)) | $2.60 | $2.60 |
 | PostgreSQL schedule (two Logic Apps, about 90 runs a month) | "Consumption Built-in Actions": first 4,000 a month free | $0 | $0 |
 | Key Vault, managed identities, action group e-mails, budget, workbook | "Operations" $0.03 per 10,000; e-mails: first 1,000 free; the rest no charge | < $0.01 | < $0.01 |
 | Outbound data transfer | Within the free 100 GB/month | $0 | $1.00 |
-| **Total** | | **≈ $48** | **≈ $79** |
+| **Total** | | **≈ $49** | **≈ $79** |
 
-**Revised range: $48–79/month**, up from $25–65 ($46–77 before the dead-letter alert of #278). The difference is not
-the compute: the contexts cost almost nothing when they scale to zero. It is the monitoring of #96 and #278 ($13.67, a
+**Revised range: $49–79/month**, up from $25–65 ($46–77 before the dead-letter alerts of #278). The difference is not
+the compute: the contexts cost almost nothing when they scale to zero. It is the monitoring of #96 and #278 ($14.17, a
 fixed cost), the BFF's one replica that the low case of the original estimate let scale to zero (about $10 at the idle
 rate), and, in the high case, the BFF's active hours.
 Two options move it:

@@ -22,7 +22,7 @@ What to do when CareBridge v2 misbehaves, on the two places it runs:
 | [Incident response](incident-response.md) | Anything pages or looks wrong and you do not yet know what: severities, the first ten minutes, the toolbox (where to look locally and in Azure), communication, the post-incident review |
 | [Service degradation](service-degradation.md) | An SLO burn-rate alert fires, or one service is slow, failing or answering 503: the BFF's circuit breaker, a context that is down, its database, the broker, a backlog |
 | [High alert volume](high-alert-volume.md) | The monitoring context raises far more clinical alerts than usual: a feed flood, a rule change, de-duplication bypassed |
-| [Dead-letter replay](dead-letter-replay.md) | A context has dead letters (`messaging-dead-letters` is `Degraded`, the gauge is above 0): find, fix, replay or purge |
+| [Dead-letter replay](dead-letter-replay.md) | A context has dead letters (a dead-letter alert fired, `messaging-dead-letters` is `Degraded`, the gauge is above 0): find, fix, replay or purge |
 | [Deployment rollback](deployment-rollback.md) | A deployment made things worse: put the previous revisions back, then fix forward |
 
 ## Alert or symptom to runbook
@@ -34,15 +34,21 @@ What to do when CareBridge v2 misbehaves, on the two places it runs:
 | Availability test `cb-<env>-webtest-bff` failing | Application Insights > Availability; the workbook | [Service degradation](service-degradation.md) |
 | The BFF answers `503` "Service temporarily unavailable" with `Retry-After`, or logs "The `<context>` context is failing: its circuit is open" | The SPA's error banner; the BFF's structured logs | [Service degradation](service-degradation.md#the-bffs-circuit-breaker-is-open) |
 | A resource is not `Running`/`Healthy` | Aspire dashboard, `aspire describe` | [Service degradation](service-degradation.md) |
+| `cb-<env>-wolverine-dead-letters` (severity 3): a context's `wolverine_dead_letters` table has rows | Azure Monitor alert, e-mail to `cb-<env>-ag-ops`; its search results name the context | [Dead-letter replay](dead-letter-replay.md) |
+| `cb-<env>-servicebus-dead-letters` (severity 3): a topic's native dead-letter sub-queue holds messages | Same; the alert names the topic | [Dead-letter replay](dead-letter-replay.md) |
 | `messaging-dead-letters` `Degraded`, `carebridge.messaging.dead_letters` > 0, "dead letters grew" warnings | Dashboard health and Metrics; workbook *Messaging health* | [Dead-letter replay](dead-letter-replay.md) |
 | `carebridge.alerts.raised` many times its usual rate; coordinators flooded | Dashboard Metrics; workbook *Alerts raised by severity* | [High alert volume](high-alert-volume.md) |
 | A failed `Deploy` run (it rolled back), or errors starting at a deployment | GitHub Actions; the workbook | [Deployment rollback](deployment-rollback.md) |
 | Budget notification at 50, 80 or 100 % | E-mail from `cb-<env>-budget` | Not an incident: [cost guardrails](../deployment/azure.md#cost-guardrails-97) |
 
-Dead letters, the audit chain's `broken` outcome and dropped access-audit events have **no alert rule** in Azure: they
-are charted in the workbook, and locally they show as a `Degraded` health check or a metric. Look at them during every
-incident ([incident response](incident-response.md#the-first-ten-minutes)). Why there is no rule yet is recorded in the
-[2026-12-05 game day](game-days/2026-12-05-insights-database-unavailable.md#follow-ups).
+Dead letters alert in Azure since #278, the follow-up of the
+[2026-12-05 game day](game-days/2026-12-05-insights-database-unavailable.md#follow-ups): one rule on each context's
+`wolverine_dead_letters` table (it sees a context only while it runs) and one on the broker's dead-letter sub-queues
+(it sees a context that is down or scaled to zero), both every 15 minutes
+([dead-letter alerts](../architecture/05-quality-attributes.md#dead-letter-alerts)). The audit chain's `broken` outcome
+and dropped access-audit events still have **no alert rule**: they are charted in the workbook, and locally they show
+as a `Degraded` health check or a metric. Look at them, and at the dead-letter panel, during every incident
+([incident response](incident-response.md#the-first-ten-minutes)).
 
 ## Conventions
 

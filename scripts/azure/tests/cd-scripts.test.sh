@@ -426,6 +426,26 @@ done
 [ -f "$repo_root/docs/runbooks/dead-letter-replay.md" ] || fail "the alert's runbook docs/runbooks/dead-letter-replay.md is missing."
 end
 
+begin "deploy.sh deploys the alert on the contexts' wolverine_dead_letters tables, routed to the action group (#278)"
+grep -q -F -- "workspaceId: logs.outputs.logAnalyticsWorkspaceId" <<<"$slo_module" ||
+  fail "main.bicep's slo_alerts module does not pass the Log Analytics workspace."
+wolverine_alert="$(sed -n "/^resource wolverineDeadLetterAlert 'Microsoft.Insights\/scheduledQueryRules@2023-12-01'/,/^}/p" "$slo_bicep")"
+[ -n "$wolverine_alert" ] || fail "slo-alerts.bicep has no wolverineDeadLetterAlert log alert."
+for property in "name: '\${namePrefix}-wolverine-dead-letters'" "kind: 'LogAlert'" "severity: 3" "workspaceId" \
+  "evaluationFrequency: 'PT15M'" "windowSize: 'PT15M'" "query: trim(wolverineDeadLettersQuery)" \
+  "timeAggregation: 'Count'" "operator: 'GreaterThan'" "threshold: 0" "autoMitigate: true" "actionGroupId" \
+  "docs/runbooks/dead-letter-replay.md"; do
+  grep -q -F -- "$property" <<<"$wolverine_alert" || fail "the Wolverine dead-letter alert lacks '$property'."
+done
+# The query: the dead-letter gauge of the Wolverine store, latest value per context, above 0.
+wolverine_query="$(sed -n "/^var wolverineDeadLettersQuery = '''/,/^'''/p" "$slo_bicep")"
+for clause in 'AppMetrics' '| where Name == "carebridge.messaging.dead_letters"' \
+  '| where tostring(Properties["carebridge.dead_letter.store"]) == "wolverine"' \
+  '| summarize arg_max(TimeGenerated, Sum) by AppRoleName' '| where Sum > 0'; do
+  grep -q -F -- "$clause" <<<"$wolverine_query" || fail "the Wolverine dead-letter query lacks '$clause'."
+done
+end
+
 begin "deploy.sh refuses a full deployment without a context API's client ID (#203)"
 for variable in CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID CAREBRIDGE_MONITORING_API_CLIENT_ID CAREBRIDGE_COORDINATION_API_CLIENT_ID CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID CAREBRIDGE_AUDIT_API_CLIENT_ID CAREBRIDGE_INSIGHTS_API_CLIENT_ID; do
   run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$variable=" "$scripts/deploy.sh" dev

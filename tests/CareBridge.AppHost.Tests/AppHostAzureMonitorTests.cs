@@ -7,8 +7,8 @@ namespace CareBridge.AppHost.Tests;
 /// <summary>
 /// Azure Monitor in the published environment (#96), checked without Azure: every container app exports to Application
 /// Insights, the alerts go to an action group whose e-mail is a deployment parameter, the SLO burn-rate alerts and the
-/// availability test exist, the Service Bus dead-letter alert (#278) watches every topic, and the operations workbook
-/// queries exactly the metric instruments the services define.
+/// availability test exist, the dead-letter alerts (#278) watch every topic and every context's Wolverine table, and the
+/// operations workbook queries exactly the metric instruments the services define.
 /// </summary>
 public sealed partial class AppHostAzureMonitorTests
 {
@@ -108,6 +108,30 @@ public sealed partial class AppHostAzureMonitorTests
     }
 
     [Fact]
+    public void Bicep_WolverineDeadLetterAlert_WatchesTheTableCountOfEveryContext_AndRoutesToTheActionGroup()
+    {
+        var slo = ReadBicep("slo-alerts", "slo-alerts.bicep");
+
+        // A log alert on the workspace, evaluated every 15 minutes over the last 15 minutes, severity 3.
+        Assert.Matches(WolverineDeadLetterSchedule(), slo);
+
+        // The query reads the dead-letter gauge the code defines (MessagingTelemetry), for the Wolverine table only, latest
+        // value per context.
+        Assert.Contains("Name == \"carebridge.messaging.dead_letters\"", slo, StringComparison.Ordinal);
+        Assert.Contains("tostring(Properties[\"carebridge.dead_letter.store\"]) == \"wolverine\"", slo, StringComparison.Ordinal);
+        var literals = StringLiteralsInCode();
+        Assert.Contains("carebridge.messaging.dead_letters", literals);
+        Assert.Contains("carebridge.dead_letter.store", literals);
+        Assert.Contains(
+            SourceFiles().Select(File.ReadAllText),
+            source => source.Contains("public const string WolverineStore = \"wolverine\";", StringComparison.Ordinal));
+        Assert.Contains("summarize arg_max(TimeGenerated, Sum) by AppRoleName", slo, StringComparison.Ordinal);
+        Assert.Contains("| where Sum > 0", slo, StringComparison.Ordinal);
+        Assert.Contains("query: trim(wolverineDeadLettersQuery)", slo, StringComparison.Ordinal);
+        Assert.Contains("A context reports dead letters in its wolverine_dead_letters table", slo, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Bicep_Workbook_QueriesEveryCareBridgeInstrument_AndNoOther()
     {
         var workbook = ReadBicep("workbook", "workbook.bicep");
@@ -184,6 +208,11 @@ public sealed partial class AppHostAzureMonitorTests
     // Severity 3, evaluated every 15 minutes over the last 15 minutes, firing above 0.
     [GeneratedRegex(@"name: '\$\{namePrefix\}-servicebus-dead-letters'[\s\S]+?severity: 3[\s\S]+?evaluationFrequency: 'PT15M'\s+windowSize: 'PT15M'[\s\S]+?operator: 'GreaterThan'\s+threshold: 0")]
     private static partial Regex DeadLetterSchedule();
+
+    // The workspace log alert: severity 3, every 15 minutes over 15 minutes, one result row or more, to the action group,
+    // resolving by itself, with the runbook in its description.
+    [GeneratedRegex(@"resource wolverineDeadLetterAlert 'Microsoft\.Insights/scheduledQueryRules@2023-12-01' = \{\s+name: '\$\{namePrefix\}-wolverine-dead-letters'[\s\S]+?docs/runbooks/dead-letter-replay\.md[\s\S]+?severity: 3[\s\S]+?scopes: \[\s+workspaceId\s+\]\s+evaluationFrequency: 'PT15M'\s+windowSize: 'PT15M'[\s\S]+?timeAggregation: 'Count'\s+operator: 'GreaterThan'\s+threshold: 0[\s\S]+?autoMitigate: true\s+actions: \{\s+actionGroups: \[\s+actionGroupId\s+\]")]
+    private static partial Regex WolverineDeadLetterSchedule();
 
     [GeneratedRegex(@"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}")]
     private static partial Regex EmailAddressPattern();
