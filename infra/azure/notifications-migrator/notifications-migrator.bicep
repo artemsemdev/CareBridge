@@ -51,11 +51,11 @@ resource notifications_migrator 'Microsoft.App/jobs@2025-07-01' = {
             }
             {
               name: 'ConnectionStrings__notifications-db'
-              value: '${postgres_outputs_connectionstring};Database=notifications'
+              value: '${postgres_outputs_connectionstring};Database=notifications;Maximum Pool Size=5'
             }
             {
               name: 'ConnectionStrings__notifications_db'
-              value: '${postgres_outputs_connectionstring};Database=notifications'
+              value: '${postgres_outputs_connectionstring};Database=notifications;Maximum Pool Size=5'
             }
             {
               name: 'NOTIFICATIONS_DB_HOST'

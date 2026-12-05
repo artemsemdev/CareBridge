@@ -79,11 +79,11 @@ resource monitoring 'Microsoft.App/containerApps@2025-10-02-preview' = {
             }
             {
               name: 'ConnectionStrings__monitoring-db'
-              value: '${postgres_outputs_connectionstring};Database=monitoring'
+              value: '${postgres_outputs_connectionstring};Database=monitoring;Maximum Pool Size=7'
             }
             {
               name: 'ConnectionStrings__monitoring_db'
-              value: '${postgres_outputs_connectionstring};Database=monitoring'
+              value: '${postgres_outputs_connectionstring};Database=monitoring;Maximum Pool Size=7'
             }
             {
               name: 'MONITORING_DB_HOST'
@@ -154,6 +154,7 @@ resource monitoring 'Microsoft.App/containerApps@2025-10-02-preview' = {
       ]
       scale: {
         minReplicas: 0
+        maxReplicas: 2
         rules: [
           {
             name: 'http'

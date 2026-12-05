@@ -79,11 +79,11 @@ resource care_management 'Microsoft.App/containerApps@2025-10-02-preview' = {
             }
             {
               name: 'ConnectionStrings__care-management-db'
-              value: '${postgres_outputs_connectionstring};Database=care_management'
+              value: '${postgres_outputs_connectionstring};Database=care_management;Maximum Pool Size=7'
             }
             {
               name: 'ConnectionStrings__care_management_db'
-              value: '${postgres_outputs_connectionstring};Database=care_management'
+              value: '${postgres_outputs_connectionstring};Database=care_management;Maximum Pool Size=7'
             }
             {
               name: 'CARE_MANAGEMENT_DB_HOST'
@@ -154,6 +154,7 @@ resource care_management 'Microsoft.App/containerApps@2025-10-02-preview' = {
       ]
       scale: {
         minReplicas: 0
+        maxReplicas: 2
         rules: [
           {
             name: 'http'

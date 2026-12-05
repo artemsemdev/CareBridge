@@ -79,11 +79,11 @@ resource insights 'Microsoft.App/containerApps@2025-10-02-preview' = {
             }
             {
               name: 'ConnectionStrings__insights-db'
-              value: '${postgres_outputs_connectionstring};Database=insights'
+              value: '${postgres_outputs_connectionstring};Database=insights;Maximum Pool Size=7'
             }
             {
               name: 'ConnectionStrings__insights_db'
-              value: '${postgres_outputs_connectionstring};Database=insights'
+              value: '${postgres_outputs_connectionstring};Database=insights;Maximum Pool Size=7'
             }
             {
               name: 'INSIGHTS_DB_HOST'
@@ -154,6 +154,7 @@ resource insights 'Microsoft.App/containerApps@2025-10-02-preview' = {
       ]
       scale: {
         minReplicas: 0
+        maxReplicas: 2
         rules: [
           {
             name: 'http'

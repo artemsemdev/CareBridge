@@ -35,7 +35,9 @@ What `run.ts` does:
    (`AppHost:PersistData=false`), every Aspire parameter generated for the run (persona passwords, client secrets) and an
    isolated Aspire secrets file. Without the SPA (`AppHost:IncludeWeb=false`): k6 calls the APIs, and the Vite dev
    server would only take CPU from them. It lifts the BFF's per-user rate limit (`Bff__RateLimiting__PermitLimit`): two
-   personas make a whole team's requests here, and the limiter is tested in `tests/Bff.Tests`.
+   personas make a whole team's requests here, and the limiter is tested in `tests/Bff.Tests`. The services' PostgreSQL
+   pools have the `Maximum Pool Size` they have in Azure (the AppHost sets it in run mode too, #272), so a replica here
+   has the same connections as one there.
 2. Waits until every context, the BFF and Keycloak are healthy (`aspire describe`), and reads the URLs of the monitoring
    API and Keycloak from it.
 3. Runs `k6 run carebridge.js` with those URLs, Cora's and Omar's passwords and the device client's secret in its

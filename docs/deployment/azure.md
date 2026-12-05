@@ -110,7 +110,7 @@ graph TB
             acr["Container registry cbenvcrxxxxxx (Basic)"]
             idpull["Identity cb-&lt;env&gt;-id-aca (AcrPull)"]
             idapp["Identity per app cb-&lt;env&gt;-id-&lt;app&gt;"]
-            pg[("PostgreSQL Flexible Server cb-&lt;env&gt;-psql-xxxxxx<br/>B1ms, PostgreSQL 18, Entra auth only")]
+            pg[("PostgreSQL Flexible Server cb-&lt;env&gt;-psql-xxxxxx<br/>B2s, PostgreSQL 18, Entra auth only")]
             sb["Service Bus cb-&lt;env&gt;-sbns-xxxxxx<br/>Standard, local auth disabled"]
             kv["Key Vault cb-&lt;env&gt;-kv-xxxxxx<br/>Standard, RBAC"]
             law["Log Analytics cb-&lt;env&gt;-log"]
@@ -142,7 +142,7 @@ graph TB
 | Aspire resource | Azure resource | Configuration | Bicep module |
 |---|---|---|---|
 | `aca` | Container Apps managed environment, its user-assigned identity, Container Registry (`aca-acr`) | Consumption workload profile only, logs to `logs`, Aspire dashboard component on, registry Basic with the identity as `AcrPull` (no admin user) | `aca/`, `aca-acr/` |
-| `postgres` | Azure Database for PostgreSQL Flexible Server | Burstable `Standard_B1ms`, PostgreSQL 18, 32 GiB, 7-day backups, no HA, no geo-redundancy, **Microsoft Entra authentication only** (password authentication disabled), the operators' group as Entra administrator (#60), firewall rule "Allow Azure services" | `postgres/` |
+| `postgres` | Azure Database for PostgreSQL Flexible Server | Burstable `Standard_B2s` (429 connections, 414 for users; B1ms's 35 do not hold the services' pools, see [connection budget](#cost-guardrails-97)), PostgreSQL 18, 32 GiB, 7-day backups, no HA, no geo-redundancy, **Microsoft Entra authentication only** (password authentication disabled), the operators' group as Entra administrator (#60), firewall rule "Allow Azure services" | `postgres/` |
 | `<context>-db` | Database on that server | One per context, added by `AddCareBridgeContext` | `postgres/` |
 | `messaging` | Service Bus namespace | Standard (topics and subscriptions), local (SAS) authentication disabled. Topics and subscriptions come from `AddCareBridgeIntegrationEvent`, the same declaration that configures the emulator | `messaging/` |
 | `keyvault` | Key Vault | Standard, RBAC authorization, 7-day soft delete, purge protection off. Holds `bff-oidc-client-secret` and the persona passwords (written by `infra/entra`) and the key below | `keyvault/` |
@@ -212,7 +212,7 @@ fills, not a parameter. No module has a `@secure()` parameter; `AppHostAzurePubl
 | `Azure__SubscriptionId` | Environment (`AZURE_SUBSCRIPTION_ID` for `deploy.sh`) | none, required | Aspire's deployment setting |
 | `Azure__Location` | Environment (`AZURE_LOCATION`) | `eastus` | Set by the AppHost when not configured; also the `location` parameter of `main.bicep` |
 | `Azure__ResourceGroup` | Environment (`AZURE_RESOURCE_GROUP`) | `cb-<env>-rg` | Set by the AppHost when not configured; `resourceGroupName` parameter of `main.bicep` |
-| `budget-monthly-usd` | Aspire parameter, `Parameters__budget-monthly-usd` (`CAREBRIDGE_BUDGET_MONTHLY_USD`) | `50` | Whole US dollars; the default is published into `main.bicep` |
+| `budget-monthly-usd` | Aspire parameter, `Parameters__budget-monthly-usd` (`CAREBRIDGE_BUDGET_MONTHLY_USD`) | `100` | Whole US dollars; the default is published into `main.bicep`. It was `50` until the PostgreSQL server moved to B2s (#272, ADR-017) |
 | `alert-email` | Aspire parameter, `Parameters__alert-email` (`CAREBRIDGE_ALERT_EMAIL`, a repository or environment variable in `deploy.yml` and `spin-up.yml`) | `none`, optional | The e-mail receiver of the action group that the SLO alerts (#96), the dead-letter alerts (#278) and the budget (#97) notify. `none` (published into `main.bicep`) or any value without `@` means no receiver: those alerts then show in the portal only, and the budget still e-mails the resource group's Owners. Personal, so it is never committed. It replaces `budget-alert-email` (`CAREBRIDGE_BUDGET_ALERT_EMAIL`), which `deploy.sh` now rejects |
 | `postgres-auto-stop` | Aspire parameter, `Parameters__postgres-auto-stop` (`CAREBRIDGE_POSTGRES_AUTO_STOP`) | `false` | `true` enables the PostgreSQL stop schedule (#97); see [cost guardrails](#cost-guardrails-97) for what it costs in availability |
 | `bff-oidc-authority` | Aspire parameter, `Parameters__bff-oidc-authority` (`CAREBRIDGE_BFF_OIDC_AUTHORITY`) | none, required | `https://<name>.ciamlogin.com/<tenant ID>/v2.0`, printed by `infra/entra`; `Bff__Authority` in the container app |
@@ -360,7 +360,7 @@ ADR-017's guardrails as they are built into the templates. The estimate they lea
 | App | `minReplicas` | Scale rules | Why |
 |---|---|---|---|
 | `bff` | **1** (and `maxReplicas: 1`) | none | Cannot go to zero: it is the public entry point, and the availability test (#96) calls it from three locations every 10 minutes, so it would be woken every few minutes anyway; its SignalR hub keeps connections, and the Service Bus listener that feeds them must run to push live updates; one replica because the hub has no backplane. A replica at its minimum count that does nothing is billed at the idle rate |
-| `care-management`, `monitoring`, `coordination`, `notifications`, `audit`, `insights` | **0** | `http` (one replica per 10 concurrent requests); with `AzureLandingZone:WarmContextsDuringDemoHours`, also `demo-hours`, a KEDA `cron` rule that keeps one replica from the start to the end of demo hours | They run only while the BFF calls them. Their integration events wait, durably, in their Service Bus subscriptions and are consumed when the context next starts; their timers catch up then too: the milestone scheduler runs when the host starts, and alert escalations, missed appointments and e-mail retries are scheduled messages in their databases that fire once a replica runs. A cold start counts against the latency SLO |
+| `care-management`, `monitoring`, `coordination`, `notifications`, `audit`, `insights` | **0** (and `maxReplicas: 2`, the [connection budget](#cost-guardrails-97)) | `http` (one replica per 10 concurrent requests); with `AzureLandingZone:WarmContextsDuringDemoHours`, also `demo-hours`, a KEDA `cron` rule that keeps one replica from the start to the end of demo hours | They run only while the BFF calls them. Their integration events wait, durably, in their Service Bus subscriptions and are consumed when the context next starts; their timers catch up then too: the milestone scheduler runs when the host starts, and alert escalations, missed appointments and e-mail retries are scheduled messages in their databases that fire once a replica runs. A cold start counts against the latency SLO |
 | Migration jobs | none (jobs) | manual trigger | Run once per deployment and stop |
 
 Service Bus scale rules (KEDA `azure-servicebus`), which ADR-017 planned for the message consumers, are not used: the
@@ -369,6 +369,29 @@ identities have Data Sender and Data Receiver only (#60). Giving a scaler identi
 to the app that carries it. The `cron` rule is the alternative: predictable and without new rights. It is off by
 default because a replica held above `minReplicas: 0` is billed at the active rate, about $42 a month for the six
 contexts over weekday demo hours.
+
+**PostgreSQL connection budget (#272).** Every Npgsql pool that connects to the server has a `Maximum Pool Size`,
+which the AppHost appends to each app's connection string (`CareBridgePostgresConnectionBudget` in CareBridge.Hosting,
+applied last by `ApplyPostgresPoolCaps`), so the generated Bicep carries it, for example
+`'${postgres_outputs_connectionstring};Database=monitoring;Maximum Pool Size=7'`. The same caps apply in run mode, so
+the performance tests (#91) load the services with the pools they have here. The most connections all of them can
+open together, with the previous revision of every app still running during a deployment:
+
+| Who | Count | Pools | `Maximum Pool Size` | Connections |
+|---|---|---|---|---|
+| Context APIs | 6 apps × 2 revisions × 2 replicas (`maxReplicas`) | 2 (EF Core, Wolverine) | 7 | 336 |
+| BFF | 1 app × 2 revisions × 1 replica | 1 (EF Core) | 20 | 40 |
+| Migration job | one at a time (`run-migration-jobs.sh`), one replica | 2 (EF Core, Wolverine's tables) | 5 | 10 |
+| Operators (psql, pg_dump) | reserved | | | 10 |
+| **Total** | | | | **396** of B2s's **414** user connections |
+
+`AppHostPostgresConnectionBudgetTests` computes the same sum from the publish model and the committed SKU and fails when
+it exceeds the SKU's user connections. A server first created with another SKU keeps that SKU's default
+`max_connections` after a resize ([limits](https://learn.microsoft.com/azure/postgresql/configure-maintain/concepts-limits#maximum-connections)):
+set it to 429 and restart the server once (`az postgres flexible-server parameter set --name max_connections --value 429`,
+then `az postgres flexible-server restart`). The built-in PgBouncer is not an alternative: Burstable servers do not
+have it, and Wolverine's session-level advisory locks would not survive its transaction pooling. The decision and the
+cost are in [ADR-017](../decisions/017-azure-container-apps-hosting.md#connection-budget-272).
 
 **PostgreSQL stop schedule.** `postgres-schedule/` holds two Logic Apps (Consumption) that call the server's `stop` and
 `start` operations through Azure Resource Manager with their own managed identities: stop when demo hours end, start
@@ -425,7 +448,7 @@ Every check below runs without Azure credentials, on a developer machine with Do
 |---|---|---|
 | Drift, `bicep build`, `bicep lint` | [`scripts/ci/verify-azure-infra.sh`](../../scripts/ci/verify-azure-infra.sh), CI job `azure-infra` ([drift check](#drift-check)) | `infra/azure` is exactly what `aspire publish --environment dev` generates from the AppHost, compiles, and lints clean apart from the documented Aspire warnings |
 | Trivy's Azure checks | the same script, with the Trivy pinned in [`install-trivy`](../../.github/actions/install-trivy/action.yml) | Every module, compiled to an ARM template, passes Trivy's `azure-arm` misconfiguration checks apart from the two reviewed Key Vault exceptions in [`.trivyignore.yaml`](../../.trivyignore.yaml) (no network ACL and no purge protection, both explained under [Security notes](#security-notes)). Trivy's Azure checks cover few of the resource types used here (Key Vault, today); a trial of checkov found no more coverage and only findings that restate these design choices, so it is not used |
-| AppHost publish tests | `AppHostAzurePublishTests`, `AppHostAzureMonitorTests`, `AppHostCareManagementModelTests`, `AppHostMonitoringModelTests`, `AppHostCoordinationModelTests`, `AppHostNotificationsModelTests`, `AppHostAuditModelTests`, `AppHostInsightsModelTests`, `AppHostRunModeModelTests` in `tests/CareBridge.AppHost.Tests`, CI job `unit-tests` | No `@secure()` parameter, password, SAS or account key in the Bicep; PostgreSQL with Entra authentication only; Service Bus without local authentication; the BFF's client secret as a Key Vault reference read with its own identity; every migrator a manually triggered Container Apps job that runs once without retries; the BFF in multiple-revision mode; the care-management, monitoring and coordination APIs with the complete Entra External ID trust configuration (authority, issuer, its client ID as audience, the BFF as authorized party, no HTTP metadata, #203); `aspire run` never touching Azure; every container app exporting to Application Insights, no e-mail address in the Bicep, the SLO targets and burn-rate windows, and a workbook that charts exactly the `carebridge.*` instruments the code defines (#96); the context APIs at `minReplicas: 0` with an HTTP rule and the optional cron rule, the BFF at one replica, the PostgreSQL schedule disabled by default, and the budget on the action group (#97, `AppHostCostGuardrailsTests`) |
+| AppHost publish tests | `AppHostAzurePublishTests`, `AppHostAzureMonitorTests`, `AppHostCareManagementModelTests`, `AppHostMonitoringModelTests`, `AppHostCoordinationModelTests`, `AppHostNotificationsModelTests`, `AppHostAuditModelTests`, `AppHostInsightsModelTests`, `AppHostRunModeModelTests` in `tests/CareBridge.AppHost.Tests`, CI job `unit-tests` | No `@secure()` parameter, password, SAS or account key in the Bicep; PostgreSQL with Entra authentication only; Service Bus without local authentication; the BFF's client secret as a Key Vault reference read with its own identity; every migrator a manually triggered Container Apps job that runs once without retries; the BFF in multiple-revision mode; the care-management, monitoring and coordination APIs with the complete Entra External ID trust configuration (authority, issuer, its client ID as audience, the BFF as authorized party, no HTTP metadata, #203); `aspire run` never touching Azure; every container app exporting to Application Insights, no e-mail address in the Bicep, the SLO targets and burn-rate windows, and a workbook that charts exactly the `carebridge.*` instruments the code defines (#96); the context APIs at `minReplicas: 0` with an HTTP rule and the optional cron rule, the BFF at one replica, the PostgreSQL schedule disabled by default, and the budget on the action group (#97, `AppHostCostGuardrailsTests`); every PostgreSQL connection string with a `Maximum Pool Size`, the same in run mode, and all pools together within the server SKU's user connections (#272, `AppHostPostgresConnectionBudgetTests`) |
 | Entra-shaped tokens | `EntraExternalIdTokenTests` in `tests/BuildingBlocks.Security.Tests`, CI job `unit-tests` | A service configured as a context API is in Azure accepts v2 access tokens of Entra's shape, signed by a test key, with the permissions of their `roles`, and rejects a wrong `aud`, `azp` or `iss` (401) and a token without a known role (403) |
 | Deployment scripts against a fake `az` | [`scripts/azure/tests/cd-scripts.test.sh`](../../scripts/azure/tests/cd-scripts.test.sh) with [`fake-az`](../../scripts/azure/tests/fake-az), after ShellCheck, CI job `azure-infra` ([testing the deployment scripts](ci-cd.md#testing-the-deployment-scripts)) | The exact `az` and `aspire` calls of `deploy.sh`, `run-migration-jobs.sh`, `revisions.sh` (capture, switch, health wait, rollback, retire), `post-deploy-smoke.sh` and `teardown.sh`: its `--dry-run` deletes nothing, it refuses to delete without `--yes` or a matching `--confirm` when there is no terminal to confirm on, a `--confirm` with any other name than the resource group stops it before its first `az` call, and it deletes the budget, the workspace (with `--force`) and the resource group, then purges the vault, in that order and always in the named subscription. `postgres-power.sh` starts only stopped servers and stops only ready ones; `spin-up.sh` runs its steps in order, stops with exit status 3 before any deployment when the vault lacks the BFF's client secret, and never prints a secret (#97) |
 | Entra setup against a fake Microsoft Graph | [`scripts/ci/verify-entra-setup.ps1`](../../scripts/ci/verify-entra-setup.ps1), CI job `azure-infra` ([checking the script](../../infra/entra/README.md#checking-the-script)) | `setup-entra.ps1` passes PSScriptAnalyzer; `-PlanOnly` derives the APIs, roles and personas from the realm file and invalid input is rejected; against in-memory fakes of Graph and Key Vault, a first run creates everything without printing a secret, a second run changes nothing, a recreated vault gets a new client secret and new persona passwords, `-RotateClientSecret` keeps one previous secret, and `-WhatIf` writes nothing |
@@ -438,7 +461,7 @@ Out of scope, because this project does not deploy: these need a subscription an
 whoever applies the templates.
 
 - `aspire deploy` and `aspire do deploy-<migrator>` creating an environment from scratch, and `teardown.sh` removing
-  it; ARM validation (`what-if`): quotas, PostgreSQL 18 and B1ms availability in the region, name collisions.
+  it; ARM validation (`what-if`): quotas, PostgreSQL 18 and B2s availability in the region, name collisions.
 - The real `az` responses and the deploying identity's permissions; the deploy workflow on GitHub (OIDC token exchange,
   environment approval) and how ARM treats traffic of a multiple-revision app on a redeployment
   ([deploy workflow](ci-cd.md#what-is-verified-locally-and-what-is-out-of-scope)).

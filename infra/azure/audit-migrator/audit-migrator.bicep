@@ -51,11 +51,11 @@ resource audit_migrator 'Microsoft.App/jobs@2025-07-01' = {
             }
             {
               name: 'ConnectionStrings__audit-db'
-              value: '${postgres_outputs_connectionstring};Database=audit'
+              value: '${postgres_outputs_connectionstring};Database=audit;Maximum Pool Size=5'
             }
             {
               name: 'ConnectionStrings__audit_db'
-              value: '${postgres_outputs_connectionstring};Database=audit'
+              value: '${postgres_outputs_connectionstring};Database=audit;Maximum Pool Size=5'
             }
             {
               name: 'AUDIT_DB_HOST'

@@ -83,11 +83,11 @@ resource notifications 'Microsoft.App/containerApps@2025-10-02-preview' = {
             }
             {
               name: 'ConnectionStrings__notifications-db'
-              value: '${postgres_outputs_connectionstring};Database=notifications'
+              value: '${postgres_outputs_connectionstring};Database=notifications;Maximum Pool Size=7'
             }
             {
               name: 'ConnectionStrings__notifications_db'
-              value: '${postgres_outputs_connectionstring};Database=notifications'
+              value: '${postgres_outputs_connectionstring};Database=notifications;Maximum Pool Size=7'
             }
             {
               name: 'NOTIFICATIONS_DB_HOST'
@@ -174,6 +174,7 @@ resource notifications 'Microsoft.App/containerApps@2025-10-02-preview' = {
       ]
       scale: {
         minReplicas: 0
+        maxReplicas: 2
         rules: [
           {
             name: 'http'

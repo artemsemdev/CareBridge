@@ -51,11 +51,11 @@ resource insights_migrator 'Microsoft.App/jobs@2025-07-01' = {
             }
             {
               name: 'ConnectionStrings__insights-db'
-              value: '${postgres_outputs_connectionstring};Database=insights'
+              value: '${postgres_outputs_connectionstring};Database=insights;Maximum Pool Size=5'
             }
             {
               name: 'ConnectionStrings__insights_db'
-              value: '${postgres_outputs_connectionstring};Database=insights'
+              value: '${postgres_outputs_connectionstring};Database=insights;Maximum Pool Size=5'
             }
             {
               name: 'INSIGHTS_DB_HOST'
