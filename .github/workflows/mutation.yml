@@ -1,0 +1,194 @@
+# Mutation testing (#95, test strategy layer 17, ADR-019): Stryker.NET on every *.Domain project and StrykerJS on the
+# SPA's src/features. It answers "would the tests notice if this rule changed?", which coverage cannot.
+#
+# Triggers: on demand (Actions → "Mutation testing" → Run workflow), before each release, and on pull requests that
+# change the mutation set-up itself. There is no schedule: CareBridge runs no scheduled CI for test suites.
+#
+# Gates: each *.Domain project must reach a mutation score of 60 % (Stryker.NET's break threshold, in
+# tests/<Context>.Domain.Tests/stryker-config.json); a lower score fails its domain job and the summary. The StrykerJS
+# score of src/features is a reported trend, not a gate. The summary job writes the score table and the README badge
+# line to the run's summary; the badge is a static shields.io badge that is updated by hand from the latest run
+# (CONTRIBUTING.md, "Mutation testing"), so the workflow needs no secret and no write permission.
+#
+# Every job can be reproduced locally: scripts/ci/run-mutation.sh [Context...] and, in src/Frontend,
+# [MUTATION_FEATURE=<feature>] pnpm test:mutation; python3 scripts/ci/mutation-summary.py artifacts/mutation summarizes
+# both (CONTRIBUTING.md, "Mutation testing").
+#
+# Supply chain: every action is pinned to a full commit SHA with its release in a comment, as in ci.yml.
+name: Mutation testing
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/mutation.yml
+      - .config/dotnet-tools.json
+      - scripts/ci/run-mutation.sh
+      - scripts/ci/mutation-summary.py
+      - tests/Directory.Build.targets
+      - tests/*.Domain.Tests/stryker-config.json
+      - src/Frontend/stryker.config.js
+      - src/Frontend/vitest.mutation.config.ts
+      - src/Frontend/src/test/mutation-setup.ts
+
+# Least privilege: the jobs only read the repository. Reports go to artifacts and job summaries, which need no token
+# permissions.
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it supersedes; a manual run waits for the one before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: true
+  CONFIGURATION: Release
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_XMLDOC_MODE: skip
+
+jobs:
+  # The matrices of the jobs below: the contexts with a Stryker configuration and the feature folders of the SPA. The
+  # script fails when a *.Domain project has no configuration, so a new context cannot drop out of mutation testing,
+  # and a new feature folder is picked up without a workflow change.
+  targets:
+    name: targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      contexts: ${{ steps.list.outputs.contexts }}
+      features: ${{ steps.list.outputs.features }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: List the contexts and the features
+        id: list
+        run: |
+          to_json() { jq --raw-input --slurp --compact-output 'split("\n") | map(select(length > 0))'; }
+          contexts="$(scripts/ci/run-mutation.sh --list | to_json)"
+          features="$(find src/Frontend/src/features -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | LC_ALL=C sort | to_json)"
+          echo "contexts=$contexts" >> "$GITHUB_OUTPUT"
+          echo "features=$features" >> "$GITHUB_OUTPUT"
+          echo "Contexts: $contexts"
+          echo "Features: $features"
+
+  # One job per *.Domain project, in parallel. The projects with the most tests (CareManagement, Monitoring) take the
+  # longest, a few minutes; the others about one.
+  domain:
+    name: domain (${{ matrix.context }})
+    needs: targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        context: ${{ fromJSON(needs.targets.outputs.contexts) }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          aspire-cli: "false"
+
+      - name: Restore the local tools (Stryker.NET)
+        run: dotnet tool restore
+
+      # Fails when the score is below the break threshold (60 %).
+      - name: Mutation testing (Stryker.NET)
+        env:
+          CONTEXT: ${{ matrix.context }}
+        run: scripts/ci/run-mutation.sh "$CONTEXT"
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-${{ matrix.context }}.Domain
+          path: artifacts/mutation/${{ matrix.context }}.Domain
+          if-no-files-found: warn
+          retention-days: 30
+
+  # StrykerJS on src/features with the Vitest runner (the "unit" project only, vitest.mutation.config.ts), one job per
+  # feature folder in parallel: all of src/features is about 7,000 mutants (monitoring alone about 2,200), too many for
+  # one job. The component tests render whole screens, so this is the slowest part of the workflow.
+  web:
+    name: web (${{ matrix.feature }})
+    needs: targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: ${{ fromJSON(needs.targets.outputs.features) }}
+    defaults:
+      run:
+        working-directory: src/Frontend
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/Frontend/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: src/Frontend/pnpm-lock.yaml
+
+      - name: Install dependencies (pnpm install --frozen-lockfile)
+        run: pnpm install --frozen-lockfile
+
+      # A reported trend: stryker.config.js sets no break threshold.
+      - name: Mutation testing (StrykerJS)
+        env:
+          MUTATION_FEATURE: ${{ matrix.feature }}
+        run: pnpm test:mutation
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-Frontend.features.${{ matrix.feature }}
+          path: artifacts/mutation/Frontend.features.${{ matrix.feature }}
+          if-no-files-found: warn
+          retention-days: 30
+
+  # The score table of every project and the README badge line, in the run's summary. Fails when a *.Domain project is
+  # below 60 % or has no report.
+  summary:
+    name: summary
+    needs: [domain, web]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-*
+          path: artifacts/mutation
+
+      - name: Self-test the summary script
+        run: python3 scripts/ci/mutation-summary.py --self-test
+
+      - name: Write the mutation summary
+        run: python3 scripts/ci/mutation-summary.py artifacts/mutation >> "$GITHUB_STEP_SUMMARY"
