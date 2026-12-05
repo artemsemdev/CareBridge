@@ -278,6 +278,7 @@ The `AppHost` section of `src/AppHost/CareBridge.AppHost/appsettings.json` can b
 | `AppHost:BffUrl` | `https://localhost:7100` | Base URL of the v2 BFF. Sets the redirect URIs of the `carebridge-bff` client in the Keycloak realm. |
 | `AppHost:UseAzureSqlEdge` | `true` on arm64, else `false` | SQL image of the Service Bus emulator, see below. |
 | `AppHost:StartDeviceSimulator` | `false` | Start `device-simulator` with everything else instead of from its Start button (#73). |
+| `AppHost:ServiceBusEmulatorRestartAfter` | `00:03:00` | Restart the Service Bus emulator, once, when it is not healthy this long after its container started; `00:00:00` turns it off. See [the emulator does not become healthy](#the-service-bus-emulator-does-not-become-healthy). |
 
 ---
 
@@ -334,7 +335,7 @@ Names and e-mail addresses (`cora@example.com`, …) are synthetic. The subjects
 
 ## Apple Silicon (arm64)
 
-Microsoft's SQL Server image (`mcr.microsoft.com/mssql/server`) is amd64-only. Without Docker Desktop's Rosetta emulation it runs under QEMU and crashes on start. On arm64 hosts the AppHost therefore uses **Azure SQL Edge** (`mcr.microsoft.com/azure-sql-edge`, native arm64) for the Service Bus emulator's `messaging-mssql`, and SQL Server 2022 (`mssql/server:2022-latest`) everywhere else. The emulator works on SQL Edge.
+Microsoft's SQL Server image (`mcr.microsoft.com/mssql/server`) is amd64-only. Without Docker Desktop's Rosetta emulation it runs under QEMU and crashes on start. On arm64 hosts the AppHost therefore uses **Azure SQL Edge** (`mcr.microsoft.com/azure-sql-edge`, native arm64) for the Service Bus emulator's `messaging-mssql`, and SQL Server 2022 (`mssql/server:2022-CU27-GDR2-ubuntu-22.04`, pinned: #276) everywhere else. The emulator works on SQL Edge.
 
 Azure SQL Edge was retired in September 2025 and receives no fixes. That is acceptable for a throwaway local store, and the use disappears when Microsoft ships an arm64 SQL image for the emulator. If you enabled Rosetta in Docker Desktop, you can force SQL Server with `AppHost__UseAzureSqlEdge=false`.
 
@@ -475,6 +476,7 @@ Run the AppHost and stop the resource you want to debug (dashboard → resource 
 | `C# AppHost requires .NET SDK version 10.0.100 or later` | The Aspire CLI found an older `dotnet` first on `PATH`. Put the .NET 11 SDK first (for example `export PATH="$HOME/.dotnet:$PATH"`) or set `DOTNET_ROOT`. |
 | Container runtime not found / unhealthy | Start Docker Desktop and give it at least 6 GB of memory: PostgreSQL, Keycloak, the Service Bus emulator and its SQL Server (or SQL Edge). |
 | `messaging-mssql` keeps restarting on Apple Silicon | Check that `AppHost:UseAzureSqlEdge` is not forced to `false`. The SQL Server image needs Rosetta emulation on arm64. |
+| Every context API and the BFF stay in **Waiting**, `messaging` is **Running** but never healthy | The Service Bus emulator is stuck. The AppHost restarts it once after 3 minutes; see [below](#the-service-bus-emulator-does-not-become-healthy). |
 | A service is stuck in **Waiting** | A context waits for its database and its migrator (`coordination-migrator`, …). Open the migrator's console logs: a non-zero exit code blocks its API. |
 | PostgreSQL `password authentication failed` after changing a password | The data volume still holds the old password. Delete the volume (`docker volume ls`, then `docker volume rm carebridge.apphost-<hash>-postgres-data`) or restore the old parameter value. |
 | Port 7100 in use | Another `aspire run` (or the AppHost smoke test) is running; stop it. To move the BFF, set `AppHost:BffUrl`, for example `aspire run -- --AppHost:BffUrl=https://localhost:7200`; the realm's redirect URIs follow it. |
@@ -490,6 +492,28 @@ Run the AppHost and stop the resource you want to debug (dashboard → resource 
 | The pre-commit `lint-web` or `test-web` job says "Skipping the web lint" or "Skipping the web tests" | Run `pnpm install` in `src/Frontend` once. |
 | The `commit-msg` hook rejects the message | Use `<type>(<optional scope>): <subject>` with a type from [CONTRIBUTING.md](../../CONTRIBUTING.md#3-conventional-commits), for example `fix(bff): forward correlation id on retries`. Your message is kept in `.git/COMMIT_EDITMSG`. |
 | Codespace or dev container runs out of memory or disk | Use a machine with at least 4 cores and 16 GB (the `hostRequirements`). Inside the container, `docker system df` and `docker system prune` work on its own Docker engine. |
+
+### The Service Bus emulator does not become healthy
+
+The emulator (`messaging`) waits for its SQL Server (`messaging-mssql`), then waits 20 seconds, checks the SQL Server,
+recreates its databases and creates every topic and subscription from the AppHost's declaration. It answers its health
+check (`/health`) about 40 seconds after its container starts, on a laptop and on a CI runner alike. Rarely it never
+does (#276): `messaging` stays **Running** without becoming healthy, and every context API and the BFF stay **Waiting**.
+
+- The AppHost restarts it once when it is not healthy 3 minutes after its container started
+  (`AppHost:ServiceBusEmulatorRestartAfter`, `CareBridgeServiceBusEmulatorWatchdog`). The emulator drops and recreates
+  its databases on every start, so that is a clean second attempt; an emulator that exited (it gives up when its SQL
+  Server does not answer for about two minutes) is started again. The AppHost log says so: the stuck attempt's last 60
+  lines (the restart replaces the container and its log), a warning "restarting it once (#276)", then "is healthy N s
+  after its container started", or an error if it is still not healthy, and no further restart.
+- Its console log (dashboard → `messaging` → Console, or `docker logs messaging-<suffix>`) tells why: the SQL health
+  check's retries, `Unrecoverable action`, or the last entity it created. It ends with
+  "Emulator Service is Successfully Up!" when it works. The E2E harness keeps it in `results/containers/`.
+- It is not the topology's size: 21 topics of the 50 entities a namespace may have, at most 5 of the 50 subscriptions
+  a topic may have, and 7 of the 10 AMQP connections (one per context and the BFF;
+  [Service Bus emulator quotas](https://learn.microsoft.com/azure/service-bus-messaging/overview-emulator#usage-quotas)).
+- Both images are pinned: the emulator by Aspire (`servicebus-emulator:2.0.1`), its SQL Server by the AppHost
+  (`SqlServerImageExtensions`); Azure SQL Edge is retired and frozen.
 
 ---
 

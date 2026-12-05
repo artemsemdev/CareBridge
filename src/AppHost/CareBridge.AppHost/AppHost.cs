@@ -20,10 +20,13 @@ var postgres = builder.AddCareBridgePostgres(options.PersistData);
 
 // Azure Service Bus: the emulator locally, a real namespace when deployed (ADR-016, ADR-017).
 // Topics and subscriptions are declared here as the contexts that publish and consume them are built.
+// The emulator image is the one Aspire pins (servicebus-emulator 2.0.1); its SQL Server's is pinned too.
 var messaging = builder.AddAzureServiceBus("messaging")
     .RunAsEmulator(emulator => emulator
         // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (SqlServerImageExtensions).
-        .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)));
+        .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)))
+    // An emulator that is not healthy 3 minutes after its container started is restarted, once (#276).
+    .WithEmulatorRestartWhenStuck(options.ServiceBusEmulatorRestartAfter);
 
 // Mailpit: local SMTP server with a web inbox, for notification e-mails (#80). Azure Communication Services in Azure.
 var mailpit = builder.AddMailPit("mailpit");

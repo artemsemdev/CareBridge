@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using CareBridge.Hosting;
 using Microsoft.Extensions.Configuration;
 
 namespace CareBridge.AppHost;
@@ -21,12 +22,17 @@ namespace CareBridge.AppHost;
 /// Start the device simulator (#73, resource <c>device-simulator</c>) with the AppHost. Default <see langword="false"/>:
 /// it is in the dashboard but starts only from its Start button (tools/DeviceSimulator/README.md). Run mode only.
 /// </param>
+/// <param name="ServiceBusEmulatorRestartAfter">
+/// How long the Service Bus emulator may take to become healthy after its container starts before the AppHost restarts
+/// it, once (#276, CareBridgeServiceBusEmulatorWatchdog). Default 3 minutes; zero turns the restart off. Run mode only.
+/// </param>
 internal sealed record AppHostOptions(
     bool IncludeWeb,
     bool PersistData,
     Uri BffUrl,
     bool UseAzureSqlEdge,
-    bool StartDeviceSimulator)
+    bool StartDeviceSimulator,
+    TimeSpan ServiceBusEmulatorRestartAfter)
 {
     public const string SectionName = "AppHost";
 
@@ -41,6 +47,9 @@ internal sealed record AppHostOptions(
             PersistData: section.GetValue(nameof(PersistData), true),
             BffUrl: section.GetValue(nameof(BffUrl), DefaultBffUrl) ?? DefaultBffUrl,
             UseAzureSqlEdge: section.GetValue(nameof(UseAzureSqlEdge), RuntimeInformation.OSArchitecture == Architecture.Arm64),
-            StartDeviceSimulator: section.GetValue(nameof(StartDeviceSimulator), false));
+            StartDeviceSimulator: section.GetValue(nameof(StartDeviceSimulator), false),
+            ServiceBusEmulatorRestartAfter: section.GetValue(
+                nameof(ServiceBusEmulatorRestartAfter),
+                CareBridgeServiceBusEmulatorWatchdog.DefaultRestartAfter));
     }
 }
