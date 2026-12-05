@@ -9,7 +9,8 @@
 ## When to use it
 
 - The `messaging-dead-letters` health check of a context is `Degraded`, or the `carebridge.messaging.dead_letters`
-  gauge is above 0 (Aspire dashboard locally; the DLQ alert in Azure, ADR-008).
+  gauge is above 0 (Aspire dashboard locally; in Azure the workbook's *Dead letters per service and store* panel.
+  There is no alert rule for it yet: look at it during every incident, [runbooks](README.md#alert-or-symptom-to-runbook)).
 - A context logs "dead letters grew" warnings.
 - After an outage, a bad deployment or a rollback, to hand back what failed meanwhile
   ([deployment rollback](deployment-rollback.md), [incident response](incident-response.md)).
@@ -97,6 +98,14 @@ For what must never be processed (`NonTransientMessageException`, test traffic, 
 - The business effect happened once: for example the milestone is completed, the notification exists, the audit record
   is there.
 
+## Escalate
+
+- Dead letters that keep coming back after a replay (`replays` above 1) or that grow faster than you can diagnose: a
+  bug in the consumer or an incompatible producer; treat it as an incident ([incident response](incident-response.md#severity))
+  and consider a [rollback](deployment-rollback.md) of the deployment that started it.
+- Several contexts dead-lettering at once: shared infrastructure, see [service degradation](service-degradation.md).
+- A purge you are unsure about: do not purge; the table keeps the message until someone decides.
+
 ## Azure (documented, not exercised)
 
 This project does not deploy to Azure, so these steps are a reference, not something run against a real environment.
@@ -108,7 +117,16 @@ This project does not deploy to Azure, so these steps are a reference, not somet
 3. Set the connection string **without a password**:
    `Host=<server>.postgres.database.azure.com;Database=<context database>;Username=<your Entra user or group>;SSL Mode=Require`.
    The tool then signs in with an Entra access token from the Azure CLI login (`CareBridgeAzureCredential`).
-4. Follow steps 1 to 6. The context's container app must be running (at least one replica) for a replay to happen.
+4. Follow steps 1 to 6. The context's container app must be running (at least one replica) for a replay to happen;
+   a context API scaled to zero gets one with `az containerapp update -n <context> -g <rg> --min-replicas 1` (set it
+   back to `0` afterwards). Which contexts have dead letters, from the workspace:
+
+   ```kusto
+   AppMetrics
+   | where TimeGenerated > ago(1h) and Name == "carebridge.messaging.dead_letters"
+   | summarize arg_max(TimeGenerated, Sum) by AppRoleName, Store = tostring(Properties["carebridge.dead_letter.store"])
+   | where Sum > 0
+   ```
 5. Messages the broker dead-lettered are drained into the table by the running context; if one is stuck in a
    subscription's `$DeadLetterQueue` (the context was down), it appears once the context is up. Never resubmit a
    dead-lettered message to the **topic**: every subscriber would get it again.
