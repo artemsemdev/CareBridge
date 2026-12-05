@@ -154,4 +154,41 @@ public sealed class OpenCaseTests(CareManagementApiFactory factory)
         (await CaseApi.ShouldBeValidationProblemAsync(response))
             .ShouldBe(["patientRef", "primaryDiagnosis", "dischargeDate"], ignoreOrder: true);
     }
+
+    [IntegrationFact]
+    public async Task OpenCase_WithAChosenId_OpensTheCaseWithThatId()
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+        var id = Guid.CreateVersion7();
+
+        using var response = await CaseApi.PostCaseAsync(client, new { id, patientRef = CaseApi.NewPatientRef(), primaryDiagnosis = "I50.9", dischargeDate = CaseApi.Today.AddDays(-3) });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await CaseApi.ReadCaseAsync(response)).Id.ShouldBe(id);
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe($"/api/v1/cases/{id}");
+    }
+
+    [IntegrationFact]
+    public async Task OpenCase_WithATakenId_Returns409AndOpensNothing()
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+        var (opened, _) = await CaseApi.OpenAsync(client, CaseApi.NewPatientRef());
+        var patientRef = CaseApi.NewPatientRef();
+
+        using var response = await CaseApi.PostCaseAsync(client, new { id = opened.Id, patientRef, primaryDiagnosis = "J44.1", dischargeDate = CaseApi.Today });
+
+        var problem = await CaseApi.ShouldBeProblemAsync(response, HttpStatusCode.Conflict);
+        problem.GetProperty("rule").GetString().ShouldBe("case.id-taken");
+        (await CaseApi.ScalarAsync(factory.Database, "select count(*) from cases where id = @id", opened.Id)).ShouldBe(1L);
+    }
+
+    [IntegrationFact]
+    public async Task OpenCase_WithTheEmptyGuidAsId_Returns400NamingTheId()
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+
+        using var response = await CaseApi.PostCaseAsync(client, new { id = Guid.Empty, patientRef = CaseApi.NewPatientRef(), primaryDiagnosis = "I50.9", dischargeDate = CaseApi.Today });
+
+        (await CaseApi.ShouldBeValidationProblemAsync(response)).ShouldBe(["id"]);
+    }
 }

@@ -65,8 +65,9 @@ public sealed class KeycloakRealmFixture : AspireAppFixture<KeycloakRealmFixture
     /// <param name="clientId">The machine client's ID, for example <c>carebridge-device-simulator</c>.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <param name="clientSecret">Another secret to send, for the refusal tests.</param>
+    /// <param name="scope">The scope to ask for, for example an audience's client scope (#99); none by default.</param>
     /// <returns>The token endpoint's response. The caller disposes it.</returns>
-    public async Task<HttpResponseMessage> RequestClientCredentialsAsync(string clientId, CancellationToken cancellationToken, string? clientSecret = null)
+    public async Task<HttpResponseMessage> RequestClientCredentialsAsync(string clientId, CancellationToken cancellationToken, string? clientSecret = null, string? scope = null)
     {
         var authority = await Identity.Authority.GetValueAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The authority has no value.");
@@ -74,22 +75,29 @@ public sealed class KeycloakRealmFixture : AspireAppFixture<KeycloakRealmFixture
             ?? throw new InvalidOperationException($"The client secret of '{clientId}' has no value.");
 
         using var http = new HttpClient();
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var fields = new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
             ["client_id"] = clientId,
             ["client_secret"] = clientSecret,
-        });
+        };
+        if (scope is not null)
+        {
+            fields["scope"] = scope;
+        }
+
+        using var form = new FormUrlEncodedContent(fields);
         return await http.PostAsync(new Uri($"{authority}/protocol/openid-connect/token"), form, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Gets a client credentials access token of a machine client (#73).</summary>
     /// <param name="clientId">The machine client's ID.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
+    /// <param name="scope">The scope to ask for; none by default.</param>
     /// <returns>The access token.</returns>
-    public async Task<string> GetClientCredentialsTokenAsync(string clientId, CancellationToken cancellationToken)
+    public async Task<string> GetClientCredentialsTokenAsync(string clientId, CancellationToken cancellationToken, string? scope = null)
     {
-        using var response = await RequestClientCredentialsAsync(clientId, cancellationToken).ConfigureAwait(false);
+        using var response = await RequestClientCredentialsAsync(clientId, cancellationToken, scope: scope).ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {

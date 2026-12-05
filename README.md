@@ -51,6 +51,12 @@ aspire run                                       # from the repository root
 
 `aspire run` starts the whole stack with one command: PostgreSQL, the Service Bus emulator, Keycloak and Mailpit, the BFF, the v2 SPA, the care-management context (cases and care plans), the monitoring context (observations, care-gap rules and alerts), the coordination context (care tasks and appointments), the notifications context (in-app inbox and e-mail), the audit context (the tamper-evident audit log) and the insights context (dashboard and timeline projections). The legacy v0.6 services, gateway, shared libraries and SPA were deleted context by context at the cutovers ([#68](https://github.com/artemsemdev/CareBridge/issues/68), [#76](https://github.com/artemsemdev/CareBridge/issues/76), [#83](https://github.com/artemsemdev/CareBridge/issues/83), [#89](https://github.com/artemsemdev/CareBridge/issues/89)); the tag [`v0.6-legacy`](https://github.com/artemsemdev/CareBridge/releases/tag/v0.6-legacy) keeps them. Open the dashboard URL it prints to see every resource, its health, logs and traces. Credentials are generated Aspire parameters; no `.env` file is needed.
 
+**Demo data.** The stack starts with the eight seeded demo cases. For the full synthetic demo, run the `demo-reset`
+resource's **Reset demo data** command in the dashboard, or start with `aspire run -- --AppHost:GenerateDemoData=true`.
+It resets every context and populates 60 synthetic cases with 30 days of readings, alerts, tasks and appointments
+through the real APIs, including three story scenarios. Run it again at any time to reset the demo. See
+[Demo data](docs/developer/demo-data.md) and [tools/SyntheticData](tools/SyntheticData/README.md).
+
 Prerequisites per OS (macOS, Windows with WSL2, Linux), ports, parameters, the Apple Silicon note, test commands, the dev container, git hooks and troubleshooting: [Local Development Guide](docs/developer/local-development.md).
 
 ## Architecture At a Glance
@@ -75,7 +81,7 @@ Architecture details: [Architecture](docs/architecture/README.md) (C4: [system c
 | Security | [Threat Model (STRIDE)](docs/security/threat-model.md), [OWASP ASVS 5.0 Level 2 Checklist](docs/security/asvs-l2.md), the authenticated [ZAP baseline scan](docs/security/threat-model.md#7-zap-baseline-scan), [Security Policy](SECURITY.md) |
 | Accessibility | [WCAG 2.2 AA audit of the SPA](docs/accessibility.md): scope, method, results per criterion and screen, the manual screen-reader checklist and the conformance statement |
 | Delivery status | [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [Releases](https://github.com/artemsemdev/CareBridge/releases), [Rewrite plan](docs/v2/rewrite-plan.md), [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10), [v0.6 archive](docs/archive/v0.6/) |
-| Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Releasing](docs/developer/releasing.md), [Solution Structure](docs/developer/solution-structure.md), [Components](docs/architecture/03-components.md), [API Conventions](docs/developer/api-conventions.md), [Messaging](docs/developer/messaging.md) |
+| Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Demo data](docs/developer/demo-data.md), [Releasing](docs/developer/releasing.md), [Solution Structure](docs/developer/solution-structure.md), [Components](docs/architecture/03-components.md), [API Conventions](docs/developer/api-conventions.md), [Messaging](docs/developer/messaging.md) |
 | Deployment design | [Azure Landing Zone](docs/deployment/azure.md) (a reference; this project is not deployed to Azure), [CI/CD Pipeline](docs/deployment/ci-cd.md); v0.6 (historical): [Deployment Strategy](docs/archive/v0.6/deployment/deployment-strategy.md), [Environment Strategy](docs/archive/v0.6/deployment/environments.md) |
 | Decisions and operations | [ADRs](docs/decisions/), [Runbooks](docs/runbooks/) |
 

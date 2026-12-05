@@ -14,6 +14,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The synthetic data generator's tests check its fixed caseload against DemoCaseSeeder (#99). -->
+    <InternalsVisibleTo Include="SyntheticData.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CareManagement.Api\CareManagement.Api.csproj" />
     <ProjectReference Include="..\..\..\ServiceDefaults\CareBridge.ServiceDefaults\CareBridge.ServiceDefaults.csproj" />
   </ItemGroup>

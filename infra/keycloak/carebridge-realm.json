@@ -42,10 +42,26 @@
       }
     ],
     "client": {
+      "carebridge-care-management": [
+        {
+          "name": "SyntheticData.Generate",
+          "description": "Application role of the synthetic data generator (#99): opens demo cases, works their care plans, records readings, triages alerts and works tasks and appointments through the care management, monitoring and coordination APIs. Never a persona's."
+        }
+      ],
       "carebridge-monitoring": [
         {
           "name": "Observations.Ingest",
           "description": "Application role of a device feed: records readings through the monitoring API, nothing else (ADR-018, #73, the device simulator)."
+        },
+        {
+          "name": "SyntheticData.Generate",
+          "description": "Application role of the synthetic data generator (#99): opens demo cases, works their care plans, records readings, triages alerts and works tasks and appointments through the care management, monitoring and coordination APIs. Never a persona's."
+        }
+      ],
+      "carebridge-coordination": [
+        {
+          "name": "SyntheticData.Generate",
+          "description": "Application role of the synthetic data generator (#99): opens demo cases, works their care plans, records readings, triages alerts and works tasks and appointments through the care management, monitoring and coordination APIs. Never a persona's."
         }
       ]
     }
@@ -128,6 +144,19 @@
       "realmRoles": [],
       "clientRoles": {
         "carebridge-monitoring": ["Observations.Ingest"]
+      }
+    },
+    {
+      "id": "synthetic-data-generator",
+      "username": "service-account-carebridge-synthetic-data",
+      "enabled": true,
+      "serviceAccountClientId": "carebridge-synthetic-data",
+      "requiredActions": [],
+      "realmRoles": [],
+      "clientRoles": {
+        "carebridge-care-management": ["SyntheticData.Generate"],
+        "carebridge-monitoring": ["SyntheticData.Generate"],
+        "carebridge-coordination": ["SyntheticData.Generate"]
       }
     }
   ],
@@ -405,10 +434,26 @@
     }
   ],
   "clientScopeMappings": {
+    "carebridge-care-management": [
+      {
+        "client": "carebridge-synthetic-data",
+        "roles": ["SyntheticData.Generate"]
+      }
+    ],
     "carebridge-monitoring": [
       {
         "client": "carebridge-device-simulator",
         "roles": ["Observations.Ingest"]
+      },
+      {
+        "client": "carebridge-synthetic-data",
+        "roles": ["SyntheticData.Generate"]
+      }
+    ],
+    "carebridge-coordination": [
+      {
+        "client": "carebridge-synthetic-data",
+        "roles": ["SyntheticData.Generate"]
       }
     ]
   },
@@ -511,6 +556,81 @@
       ],
       "defaultClientScopes": ["basic", "carebridge-monitoring"],
       "optionalClientScopes": []
+    },
+    {
+      "clientId": "carebridge-synthetic-data",
+      "name": "Synthetic data generator",
+      "description": "Synthetic data generator and demo reset (#99): client credentials only. Holds SyntheticData.Generate on the care management, monitoring and coordination audiences; one token per audience via their optional scopes.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${CAREBRIDGE_SYNTHETIC_DATA_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "standard.token.exchange.enabled": "false",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "care management application roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "carebridge-care-management",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "monitoring application roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "carebridge-monitoring",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "coordination application roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "carebridge-coordination",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": ["carebridge-care-management", "carebridge-monitoring", "carebridge-coordination"]
     },
     {
       "clientId": "carebridge-care-management",

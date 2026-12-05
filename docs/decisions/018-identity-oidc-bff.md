@@ -156,6 +156,14 @@ password reaches the browser. It is not ROPC: the realm still has direct access 
 it outside `Development` or with Entra External ID. See the [BFF README](../../src/Bff/CareBridge.Bff/README.md#demo-sign-in)
 and the [threat model](../security/threat-model.md) (T-E2-10 to T-E2-12, T-E4-5, R13).
 
+**#99, 2026-12-05: a second machine client, the demo reset.** The synthetic data generator (`tools/SyntheticData`)
+populates the demo through the care-management, monitoring and coordination APIs. It uses the same pattern: Keycloak
+client `carebridge-synthetic-data`, with the client role `SyntheticData.Generate` of the three audiences and one token
+per audience. The role maps to the permissions a coordinator and a clinician use to populate a case, and to no audit,
+insights or notification permission. The three contexts list it in `CareBridge:Security:MachineClients`. Unlike the
+simulator it is published, as a manually triggered Container Apps job. Its Entra app registration is created by hand,
+and its secret is a Key Vault reference (`infra/entra/README.md`).
+
 ## Alternatives Considered
 
 **Duende BFF Security Framework:** This is a mature implementation of the same pattern (session management, CSRF header, YARP integration). It was rejected because Duende.BFF is free only for development, testing and personal projects, and production use requires a commercial license (it is sold with the Duende IdentityServer tiers). A public demo that anyone can fork should not depend on license eligibility. The pattern needs only a few hundred lines on top of the ASP.NET Core OIDC/cookie handlers and YARP. Duende's design informs ours.

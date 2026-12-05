@@ -32,6 +32,9 @@
 #                                               (notifications-api-client-id)
 #   CAREBRIDGE_AUDIT_API_CLIENT_ID              the audit API app registration's client ID (audit-api-client-id)
 #   CAREBRIDGE_INSIGHTS_API_CLIENT_ID           the insights API app registration's client ID (insights-api-client-id)
+#   CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID         the synthetic data generator's app registration client ID, the demo-reset
+#                                               job's identity in the external tenant (synthetic-data-client-id, #99;
+#                                               created by hand, infra/entra/README.md)
 #   CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID   object ID of the operators' group in the subscription's tenant that
 #                                               becomes a PostgreSQL Entra administrator (postgres-admin-group-object-id)
 #   CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME        that group's display name (postgres-admin-group-name)
@@ -52,8 +55,9 @@
 #
 # No secret is passed to this script or to Aspire (#60): the apps reach PostgreSQL and Service Bus with their managed
 # identities, and the BFF's client secret is a Key Vault reference that the container app resolves with the BFF's own
-# identity. The secret 'bff-oidc-client-secret' must exist in the vault before the full deployment, or the BFF's module
-# fails; see docs/deployment/azure.md, "First deployment of an environment".
+# identity. The secrets 'bff-oidc-client-secret' and 'synthetic-data-client-secret' (the demo-reset job's, #99) must exist
+# in the vault before the full deployment, or the BFF's or the job's module fails; see docs/deployment/azure.md, "First
+# deployment of an environment".
 #
 # Authentication: Aspire uses DefaultAzureCredential, so sign in first with 'az login' (locally) or azure/login with
 # OpenID Connect (CI, #59). The signed-in identity needs Owner (or Contributor + User Access Administrator) on the
@@ -106,6 +110,7 @@ required=(
   "CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID:Parameters__notifications-api-client-id"
   "CAREBRIDGE_AUDIT_API_CLIENT_ID:Parameters__audit-api-client-id"
   "CAREBRIDGE_INSIGHTS_API_CLIENT_ID:Parameters__insights-api-client-id"
+  "CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID:Parameters__synthetic-data-client-id"
   "CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID:Parameters__postgres-admin-group-object-id"
   "CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME:Parameters__postgres-admin-group-name"
 )

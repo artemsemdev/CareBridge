@@ -69,9 +69,9 @@ const statusSchema = z.object({
 });
 
 /**
- * The demo data's state, or `null` when the BFF does not answer with one: the endpoint is #99's, and before it exists
- * (`404`), for a visitor it does not serve (`401`), or with a body that is not a status, the banner shows without a reset
- * time. A failed request is `null` too: the banner is a notice, never an error.
+ * The demo data's state, or `null` when the BFF does not answer with one: for any answer but a well-formed `200` (a BFF
+ * without the endpoint answers `404`), or a body that is not a status, the banner shows without a reset time. A failed
+ * request is `null` too: the banner is a notice, never an error.
  */
 export async function fetchDemoStatus(
   signal?: AbortSignal,
@@ -100,7 +100,7 @@ export async function fetchDemoStatus(
   };
 }
 
-/** The demo status for the banner: refreshed every 5 minutes, so a scheduled reset shows up without a reload. */
+/** The demo status for the banner: refreshed every 5 minutes, so a reset shows up without a reload. */
 export function demoStatusQueryOptions() {
   return queryOptions({
     queryKey: ["bff", "demo", "status"] as const,

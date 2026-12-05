@@ -27,6 +27,8 @@ param coordination_api_client_id_value string
 
 param bff_oidc_client_id_value string
 
+param synthetic_data_client_id_value string
+
 param appinsights_outputs_appinsightsconnectionstring string
 
 param coordination_identity_outputs_clientid string
@@ -136,6 +138,10 @@ resource coordination 'Microsoft.App/containerApps@2025-10-02-preview' = {
             {
               name: 'CareBridge__Security__AllowHttpMetadata'
               value: 'false'
+            }
+            {
+              name: 'CareBridge__Security__MachineClients__0'
+              value: synthetic_data_client_id_value
             }
             {
               name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'

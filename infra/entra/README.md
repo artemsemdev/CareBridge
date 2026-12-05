@@ -154,7 +154,7 @@ docker run --rm -v "$PWD:/work:ro" -w /work mcr.microsoft.com/dotnet/sdk:10.0 \
 
 ## Device simulator (not created)
 
-The local realm has one machine client: `carebridge-device-simulator` (#73, [`tools/DeviceSimulator`](../../tools/DeviceSimulator/README.md)),
+The local realm has two machine clients. The first is `carebridge-device-simulator` (#73, [`tools/DeviceSimulator`](../../tools/DeviceSimulator/README.md)),
 which records readings through the monitoring API with the client credentials grant. Its service account holds the
 client role `Observations.Ingest` of `carebridge-monitoring`, and the code maps that role to `observations.record` only
 (`ApplicationRolePermissions`). The simulator is a local demo tool: the AppHost does not publish it, and this script does
@@ -183,6 +183,36 @@ personas. To run the simulator against an Entra External ID tenant, create the c
 
 Check the current Microsoft Entra External ID pricing first: machine-to-machine (client credentials) tokens in external
 tenants are billed as an add-on. That is one more reason it stays manual and out of the default environment.
+
+## Synthetic data generator
+
+The local realm's second machine client is `carebridge-synthetic-data` (#99,
+[`tools/SyntheticData`](../../tools/SyntheticData/README.md)), the identity of the demo reset. Unlike the simulator, the
+AppHost publishes it: the Container Apps job `demo-reset` needs an app registration in the external tenant. Its client ID
+is the deployment parameter `synthetic-data-client-id` (`CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID`), and its client secret is
+the Key Vault secret `synthetic-data-client-secret`. This script does not create it (it skips the realm's service account
+users), so a deployment needs these steps by hand, as for the simulator above:
+
+1. **An app role on three APIs.** On the `carebridge-care-management`, `carebridge-monitoring` and
+   `carebridge-coordination` API app registrations, add an app role with value `SyntheticData.Generate`, allowed member
+   type **Applications** only. The code maps it to the permissions of the realm's client role of the same name
+   (`ApplicationRolePermissions`).
+2. **An app registration for the generator,** for example `CareBridge {env} synthetic data`: no redirect URI, no
+   delegated permission, and a client secret. Write the secret straight into the environment's vault, never into a file
+   that stays, a parameter or a repository:
+
+   ```bash
+   az keyvault secret set --vault-name <cb-dev-kv-...> --name synthetic-data-client-secret --file <file> --encoding utf-8
+   ```
+
+   `spin-up.sh` stops with exit status 3 while the secret is missing; the full deployment would fail at the job's module.
+3. **The application permissions.** Add `SyntheticData.Generate` of each of the three APIs under *Application
+   permissions*, and grant admin consent.
+4. **The deployment parameter.** Set `CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID` (a GitHub environment variable for
+   `deploy.yml` and `spin-up.yml`) to the registration's client ID. The AppHost passes it to the job and to the three APIs'
+   `CareBridge:Security:MachineClients`. It also sets the job's scopes, `api://{tenant ID}/carebridge-<context>/.default`.
+
+The pricing note above applies too: every reset requests three client credentials tokens.
 
 ## Removing a role or an audience
 

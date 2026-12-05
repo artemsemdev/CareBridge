@@ -34,6 +34,9 @@ public sealed class AuthorizationMatrixTests(CareManagementAuthorizationFactory 
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();
 
+    // The synthetic data generator (#99) is the one machine client this context trusts.
+    public static TheoryData<string, string, string> MachineClientCases => Matrix.MachineClientCases(MachineClients.SyntheticData);
+
     public static TheoryData<string, string> EndpointCases => Matrix.EndpointCases();
 
     public static TheoryData<InvalidTokenKind> InvalidTokenCases => InvalidTokens.AllKinds;
@@ -55,6 +58,15 @@ public sealed class AuthorizationMatrixTests(CareManagementAuthorizationFactory 
         using var client = factory.CreateMatrixClient();
 
         await client.AssertPersonaAsync(Matrix.Get(method, route), Personas.ByKey(persona), CancellationToken);
+    }
+
+    [Theory]
+    [MemberData(nameof(MachineClientCases))]
+    public async Task Endpoint_MachineClient_IsLetThroughOnlyWithThePermission(string method, string route, string machineClient)
+    {
+        using var client = factory.CreateMatrixClient();
+
+        await client.AssertMachineClientAsync(Matrix.Get(method, route), MachineClients.ByKey(machineClient), CancellationToken);
     }
 
     [Theory]

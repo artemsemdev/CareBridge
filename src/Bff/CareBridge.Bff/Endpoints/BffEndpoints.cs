@@ -1,4 +1,5 @@
 using CareBridge.Bff.Authentication;
+using CareBridge.Bff.Demo;
 using CareBridge.Bff.Tokens;
 using CareBridge.BuildingBlocks.Security;
 using Microsoft.AspNetCore.Authentication;
@@ -25,6 +26,9 @@ internal static class BffEndpoints
         endpoints.MapGet(BffPaths.EndSession, EndSession).AllowAnonymous();
 
         endpoints.MapGet(BffPaths.User, GetUser).RequireAuthorization();
+
+        // Anonymous: the demo banner (#100) shows before sign-in. Synthetic flag, seed and last reset only (#99).
+        endpoints.MapDemoStatus();
 
         // Anything else under /api or /bff that no route claims is a 404, never the SPA's index.html.
         endpoints.Map($"{BffPaths.Api}/{{**rest}}", NotFound);

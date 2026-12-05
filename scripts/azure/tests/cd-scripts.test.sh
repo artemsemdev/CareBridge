@@ -113,12 +113,17 @@ set_job_statuses() {
   done
 }
 
-begin "run-migration-jobs --list names the migrators that infra/azure publishes as jobs"
+begin "run-migration-jobs --list names the migrators that infra/azure publishes as jobs, never the demo reset"
 run "$scripts/run-migration-jobs.sh" --list
 expect_status 0
 expect_output "bff-migrator"
-[ "$(grep -c . <<<"$output")" -eq "$(grep -l "'Microsoft.App/jobs@" "$repo_root"/infra/azure/*/*.bicep | wc -l | tr -d ' ')" ] ||
-  fail "--list printed a different number of jobs than infra/azure has: $output"
+[ "$(grep -c . <<<"$output")" -eq "$(grep -l "'Microsoft.App/jobs@" "$repo_root"/infra/azure/*-migrator/*.bicep | wc -l | tr -d ' ')" ] ||
+  fail "--list printed a different number of jobs than infra/azure has migrators: $output"
+grep -q "'Microsoft.App/jobs@" "$repo_root"/infra/azure/demo-reset/demo-reset.bicep ||
+  fail "infra/azure/demo-reset is not a Container Apps job (#99)."
+if grep -q -x -F "demo-reset" <<<"$output"; then
+  fail "--list printed the demo-reset job, which only an operator starts (#99): $output"
+fi
 end
 
 begin "run-migration-jobs starts each job and waits until it succeeds"
@@ -389,6 +394,7 @@ deploy_env=(
   CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID=00000000-0000-0000-0000-000000000006
   CAREBRIDGE_AUDIT_API_CLIENT_ID=00000000-0000-0000-0000-000000000007
   CAREBRIDGE_INSIGHTS_API_CLIENT_ID=00000000-0000-0000-0000-000000000008
+  CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID=00000000-0000-0000-0000-000000000009
   CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID=00000000-0000-0000-0000-000000000002
   CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME=carebridge-operators
 )
@@ -446,8 +452,8 @@ for clause in 'AppMetrics' '| where Name == "carebridge.messaging.dead_letters"'
 done
 end
 
-begin "deploy.sh refuses a full deployment without a context API's client ID (#203)"
-for variable in CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID CAREBRIDGE_MONITORING_API_CLIENT_ID CAREBRIDGE_COORDINATION_API_CLIENT_ID CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID CAREBRIDGE_AUDIT_API_CLIENT_ID CAREBRIDGE_INSIGHTS_API_CLIENT_ID; do
+begin "deploy.sh refuses a full deployment without a context API's or the demo reset's client ID (#203, #99)"
+for variable in CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID CAREBRIDGE_MONITORING_API_CLIENT_ID CAREBRIDGE_COORDINATION_API_CLIENT_ID CAREBRIDGE_NOTIFICATIONS_API_CLIENT_ID CAREBRIDGE_AUDIT_API_CLIENT_ID CAREBRIDGE_INSIGHTS_API_CLIENT_ID CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID; do
   run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$variable=" "$scripts/deploy.sh" dev
   expect_status 2
   expect_no_call "^aspire deploy"
@@ -463,7 +469,8 @@ expect_output "Parameters__coordination-api-client-id=..."
 expect_output "Parameters__notifications-api-client-id=..."
 expect_output "Parameters__audit-api-client-id=..."
 expect_output "Parameters__insights-api-client-id=..."
-for value in 00000000-0000-0000-0000-000000000003 00000000-0000-0000-0000-000000000004 00000000-0000-0000-0000-000000000005 00000000-0000-0000-0000-000000000006 00000000-0000-0000-0000-000000000007; do
+expect_output "Parameters__synthetic-data-client-id=..."
+for value in 00000000-0000-0000-0000-000000000003 00000000-0000-0000-0000-000000000004 00000000-0000-0000-0000-000000000005 00000000-0000-0000-0000-000000000006 00000000-0000-0000-0000-000000000007 00000000-0000-0000-0000-000000000009; do
   if grep -q -F -- "$value" <<<"$output"; then
     fail "the dry run printed a client ID's value. Output:"$'\n'"$output"
   fi
@@ -788,6 +795,17 @@ spin_up dev --smoke
 expect_status 0
 expect_output "pnpm test:smoke in e2e"
 expect_call "keyvault secret show --vault-name cb-dev-kv-abc123 --name persona-cora-password --query value --output tsv"
+end
+
+begin "spin-up stops with exit 3 when the vault has no demo-reset client secret, before any deployment (#99)"
+spin_up_state
+echo synthetic-data-client-secret >"$FAKE_AZ_STATE/missing-secrets"
+spin_up dev
+expect_status 3
+expect_output "has no secret 'synthetic-data-client-secret'"
+expect_output "infra/entra/README.md"
+expect_call "keyvault secret show --vault-name cb-dev-kv-abc123 --name synthetic-data-client-secret --query id --output tsv"
+expect_no_call "deploy-bff-migrator|^aspire deploy|job start|traffic set"
 end
 
 begin "spin-up of a torn-down environment skips PostgreSQL and continues"

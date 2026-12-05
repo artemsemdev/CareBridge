@@ -1,3 +1,4 @@
+using Aspire.Hosting.Azure;
 using Aspire.Hosting.JavaScript;
 using CareBridge.AppHost;
 using CareBridge.Hosting;
@@ -45,23 +46,25 @@ if (options.IncludeWeb)
 // BFF (#49, ADR-018 §1): OIDC session with the identity provider below and YARP to the context APIs (each context adds
 // bff.WithContextRoute(context.Api)). Its sessions and Data Protection keys live in its own database, "bff-db", migrated
 // by "bff-migrator".
-var bff = builder.AddCareBridgeBff(
+var bffResources = builder.AddCareBridgeBff(
     "../../Bff/CareBridge.Bff/CareBridge.Bff.csproj",
     "../../Bff/CareBridge.Bff.Migrator/CareBridge.Bff.Migrator.csproj",
     options.BffUrl,
-    postgres).Bff;
+    postgres);
+var bff = bffResources.Bff;
 
 // Identity provider (ADR-018 §2): Keycloak in run mode, Microsoft Entra External ID when published. The BFF signs in
 // with it, and every v2 context trusts it through .WithCareBridgeIdentity(identity) on AddCareBridgeContext (#50, #203):
 // the authority, the context's audience and the BFF as the only authorized party. Without them a context does not start.
 ICareBridgeIdentityProvider identity;
 CareBridgeIdentityResources? keycloak = null;
+IResourceBuilder<AzureKeyVaultResource>? keyVault = null;
 if (builder.ExecutionContext.IsRunMode)
 {
     // Keycloak (#48) imports infra/keycloak/carebridge-realm.json on every start: the realm roles, the BFF client, one
-    // audience per context (carebridge-<context>), the four demo personas and the device simulator's client (#73). The
-    // persona passwords, the BFF and device simulator client secrets and the admin password are generated secret
-    // parameters. AppHost:BffUrl sets the BFF client's redirect URIs.
+    // audience per context (carebridge-<context>), the four demo personas, the device simulator's client (#73) and the
+    // synthetic data generator's (#99). The persona passwords, the BFF's and the machine clients' secrets and the admin
+    // password are generated secret parameters. AppHost:BffUrl sets the BFF client's redirect URIs.
     keycloak = builder.AddCareBridgeKeycloak("../../../infra/keycloak/carebridge-realm.json", options.BffUrl);
     bff.WithKeycloak(keycloak);
     if (web is not null)
@@ -85,7 +88,7 @@ else
     // client ID per context API ("<context>-api-client-id", added by WithCareBridgeIdentity). The BFF's client secret is
     // a Key Vault reference that infra/entra writes, and its Data Protection key ring is wrapped with a Key Vault key
     // (docs/architecture/identity.md).
-    var keyVault = builder.AddCareBridgeKeyVault();
+    keyVault = builder.AddCareBridgeKeyVault();
     var dataProtectionKey = builder.AddBffDataProtectionKey(keyVault);
     var entra = builder.AddCareBridgeEntraExternalId();
     bff.WithEntraExternalId(entra, keyVault, dataProtectionKey);
@@ -243,6 +246,23 @@ if (keycloak is not null)
 {
     builder.AddDeviceSimulator(monitoring, keycloak, options.StartDeviceSimulator);
 }
+
+// Synthetic data generator and demo reset (#99, tools/SyntheticData, docs/developer/demo-data.md): empties the demo data of
+// every context database and populates the deterministic synthetic caseload (about 60 cases, 30 days of history) through
+// the care-management, monitoring and coordination APIs, with its own client credentials identity, which those three
+// trust besides the BFF. It records each run in the BFF's database for GET /bff/demo/status. Manual only: in run mode its
+// "Reset demo data" command (or Start button) runs it, unless AppHost:GenerateDemoData starts it with the AppHost; in
+// Azure it is a Container Apps job with a manual trigger (docs/deployment/azure.md, "Demo reset").
+var contexts = new Dictionary<string, CareBridgeContextResources>(StringComparer.Ordinal)
+{
+    ["care-management"] = careManagement,
+    ["monitoring"] = monitoring,
+    ["coordination"] = coordination,
+    ["notifications"] = notifications,
+    ["audit"] = audit,
+    ["insights"] = insights,
+};
+builder.AddDemoReset(contexts, bffResources.Database, identity, keyVault, options.GenerateDemoData);
 
 // Connection budget (#272): every pool on the shared PostgreSQL server gets a Maximum Pool Size in its connection string
 // (CareBridgePostgresConnectionBudget), in run mode as in Azure. Last, so that no later callback replaces a capped

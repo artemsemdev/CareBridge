@@ -5,6 +5,7 @@ using CareManagement.Api.Infrastructure.Telemetry;
 using CareManagement.Domain.Cases;
 using CareManagement.Domain.Common;
 using CareManagement.Domain.Templates;
+using Microsoft.EntityFrameworkCore;
 
 namespace CareManagement.Api.Features.OpenCase;
 
@@ -48,7 +49,13 @@ internal sealed class OpenCaseHandler(
             return discharge.Error!;
         }
 
-        var intake = CaseIntake.Open(patientRef, diagnosis, dischargeDate, templates, now);
+        // A client-chosen id (the synthetic data generator's fixed demo ids, #99) must be free.
+        if (request.Id is { } id && await db.Cases.AnyAsync(existing => existing.Id == id, cancellationToken))
+        {
+            return new DomainError.RuleViolated("case.id-taken", $"A case with the id {id} exists already.");
+        }
+
+        var intake = CaseIntake.Open(patientRef, diagnosis, dischargeDate, templates, now, request.Id);
         if (intake.Value is not OpenedCase opened)
         {
             return intake.Error!;

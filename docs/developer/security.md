@@ -189,20 +189,37 @@ persistence or transports, so it starts without Docker.
 
 ## 6. Client credentials
 
-All user calls are BFF → service with a user token, and messages run under each service's own identity. One non-user
-caller exists, the one ADR-018 §3 expected: the synthetic remote-monitoring feed, the device simulator
+All user calls are BFF → service with a user token, and messages run under each service's own identity. Two non-user
+callers exist. The first is the one ADR-018 §3 expected: the synthetic remote-monitoring feed, the device simulator
 (`tools/DeviceSimulator`, #73). The monitoring milestone decided for the client credentials grant over publishing
 through Service Bus: the simulator then exercises the same batch API, validation and idempotency as any device would.
+The second is the synthetic data generator and demo reset (`tools/SyntheticData`, #99). It populates the demo through
+the care-management, monitoring and coordination APIs the same way, so every event, alert, task and audit record is the
+real one.
 
 - **Identity.** Keycloak client `carebridge-device-simulator`: confidential, client credentials only, `fullScopeAllowed`
   off, its service account holding the client role `Observations.Ingest` of `carebridge-monitoring`, emitted in `roles`.
   Its tokens have `aud` `carebridge-monitoring`, `azp` `carebridge-device-simulator`, no `name`. The secret is the
   generated parameter `keycloak-device-simulator-secret`.
+- **Identity of the generator.** Keycloak client `carebridge-synthetic-data`, the same shape. Its service account
+  (`sub` `synthetic-data-generator`) holds the client role `SyntheticData.Generate` of `carebridge-care-management`,
+  `carebridge-monitoring` and `carebridge-coordination`. The three audiences are optional client scopes, so each token it
+  requests (`scope=<audience>`) has one audience. The secret is the generated parameter `keycloak-synthetic-data-secret`.
 - **Application roles.** `ApplicationRoles` lists the roles a machine client may hold, and `ApplicationRolePermissions`
-  maps them to permissions, next to `RolePermissions`: `Observations.Ingest` grants `observations.record` and nothing
-  else. No new permission was needed. The persona matrix and the realm roles stay the four personas (ADR-018 §4).
+  maps them to permissions, next to `RolePermissions`. `Observations.Ingest` grants `observations.record` and nothing
+  else. `SyntheticData.Generate` grants what a coordinator and a clinician do to populate a case:
+  - `cases.read` and `cases.write`;
+  - `careplans.read` and `careplans.write`;
+  - `observations.record`;
+  - `alerts.read` and `alerts.triage`;
+  - `coordination.read`, `coordination.write` and `coordination.assign`.
+
+  It grants no audit, insights or notification permission. No new permission was needed. The persona matrix and the
+  realm roles stay the four personas (ADR-018 §4).
 - **Trust.** `CareBridge:Security:MachineClients` lists the client IDs a context accepts besides `AuthorizedParty`. The
-  AppHost sets it on monitoring only (`TrustMachineClient`, which also checks the client's audience is the context's).
+  AppHost sets it on monitoring for the simulator, and on care management, monitoring and coordination for the
+  generator (`TrustMachineClient`, which also checks that the client's audiences include the context's). Each client keeps
+  its own index in the list, so monitoring trusts both.
   A machine client's token must carry application roles only, and a BFF token none, so a persona role can never reach a
   context through a machine identity and an application role never through the BFF. A machine token without a role is
   authenticated but authorized for nothing (`403`).
@@ -210,9 +227,13 @@ through Service Bus: the simulator then exercises the same batch API, validation
   mints its tokens; `UseCareBridgeTestTokens(..., machineClients)` trusts it; `Matrix.MachineClientCases(...)` and
   `AssertMachineClientAsync` add a row per endpoint to a context's matrix. `tests/Identity.Integration.Tests` checks the
   real realm's token and trust.
-- **Azure.** Not wired: the simulator is a local demo tool and is not in the publish model. M2M tokens are a billed
-  add-on in Entra External ID; [infra/entra/README.md](../../infra/entra/README.md#device-simulator-not-created)
-  describes the app role and app registration someone would create.
+- **Azure.** The simulator is not wired: it is a local demo tool and is not in the publish model. M2M tokens are a
+  billed add-on in Entra External ID; [infra/entra/README.md](../../infra/entra/README.md#device-simulator-not-created)
+  describes the app role and app registration someone would create. The generator is published, as the manually
+  triggered job `demo-reset`. Its app registration is created by hand
+  ([infra/entra/README.md](../../infra/entra/README.md#synthetic-data-generator)). Its client ID is the parameter
+  `synthetic-data-client-id`, which the three APIs trust, and its secret is the Key Vault secret
+  `synthetic-data-client-secret`.
 
 ## 7. Architecture rules
 

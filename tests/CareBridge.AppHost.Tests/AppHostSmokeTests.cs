@@ -77,9 +77,12 @@ public sealed partial class AppHostSmokeTests(ITestOutputHelper output)
 
         await app.StartAsync(startup.Token);
 
+        // The demo reset (#99) runs only on demand: it would empty the tables this test writes to, so it stays NotStarted
+        // here. AppHostDemoResetModelTests checks its wiring.
         var resources = appHost.Resources
             .Where(resource => resource is not ParameterResource)
             .Select(resource => resource.Name)
+            .Where(name => name != "demo-reset")
             .Order(StringComparer.Ordinal)
             .ToList();
 

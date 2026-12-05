@@ -93,7 +93,7 @@ describe("fetchDemoStatus", () => {
     });
   });
 
-  it("is null while the endpoint does not exist (404), as before #99", async () => {
+  it("is null when the BFF answers 404", async () => {
     await expect(fetchDemoStatus()).resolves.toBeNull();
   });
 

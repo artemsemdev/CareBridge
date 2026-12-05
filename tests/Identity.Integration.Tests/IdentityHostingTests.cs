@@ -156,9 +156,51 @@ public sealed class IdentityHostingTests
             client.GetProperty("standardFlowEnabled").GetBoolean().ShouldBeFalse();
             client.GetProperty("directAccessGrantsEnabled").GetBoolean().ShouldBeFalse();
             client.GetProperty("fullScopeAllowed").GetBoolean().ShouldBeFalse();
-            client.GetProperty("defaultClientScopes").EnumerateArray().Select(scope => scope.GetString())
-                .ShouldContain(machineClient.Audience);
+
+            // One audience: its client scope is a default one. Several (#99): optional ones, requested one at a time, so no
+            // token is ever good for two contexts. Keycloak's own "basic" scope (the sub claim) is a default one of both.
+            var scopes = client.GetProperty(machineClient.Audiences.Count == 1 ? "defaultClientScopes" : "optionalClientScopes")
+                .EnumerateArray().Select(scope => scope.GetString()).Where(scope => scope != "basic");
+            scopes.ShouldBe(machineClient.Audiences, ignoreOrder: true);
+            if (machineClient.Audiences.Count > 1)
+            {
+                client.GetProperty("defaultClientScopes").EnumerateArray().Select(scope => scope.GetString())
+                    .ShouldBe(["basic"]);
+            }
         }
+    }
+
+    [Fact]
+    public async Task TrustMachineClient_TwoClientsOfOneContext_TakeTheirOwnIndexes()
+    {
+        // Monitoring trusts the device simulator (#73) and the synthetic data generator (#99); care management only the
+        // generator, at index 0.
+        using var builder = DistributedApplicationTestingBuilder.Create();
+        var monitoring = builder.AddContainer("monitoring", "mcr.microsoft.com/dotnet/aspnet")
+            .TrustMachineClient("monitoring", CareBridgeIdentityHostingExtensions.SyntheticDataClientId)
+            .TrustMachineClient("monitoring", CareBridgeIdentityHostingExtensions.DeviceSimulatorClientId);
+        var careManagement = builder.AddContainer("care-management", "mcr.microsoft.com/dotnet/aspnet")
+            .TrustMachineClient("care-management", CareBridgeIdentityHostingExtensions.SyntheticDataClientId);
+
+        var monitoringEnvironment = await EnvironmentOfAsync(monitoring.Resource);
+        var careManagementEnvironment = await EnvironmentOfAsync(careManagement.Resource);
+
+        monitoringEnvironment.ShouldSatisfyAllConditions(
+            () => monitoringEnvironment["CareBridge__Security__MachineClients__0"].ShouldBe("carebridge-device-simulator"),
+            () => monitoringEnvironment["CareBridge__Security__MachineClients__1"].ShouldBe("carebridge-synthetic-data"));
+        careManagementEnvironment["CareBridge__Security__MachineClients__0"].ShouldBe("carebridge-synthetic-data");
+    }
+
+    [Fact]
+    public void TrustMachineClient_SyntheticDataOutsideItsAudiences_IsRejected()
+    {
+        using var builder = DistributedApplicationTestingBuilder.Create();
+        var api = builder.AddContainer("audit", "mcr.microsoft.com/dotnet/aspnet");
+
+        var exception = Should.Throw<ArgumentException>(
+            () => api.TrustMachineClient("audit", CareBridgeIdentityHostingExtensions.SyntheticDataClientId));
+
+        exception.Message.ShouldContain("carebridge-audit");
     }
 
     [Theory]

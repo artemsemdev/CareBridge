@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests of the synthetic data generator and demo reset (tools/SyntheticData, #99). No Docker: the dataset is built in
+    memory and checked for determinism, its fixed ids against care management's demo seeder and the device simulator,
+    its literals against care management's template catalog and monitoring's observation types and rule catalog, and
+    its readings against monitoring's rules (they raise exactly the alerts the dataset plans). Also the reset's table
+    selection, the reading batches and the options.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- Lift EF Core Design and Roslyn as CareManagement.Api does (docs/developer/messaging.md, section 10). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\SyntheticData\CareBridge.SyntheticData.csproj" />
+    <ProjectReference Include="..\..\tools\DeviceSimulator\CareBridge.DeviceSimulator.csproj" />
+    <ProjectReference Include="..\..\src\Contexts\Monitoring\Monitoring.Domain\Monitoring.Domain.csproj" />
+    <!-- Test projects may reference the Migrator (production projects may not): its DemoCaseSeeder is the fixed caseload. -->
+    <ProjectReference Include="..\..\src\Contexts\CareManagement\CareManagement.Migrator\CareManagement.Migrator.csproj" />
+  </ItemGroup>
+
+</Project>

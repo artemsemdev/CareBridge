@@ -22,8 +22,8 @@ internal static class CaseIntake
     /// <param name="templates">The care-plan template catalog.</param>
     /// <param name="now">The current time.</param>
     /// <param name="caseId">
-    /// A fixed case id, for the demo seeder's caseload (docs/developer/demo-data.md); <see langword="null"/>, as in the
-    /// API, generates one.
+    /// A fixed case id: the demo seeder's caseload (docs/developer/demo-data.md), or the id an API client chose (the
+    /// synthetic data generator, #99); <see langword="null"/> generates one.
     /// </param>
     /// <returns>The Active case and its Active plan, or the <see cref="DomainError"/> that refused them.</returns>
     public static Result<OpenedCase> Open(

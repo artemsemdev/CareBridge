@@ -1712,6 +1712,14 @@
           "OpenTelemetry.Instrumentation.Runtime": "[1.21.0, )"
         }
       },
+      "carebridge.syntheticdata": {
+        "type": "Project",
+        "dependencies": {
+          "Bogus": "[35.6.5, )",
+          "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
+          "CareBridge.ServiceDefaults": "[1.0.0, )"
+        }
+      },
       "caremanagement.api": {
         "type": "Project",
         "dependencies": {

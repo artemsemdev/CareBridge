@@ -97,6 +97,30 @@ locally and Entra External ID tokens in Azure (#203): each container app gets th
 (parameter `<context>-api-client-id`) and the BFF's client ID as the only authorized party, as
 `CareBridge__Security__*` settings ([what the context APIs validate](../architecture/identity.md#what-the-context-apis-validate)).
 
+### Demo reset
+
+The synthetic data generator (`tools/SyntheticData`, #99) is published as the Container Apps **job** `demo-reset`. It
+has a manual trigger only (no schedule, no event), one replica, no retry and a 30-minute timeout. A deployment never
+starts it: `run-migration-jobs.sh` runs the `*-migrator` jobs only. An operator starts it:
+
+```bash
+az containerapp job start --name demo-reset --resource-group cb-dev-rg
+az containerapp job execution list --name demo-reset --resource-group cb-dev-rg --output table
+```
+
+It empties the demo data of every context database and populates the synthetic dataset through the care-management,
+monitoring and coordination APIs ([Demo data](../developer/demo-data.md#reset-the-demo)). Its managed identity
+(`demo-reset-identity`) gets:
+
+- a PostgreSQL role (`demo-reset-roles-postgres/`), with which it connects to the six context databases and the BFF's;
+- Key Vault Secrets User (`demo-reset-roles-keyvault/`), with which it reads the client secret of its app registration
+  in the external tenant, `synthetic-data-client-secret`.
+
+The client ID of that registration is the parameter `synthetic-data-client-id`. The three APIs trust it as their machine
+client (`CareBridge__Security__MachineClients__0`). Its token for each API asks for
+`api://<tenant ID>/carebridge-<context>/.default`. The app registration and its secret are created by hand
+([infra/entra](../../infra/entra/README.md#synthetic-data-generator)).
+
 ## Topology
 
 ```mermaid
@@ -145,7 +169,7 @@ graph TB
 | `postgres` | Azure Database for PostgreSQL Flexible Server | Burstable `Standard_B2s` (429 connections, 414 for users; B1ms's 35 do not hold the services' pools, see [connection budget](#cost-guardrails-97)), PostgreSQL 18, 32 GiB, 7-day backups, no HA, no geo-redundancy, **Microsoft Entra authentication only** (password authentication disabled), the operators' group as Entra administrator (#60), firewall rule "Allow Azure services" | `postgres/` |
 | `<context>-db` | Database on that server | One per context, added by `AddCareBridgeContext` | `postgres/` |
 | `messaging` | Service Bus namespace | Standard (topics and subscriptions), local (SAS) authentication disabled. Topics and subscriptions come from `AddCareBridgeIntegrationEvent`, the same declaration that configures the emulator | `messaging/` |
-| `keyvault` | Key Vault | Standard, RBAC authorization, 7-day soft delete, purge protection off. Holds `bff-oidc-client-secret` and the persona passwords (written by `infra/entra`) and the key below | `keyvault/` |
+| `keyvault` | Key Vault | Standard, RBAC authorization, 7-day soft delete, purge protection off. Holds `bff-oidc-client-secret` and the persona passwords (written by `infra/entra`), `synthetic-data-client-secret` (written by hand, #99) and the key below | `keyvault/` |
 | `bff-dataprotection-key` | Key Vault key `bff-dataprotection` | RSA 3072, wrap/unwrap only, not exportable; created once, ARM never replaces it | `bff-dataprotection-key/` (hand-written `src/AppHost/CareBridge.AppHost/azure/bff-dataprotection-key.bicep`) |
 | `logs` | Log Analytics workspace | PerGB2018, 30-day retention, daily cap 0.5 GB | `logs/` |
 | `appinsights` | Application Insights | Workspace-based on `logs` | `appinsights/` |
@@ -226,6 +250,8 @@ fills, not a parameter. No module has a `@secure()` parameter; `AppHostAzurePubl
 | `insights-api-client-id` | Aspire parameter, `Parameters__insights-api-client-id` (`CAREBRIDGE_INSIGHTS_API_CLIENT_ID`) | none, required | The insights API app registration's client ID, printed by `infra/entra`; `CareBridge__Security__Audience` of the `insights` container app (#86) |
 | `postgres-admin-group-object-id`, `postgres-admin-group-name` | Aspire parameters (`CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID`, `CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME`) | none, required | A Microsoft Entra group in the subscription's tenant that becomes a PostgreSQL Entra administrator; its members sign in as the group's name with their own token |
 | Key Vault secret `bff-oidc-client-secret` | Written by `infra/entra/setup-entra.ps1` | none, required before the full deployment | Container app secret `bff--clientsecret` with `keyVaultUrl` and the BFF's identity; the value never passes through Aspire or Bicep |
+| `synthetic-data-client-id` | Aspire parameter, `Parameters__synthetic-data-client-id` (`CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID`) | none, required | The synthetic data generator's app registration client ID (#99, created by hand, `infra/entra`); `CareBridge__ClientCredentials__ClientId` of the `demo-reset` job and `CareBridge__Security__MachineClients__0` of the care-management, monitoring and coordination container apps |
+| Key Vault secret `synthetic-data-client-secret` | Written by hand ([infra/entra](../../infra/entra/README.md#synthetic-data-generator)) | none, required before the full deployment | Job secret `carebridge--clientcredentials--clientsecret` of `demo-reset`, with `keyVaultUrl` and the job's identity |
 | `AzureLandingZone:Owner`, `:CostCenter` | `src/AppHost/CareBridge.AppHost/appsettings.json` | see above | Baked into the generated tags |
 | `AzureLandingZone:LogDailyCapGb` | same | `0.5` | Log Analytics daily ingestion cap |
 | `AzureLandingZone:DemoHoursStartUtc`, `:DemoHoursEndUtc`, `:DemoWeekdaysOnly` | same | `8`, `20`, `true` | The demo hours in which the SLOs count events (#96), and the PostgreSQL schedule's hours (#97) |
@@ -308,8 +334,9 @@ The steps for applying the templates to your own subscription. This project does
 
 ### First deployment of an environment
 
-The BFF's client secret has to be in the environment's Key Vault before the BFF is deployed, and the vault belongs to
-the environment, so a new environment is deployed in three steps (details in [Identity and Access](../architecture/identity.md#first-deployment-of-an-environment)
+The BFF's client secret, and the demo reset's (`synthetic-data-client-secret`, #99), have to be in the environment's Key
+Vault before the full deployment, and the vault belongs to the environment, so a new environment is deployed in three
+steps (details in [Identity and Access](../architecture/identity.md#first-deployment-of-an-environment)
 and [`infra/entra`](../../infra/entra/README.md)):
 
 ```bash
@@ -318,6 +345,8 @@ export AZURE_SUBSCRIPTION_ID=<subscription-id>
 scripts/azure/deploy.sh dev --key-vault-only              # 1. resource group and Key Vault (aspire do provision-keyvault)
 pwsh infra/entra/setup-entra.ps1 -TenantId <external tenant> -Environment dev \
   -SubscriptionId "$AZURE_SUBSCRIPTION_ID" -KeyVaultName <cb-dev-kv-...>   # 2. Entra apps, personas, secrets into the vault
+az keyvault secret set --vault-name <cb-dev-kv-...> --name synthetic-data-client-secret \
+  --file <file with the secret> --encoding utf-8                              # 2b. the demo reset's (infra/entra/README.md)
 ```
 
 ### Every deployment
@@ -329,7 +358,8 @@ export CAREBRIDGE_POSTGRES_AUTO_STOP=false    # optional: true stops PostgreSQL 
 export CAREBRIDGE_BFF_OIDC_AUTHORITY=<printed by setup-entra.ps1>
 export CAREBRIDGE_BFF_OIDC_CLIENT_ID=<printed by setup-entra.ps1>
 export CAREBRIDGE_ENTRA_TENANT_ID=<printed by setup-entra.ps1>
-export CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID=<printed by setup-entra.ps1>
+export CAREBRIDGE_CARE_MANAGEMENT_API_CLIENT_ID=<printed by setup-entra.ps1>   # and the other five <CONTEXT>_API_CLIENT_ID
+export CAREBRIDGE_SYNTHETIC_DATA_CLIENT_ID=<the generator's app registration>    # #99
 export CAREBRIDGE_POSTGRES_ADMIN_GROUP_OBJECT_ID=<operators group object ID>
 export CAREBRIDGE_POSTGRES_ADMIN_GROUP_NAME=<operators group display name>
 scripts/azure/deploy.sh dev                   # 3. wraps: aspire deploy --environment dev
@@ -382,8 +412,9 @@ open together, with the previous revision of every app still running during a de
 | Context APIs | 6 apps × 2 revisions × 2 replicas (`maxReplicas`) | 2 (EF Core, Wolverine) | 7 | 336 |
 | BFF | 1 app × 2 revisions × 1 replica | 1 (EF Core) | 20 | 40 |
 | Migration job | one at a time (`run-migration-jobs.sh`), one replica | 2 (EF Core, Wolverine's tables) | 5 | 10 |
+| Demo reset job (#99) | one replica, counted in full: an operator may start it during a deployment | 1 per database, 7 databases (the six contexts' and the BFF's) | 1 | 7 |
 | Operators (psql, pg_dump) | reserved | | | 10 |
-| **Total** | | | | **396** of B2s's **414** user connections |
+| **Total** | | | | **403** of B2s's **414** user connections |
 
 `AppHostPostgresConnectionBudgetTests` computes the same sum from the publish model and the committed SKU and fails when
 it exceeds the SKU's user connections. A server first created with another SKU keeps that SKU's default
@@ -414,7 +445,7 @@ scripts/azure/spin-up.sh dev --smoke          # ... and the Playwright @smoke te
 
 `spin-up.sh` (#97) brings an environment back after a teardown, or after the stop schedule, by reusing the deploy
 scripts: it starts a stopped PostgreSQL server, provisions the Key Vault (`deploy.sh --key-vault-only`), checks that the
-vault holds `bff-oidc-client-secret`, deploys and runs the migration jobs, deploys everything, sends the traffic to the
+vault holds `bff-oidc-client-secret` and `synthetic-data-client-secret`, deploys and runs the migration jobs, deploys everything, sends the traffic to the
 new revisions, waits until they are healthy and probes the BFF. After a teardown the vault is new and empty, so the
 first run stops with exit status 3 and prints the `setup-entra.ps1` command that fills it; run it, then spin up again.
 The `Spin up` workflow (`.github/workflows/spin-up.yml`, manual only) runs the script with the deploy workflow's
@@ -472,6 +503,11 @@ whoever applies the templates.
   the claims Entra issues; the personas signing in through Entra External ID's pages; a context API accepting a token
   Entra issued (#203 tests the documented token shape and issuer, signed with a test key).
 - The budget's `startDate` on redeploys in a later month, and the Aspire dashboard component's cost and access in ACA.
+- The `demo-reset` job (#99): its client credentials token from Entra External ID for the three APIs (an app
+  registration with application permissions, created by hand), and its reset. The reset runs `TRUNCATE` on tables the
+  migrators' identities created. Locally the PostgreSQL owner runs it. In Azure the job's identity is an Entra
+  administrator like theirs, but whether it may truncate tables it does not own is not verified: it may need grants that
+  no migrator writes yet.
 - The workbook's and the alert rules' KQL against real Application Insights data (column names and the exporter's
   mapping of tags into `Properties` are taken from the documentation; the instrument names are checked against the
   code), the availability test reaching the BFF, and an alert e-mail arriving (#96); the dead-letter alerts firing on a

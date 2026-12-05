@@ -46,7 +46,7 @@ public sealed class AuthorizationMatrixTests(MonitoringAuthorizationFactory fact
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();
 
-    public static TheoryData<string, string, string> MachineClientCases => Matrix.MachineClientCases(MachineClients.DeviceSimulator);
+    public static TheoryData<string, string, string> MachineClientCases => Matrix.MachineClientCases(MachineClients.DeviceSimulator, MachineClients.SyntheticData);
 
     public static TheoryData<string, string> EndpointCases => Matrix.EndpointCases();
 

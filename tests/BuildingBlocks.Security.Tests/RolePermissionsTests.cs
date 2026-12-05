@@ -71,6 +71,29 @@ public sealed partial class RolePermissionsTests
             .ShouldContain("$realm.roles.realm", customMessage: "setup-entra.ps1 derives the app roles from the realm roles");
     }
 
+    [Fact]
+    public void RealmDescriptions_FitKeycloaksColumn()
+    {
+        // Keycloak stores client and role descriptions in a 255-character column; a longer one fails the realm import
+        // and with it the whole local stack.
+        var path = Path.Combine(RepositoryRoot(), "infra", "keycloak", "carebridge-realm.json");
+        using var realm = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+
+        var tooLong = Descriptions(realm.RootElement).Where(description => description.Length > 255).ToList();
+
+        tooLong.ShouldBeEmpty();
+
+        static IEnumerable<string> Descriptions(System.Text.Json.JsonElement element) => element.ValueKind switch
+        {
+            System.Text.Json.JsonValueKind.Object => element.EnumerateObject().SelectMany(property =>
+                property.Name == "description" && property.Value.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? [property.Value.GetString()!]
+                    : Descriptions(property.Value)),
+            System.Text.Json.JsonValueKind.Array => element.EnumerateArray().SelectMany(Descriptions),
+            _ => [],
+        };
+    }
+
     [Theory]
     [InlineData(Roles.Auditor, Permissions.Audit.Verify, true)]
     [InlineData(Roles.Auditor, Permissions.Cases.Read, false)]

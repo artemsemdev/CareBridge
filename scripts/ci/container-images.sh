@@ -451,6 +451,22 @@ smoke_http() {
   fi
 }
 
+# The demo reset (#99, tools/SyntheticData), a job that needs every context API, database and identity provider to do
+# its work: its '--plan' mode builds the deterministic dataset in memory, prints its summary and exits with 0 without
+# connecting to anything. That proves the image starts on a read-only root filesystem and the generator runs in it.
+smoke_plan() {
+  local container output
+  container="carebridge-smoke-$name-$$"
+  smoke_containers+=("$container")
+  echo "Running $image --plan on a read-only root filesystem..."
+  docker run --name "$container" "${hardened[@]}" "$image" --plan >/dev/null 2>&1 || smoke_fail "--plan did not exit with 0"
+  output="$(docker logs "$container" 2>&1)"
+  printf '%s\n' "$output"
+  printf '%s' "$output" | grep -q -E '^Seed [0-9]+, [0-9]{4}-[0-9]{2}-[0-9]{2}: [0-9]+ cases, ' \
+    || smoke_fail "--plan printed no dataset summary"
+  summary "Smoke test (read-only root filesystem, tmpfs /tmp, no capabilities): \`--plan\` builds the synthetic dataset and exits with 0."
+}
+
 cmd_smoke() {
   resolve
   require docker "Install Docker and start it."
@@ -462,6 +478,7 @@ cmd_smoke() {
   trap smoke_cleanup EXIT
   case "$name" in
     *-migrator) smoke_migrator ;;
+    demo-reset) smoke_plan ;;
     *) smoke_http ;;
   esac
 }

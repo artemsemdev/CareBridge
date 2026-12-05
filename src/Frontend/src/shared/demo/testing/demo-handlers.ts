@@ -34,7 +34,7 @@ export const allDemoPersonaKeys: readonly DemoPersonaKey[] = [
 ];
 
 /**
- * `GET /bff/demo/status` (#99's endpoint): the status, or, for `null`, the `404` of a BFF that does not have it yet.
+ * `GET /bff/demo/status` (#99's endpoint): the status, or, for `null`, a `404`.
  */
 export function demoStatusHandler(status: DemoStatus | null) {
   return http.get(bffDemoPaths.status, ({ request }) => {

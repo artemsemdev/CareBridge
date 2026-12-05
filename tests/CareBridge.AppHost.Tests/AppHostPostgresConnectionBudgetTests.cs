@@ -17,8 +17,9 @@ namespace CareBridge.AppHost.Tests;
 /// <remarks>
 /// The budget counts, for each container app: active revisions (2 in multiple-revision mode: the previous revision keeps
 /// running until the deployment retires it, #59) × maximum replicas × pools × <c>Maximum Pool Size</c>; for the migration
-/// jobs, which the deployment runs one at a time (scripts/azure/run-migration-jobs.sh), the largest one; and the
-/// connections kept for the operators.
+/// jobs, which the deployment runs one at a time (scripts/azure/run-migration-jobs.sh), the largest one; every other job
+/// (the demo reset, #99, which an operator may start during a deployment) in full; and the connections kept for the
+/// operators. An app with several databases counts its pools on each.
 /// </remarks>
 public sealed partial class AppHostPostgresConnectionBudgetTests
 {
@@ -38,8 +39,9 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
     /// <summary>
     /// How many Npgsql pools each app opens on its connection string. A context API: EF Core's and Wolverine's message
     /// store (BuildingBlocks.Data and .Messaging). A context migrator: EF Core's and the one it builds to create the
-    /// Wolverine tables (MessageStoreMigrationStep). The BFF and its migrator: EF Core's only. A new PostgreSQL client
-    /// must be added here, or the test fails.
+    /// Wolverine tables (MessageStoreMigrationStep). The BFF and its migrator: EF Core's only. The demo reset (#99): one
+    /// Npgsql data source per database it empties or records its run in. A new PostgreSQL client must be added here, or
+    /// the test fails.
     /// </summary>
     private static readonly Dictionary<string, int> PoolsPerApp = new(StringComparer.Ordinal)
     {
@@ -57,7 +59,11 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
         ["audit-migrator"] = 2,
         ["insights-migrator"] = 2,
         ["bff-migrator"] = 1,
+        ["demo-reset"] = 1,
     };
+
+    /// <summary>The databases of the demo reset (#99): the six context databases and the BFF's.</summary>
+    private const int DemoResetDatabases = 7;
 
     [Fact]
     public async Task PublishModel_AllPoolsTogether_FitTheServersUserConnections()
@@ -72,16 +78,26 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
 
         var breakdown = new StringBuilder();
         var apps = 0;
-        var largestJob = 0;
-        foreach (var (name, maxPoolSize) in clients.OrderBy(client => client.Key, StringComparer.Ordinal))
+        var largestMigration = 0;
+        var otherJobs = 0;
+        foreach (var (name, caps) in clients.OrderBy(client => client.Key, StringComparer.Ordinal))
         {
             var resource = Assert.Single(appHost.Resources, candidate => candidate.Name == name);
             var pools = PoolsPerApp[name];
+            var maxPoolSize = caps.Sum();
             if (resource.HasAnnotationOfType<AzureContainerAppJobCustomizationAnnotation>())
             {
                 var parallelism = JobParallelism(resource);
                 var connections = parallelism * pools * maxPoolSize;
-                largestJob = Math.Max(largestJob, connections);
+                if (name.EndsWith("-migrator", StringComparison.Ordinal))
+                {
+                    largestMigration = Math.Max(largestMigration, connections);
+                }
+                else
+                {
+                    otherJobs += connections;
+                }
+
                 breakdown.Append(CultureInfo.InvariantCulture, $"job {name}: {parallelism} × {pools} × {maxPoolSize} = {connections}\n");
             }
             else
@@ -93,8 +109,8 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
             }
         }
 
-        var total = apps + largestJob + CareBridgePostgresConnectionBudget.OperatorConnections;
-        breakdown.Append(CultureInfo.InvariantCulture, $"apps {apps} + largest job {largestJob} + operators {CareBridgePostgresConnectionBudget.OperatorConnections} = {total}; {sku} allows {limits.User}");
+        var total = apps + largestMigration + otherJobs + CareBridgePostgresConnectionBudget.OperatorConnections;
+        breakdown.Append(CultureInfo.InvariantCulture, $"apps {apps} + largest migration {largestMigration} + other jobs {otherJobs} + operators {CareBridgePostgresConnectionBudget.OperatorConnections} = {total}; {sku} allows {limits.User}");
         Assert.True(total <= limits.User, breakdown.ToString());
     }
 
@@ -113,7 +129,7 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
     {
         await using var appHost = await CreateModelAsync(["--operation", "publish", "--publisher", "default", "--environment", "dev", "--output-path", Path.GetTempPath()]);
 
-        foreach (var name in PoolsPerApp.Keys.Where(name => !name.EndsWith("-migrator", StringComparison.Ordinal) && name != "bff"))
+        foreach (var name in PoolsPerApp.Keys.Where(name => !name.EndsWith("-migrator", StringComparison.Ordinal) && name is not "bff" and not "demo-reset"))
         {
             var (revisions, replicas) = RevisionsAndReplicas(Assert.Single(appHost.Resources, resource => resource.Name == name));
             Assert.Equal(2, revisions);
@@ -131,10 +147,11 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
         var run = await GetPostgresClientsAsync(runModel);
         var publish = await GetPostgresClientsAsync(publishModel);
 
-        Assert.Equal(publish.OrderBy(client => client.Key, StringComparer.Ordinal), run.OrderBy(client => client.Key, StringComparer.Ordinal));
-        Assert.Equal(CareBridgePostgresConnectionBudget.ContextApiMaxPoolSize, run["monitoring"]);
-        Assert.Equal(CareBridgePostgresConnectionBudget.BffMaxPoolSize, run["bff"]);
-        Assert.Equal(CareBridgePostgresConnectionBudget.MigratorMaxPoolSize, run["monitoring-migrator"]);
+        Assert.Equal(Describe(publish), Describe(run));
+        Assert.Equal([CareBridgePostgresConnectionBudget.ContextApiMaxPoolSize], run["monitoring"]);
+        Assert.Equal([CareBridgePostgresConnectionBudget.BffMaxPoolSize], run["bff"]);
+        Assert.Equal([CareBridgePostgresConnectionBudget.MigratorMaxPoolSize], run["monitoring-migrator"]);
+        Assert.Equal(Enumerable.Repeat(1, DemoResetDatabases), run["demo-reset"]);
     }
 
     [Fact]
@@ -151,24 +168,27 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
             }
         }
 
-        // Two names (the connection name and its portable alias) for each of the 14 PostgreSQL clients.
-        Assert.Equal(2 * PoolsPerApp.Count, count);
+        // Two names (the connection name and its portable alias) for each database of each PostgreSQL client: one for
+        // each of the 14 services and migrators, seven for the demo reset.
+        Assert.Equal(2 * (PoolsPerApp.Count - 1 + DemoResetDatabases), count);
     }
 
     /// <summary>
     /// The apps that connect to a database of the shared server, with the <c>Maximum Pool Size</c> of their connection
-    /// string. Both names Aspire sets (<c>ConnectionStrings__x-db</c> and <c>ConnectionStrings__x_db</c>) must agree.
+    /// string to each database, in the order of the databases' names. Both names Aspire sets
+    /// (<c>ConnectionStrings__x-db</c> and <c>ConnectionStrings__x_db</c>) must agree.
     /// </summary>
-    private static async Task<Dictionary<string, int>> GetPostgresClientsAsync(IDistributedApplicationTestingBuilder appHost)
+    private static async Task<Dictionary<string, List<int>>> GetPostgresClientsAsync(IDistributedApplicationTestingBuilder appHost)
     {
         // The databases on the shared server: Flexible Server databases when published, the container's when running.
         var databases = appHost.Resources.OfType<IResourceWithConnectionString>()
             .Where(resource => resource is IResourceWithParent { Parent.Name: CareBridgeHostingExtensions.PostgresServerName })
             .Select(database => database.Name)
+            .Order(StringComparer.Ordinal)
             .ToList();
         Assert.NotEmpty(databases);
 
-        var clients = new Dictionary<string, int>(StringComparer.Ordinal);
+        var clients = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         foreach (var resource in appHost.Resources.OfType<IResourceWithEnvironment>())
         {
             var environment = await GetEnvironmentAsync(resource);
@@ -190,12 +210,20 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
                     return int.Parse(match.Groups["size"].Value, CultureInfo.InvariantCulture);
                 }).Distinct().ToList();
 
-                Assert.True(clients.TryAdd(resource.Name, Assert.Single(caps)), $"{resource.Name} connects to more than one database.");
+                var cap = Assert.Single(caps);
+                if (!clients.TryAdd(resource.Name, [cap]))
+                {
+                    clients[resource.Name].Add(cap);
+                }
             }
         }
 
         return clients;
     }
+
+    /// <summary>Each client with its caps, for comparing two models.</summary>
+    private static List<string> Describe(Dictionary<string, List<int>> clients) =>
+        [.. clients.OrderBy(client => client.Key, StringComparer.Ordinal).Select(client => $"{client.Key}: {string.Join(',', client.Value)}")];
 
     /// <summary>The active revisions and maximum replicas of a container app, after every customization.</summary>
     private static (int Revisions, int Replicas) RevisionsAndReplicas(IResource resource)
@@ -220,7 +248,7 @@ public sealed partial class AppHostPostgresConnectionBudgetTests
         return (revisions, replicas);
     }
 
-    /// <summary>The replicas one execution of a migration job runs at once.</summary>
+    /// <summary>The replicas one execution of a job runs at once.</summary>
     private static int JobParallelism(IResource resource)
     {
         var job = new ContainerAppJob("job") { Configuration = new ContainerAppJobConfiguration() };

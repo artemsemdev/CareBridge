@@ -15,6 +15,7 @@ namespace CareManagement.Api.Features.OpenCase;
 /// <param name="PatientRef">The synthetic patient reference.</param>
 /// <param name="PrimaryDiagnosis">The primary diagnosis.</param>
 /// <param name="DischargeDate">The discharge date.</param>
+/// <param name="Id">The case id the client chose, or <see langword="null"/> for a generated one.</param>
 internal sealed partial record OpenCaseRequest(
     [property: Description("The synthetic patient reference: PT- and 6 to 10 digits, for example PT-000123. Never a name or medical record number.")]
     [Required]
@@ -24,7 +25,9 @@ internal sealed partial record OpenCaseRequest(
     string? PrimaryDiagnosis,
     [property: Description("The discharge date: today or up to 365 days ago.")]
     [Required]
-    DateOnly? DischargeDate);
+    DateOnly? DischargeDate,
+    [property: Description("Optional: the id of the new case, chosen by the client, for example the synthetic data generator's fixed demo ids. Omit it for a generated one. 409 when a case has it already.")]
+    Guid? Id = null);
 
 /// <summary>
 /// Maps <c>POST /api/v1/cases</c>: intake. Opens the case, selects its care-plan template and activates the plan, in one
@@ -40,8 +43,10 @@ internal sealed class OpenCaseEndpoint : IEndpoint
             .WithDescription(
                 "Opens a post-discharge case, selects the care-plan template for its primary diagnosis and activates the "
                 + "plan, in one transaction: the new case is active and its milestones are scheduled from the discharge "
-                + "date. Send an Idempotency-Key so that a retry does not open a second case.")
+                + "date. Send an Idempotency-Key so that a retry does not open a second case. A client may choose the case id "
+                + "(id); a taken id is a 409.")
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithIdempotency()
             .WithEntityTag()
             .AddOpenApiOperationTransformer(CaseApiExamples.OpenCase);

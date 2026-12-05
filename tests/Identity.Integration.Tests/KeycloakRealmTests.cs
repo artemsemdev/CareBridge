@@ -137,6 +137,27 @@ public sealed class KeycloakRealmTests(KeycloakRealmFixture realm) : IClassFixtu
             () => claims.GetString("email").ShouldBeNull());
     }
 
+    [IntegrationTheory]
+    [InlineData("carebridge-care-management")]
+    [InlineData("carebridge-monitoring")]
+    [InlineData("carebridge-coordination")]
+    public async Task ClientCredentials_SyntheticData_TokenPerAudienceCarriesOnlySyntheticDataGenerate(string audience)
+    {
+        // #99: the synthetic data generator asks for one audience at a time; each token is good for that context only.
+        var ct = TestContext.Current.CancellationToken;
+        var machineClient = MachineClients.SyntheticData;
+
+        var token = await realm.GetClientCredentialsTokenAsync(machineClient.ClientId, ct, scope: audience);
+
+        var claims = JwtClaims.Parse(token);
+        claims.ShouldSatisfyAllConditions(
+            () => claims.GetStrings(CareBridgeClaimTypes.Roles).Distinct().ShouldBe([ApplicationRoles.SyntheticDataGenerate]),
+            () => claims.GetStrings(CareBridgeClaimTypes.Audience).ShouldBe([audience]),
+            () => claims.GetString(CareBridgeClaimTypes.AuthorizedParty).ShouldBe(machineClient.ClientId),
+            () => claims.GetString(CareBridgeClaimTypes.Subject).ShouldBe(machineClient.Subject),
+            () => claims.GetString(CareBridgeClaimTypes.Name).ShouldBeNull());
+    }
+
     [IntegrationFact]
     public async Task ClientCredentials_WrongSecret_IsRefused()
     {

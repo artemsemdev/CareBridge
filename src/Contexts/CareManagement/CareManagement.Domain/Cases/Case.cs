@@ -84,9 +84,9 @@ public sealed class Case : AggregateRoot
         Open(Guid.CreateVersion7(now), patientRef, primaryDiagnosis, dischargeDate, now);
 
     /// <summary>
-    /// Opens a case with a given id. Only the demo seeder uses it: the demo caseload has fixed ids that the other
-    /// contexts' demo data and the device simulator share (docs/developer/demo-data.md). Intake through the API always
-    /// generates the id.
+    /// Opens a case with a given id: the demo caseload's fixed ids, which the other contexts' demo data and the device
+    /// simulator share (docs/developer/demo-data.md), from the demo seeder or from the synthetic data generator through
+    /// intake's optional <c>id</c> (#99). Intake without one generates the id.
     /// </summary>
     /// <param name="id">The case id; not <see cref="Guid.Empty"/>.</param>
     /// <param name="patientRef">The patient reference.</param>
