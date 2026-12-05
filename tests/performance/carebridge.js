@@ -283,10 +283,25 @@ function poll(seconds, read) {
   return null;
 }
 
+/** The rule the probe's reading crosses (synthetic.js, abnormalReading). */
+const probeRuleId = "threshold.heart-rate";
+
+/** An API instant as epoch milliseconds: the API's instants have microseconds, Date.parse takes milliseconds at most. */
+function instant(text) {
+  return Date.parse(text.replace(/(\.\d{3})\d+/, "$1"));
+}
+
 /**
  * An alert probe: an abnormal heart rate for the probe's own case (one case per probe, so de-duplication never
  * merges two probes), then the time until monitoring has raised the alert (its `raisedAt`, the rule evaluation on the
  * durable local queue) and until insights' timeline lists it (alert-raised through the outbox and Service Bus).
+ *
+ * The probe waits for its own alert, not the case's first: setup discharges the probe cases up to 20 days back, so
+ * monitoring may already have raised missed-milestone alerts for them (#286). It matches the threshold alert of the
+ * heart-rate rule whose observation is the probe's reading (the batch response's id), and then the timeline's
+ * `alert-raised` entry of that alert's id. The latency is `raisedAt` minus the time the reading was sent, both on this
+ * machine's clock, unclamped: a negative value means the probe measured something else, and the threshold
+ * `alert_raised_latency: min>=0` (budgets.js) fails the run.
  */
 export function probeAlert(data) {
   const index = exec.scenario.iterationInTest;
@@ -313,28 +328,50 @@ export function probeAlert(data) {
     alertRaised.add(false);
     return;
   }
+  const observationId = response.json("items.0.id");
 
   const alert = poll(60, () => {
     const alerts = http.get(
-      `${config.baseUrl}/api/monitoring/v1/alerts?caseId=${caseId}`,
+      `${config.baseUrl}/api/monitoring/v1/alerts?caseId=${caseId}&type=threshold&pageSize=100`,
       asPersona(data.cora, { name: "monitoring.alerts.probe" }, userAgent()),
     );
-    return alerts.status === 200 ? alerts.json("items.0") : null;
+    if (alerts.status !== 200) {
+      return null;
+    }
+    return alerts
+      .json("items")
+      .find(
+        (item) =>
+          item.ruleId === probeRuleId && item.observationId === observationId,
+      );
   });
   alertRaised.add(alert !== null);
   if (alert === null) {
+    console.log(
+      `probe ${index}: no ${probeRuleId} alert for observation ${observationId} within 60 s`,
+    );
     return;
   }
-  // The API's instants have microseconds; Date.parse takes milliseconds at most.
-  const raisedAt = Date.parse(alert.raisedAt.replace(/(\.\d{3})\d+/, "$1"));
-  alertRaisedLatency.add(Math.max(0, raisedAt - sentAt));
+  const raisedAfter = instant(alert.raisedAt) - sentAt;
+  alertRaisedLatency.add(raisedAfter);
+  check(raisedAfter, {
+    "probe alert raised after its reading was sent": (ms) => ms >= 0,
+  });
 
   const entry = poll(60, () => {
     const timeline = http.get(
-      `${config.baseUrl}/api/insights/v1/insights/cases/${caseId}/timeline?category=alert`,
+      `${config.baseUrl}/api/insights/v1/insights/cases/${caseId}/timeline?category=alert&pageSize=100`,
       asPersona(data.cora, { name: "insights.timeline.probe" }, userAgent()),
     );
-    return timeline.status === 200 ? timeline.json("items.0") : null;
+    if (timeline.status !== 200) {
+      return null;
+    }
+    return timeline
+      .json("items")
+      .find(
+        (item) =>
+          item.eventType === "alert-raised" && item.alertId === alert.id,
+      );
   });
   const onTimelineAfter = entry === null ? null : Date.now() - sentAt;
   if (onTimelineAfter !== null) {
@@ -342,7 +379,7 @@ export function probeAlert(data) {
   }
   // One line per probe, to see whether the event delivery falls behind as the run goes on.
   console.log(
-    `probe ${index}: alert raised after ${raisedAt - sentAt} ms, ${
+    `probe ${index}: alert raised after ${raisedAfter} ms, ${
       onTimelineAfter === null
         ? "not on the insights timeline within 60 s"
         : `on the insights timeline after ${onTimelineAfter} ms`
