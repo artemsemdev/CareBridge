@@ -132,7 +132,7 @@ public sealed class InboxTests(NotificationsApiFactory factory)
         using var cora = factory.CreateClient(Personas.Cora);
         var raised = InboxApi.Raised(Alerts.AlertSeverity.Critical);
         await factory.TrackAsync(() => InboxApi.InvokeAsync(factory, raised));
-        var emailId = Guid.Parse((await ScalarTextAsync($"select id::text from notifications where alert_id = '{raised.AlertId}' and channel = 'Email'"))!);
+        var emailId = Guid.Parse((await ScalarTextAsync($"select id::text from notifications where source_id = '{raised.AlertId}' and channel = 'Email'"))!);
 
         (await InboxApi.OfCaseAsync(cora, raised.CaseId)).ShouldHaveSingleItem().Id.ShouldNotBe(emailId);
         using var get = await cora.GetAsync($"/api/v1/notifications/{emailId}", CancellationToken);

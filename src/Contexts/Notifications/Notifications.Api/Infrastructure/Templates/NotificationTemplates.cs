@@ -36,12 +36,14 @@ public enum TemplatePart
 /// reviewing them.
 /// </para>
 /// <para>
-/// <b>PHI guard.</b> A template sees only the fields of <see cref="AllowedVariables"/>: the kind, the alert and case ids,
-/// the severity, the alert type, the rule code, the time and the link. Monitoring's events carry nothing more (no reading,
-/// name or note), and the model is built from them field by field. On top of that, every global variable a template
-/// names is checked against the allow-list when the templates load: a template that names anything else (a
-/// <c>patient_name</c>, an observation <c>value</c>, a <c>note</c>) stops the host at start-up and fails the template
-/// tests, instead of rendering an empty string. Rendering is strict as well (<see cref="TemplateContext.StrictVariables"/>).
+/// <b>PHI guard.</b> A template sees only the fields its kind allows (<see cref="AllowedVariablesOf"/>): for an alert, the
+/// kind, the alert and case ids, the severity, the alert type, the rule code, the time and the link; for a missed
+/// appointment, the kind, the appointment and case ids, the appointment type, the scheduled time, the reason, the time
+/// and the link. The events carry nothing more (no reading, name, location or note), and the model is built from them
+/// field by field. On top of that, every global variable a template names is checked against its kind's allow-list when
+/// the templates load: a template that names anything else (a <c>patient_name</c>, an observation <c>value</c>, a
+/// <c>note</c>, or another kind's field) stops the host at start-up and fails the template tests, instead of rendering an
+/// empty string. Rendering is strict as well (<see cref="TemplateContext.StrictVariables"/>).
 /// </para>
 /// </remarks>
 public sealed class NotificationTemplates
@@ -53,10 +55,10 @@ public sealed class NotificationTemplates
     public const string Extension = ".sbn-txt";
 
     /// <summary>
-    /// The only global names a template may use: the model's fields, and Scriban's <c>string</c> functions for formatting.
-    /// No other variable, object or function is reachable.
+    /// The only global names an alert's template may use: the model's fields, and Scriban's <c>string</c> functions for
+    /// formatting. No other variable, object or function is reachable.
     /// </summary>
-    public static readonly FrozenSet<string> AllowedVariables = FrozenSet.Create(
+    public static readonly FrozenSet<string> AlertVariables = FrozenSet.Create(
         StringComparer.Ordinal,
         "kind",
         "alert_id",
@@ -67,6 +69,25 @@ public sealed class NotificationTemplates
         "occurred_at",
         "link",
         "string");
+
+    /// <summary>
+    /// The only global names a missed appointment's template may use: the model's fields (never the appointment's
+    /// location, which is free text and stays in coordination), and Scriban's <c>string</c> functions.
+    /// </summary>
+    public static readonly FrozenSet<string> AppointmentVariables = FrozenSet.Create(
+        StringComparer.Ordinal,
+        "kind",
+        "appointment_id",
+        "case_id",
+        "appointment_type",
+        "scheduled_at",
+        "reason",
+        "occurred_at",
+        "link",
+        "string");
+
+    /// <summary>Every name some template may use: the union of the kinds' allow-lists.</summary>
+    public static readonly FrozenSet<string> AllowedVariables = AlertVariables.Union(AppointmentVariables).ToFrozenSet(StringComparer.Ordinal);
 
     private readonly FrozenDictionary<(NotificationKind Kind, TemplatePart Part), Template> _templates;
 
@@ -120,12 +141,13 @@ public sealed class NotificationTemplates
                     continue;
                 }
 
-                var forbidden = GlobalNames(template.Page!).Where(name => !AllowedVariables.Contains(name)).Distinct(StringComparer.Ordinal).ToList();
+                var allowed = AllowedVariablesOf(kind);
+                var forbidden = GlobalNames(template.Page!).Where(name => !allowed.Contains(name)).Distinct(StringComparer.Ordinal).ToList();
                 if (forbidden.Count > 0)
                 {
                     problems.Add(
                         $"{fileName}: names {string.Join(", ", forbidden)}, which a notification template may not use. "
-                        + $"Only {string.Join(", ", AllowedVariables.Order(StringComparer.Ordinal))} are allowed: notifications carry no PHI.");
+                        + $"Only {string.Join(", ", allowed.Order(StringComparer.Ordinal))} are allowed: notifications carry no PHI.");
                     continue;
                 }
 
@@ -150,21 +172,30 @@ public sealed class NotificationTemplates
     /// <returns>The file name.</returns>
     public static string FileName(NotificationKind kind, TemplatePart part) => $"{kind.TemplateCode()}.{PartName(part)}{Extension}";
 
-    /// <summary>The link to the SPA a notification of an alert points to: the case's alerts.</summary>
-    /// <param name="trigger">The alert.</param>
+    /// <summary>The names a template of a kind may use.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns><see cref="AlertVariables"/> or <see cref="AppointmentVariables"/>.</returns>
+    public static FrozenSet<string> AllowedVariablesOf(NotificationKind kind) => kind.IsAboutAlert() ? AlertVariables : AppointmentVariables;
+
+    /// <summary>
+    /// The link to the SPA a notification points to: for an alert, the case's alerts (<c>/alerts?caseId=...</c>); for a
+    /// missed appointment, the Appointments tab of the case (<c>/cases/{id}?tab=appointments</c>).
+    /// </summary>
+    /// <param name="trigger">The alert or appointment.</param>
     /// <returns>A site-relative path.</returns>
-    public static string LinkOf(AlertTrigger trigger)
+    public static string LinkOf(NotificationTrigger trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
-        return $"/alerts?caseId={trigger.CaseId.ToString("D", CultureInfo.InvariantCulture)}";
+        var caseId = trigger.CaseId.ToString("D", CultureInfo.InvariantCulture);
+        return trigger is AppointmentMissedTrigger ? $"/cases/{caseId}?tab=appointments" : $"/alerts?caseId={caseId}";
     }
 
     /// <summary>Renders the content of one notification: the subject, the channel's text, and the relative link.</summary>
-    /// <param name="trigger">The alert the notification is about.</param>
+    /// <param name="trigger">The alert or missed appointment the notification is about.</param>
     /// <param name="channel">The channel: the in-app text or the e-mail body.</param>
     /// <param name="spaBaseUrl">The SPA's address, for the absolute link in an e-mail.</param>
     /// <returns>The content, or a validation error when a rendered part does not fit (too long, or a subject on several lines).</returns>
-    public Result<NotificationContent> Render(AlertTrigger trigger, NotificationChannel channel, Uri spaBaseUrl)
+    public Result<NotificationContent> Render(NotificationTrigger trigger, NotificationChannel channel, Uri spaBaseUrl)
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(spaBaseUrl);
@@ -189,28 +220,57 @@ public sealed class NotificationTemplates
         return _templates[(kind, part)].Render(context);
     }
 
-    /// <summary>The model: only the allow-listed fields, as display strings.</summary>
-    private static ScriptObject Model(AlertTrigger trigger, Uri absoluteLink)
+    /// <summary>The model: only the allow-listed fields of the trigger's kind, as display strings.</summary>
+    private static ScriptObject Model(NotificationTrigger trigger, Uri absoluteLink)
     {
         var model = new ScriptObject(StringComparer.Ordinal)
         {
-            ["kind"] = trigger.Kind == NotificationKind.AlertEscalated ? "alert escalated" : "alert raised",
-            ["alert_id"] = trigger.AlertId.ToString("D", CultureInfo.InvariantCulture),
             ["case_id"] = trigger.CaseId.ToString("D", CultureInfo.InvariantCulture),
-            ["severity"] = trigger.Severity.ToString(),
-            ["alert_type"] = trigger.AlertType switch
-            {
-                AlertType.Threshold => "threshold",
-                AlertType.Trend => "trend",
-                AlertType.MissedMilestone => "missed milestone",
-                _ => trigger.AlertType.ToString(),
-            },
-            ["rule_code"] = trigger.RuleCode,
-            ["occurred_at"] = trigger.OccurredAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture),
+            ["occurred_at"] = Time(trigger.OccurredAt),
             ["link"] = absoluteLink.AbsoluteUri,
         };
+        switch (trigger)
+        {
+            case AlertTrigger alert:
+                model["kind"] = alert.Kind == NotificationKind.AlertEscalated ? "alert escalated" : "alert raised";
+                model["alert_id"] = alert.AlertId.ToString("D", CultureInfo.InvariantCulture);
+                model["severity"] = alert.Severity.ToString();
+                model["alert_type"] = alert.AlertType switch
+                {
+                    AlertType.Threshold => "threshold",
+                    AlertType.Trend => "trend",
+                    AlertType.MissedMilestone => "missed milestone",
+                    _ => alert.AlertType.ToString(),
+                };
+                model["rule_code"] = alert.RuleCode;
+                break;
+            case AppointmentMissedTrigger missed:
+                model["kind"] = "appointment missed";
+                model["appointment_id"] = missed.AppointmentId.ToString("D", CultureInfo.InvariantCulture);
+                model["appointment_type"] = missed.AppointmentType switch
+                {
+                    AppointmentType.FollowUp => "follow-up visit",
+                    AppointmentType.LabWork => "lab work appointment",
+                    AppointmentType.Specialist => "specialist appointment",
+                    _ => missed.AppointmentType.ToString(),
+                };
+                model["scheduled_at"] = Time(missed.ScheduledAt);
+                model["reason"] = missed.ReasonCode switch
+                {
+                    MissedAppointmentReasons.NoShow => "the patient did not come",
+                    MissedAppointmentReasons.NotCompleted => "not completed within its grace period",
+                    _ => missed.ReasonCode,
+                };
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(trigger), trigger.GetType().Name, "Unknown notification trigger.");
+        }
+
         return model;
     }
+
+    private static string Time(DateTimeOffset instant) =>
+        instant.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
 
     private static string PartName(TemplatePart part) => part switch
     {

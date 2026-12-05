@@ -49,8 +49,8 @@ internal static class FeatureRegistration
         // allow-list stops the host.
         services.AddSingleton(NotificationTemplates.LoadEmbedded());
 
-        // The consumer of monitoring's alert events, and the e-mail channel's attempts from the durable local queue.
-        services.AddScoped<AlertNotifier>();
+        // The consumer of the alert and appointment events, and the e-mail channel's attempts from the durable local queue.
+        services.AddScoped<Notifier>();
         services.AddScoped<EmailDispatcher>();
 
         // The inbox slices that have a handler of their own.

@@ -12,7 +12,7 @@ public enum DeliveryStatus
     /// <summary>Delivered: an in-app notification from the moment it is stored, an e-mail once the provider accepted it.</summary>
     Sent,
 
-    /// <summary>An e-mail whose every attempt failed. The in-app notification of the same alert is not affected.</summary>
+    /// <summary>An e-mail whose every attempt failed. The in-app notification of the same event is not affected.</summary>
     Failed,
 }
 
@@ -40,9 +40,10 @@ public readonly record struct FailedAttempt(int Attempts, DateTimeOffset? RetryA
 public sealed record NotificationDelivered(Guid NotificationId, DateTimeOffset OccurredAt) : IDomainEvent;
 
 /// <summary>
-/// One notification to one recipient on one channel, about one alert: an entry of the recipient's in-app inbox, or an
-/// e-mail. A routed alert gives one notification per recipient and channel (<see cref="RoutingPolicy.Route"/>), so the
-/// in-app notification and the e-mail of the same alert are separate rows: a failed e-mail never touches the inbox.
+/// One notification to one recipient on one channel, about one source (an alert, or a missed appointment): an entry of
+/// the recipient's in-app inbox, or an e-mail. A routed event gives one notification per recipient and channel
+/// (<see cref="RoutingPolicy.Route"/>), so the in-app notification and the e-mail of the same event are separate rows: a
+/// failed e-mail never touches the inbox.
 /// </summary>
 /// <remarks>
 /// <para><b>In-app.</b> Delivered (<see cref="DeliveryStatus.Sent"/>) when it is created: the inbox is this table. It
@@ -57,7 +58,7 @@ public sealed class Notification : AggregateRoot
     private Notification(
         Guid id,
         RoutedDelivery delivery,
-        AlertTrigger trigger,
+        NotificationTrigger trigger,
         NotificationContent content,
         DateTimeOffset createdAt)
         : base(id)
@@ -66,10 +67,10 @@ public sealed class Notification : AggregateRoot
         Channel = delivery.Channel;
         EmailAddress = delivery.EmailAddress;
         Kind = trigger.Kind;
-        AlertId = trigger.AlertId;
+        SourceId = trigger.SourceId;
         CaseId = trigger.CaseId;
-        Severity = trigger.Severity;
-        AlertType = trigger.AlertType;
+        Severity = (trigger as AlertTrigger)?.Severity;
+        AlertType = (trigger as AlertTrigger)?.AlertType;
         Subject = content.Subject;
         Body = content.Body;
         Link = content.Link;
@@ -98,17 +99,26 @@ public sealed class Notification : AggregateRoot
     /// <summary>Gets what the notification is about.</summary>
     public NotificationKind Kind { get; private set; }
 
-    /// <summary>Gets the alert it is about.</summary>
-    public Guid AlertId { get; private set; }
+    /// <summary>
+    /// Gets what it is about, by its id: the alert, or the appointment (<see cref="NotificationTrigger.SourceId"/>). With
+    /// <see cref="Kind"/>, <see cref="RecipientKey"/> and <see cref="Channel"/>, it identifies the notification of an event.
+    /// </summary>
+    public Guid SourceId { get; private set; }
 
-    /// <summary>Gets the alert's case.</summary>
+    /// <summary>Gets the alert it is about, or <see langword="null"/> when it is not about an alert.</summary>
+    public Guid? AlertId => Kind.IsAboutAlert() ? SourceId : null;
+
+    /// <summary>Gets the appointment it is about, or <see langword="null"/> when it is not about an appointment.</summary>
+    public Guid? AppointmentId => Kind == NotificationKind.AppointmentMissed ? SourceId : null;
+
+    /// <summary>Gets the case of the alert or appointment.</summary>
     public Guid CaseId { get; private set; }
 
-    /// <summary>Gets the alert's severity.</summary>
-    public Severity Severity { get; private set; }
+    /// <summary>Gets the alert's severity; <see langword="null"/> when it is not about an alert.</summary>
+    public Severity? Severity { get; private set; }
 
-    /// <summary>Gets what raised the alert.</summary>
-    public AlertType AlertType { get; private set; }
+    /// <summary>Gets what raised the alert; <see langword="null"/> when it is not about an alert.</summary>
+    public AlertType? AlertType { get; private set; }
 
     /// <summary>Gets the subject.</summary>
     public string Subject { get; private set; }
@@ -145,11 +155,11 @@ public sealed class Notification : AggregateRoot
     /// <see cref="NotificationDelivered"/>; an e-mail is <see cref="DeliveryStatus.Pending"/> and needs an address.
     /// </summary>
     /// <param name="delivery">The recipient and channel, from <see cref="RoutingPolicy.Route"/>.</param>
-    /// <param name="trigger">The alert it is about.</param>
+    /// <param name="trigger">The alert or missed appointment it is about.</param>
     /// <param name="content">What it says.</param>
     /// <param name="now">The current time.</param>
     /// <returns>The notification, or a validation failure.</returns>
-    public static Result<Notification> Create(RoutedDelivery delivery, AlertTrigger trigger, NotificationContent content, DateTimeOffset now)
+    public static Result<Notification> Create(RoutedDelivery delivery, NotificationTrigger trigger, NotificationContent content, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(delivery);
         ArgumentNullException.ThrowIfNull(trigger);
@@ -160,14 +170,9 @@ public sealed class Notification : AggregateRoot
             return new DomainError.ValidationFailed("recipientKey", $"The recipient key must have 1 to {RoutingPolicy.MaxUserKeyLength} characters.");
         }
 
-        if (trigger.AlertId == Guid.Empty)
+        if (ValidateTrigger(trigger) is { } refused)
         {
-            return new DomainError.ValidationFailed("alertId", "The alert id must not be empty.");
-        }
-
-        if (trigger.CaseId == Guid.Empty)
-        {
-            return new DomainError.ValidationFailed("caseId", "The case id must not be empty.");
+            return refused;
         }
 
         switch (delivery.Channel)
@@ -249,6 +254,29 @@ public sealed class Notification : AggregateRoot
 
         ReadAt = now;
         return ReadChange.MarkedRead;
+    }
+
+    private static DomainError.ValidationFailed? ValidateTrigger(NotificationTrigger trigger)
+    {
+        switch (trigger)
+        {
+            case AlertTrigger alert when !alert.Kind.IsAboutAlert():
+                return new DomainError.ValidationFailed("kind", $"An alert cannot be notified as {alert.Kind}.");
+            case AlertTrigger alert when alert.AlertId == Guid.Empty:
+                return new DomainError.ValidationFailed("alertId", "The alert id must not be empty.");
+            case AlertTrigger:
+                break;
+            case AppointmentMissedTrigger missed when missed.AppointmentId == Guid.Empty:
+                return new DomainError.ValidationFailed("appointmentId", "The appointment id must not be empty.");
+            case AppointmentMissedTrigger missed when !MissedAppointmentReasons.IsWellFormed(missed.ReasonCode):
+                return new DomainError.ValidationFailed("reasonCode", "The reason must be a code such as no-show.");
+            case AppointmentMissedTrigger:
+                break;
+            default:
+                return new DomainError.ValidationFailed("kind", "The notification kind is unknown.");
+        }
+
+        return trigger.CaseId == Guid.Empty ? new DomainError.ValidationFailed("caseId", "The case id must not be empty.") : null;
     }
 
     private void Deliver(DateTimeOffset now)

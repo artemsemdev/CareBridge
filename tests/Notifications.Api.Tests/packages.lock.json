@@ -1523,6 +1523,12 @@
           "OpenTelemetry.Instrumentation.Runtime": "[1.21.0, )"
         }
       },
+      "coordination.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Contracts": "[1.0.0, )"
+        }
+      },
       "monitoring.contracts": {
         "type": "Project",
         "dependencies": {
@@ -1539,6 +1545,7 @@
           "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
           "CareBridge.ServiceDefaults": "[1.0.0, )",
+          "Coordination.Contracts": "[1.0.0, )",
           "MailKit": "[5.0.0, )",
           "Microsoft.CodeAnalysis": "[5.9.0, )",
           "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",

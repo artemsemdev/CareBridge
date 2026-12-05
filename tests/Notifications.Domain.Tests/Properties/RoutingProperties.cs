@@ -11,20 +11,28 @@ public sealed class RoutingProperties
 {
     private static readonly string[] Roles = ["CareCoordinator", "Clinician", "OpsManager", "Auditor"];
 
+    // A rule of a kind that is not about an alert (a missed appointment) takes no severities.
     private static readonly Gen<RoutingRule> Rule =
         Gen.Select(
             Gen.Enum<NotificationKind>(),
             Gen.Enum<Severity>().Array[1, 4],
             Gen.Int[0, 3].Select(index => Roles[index]).Array[1, 3],
             Gen.Enum<NotificationChannel>().Array[1, 2],
-            (kind, severities, roles, channels) => new RoutingRule(kind, severities.ToHashSet(), roles.ToHashSet(StringComparer.Ordinal), channels.ToHashSet()));
+            (kind, severities, roles, channels) => new RoutingRule(
+                kind,
+                kind.IsAboutAlert() ? severities.ToHashSet() : new HashSet<Severity>(),
+                roles.ToHashSet(StringComparer.Ordinal),
+                channels.ToHashSet()));
 
-    private static readonly Gen<AlertTrigger> Trigger =
+    private static readonly Gen<NotificationTrigger> Trigger =
         Gen.Select(
             Gen.Enum<NotificationKind>(),
             Gen.Enum<Severity>(),
             Gen.Enum<AlertType>(),
-            (kind, severity, type) => new AlertTrigger(kind, Guid.CreateVersion7(Now), Guid.CreateVersion7(Now), severity, type, null, Now));
+            Gen.Enum<AppointmentType>(),
+            (kind, severity, type, appointmentType) => kind.IsAboutAlert()
+                ? new AlertTrigger(kind, Guid.CreateVersion7(Now), Guid.CreateVersion7(Now), severity, type, null, Now)
+                : (NotificationTrigger)new AppointmentMissedTrigger(Guid.CreateVersion7(Now), Guid.CreateVersion7(Now), appointmentType, Now.AddHours(-5), MissedAppointmentReasons.NotCompleted, Now));
 
     [Fact]
     public void Route_DeliversOnlyWhatAMatchingRuleAsks_OncePerRecipientAndChannel_WithAnAddressForEmail() =>

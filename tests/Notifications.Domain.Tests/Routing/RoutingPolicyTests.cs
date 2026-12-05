@@ -44,6 +44,36 @@ public sealed class RoutingPolicyTests
         ]);
     }
 
+    [Theory]
+    [InlineData(MissedAppointmentReasons.NoShow)]
+    [InlineData(MissedAppointmentReasons.NotCompleted)]
+    public void AppointmentMissed_GoesToTheCoordinator_InAppOnly(string reasonCode)
+    {
+        var deliveries = DefaultPolicy().Route(Missed(reasonCode));
+
+        deliveries.ShouldBe([new RoutedDelivery(Cora, NotificationChannel.InApp, null)]);
+    }
+
+    [Fact]
+    public void AppointmentRule_MatchesEveryMissedAppointment_AndNoAlert()
+    {
+        var rule = DefaultRules[3];
+
+        rule.Matches(Missed()).ShouldBeTrue();
+        rule.Matches(Missed() with { AppointmentType = AppointmentType.Specialist }).ShouldBeTrue();
+        rule.Matches(Raised(Severity.Critical)).ShouldBeFalse();
+        DefaultRules[0].Matches(Missed()).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Create_WithAnAppointmentRuleThatNamesSeverities_IsRefused()
+    {
+        var rule = new RoutingRule(NotificationKind.AppointmentMissed, Severities(Severity.High), Set("CareCoordinator"), Channels(NotificationChannel.InApp));
+
+        RoutingPolicy.Create([rule], Personas).ShouldFailOn("routing").Problem
+            .ShouldContain("Rule 0 is about appointment-missed, which has no severity: it takes no severities.");
+    }
+
     [Fact]
     public void Auditor_IsNeverNotified_ByTheDefaults()
     {
@@ -55,6 +85,7 @@ public sealed class RoutingPolicyTests
         }
 
         policy.Route(Escalated()).ShouldNotContain(delivery => delivery.RecipientKey == Ava);
+        policy.Route(Missed()).ShouldNotContain(delivery => delivery.RecipientKey == Ava);
     }
 
     [Fact]
@@ -202,8 +233,32 @@ public sealed class RoutingPolicyTests
     {
         NotificationKind.AlertRaised.TemplateCode().ShouldBe("alert-raised");
         NotificationKind.AlertEscalated.TemplateCode().ShouldBe("alert-escalated");
+        NotificationKind.AppointmentMissed.TemplateCode().ShouldBe("appointment-missed");
         Should.Throw<ArgumentOutOfRangeException>(() => ((NotificationKind)42).TemplateCode());
     }
+
+    [Fact]
+    public void IsAboutAlert_IsTrue_ForTheAlertKindsOnly()
+    {
+        NotificationKind.AlertRaised.IsAboutAlert().ShouldBeTrue();
+        NotificationKind.AlertEscalated.IsAboutAlert().ShouldBeTrue();
+        NotificationKind.AppointmentMissed.IsAboutAlert().ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("no-show", true)]
+    [InlineData("not-completed", true)]
+    [InlineData("rescheduled2", true)]
+    [InlineData("", false)]
+    [InlineData("No-show", false)]
+    [InlineData("no show", false)]
+    [InlineData("-no-show", false)]
+    [InlineData("no-show-", false)]
+    [InlineData("no--show", false)]
+    [InlineData("2nd-try", false)]
+    [InlineData("abcdefghijklmnopqrstuvwxyzabcdefg", false)]
+    public void MissedAppointmentReasons_AcceptWellFormedCodesOnly(string code, bool wellFormed) =>
+        MissedAppointmentReasons.IsWellFormed(code).ShouldBe(wellFormed);
 
     [Fact]
     public void RoutingRule_Matches_ByKindAndSeverity()

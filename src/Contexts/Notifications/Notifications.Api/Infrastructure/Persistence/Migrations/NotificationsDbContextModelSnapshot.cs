@@ -16,7 +16,7 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203230934_InitialCreate";
+    public override string LastMigrationId => "20261205005733_NotifyMissedAppointments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -34,12 +34,7 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<Guid>("AlertId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("alert_id");
-
                 b.Property<string>("AlertType")
-                    .IsRequired()
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("alert_type");
@@ -115,10 +110,13 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("sent_at");
 
                 b.Property<string>("Severity")
-                    .IsRequired()
                     .HasMaxLength(16)
                     .HasColumnType("character varying(16)")
                     .HasColumnName("severity");
+
+                b.Property<Guid>("SourceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("source_id");
 
                 b.Property<string>("Status")
                     .IsRequired()
@@ -153,7 +151,7 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_notifications_inbox")
                     .HasFilter("channel = 'InApp'");
 
-                b.HasIndex("Kind", "AlertId", "RecipientKey", "Channel")
+                b.HasIndex("Kind", "SourceId", "RecipientKey", "Channel")
                     .IsUnique()
                     .HasDatabaseName("ux_notifications_source_recipient_channel");
 

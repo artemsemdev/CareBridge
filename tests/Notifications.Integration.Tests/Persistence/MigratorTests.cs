@@ -30,6 +30,10 @@ public sealed class MigratorTests(NotificationsIntegrationFixture fixture)
             + "('ux_notifications_source_recipient_channel', 'ix_notifications_inbox', 'ix_notifications_unread')"))
             .ShouldBe(3, "the unique and the inbox indexes exist");
         (await NotificationsIntegrationFixture.ScalarAsync(database,
+            "select count(*) from pg_indexes where indexname = 'ux_notifications_source_recipient_channel' "
+            + "and indexdef like '%(kind, source_id, recipient_key, channel)%'"))
+            .ShouldBe(1, "a notification's source is the alert or the appointment (#269)");
+        (await NotificationsIntegrationFixture.ScalarAsync(database,
             "select count(*) from information_schema.tables where table_schema = 'wolverine' and table_name = 'wolverine_outgoing_envelopes'"))
             .ShouldBe(1, "the message store holds the outbox");
     }
@@ -43,7 +47,8 @@ public sealed class MigratorTests(NotificationsIntegrationFixture fixture)
         (await NotificationsIntegrationFixture.MigrateAsync(database.ConnectionString, CancellationToken)).ShouldBe(0);
 
         await using var db = Open(database.ConnectionString);
-        (await db.Database.GetAppliedMigrationsAsync(CancellationToken)).ShouldHaveSingleItem().ShouldEndWith("_InitialCreate");
+        (await db.Database.GetAppliedMigrationsAsync(CancellationToken)).ShouldBe(db.Database.GetMigrations(), "each migration applied once, in order");
+        (await db.Database.GetPendingMigrationsAsync(CancellationToken)).ShouldBeEmpty();
     }
 
     private static NotificationsDbContext Open(string connectionString)

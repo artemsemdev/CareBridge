@@ -70,7 +70,7 @@ public sealed class EmailDeliveryTests(NotificationsApiFactory factory)
         outcomes.ShouldBe([EmailAttemptKind.Retry, EmailAttemptKind.Retry, EmailAttemptKind.Retry, EmailAttemptKind.GaveUp, EmailAttemptKind.Skipped]);
         (await InboxApi.ScalarAsync(factory.Database, "select count(*) from notifications where id = @id and status = 'Failed' and failed_attempts = 5", emailId))
             .ShouldBe(1);
-        (await InboxApi.ScalarAsync(factory.Database, "select count(*) from notifications where alert_id = @id and channel = 'InApp' and status = 'Sent'", raised.AlertId))
+        (await InboxApi.ScalarAsync(factory.Database, "select count(*) from notifications where source_id = @id and channel = 'InApp' and status = 'Sent'", raised.AlertId))
             .ShouldBe(1, "the in-app notification is not affected");
         factory.Email.SentFor(raised.CaseId).ShouldBeEmpty();
     }
@@ -103,7 +103,7 @@ public sealed class EmailDeliveryTests(NotificationsApiFactory factory)
     private async Task<Guid> EmailIdAsync(Guid alertId)
     {
         await using var connection = await factory.Database.OpenConnectionAsync(CancellationToken);
-        await using var command = new Npgsql.NpgsqlCommand("select id from notifications where alert_id = @id and channel = 'Email'", connection);
+        await using var command = new Npgsql.NpgsqlCommand("select id from notifications where source_id = @id and channel = 'Email'", connection);
         command.Parameters.AddWithValue("id", alertId);
         return (Guid)(await command.ExecuteScalarAsync(CancellationToken))!;
     }

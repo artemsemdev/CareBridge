@@ -1,6 +1,7 @@
 using System.Reflection;
 using CareBridge.BuildingBlocks.Data.Auditing;
 using CareBridge.BuildingBlocks.Messaging;
+using Coordination.Contracts;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monitoring.Contracts;
 using Notifications.Api.Features.DeliverEmail;
@@ -52,12 +53,14 @@ internal static class InfrastructureHostingExtensions
         // The DbContext (through AddCareBridgeDbContext), Wolverine over Service Bus, the transactional outbox and
         // durable inbox in the context's database, and IIntegrationEventPublisher / IUnitOfWork for the handlers
         // (docs/developer/messaging.md). Notifications publishes notification-sent, consumes monitoring's alert-raised and
-        // alert-escalated (AlertEventsHandler; the subscriptions are declared in the AppHost), and sends e-mail from the
-        // durable local queue email-delivery, after the notifications are committed.
+        // alert-escalated (AlertEventsHandler) and coordination's appointment-missed (AppointmentEventsHandler), through
+        // its subscriptions declared in the AppHost, and sends e-mail from the durable local queue email-delivery, after
+        // the notifications are committed.
         builder.AddCareBridgeMessaging<NotificationsDbContext>(ContextName, NotificationsDbContext.ConnectionName, messaging => messaging
             .Publish<NotificationSent>()
             .Subscribe<AlertRaised>()
             .Subscribe<AlertEscalated>()
+            .Subscribe<AppointmentMissed>()
             .ConfigureWolverine(EmailDeliveryQueue.Configure));
 
         if (buildTimeOpenApi)

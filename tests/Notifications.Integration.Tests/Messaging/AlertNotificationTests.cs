@@ -87,7 +87,7 @@ public sealed class AlertNotificationTests(NotificationsIntegrationFixture fixtu
         await Task.Delay(QuietPeriod, CancellationToken);
         (await fixture.SearchMailpitAsync(raised.CaseId.ToString())).Count.ShouldBe(1, "one e-mail however often the event arrives");
         (await WaitForInboxAsync(cora, raised.CaseId)).Count.ShouldBe(1);
-        (await CountAsync($"select count(*) from notifications where alert_id = '{raised.AlertId}'")).ShouldBe(2, "one in-app and one e-mail row");
+        (await CountAsync($"select count(*) from notifications where source_id = '{raised.AlertId}'")).ShouldBe(2, "one in-app and one e-mail row");
         (await CountAsync($"select count(*) from wolverine.wolverine_dead_letters where id in ('{messageId}', '{string.Join("', '", copies)}')"))
             .ShouldBe(0, "a duplicate or a lost race is never dead-lettered");
     }

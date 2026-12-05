@@ -11,6 +11,7 @@ using Notifications.Api.Tests.Infrastructure;
 using Npgsql;
 using Wolverine;
 using Alerts = Monitoring.Contracts;
+using Appointments = Coordination.Contracts;
 
 namespace Notifications.Api.Tests.Features;
 
@@ -37,6 +38,14 @@ internal static class InboxApi
     {
         var raisedAt = DateTimeOffset.UtcNow.AddMinutes(-15);
         return new(Guid.CreateVersion7(), Guid.CreateVersion7(), Alerts.AlertType.Threshold, Alerts.AlertSeverity.Critical, raisedAt, raisedAt.AddMinutes(15), "threshold.oxygen-saturation");
+    }
+
+    /// <summary>A synthetic appointment-missed of a new case: a follow-up visit marked a no-show 20 minutes after its start.</summary>
+    /// <returns>The event.</returns>
+    public static Appointments.AppointmentMissed Missed()
+    {
+        var scheduledAt = DateTimeOffset.UtcNow.AddMinutes(-20);
+        return new(Guid.CreateVersion7(), Guid.CreateVersion7(), Appointments.AppointmentType.FollowUp, scheduledAt, scheduledAt.AddMinutes(20), "no-show");
     }
 
     /// <summary>Hands an event to the API's Wolverine, as the Service Bus listener would, and waits for its handler.</summary>

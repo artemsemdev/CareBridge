@@ -3,7 +3,6 @@ using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
 using CareBridge.BuildingBlocks.Testing.Waiting;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Notifications.Api.Features.DeliverEmail;
 using Notifications.Api.Features.Notify;
 using Notifications.Api.Infrastructure.Persistence;
@@ -119,7 +118,7 @@ public sealed class AlertConsumerTests(NotificationsApiFactory factory)
         const int Copies = 6;
 
         // Separate scopes, so separate transactions that race for the rows; the losers' unique violations are retried by
-        // AlertEventsHandler.Configure and find the winner's rows.
+        // AlertEventsHandler.Configure (Notifier.RetryLostRaces) and find the winner's rows.
         await Task.WhenAll(Enumerable.Range(0, Copies).Select(_ => InboxApi.InvokeAsync(factory, raised)));
 
         (await CountAsync(raised.AlertId, "InApp")).ShouldBe(1);
@@ -136,7 +135,7 @@ public sealed class AlertConsumerTests(NotificationsApiFactory factory)
         await InboxApi.InvokeAsync(factory, raised);
         await InboxApi.InvokeAsync(factory, escalated);
 
-        (await InboxApi.ScalarAsync(factory.Database, "select count(*) from notifications where alert_id = @id", raised.AlertId)).ShouldBe(6, "Cora twice, Dr. Lee twice, Omar twice");
+        (await InboxApi.ScalarAsync(factory.Database, "select count(*) from notifications where source_id = @id", raised.AlertId)).ShouldBe(6, "Cora twice, Dr. Lee twice, Omar twice");
     }
 
     [IntegrationFact]
@@ -148,12 +147,11 @@ public sealed class AlertConsumerTests(NotificationsApiFactory factory)
         await Should.ThrowAsync<NonTransientMessageException>(() => AlertEventsHandler.HandleAsync(
             raised,
             scope.ServiceProvider.GetRequiredService<NotificationsDbContext>(),
-            scope.ServiceProvider.GetRequiredService<AlertNotifier>(),
+            scope.ServiceProvider.GetRequiredService<Notifier>(),
             TimeProvider.System,
-            NullLogger<AlertEventsHandler>.Instance,
             CancellationToken));
 
-        (await InboxApi.ScalarAsync(factory.Database, "select count(*) from notifications where alert_id = @id", raised.AlertId)).ShouldBe(0);
+        (await InboxApi.ScalarAsync(factory.Database, "select count(*) from notifications where source_id = @id", raised.AlertId)).ShouldBe(0);
     }
 
     [Fact]
@@ -186,7 +184,7 @@ public sealed class AlertConsumerTests(NotificationsApiFactory factory)
             cancellationToken: CancellationToken);
 
     private Task<long> CountAsync(Guid alertId, string channel) =>
-        InboxApi.ScalarAsync(factory.Database, $"select count(*) from notifications where alert_id = @id and channel = '{channel}'", alertId);
+        InboxApi.ScalarAsync(factory.Database, $"select count(*) from notifications where source_id = @id and channel = '{channel}'", alertId);
 
     private async Task<string> StatusOfAsync(Guid notificationId)
     {
