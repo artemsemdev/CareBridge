@@ -4,7 +4,7 @@
 **Date:** 2026-12-02
 **Deciders:** Solution architect
 **Supersedes:** [ADR-002](002-azure-kubernetes-service.md), [ADR-007](007-workload-identity.md)
-**Related:** [Rewrite plan](../v2/rewrite-plan.md), [ADR-013](013-strangler-fig-rewrite.md), [#29](https://github.com/artemsemdev/CareBridge/issues/29), [#57](https://github.com/artemsemdev/CareBridge/issues/57), [#59](https://github.com/artemsemdev/CareBridge/issues/59), [#97](https://github.com/artemsemdev/CareBridge/issues/97), [#116](https://github.com/artemsemdev/CareBridge/issues/116)
+**Related:** [Rewrite plan](../v2/rewrite-plan.md), [ADR-013](013-strangler-fig-rewrite.md), [#29](https://github.com/artemsemdev/CareBridge/issues/29), [#57](https://github.com/artemsemdev/CareBridge/issues/57), [#59](https://github.com/artemsemdev/CareBridge/issues/59), [#97](https://github.com/artemsemdev/CareBridge/issues/97), [#272](https://github.com/artemsemdev/CareBridge/issues/272), [#116](https://github.com/artemsemdev/CareBridge/issues/116)
 
 ## Context
 
@@ -30,7 +30,7 @@ Host CareBridge v2 on **Azure Container Apps**, provisioned and deployed with **
 | Compute | One ACA environment (workload profiles, **Consumption profile only**). One container app per bounded context plus the BFF. `minReplicas: 0` wherever possible; HTTP apps scale on requests. *Amended in #97:* message consumers do **not** scale on subscription depth, because the KEDA `azure-servicebus` scaler needs Manage rights (Azure Service Bus Data Owner) that the apps' identities do not get (#60); the context APIs scale on HTTP requests, optionally with a KEDA `cron` rule that keeps them warm during demo hours, and the BFF keeps one replica ([cost guardrails](../deployment/azure.md#cost-guardrails-97)). |
 | Jobs | Each context's migrator runs as an **ACA job** (manual trigger) before a new revision receives traffic (#59). The job runs the migrator image, not a bare EF Core bundle, because the migrator also creates the Wolverine tables (amended in #59). Periodic work that must run while everything is scaled to zero uses scheduled ACA jobs. |
 | Images | Built with .NET SDK container publishing (no Dockerfiles) on the chiseled Ubuntu ASP.NET Core image, running as a non-root user and compatible with a read-only root filesystem; CI scans each image and publishes it to GitHub Container Registry with signed build provenance and SBOM attestations (#58, [container images](../deployment/container-images.md)). The container apps pull from **Azure Container Registry, Basic**, with managed identity and no admin user; #59 promotes the attested images there. |
-| Data | **Azure Database for PostgreSQL Flexible Server**, Burstable **B1ms**, PostgreSQL 18, 32 GiB storage, one server with a database per context. **Microsoft Entra authentication only**; no password-bearing connection strings (#60). |
+| Data | **Azure Database for PostgreSQL Flexible Server**, Burstable **B2s**, PostgreSQL 18, 32 GiB storage, one server with a database per context. **Microsoft Entra authentication only**; no password-bearing connection strings (#60). *Amended in #272:* B2s instead of B1ms, whose 35 user connections cannot hold the services' connection pools; every pool has a `Maximum Pool Size` ([connection budget](#connection-budget-272)). |
 | Messaging | **Azure Service Bus Standard** (topics and subscriptions; Wolverine transport per ADR-016). |
 | Secrets | Azure Key Vault (Standard, RBAC mode) for the few secrets that cannot be replaced by identity, such as the OIDC client secret (ADR-018). Which identity reaches what, and how, is in [Identity and Access](../architecture/identity.md) (#60). |
 | Observability | One Log Analytics workspace + workspace-based Application Insights; OpenTelemetry exporters from ServiceDefaults. |
@@ -82,7 +82,7 @@ Added with the landing zone (#57). Same source and assumptions as above: region 
 | Outbound data transfer | Within the free 100 GB/month | $0 | $0 |
 | **Total** | | **≈ $31** | **≈ $68** |
 
-With the #97 stop schedule (PostgreSQL stopped 12 hours a day) the typical case drops to **≈ $25**, and a torn-down `dev` costs nothing. The `dev` budget defaults to **$50/month** (`budget-monthly-usd`), above the typical case and below the upper bound, so a runaway log volume or a forgotten warm replica triggers the 80 % or 100 % alert well before the month ends. If `dev` and `demo` share a subscription, the Service Bus base charge, the ACA free grant and the free 5 GB of Log Analytics are shared, so the second environment adds less than its table suggests (see the caveats of the `demo` estimate).
+With the #97 stop schedule (PostgreSQL stopped 12 hours a day) the typical case drops to **≈ $25**, and a torn-down `dev` costs nothing. The `dev` budget defaulted to **$50/month** (`budget-monthly-usd`; **$100** since #272, see [connection budget](#connection-budget-272)), above the typical case and below the upper bound, so a runaway log volume or a forgotten warm replica triggers the 80 % or 100 % alert well before the month ends. If `dev` and `demo` share a subscription, the Service Bus base charge, the ACA free grant and the free 5 GB of Log Analytics are shared, so the second environment adds less than its table suggests (see the caveats of the `demo` estimate).
 
 ### Revised estimate with scale to zero (#97)
 
@@ -128,17 +128,70 @@ Two options move it:
 - If the BFF's replica does not qualify for idle billing (below 0.01 vCPU and 1,000 bytes/s, which its Service Bus
   listener may exceed), the high case rises by about **$24**.
 
-The `demo` budget is therefore **$80/month** (guardrail 1). The `dev` estimate above predates #96 and #97: the same
+The `demo` budget is therefore **$80/month** (guardrail 1; **$120** since the B2s server of [#272](#connection-budget-272)). The `dev` estimate above predates #96 and #97: the same
 changes add about $22 to its typical case (monitoring and the BFF's replica) and the stop schedule, when turned on,
 takes about $8 off.
 
 **Cost guardrails** (implemented in #57 and #97, verified in M7):
 
-1. **Budgets** per resource group with alerts at 50 %, 80 % and 100 % of actual spend and 100 % of forecast. The amount is the AppHost parameter `budget-monthly-usd` (default $50, used for `dev`); the `demo` budget is set to **$80/month**, just above the revised high estimate (it was $75 before #96 added the monitoring). Budgets alert; they do not stop spending. Implemented in #57 (`budget/` module in `infra/azure`); since #97 the alerts go to the environment's action group, the same `alert-email` as the SLO alerts, and to the resource group's Owners.
+1. **Budgets** per resource group with alerts at 50 %, 80 % and 100 % of actual spend and 100 % of forecast. The amount is the AppHost parameter `budget-monthly-usd` (default $100, used for `dev`; $50 before #272); the `demo` budget is set to **$120/month**, just above the high estimate with the B2s server (it was $75 before #96 added the monitoring and $80 before #272). Budgets alert; they do not stop spending. Implemented in #57 (`budget/` module in `infra/azure`); since #97 the alerts go to the environment's action group, the same `alert-email` as the SLO alerts, and to the resource group's Owners.
 2. **Scale to zero by default.** Any `minReplicas > 0` needs a comment justifying it. Since #97 the six context APIs have `minReplicas: 0`; the BFF keeps 1, justified in `ConfigureScaleToZero` and in [cost guardrails](../deployment/azure.md#cost-guardrails-97).
 3. **Stop schedule.** *Amended in #97:* not a scheduled GitHub Actions workflow (the project runs no scheduled workflows) but two Logic Apps in the environment's resource group (`postgres-schedule/`) that stop PostgreSQL when demo hours end and start it before they begin, with their own managed identities. Off by default (`postgres-auto-stop`), because a stopped server makes the demo and any deployment fail outside demo hours; `deploy.yml` and `spin-up.sh` start a stopped server first. Azure restarts a server stopped for 7 days; the weekday schedule re-stops it every evening.
 4. **Log Analytics daily cap** and sampling in ServiceDefaults, so a noisy loop cannot run up ingestion charges.
 5. **Teardown.** `scripts/azure/teardown.sh <env>` (#57) deletes the environment's resource group (`az group delete`, after force-deleting the Log Analytics workspace and the budget), then purges the soft-deleted Key Vault; `scripts/azure/deploy.sh <env>` recreates it with `aspire deploy`. #97 wraps both in manual `teardown.yml` (with a typed confirmation of the resource group) and `spin-up.yml` workflows, and adds `scripts/azure/spin-up.sh`, which starts PostgreSQL, checks the Key Vault and redeploys. The demo data is synthetic and reseeded, so teardown loses nothing (ADR-013).
+
+### Connection budget (#272)
+
+Added in #272, after the #91 load test exhausted the local PostgreSQL's connections at 200 observations a second
+(`53300: sorry, too many clients already`, [quality attributes](../architecture/05-quality-attributes.md#measured)).
+
+**The facts.** Each context API opens two Npgsql pools on its connection string, EF Core's and Wolverine's message
+store; a migrator opens EF Core's and, while it creates the Wolverine tables, a second one; the BFF opens one. An
+uncapped pool may grow to Npgsql's default `Maximum Pool Size` of **100** (connections idle for 300 s are closed;
+[Npgsql connection string parameters](https://www.npgsql.org/doc/connection-string-parameters.html)). Wolverine 6
+holds its leadership and agent locks as **session-level advisory locks on a dedicated connection** of the message
+store's pool for as long as a node runs. A context API without `maxReplicas` may run **10** replicas per revision
+([scale rules](https://learn.microsoft.com/azure/container-apps/scale-app#scale-definition)), and in multiple-revision
+mode (#59) the previous revision keeps running until the deployment retires it. Azure reserves **15** connections per
+Flexible Server; **B1ms** allows **50**, so **35** for users, **B2s** **429**, so **414**
+([limits](https://learn.microsoft.com/azure/postgresql/configure-maintain/concepts-limits#maximum-connections)). The
+built-in **PgBouncer is not available on Burstable** servers
+([PgBouncer](https://learn.microsoft.com/azure/postgresql/connectivity/concepts-pgbouncer#limitations)) and runs in
+transaction mode, which hands a session's advisory locks to whichever client gets the server connection next.
+
+**The options** (compute only, East US retail, "B1MS", "B2S" and "2 vCore" Ddsv5 meters, retrieved 2026-12-05):
+
+| Option | User connections | Compute, 730 h | Verdict |
+|---|---|---|---|
+| B1ms with pool caps | 35 | $12.41 | Too small. Six APIs × two pools × at least 3 connections each (one held by Wolverine's lock, one for its durability agent, one for the inbox and outbox; EF Core's pool needs as many for concurrent requests) is 36 for one replica of one revision, before the BFF, a deployment's second revision and a migration job |
+| B1ms with a higher `max_connections` | up to the memory | $12.41 | Microsoft advises against raising it on a small server: every connection costs memory, and 2 GiB is little |
+| Built-in PgBouncer | thousands of clients | $129.94 (General Purpose D2ds_v5, the cheapest tier with it) | Ten times the cost, and its transaction pooling breaks Wolverine's session-level advisory locks |
+| **B2s with pool caps** | **414** | **$49.64** | **Chosen**: the next Burstable size; the pools fit with room for replicas and a deployment |
+
+**Decision.** Burstable **B2s** (`CareBridgePostgresConnectionBudget.ServerSkuName`), a `Maximum Pool Size` on every
+pool through its connection string (set in the AppHost, so it is in the generated Bicep), and `maxReplicas: 2` on the
+context APIs. The budget counts the worst case, a deployment with both revisions of every app running and its largest
+migration job:
+
+| Who | Count | Pools | `Maximum Pool Size` | Connections |
+|---|---|---|---|---|
+| Context APIs | 6 apps × 2 revisions × 2 replicas | 2 (EF Core, Wolverine) | 7 | 336 |
+| BFF | 1 app × 2 revisions × 1 replica | 1 (EF Core) | 20 | 40 |
+| Migration job | one at a time, one replica | 2 (EF Core, Wolverine's tables) | 5 | 10 |
+| Operators (psql, pg_dump) | reserved | | | 10 |
+| **Total** | | | | **396 ≤ 414** |
+
+Before #272 the same worst case was 24,270 connections (six APIs × 2 revisions × 10 replicas × 2 pools × 100, the BFF's
+2 × 30, a migrator's 2 × 100 and the operators). `AppHostPostgresConnectionBudgetTests` recomputes the table from the
+publish model and the committed SKU and fails when it exceeds the SKU's user connections. The caps apply in run mode as
+well, so the #91 performance tests run against the same pools per replica; they still meet every budget
+([quality attributes](../architecture/05-quality-attributes.md#measured)).
+
+**Cost.** B2s costs $0.068 an hour against B1ms's $0.017: **+$37.23** a month always on (PostgreSQL line $16.09 →
+$53.32), **+$13.57** with the stop schedule's 266 hours ($8.20 → $21.77). The revised `demo` estimate of #97 becomes
+**≈ $63–116/month** (from $49–79, with the #278 dead-letter alerts), and the `demo` budget **$120/month**. For `dev`, the typical case with PostgreSQL
+always on becomes about $90 and the upper bound about $127, so the default of `budget-monthly-usd` rises from $50 to
+**$100**; the stop schedule takes about $32 off.
 
 ### Kubernetes readiness (stretch, M9)
 

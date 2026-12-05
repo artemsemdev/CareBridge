@@ -89,13 +89,38 @@ opens two connection pools (EF Core and Wolverine's message store), and the cont
 out at 200 observations a second. The local container now starts with `max_connections=400`
 (`CareBridgeHostingExtensions.LocalMaxConnections`, run mode only).
 
-**Not fixed, for Azure.** The generated Flexible Server uses the Burstable `Standard_B1ms` SKU, whose default is
-50 connections, 35 of them for users
-([limits](https://learn.microsoft.com/azure/postgresql/configure-maintain/concepts-limits#maximum-connections)). The
-BFF's pool alone may take 30 (`BffConnectionPool`), and the six APIs' pools are uncapped (Npgsql's default is 100 each),
-so the same load would exhaust it. Before the templates carry real traffic, cap `Maximum Pool Size` per service, or
-move to a larger SKU or the built-in PgBouncer. This is a deployment decision, outside #91, and is tracked as a
-follow-up issue.
+**Fixed for Azure in [#272](https://github.com/artemsemdev/CareBridge/issues/272).** The generated Flexible Server
+used the Burstable `Standard_B1ms` SKU: 50 connections, 35 of them for users
+([limits](https://learn.microsoft.com/azure/postgresql/configure-maintain/concepts-limits#maximum-connections)), while
+the BFF's pool alone could take 30 and the six APIs' pools were uncapped (Npgsql's default is 100 each). Every pool now
+has a `Maximum Pool Size` in its connection string (7 per context API pool, 20 for the BFF, 5 per migrator pool,
+`CareBridgePostgresConnectionBudget`), the context APIs run at most 2 replicas, and the server is a Burstable **B2s**
+(414 user connections): the worst case, a deployment with two revisions of every app, is 396 connections.
+B1ms could not hold the pools even at one replica, and Burstable servers have no built-in PgBouncer.
+[ADR-017](../decisions/017-azure-container-apps-hosting.md#connection-budget-272) has the options, the arithmetic and
+the cost (+$13.57 to +$37.23 a month).
+
+The caps apply in run mode as well, so this suite now runs with the pools a replica has in Azure. **With the caps, every
+budget still holds** (2026-12-05, the machine above, AppHost alone on it):
+
+| Budget | Without caps | With the #272 caps | Budget |
+|---|---|---|---|
+| Ingestion | 36,000 observations in 180 s, 0 errors | 36,020 in 180 s, 0 errors | 200/s, < 1 % errors |
+| Ingestion acknowledgment | p95 14 ms | p95 22 ms | p95 < 200 ms |
+| Dashboard read | p95 22 ms | p95 37 ms | p95 < 300 ms |
+| Case list | p95 12 ms | p95 20 ms | p95 < 200 ms |
+| Abnormal observation → alert raised | p95 22 ms, 19 of 19 | p95 27 ms, 19 of 19 | p95 < 30 s |
+
+Requests sometimes wait for a pooled connection, so the tails grow by about 10 ms and stay far inside the
+budgets. A first run with the caps, while other tests loaded the machine, gave the same picture (p95 23, 36 and 20 ms).
+
+**Found on the way: insights' alert projection.** Both runs, with and without the caps, show insights losing races for a
+projection row on `alert-raised` far more often than the reference run above: 429 `DbUpdateConcurrencyException`s and
+10 dead letters without the caps, 814 and 21 with them (fewer connections leave more time between a handler's read and
+its write). The five short retries of `InsightsEventsHandler` do not always win, so some alerts reach the insights
+timeline only late (p95 about 24 s without the caps, 30 s with them; reported, no budget) or not at all. It predates
+#272, which makes it about twice as frequent; the fix belongs to insights' projections (a hot row needs another write
+pattern or more retries), not to the connection budget, and is left for a follow-up.
 
 **Expected noise in the error logs.** When setup opens its 200 cases, insights' `case-opened` and
 `case-status-changed` projections race for the same new row a few times (`23505 ... "pk_case_state"`). The loser is
