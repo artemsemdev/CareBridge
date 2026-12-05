@@ -17,7 +17,8 @@ namespace Bff.Tests.Infrastructure;
 
 /// <summary>
 /// A small OpenID Connect provider on loopback Kestrel that the BFF's real OIDC handler talks to: discovery, JWKS,
-/// authorization (code flow with PKCE S256, signs in <see cref="NextUser"/> without a form), token (code, refresh and
+/// authorization (code flow with PKCE S256, signs in <see cref="NextUser"/> without a form, or through a login form
+/// shaped like Keycloak's when <see cref="LoginFormAccounts"/> is set), token (code, refresh and
 /// RFC 8693 token exchange, <c>client_secret_post</c>), revocation (RFC 7009) and end session. It checks what the BFF
 /// must send and records what it received, so the tests can assert on both sides.
 /// </summary>
@@ -48,6 +49,9 @@ public sealed class FakeOidcProvider : IAsyncDisposable
     private readonly ConcurrentQueue<string?> _endSessionHints = new();
     private readonly ConcurrentQueue<string> _authorizationScopes = new();
     private readonly ConcurrentQueue<string> _scopedRefreshes = new();
+    private readonly ConcurrentQueue<string?> _loginHints = new();
+    private readonly ConcurrentQueue<string> _formSignIns = new();
+    private readonly ConcurrentDictionary<string, PendingLogin> _logins = new(StringComparer.Ordinal);
     private int _refreshCount;
 
     private FakeOidcProvider(WebApplication app)
@@ -86,6 +90,19 @@ public sealed class FakeOidcProvider : IAsyncDisposable
 
     /// <summary>Gets the <c>scope</c> of each refresh grant that asked for another resource (the Entra path, #60).</summary>
     public IReadOnlyCollection<string> ScopedRefreshes => _scopedRefreshes;
+
+    /// <summary>Gets the <c>login_hint</c> of each authorization request (<see langword="null"/> when there was none).</summary>
+    public IReadOnlyCollection<string?> LoginHints => _loginHints;
+
+    /// <summary>Gets the user names that signed in successfully through the login form.</summary>
+    public IReadOnlyCollection<string> FormSignIns => _formSignIns;
+
+    /// <summary>
+    /// Gets or sets the accounts of the login form, by user name. When set, the authorization endpoint answers with a
+    /// login form like Keycloak's (<c>id="kc-form-login"</c>, a <c>Secure</c> login-session cookie) instead of signing in
+    /// <see cref="NextUser"/>, and only these user names and passwords sign in.
+    /// </summary>
+    public IReadOnlyDictionary<string, (Persona User, string Password)>? LoginFormAccounts { get; set; }
 
     /// <summary>Gets the number of successful refresh grants.</summary>
     public int RefreshCount => Volatile.Read(ref _refreshCount);
@@ -186,6 +203,7 @@ public sealed class FakeOidcProvider : IAsyncDisposable
         });
 
         _app.MapGet("/authorize", Authorize);
+        _app.MapPost("/login-actions/authenticate", AuthenticateAsync);
         _app.MapPost("/token", TokenAsync);
         _app.MapPost("/revoke", RevokeAsync);
         _app.MapGet("/logout", (HttpRequest request) =>
@@ -219,11 +237,66 @@ public sealed class FakeOidcProvider : IAsyncDisposable
             return Results.BadRequest("The authorization request is not a code flow request with PKCE S256, state and nonce.");
         }
 
+        _loginHints.Enqueue(query["login_hint"].FirstOrDefault());
+        var login = new PendingLogin(query["code_challenge"]!, query["redirect_uri"]!, query["nonce"]!, query["state"]!);
+        if (LoginFormAccounts is null)
+        {
+            return RedirectWithCode(NextUser, login);
+        }
+
+        // Keycloak's shape: a login-session cookie marked Secure even over plain HTTP, and a form whose action carries
+        // the session code, HTML-encoded.
+        var session = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(16));
+        var sessionCode = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(16));
+        _logins[sessionCode] = login with { Session = session };
+        request.HttpContext.Response.Headers.Append("Set-Cookie", $"AUTH_SESSION_ID={session}; Path=/; Secure; HttpOnly");
+        var action = $"{Issuer}/login-actions/authenticate?session_code={sessionCode}&amp;client_id={ClientId}";
+        var hint = System.Net.WebUtility.HtmlEncode(query["login_hint"].FirstOrDefault() ?? string.Empty);
+        return Results.Content(
+            $"""
+            <!DOCTYPE html>
+            <html><body>
+            <form id="kc-form-login" onsubmit="return true;" action="{action}" method="post">
+              <input id="username" name="username" value="{hint}" type="text">
+              <input id="password" name="password" type="password">
+              <input type="hidden" id="id-hidden-input" name="credentialId">
+              <input type="submit" value="Sign In">
+            </form>
+            </body></html>
+            """,
+            "text/html");
+    }
+
+    private async Task<IResult> AuthenticateAsync(HttpRequest request)
+    {
+        var form = await request.ReadFormAsync();
+        if (!_logins.TryGetValue(request.Query["session_code"].ToString(), out var login)
+            || request.Cookies["AUTH_SESSION_ID"] != login.Session)
+        {
+            return Results.BadRequest("Unknown login session, or its cookie is missing.");
+        }
+
+        var userName = form["username"].ToString();
+        if (LoginFormAccounts is null
+            || !LoginFormAccounts.TryGetValue(userName, out var account)
+            || form["password"] != account.Password)
+        {
+            // Keycloak renders the form again with an error.
+            return Results.Content("<html><body><form id=\"kc-form-login\" action=\"#\"></form>Invalid username or password.</body></html>", "text/html");
+        }
+
+        _logins.TryRemove(request.Query["session_code"].ToString(), out _);
+        _formSignIns.Enqueue(userName);
+        return RedirectWithCode(account.User, login);
+    }
+
+    private IResult RedirectWithCode(Persona user, PendingLogin login)
+    {
         var code = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(24));
-        _codes[code] = new PendingCode(NextUser, query["code_challenge"]!, query["redirect_uri"]!, query["nonce"]!);
+        _codes[code] = new PendingCode(user, login.CodeChallenge, login.RedirectUri, login.Nonce);
         return Results.Redirect(QueryHelpers.AddQueryString(
-            query["redirect_uri"]!,
-            new Dictionary<string, string?> { ["code"] = code, ["state"] = query["state"] }));
+            login.RedirectUri,
+            new Dictionary<string, string?> { ["code"] = code, ["state"] = login.State }));
     }
 
     private async Task<IResult> TokenAsync(HttpRequest request)
@@ -379,6 +452,8 @@ public sealed class FakeOidcProvider : IAsyncDisposable
     }
 
     private sealed record PendingCode(Persona User, string CodeChallenge, string RedirectUri, string Nonce);
+
+    private sealed record PendingLogin(string CodeChallenge, string RedirectUri, string Nonce, string State, string? Session = null);
 }
 
 /// <summary>A token exchange request the provider received.</summary>

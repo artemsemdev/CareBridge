@@ -150,6 +150,43 @@ public static class CareBridgeBffHostingExtensions
     }
 
     /// <summary>
+    /// Turns on the BFF's one-click demo sign-in (#100, run mode only): <c>Bff__DemoSignIn__Enabled</c> and, for each
+    /// persona of the realm, its user name and its generated password parameter (<c>keycloak-cora-password</c>, ...), under
+    /// the persona's key (<c>cora</c>, <c>dr-lee</c>, <c>omar</c>, <c>ava</c>). The BFF fills in Keycloak's login form with
+    /// them when a visitor picks a persona on the landing page; the browser never receives a password. The BFF accepts the
+    /// setting only in the Development environment, which run mode sets.
+    /// </summary>
+    /// <param name="bff">The BFF.</param>
+    /// <param name="identity">The resources returned by <see cref="CareBridgeIdentityHostingExtensions.AddCareBridgeKeycloak"/>.</param>
+    /// <returns>The BFF.</returns>
+    public static IResourceBuilder<DotnetProjectResource> WithDemoSignIn(
+        this IResourceBuilder<DotnetProjectResource> bff,
+        CareBridgeIdentityResources identity)
+    {
+        ArgumentNullException.ThrowIfNull(bff);
+        ArgumentNullException.ThrowIfNull(identity);
+
+        bff.WithEnvironment("Bff__DemoSignIn__Enabled", "true");
+        foreach (var persona in CareBridgeIdentityHostingExtensions.Personas)
+        {
+            var key = DemoPersonaKey(persona.UserName);
+            bff.WithEnvironment($"Bff__DemoSignIn__Personas__{key}__UserName", persona.UserName)
+                .WithEnvironment($"Bff__DemoSignIn__Personas__{key}__Password", identity.PersonaPasswords[persona.UserName]);
+        }
+
+        return bff;
+    }
+
+    /// <summary>The key of a persona in the BFF's demo sign-in and the SPA: the user name in kebab case, <c>dr.lee</c> to <c>dr-lee</c>.</summary>
+    /// <param name="userName">The Keycloak user name.</param>
+    /// <returns>The key.</returns>
+    public static string DemoPersonaKey(string userName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userName);
+        return userName.Replace('.', '-');
+    }
+
+    /// <summary>
     /// Points the BFF at Microsoft Entra External ID (publish mode, ADR-018 §2, #60):
     /// <list type="bullet">
     /// <item><description>

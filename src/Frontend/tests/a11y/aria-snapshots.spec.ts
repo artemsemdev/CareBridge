@@ -12,6 +12,8 @@ const snapshots = [
   "shell-appshell--cora",
   "shell-appshell--ava",
   "shell-appshell--signed-out",
+  "demo-persona-landing--all-personas",
+  "demo-product-tour--cora-second-step",
   "care-management-case-table--caseload",
   "care-management-case-header--active",
   "care-management-case-overview--active-case",

@@ -99,12 +99,28 @@ export class AppShell {
     await this.axe.check(this.page);
   }
 
-  /** The signed-out home page: no navigation, a "Sign in" button (src/Frontend/src/app/HomePage.tsx). */
+  /**
+   * The signed-out home page: no navigation, a "Sign in" button (src/Frontend/src/app/HomePage.tsx, or the demo's
+   * persona landing page, src/Frontend/src/shared/demo/PersonaLanding.tsx, when the BFF's demo sign-in is on).
+   */
   async expectSignedOut(): Promise<void> {
     await expect(this.main).toContainText("You are not signed in");
     await expect(this.signInButton).toBeVisible();
     await expect(this.navigation).toBeHidden();
     await this.axe.check(this.page);
+  }
+
+  /**
+   * The demo's persona switcher (#100): the user menu's "Switch persona" group offers the other personas; picking one
+   * signs out (the BFF's logout and the identity provider's) and the landing page signs the other persona in with one
+   * click. Only with the BFF's demo sign-in on.
+   */
+  async switchPersona(from: Persona, to: Persona): Promise<void> {
+    await this.userMenu(from).click();
+    await this.page
+      .getByRole("group", { name: "Switch persona" })
+      .getByRole("menuitem", { name: `${to.displayName} (${to.roleLabel})` })
+      .click();
   }
 
   /**

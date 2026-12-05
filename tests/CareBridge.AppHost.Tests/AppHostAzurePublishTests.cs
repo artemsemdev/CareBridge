@@ -25,6 +25,9 @@ public sealed partial class AppHostAzurePublishTests
         Assert.Contains("bff-oidc-client-secret", environment["Bff__ClientSecret"], StringComparison.Ordinal);
         Assert.Equal("api://{entra-tenant-id.value}/{audience}/access_as_user", environment["Bff__ApiScopeTemplate"]);
         Assert.Equal("{bff-dataprotection-key.outputs.keyUri}", environment["Bff__DataProtection__KeyVaultKeyUri"]);
+
+        // The one-click demo sign-in (#100) is a local run's: a published BFF has neither the flag nor a persona password.
+        Assert.DoesNotContain(environment.Keys, key => key.StartsWith("Bff__DemoSignIn__", StringComparison.Ordinal));
     }
 
     [Fact]

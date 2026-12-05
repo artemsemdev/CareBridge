@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { ApiError } from "@/shared/api";
 import { demoPersonas } from "@/shared/auth/demo-personas";
+import { profilesFor } from "@/shared/demo/persona-profiles";
+import { SyntheticDataBanner } from "@/shared/demo/SyntheticDataBanner";
 import { AppShell } from "@/shared/layout/AppShell";
 import { SeverityBadge } from "@/shared/ui/status-badge";
 
@@ -227,6 +229,59 @@ export const UserMenu: Story = {
     await waitFor(() =>
       expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
     );
+  },
+};
+
+/**
+ * A demo (#100): the synthetic-data banner above the header, and the user menu's product tour and persona switcher,
+ * which offers the other personas and signs out to switch.
+ */
+export const DemoMode: Story = {
+  args: {
+    notice: <SyntheticDataBanner lastResetAt="2026-12-05T06:00:00Z" />,
+    onStartTour: fn(),
+    switchPersonas: profilesFor(["dr-lee", "omar", "ava"]),
+    onSwitchPersona: fn(),
+  },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(
+      canvas.getByRole("region", { name: "Synthetic data notice" }),
+    ).toHaveTextContent("Demo data last reset 5 Dec 2026, 06:00 UTC");
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Cora Care coordinator" }),
+    );
+    const switcher = await screen.findByRole("group", {
+      name: "Switch persona",
+    });
+    await expect(
+      within(switcher)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Dr. Lee (Clinician)",
+      "Omar (Operations manager)",
+      "Ava (Auditor)",
+    ]);
+    await userEvent.click(
+      within(switcher).getByRole("menuitem", { name: "Ava (Auditor)" }),
+    );
+    await expect(args.onSwitchPersona).toHaveBeenCalledWith("ava");
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Cora Care coordinator" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Take the product tour" }),
+    );
+    // The tour starts once the menu has closed, so the focus can move into it.
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(args.onStartTour).toHaveBeenCalledOnce());
   },
 };
 

@@ -9,22 +9,23 @@ regression checks; the screen-reader pass with VoiceOver and NVDA is **pending m
 
 The React SPA in `src/Frontend` (v2), every screen, in the light and the dark theme:
 
-| Screen                                                                                                                    | Route                  | Who sees it in the demo                |
-| ------------------------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------- |
-| Shell: sidebar navigation, header, user menu, command palette (Ctrl+K / ⌘K), skip link                                    | every route            | every persona                          |
-| Sign-in redirect                                                                                                          | any route, signed out  | anonymous                              |
-| Home                                                                                                                      | `/`                    | every persona (Omar lands on Insights) |
-| Inbox (notification center)                                                                                               | `/inbox`               | every persona                          |
-| Case list and intake form                                                                                                 | `/cases`               | Cora, Dr. Lee, Omar                    |
-| Case page: overview, care plan, observations (vitals chart, recording form), alerts, tasks, appointments, timeline, audit | `/cases/$caseId?tab=…` | Cora, Dr. Lee, Omar                    |
-| Alert queue with live updates and keyboard shortcuts                                                                      | `/alerts`              | Cora, Dr. Lee (triage), Omar (read)    |
-| Work queue: list, board, task drawer                                                                                      | `/tasks`               | Cora, Dr. Lee, Omar                    |
-| Appointments                                                                                                              | `/appointments`        | Cora, Dr. Lee, Omar                    |
-| Notification bell and notification center                                                                                 | header, every route    | every signed-in persona                |
-| Insights dashboard (charts with tables)                                                                                   | `/insights`            | Cora, Dr. Lee, Omar                    |
-| Audit explorer with CSV export                                                                                            | `/audit`               | Ava, Omar                              |
-| Configuration (a placeholder page)                                                                                        | `/admin`               | Omar                                   |
-| 403, 404 and error pages                                                                                                  | any                    | any                                    |
+| Screen                                                                                                                    | Route                       | Who sees it in the demo                |
+| ------------------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------- |
+| Shell: sidebar navigation, header, user menu, command palette (Ctrl+K / ⌘K), skip link                                    | every route                 | every persona                          |
+| Demo: persona landing page, product tour, synthetic-data banner (#100)                                                    | `/` signed out; every route | anonymous (landing), every persona     |
+| Sign-in redirect                                                                                                          | any route, signed out       | anonymous                              |
+| Home                                                                                                                      | `/`                         | every persona (Omar lands on Insights) |
+| Inbox (notification center)                                                                                               | `/inbox`                    | every persona                          |
+| Case list and intake form                                                                                                 | `/cases`                    | Cora, Dr. Lee, Omar                    |
+| Case page: overview, care plan, observations (vitals chart, recording form), alerts, tasks, appointments, timeline, audit | `/cases/$caseId?tab=…`      | Cora, Dr. Lee, Omar                    |
+| Alert queue with live updates and keyboard shortcuts                                                                      | `/alerts`                   | Cora, Dr. Lee (triage), Omar (read)    |
+| Work queue: list, board, task drawer                                                                                      | `/tasks`                    | Cora, Dr. Lee, Omar                    |
+| Appointments                                                                                                              | `/appointments`             | Cora, Dr. Lee, Omar                    |
+| Notification bell and notification center                                                                                 | header, every route         | every signed-in persona                |
+| Insights dashboard (charts with tables)                                                                                   | `/insights`                 | Cora, Dr. Lee, Omar                    |
+| Audit explorer with CSV export                                                                                            | `/audit`                    | Ava, Omar                              |
+| Configuration (a placeholder page)                                                                                        | `/admin`                    | Omar                                   |
+| 403, 404 and error pages                                                                                                  | any                         | any                                    |
 
 Out of scope: the sign-in pages themselves, served by Keycloak locally and Entra ID in Azure (outside the SPA; see
 3.3.8 below), Storybook's own interface, and the Aspire dashboard.
@@ -176,19 +177,20 @@ audit. 4.1.1 Parsing is obsolete in WCAG 2.2 and not listed.
 Every screen passes axe in both themes and reflows at 320 px in its stories; the E2E suite repeats axe and the reflow
 check on every screen with real data (`e2e-full.yml`).
 
-| Screen                       | Keyboard                                                 | Notes                                                                                                       |
-| ---------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Shell                        | Skip link first; navigation, then header; Ctrl+K palette | Findings 1, 6, 7, 8, 9, 14, 15, 16, 19, 21                                                                  |
-| Sign-in redirect             | Nothing to operate                                       | Titled "Signing in"                                                                                         |
-| Case list and intake form    | Filters, table, form                                     | Findings 2, 3, 11                                                                                           |
-| Case page tabs               | Tabs with arrow keys; each panel                         | Care plan, observations (chart with table), alerts, tasks, appointments, timeline, audit (Omar); finding 22 |
-| Alert queue (live updates)   | Roving focus on rows, shortcuts listed by `?`            | Findings 11, 17, 20; SLA crossing announced politely once                                                   |
-| Work queue                   | List, board (buttons, no drag), drawer                   | Findings 6, 20                                                                                              |
-| Appointments                 | Table and propose form                                   | Findings 3, 11, 13                                                                                          |
-| Notification bell and center | Popover from the keyboard, Escape closes                 | The unread count is part of the bell's name; finding 18                                                     |
-| Insights dashboard           | Range selector, "Show table" per chart                   | Each chart: summary as its description, the numbers as a table                                              |
-| Audit explorer               | Filters, table, record sheet, CSV export                 | Finding 11                                                                                                  |
-| 403, 404, error pages        | Links back                                               | Titled after the error                                                                                      |
+| Screen                       | Keyboard                                                                                                                       | Notes                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Shell                        | Skip link first; navigation, then header; Ctrl+K palette                                                                       | Findings 1, 6, 7, 8, 9, 14, 15, 16, 19, 21                                                                  |
+| Demo (#100)                  | Landing: one button per persona card. Tour: focus on Next, arrow keys between steps, Escape ends it, the user menu restarts it | Non-modal tour dialog named by the step's title, its text as the description; the banner is a named region  |
+| Sign-in redirect             | Nothing to operate                                                                                                             | Titled "Signing in"                                                                                         |
+| Case list and intake form    | Filters, table, form                                                                                                           | Findings 2, 3, 11                                                                                           |
+| Case page tabs               | Tabs with arrow keys; each panel                                                                                               | Care plan, observations (chart with table), alerts, tasks, appointments, timeline, audit (Omar); finding 22 |
+| Alert queue (live updates)   | Roving focus on rows, shortcuts listed by `?`                                                                                  | Findings 11, 17, 20; SLA crossing announced politely once                                                   |
+| Work queue                   | List, board (buttons, no drag), drawer                                                                                         | Findings 6, 20                                                                                              |
+| Appointments                 | Table and propose form                                                                                                         | Findings 3, 11, 13                                                                                          |
+| Notification bell and center | Popover from the keyboard, Escape closes                                                                                       | The unread count is part of the bell's name; finding 18                                                     |
+| Insights dashboard           | Range selector, "Show table" per chart                                                                                         | Each chart: summary as its description, the numbers as a table                                              |
+| Audit explorer               | Filters, table, record sheet, CSV export                                                                                       | Finding 11                                                                                                  |
+| 403, 404, error pages        | Links back                                                                                                                     | Titled after the error                                                                                      |
 
 ## Known limitations
 

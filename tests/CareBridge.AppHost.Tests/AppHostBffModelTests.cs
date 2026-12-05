@@ -76,6 +76,29 @@ public sealed class AppHostBffModelTests
         Assert.Contains(bff.Annotations.OfType<WaitAnnotation>(), wait => wait.Resource.Name == context && wait.WaitType == WaitType.WaitUntilHealthy);
     }
 
+    [Theory]
+    [InlineData("cora", "cora", "keycloak-cora-password")]
+    [InlineData("dr-lee", "dr.lee", "keycloak-dr-lee-password")]
+    [InlineData("omar", "omar", "keycloak-omar-password")]
+    [InlineData("ava", "ava", "keycloak-ava-password")]
+    public async Task Bff_HasTheDemoSignIn_WithEachPersonasPasswordParameter_ByDefault(string key, string userName, string passwordParameter)
+    {
+        var environment = await GetEnvironmentAsync(await GetBffAsync([]));
+
+        // #100: the landing page's one-click sign-in. The password is the persona's generated secret parameter, never a value.
+        Assert.Equal("true", environment["Bff__DemoSignIn__Enabled"]);
+        Assert.Equal(userName, environment[$"Bff__DemoSignIn__Personas__{key}__UserName"]);
+        Assert.Equal($"{{{passwordParameter}.value}}", environment[$"Bff__DemoSignIn__Personas__{key}__Password"]);
+    }
+
+    [Fact]
+    public async Task Bff_WithoutTheDemoSignIn_HasNoDemoSettings()
+    {
+        var environment = await GetEnvironmentAsync(await GetBffAsync(["--AppHost:DemoSignIn=false"]));
+
+        Assert.DoesNotContain(environment.Keys, key => key.StartsWith("Bff__DemoSignIn__", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Bff_ServesTheSpaDevServer()
     {

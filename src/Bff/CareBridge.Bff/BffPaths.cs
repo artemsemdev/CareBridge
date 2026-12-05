@@ -26,6 +26,15 @@ public static class BffPaths
     /// <summary>The signed-in user's display claims and permissions.</summary>
     public const string User = "/bff/user";
 
+    /// <summary>The demo personas a visitor may sign in as with one click (#100); exists only with the demo sign-in on.</summary>
+    public const string DemoPersonas = "/bff/demo/personas";
+
+    /// <summary>
+    /// Signs a demo persona in with one click (#100): <c>POST</c> with <see cref="CsrfHeader"/>; exists only with the demo
+    /// sign-in on.
+    /// </summary>
+    public const string DemoSignIn = "/bff/demo/sign-in";
+
     /// <summary>
     /// The live hub (#81): SignalR, server-to-client pushes. <c>{hub}/negotiate</c> and long polling carry
     /// <see cref="CsrfHeader"/>; the WebSocket upgrade, which a browser cannot give a header, must come from the BFF's

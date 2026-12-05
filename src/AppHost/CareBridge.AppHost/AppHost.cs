@@ -69,6 +69,13 @@ if (builder.ExecutionContext.IsRunMode)
         bff.WithSpaDevServer(web);
     }
 
+    // The landing page's one-click sign-in as a persona (#100): the BFF gets the persona passwords and fills in
+    // Keycloak's login form itself. On by default for a local run; --AppHost:DemoSignIn=false leaves only the login form.
+    if (options.DemoSignIn)
+    {
+        bff.WithDemoSignIn(keycloak);
+    }
+
     identity = keycloak;
 }
 else

@@ -92,6 +92,7 @@ flowchart LR
     apis -- "DF6 AMQP: integration events (outbox / inbox)" --> sb
     sb -- "DF7 live-update events" --> bff
     bff -- "DF8 PatientRecordAccessed" --> sb
+    bff -. "DF12 demo sign-in: login form (run mode only)" .-> idp
     sim -- "DF9 client credentials" --> idp
     sim -- "DF10 HTTP: observation batches (Bearer)" --> apis
     apis -- "DF11 SMTP: notification e-mail" --> smtp
@@ -101,7 +102,8 @@ flowchart LR
 | Boundary | Crosses it | Trust rule |
 |---|---|---|
 | TB0 → TB1 | DF1 | Nothing from the browser is trusted: a session cookie (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`) plus `X-CSRF: 1` on every `/api` and `/bff` request; deny by default; security headers on every response |
-| TB0 → TB2 | DF2 | The user authenticates at the identity provider only; the BFF never sees a password |
+| TB0 → TB2 | DF2 | The user authenticates at the identity provider only; the BFF never sees a password typed by a user |
+| TB1 → TB2 | DF12 | The demo sign-in (#100), local demo runs only: the BFF posts a synthetic persona's password, from an Aspire secret parameter, to the identity provider's login form, on the authority's origin only. Off by default; the BFF refuses it outside `Development` and with any provider but Keycloak; the Azure model never sets it |
 | TB1 → TB2 | DF3 | Confidential client (secret from an Aspire parameter / Key Vault), PKCE S256, exact redirect URIs |
 | TB1 → TB3 | DF4 | Zero trust: every context validates the JWT (signature, `iss`, `aud` = its own audience, `azp` = the BFF, lifetime). Network location is never trusted |
 | TB3 → TB4 | DF5, DF6 | Each context uses its own database and its own subscriptions; in Azure, managed identities, no secrets |
@@ -141,7 +143,7 @@ Status: **Mitigated** (controls in place with evidence, residual risk low), **Pa
 | T-E1-4 | I | Sensitive API responses kept in the browser cache or a shared cache | `Cache-Control: no-store` on every `/api` and `/bff` response without its own policy (#93, [`SecurityHeadersMiddleware`][headers], test `ProxiedApiResponses_CarryTheSecurityHeaders_AndLoseTheDownstreamStackAndCookies`); `index.html` `no-cache` | None known | Mitigated |
 | T-E1-5 | I | Cross-origin leaks (Spectre-class, opener, referrer) | COOP `same-origin`, CORP `same-origin`, COEP `require-corp` (#93), `Referrer-Policy: no-referrer`, restrictive `Permissions-Policy` ([`SpaHostingTests`][spa-tests]) | None known | Mitigated |
 | T-E1-6 | S | Open redirect after sign-in or from a notification link | `returnUrl` and notification links must be local (`BffPaths.IsLocalUrl`; [`session.ts`][spa-session]; `Login_IgnoresANonLocalReturnUrl_AndReturnsToTheRoot` in [`SessionTests`][session-tests]) | None known | Mitigated |
-| T-E1-7 | I | Data left on a shared device after sign-out | Only the theme preference is in `localStorage`; sign-out is a full-page navigation, which drops the in-memory React Query cache; `no-store` on API responses | No `Clear-Site-Data` header on logout | Mitigated |
+| T-E1-7 | I | Data left on a shared device after sign-out | Only the theme preference is in `localStorage`, and in a demo two non-secret flags in `sessionStorage` (the tour to start, the persona to switch to; [`demo-session.ts`][spa-demo-session]); sign-out is a full-page navigation, which drops the in-memory React Query cache; `no-store` on API responses | No `Clear-Site-Data` header on logout | Mitigated |
 
 ### E2 BFF
 
@@ -150,11 +152,14 @@ Status: **Mitigated** (controls in place with evidence, residual risk low), **Pa
 | T-E2-1 | S | Session hijacking: a stolen or guessed cookie | 256-bit random opaque key (`RandomNumberGenerator`), stored only as its SHA-256; `__Host-` cookie, `HttpOnly`, `Secure`, `SameSite=Strict`; idle 30 min, absolute 8 h ([`DatabaseTicketStore`][ticketstore]; `SignIn_SetsTheHostPrefixedSessionCookie_HttpOnlySecureStrict_AndReturnsToTheReturnUrl` in [`SessionTests`][session-tests]) | A cookie stolen from an unlocked device works until idle or absolute expiry | Mitigated |
 | T-E2-2 | S | Session fixation / login CSRF | New session on every sign-in; OIDC `state` and `nonce` (ASP.NET Core OIDC handler), PKCE S256 (`Login_StartsTheCodeFlow_WithPkceS256_AndNoTokenInTheBrowser`) | None known | Mitigated |
 | T-E2-3 | I | Tokens leak to the browser | Tokens stay in the server-side ticket; `/bff/user` returns `sub`, name, roles and permissions only (`User_ReturnsSubNameAndRoles_ForEachPersona_AndNeverAToken`); `Authorization`, `Cookie` and `X-CSRF` are removed before proxying, `Set-Cookie` from a service is dropped ([`ProxyTests`][proxy-tests]) | None known | Mitigated |
-| T-E2-4 | E | Anonymous access to a BFF or proxied endpoint | Fallback policy requires a session; the anonymous allow-list is checked by [`EndpointAuthorizationTests`][bff-endpoint-tests] | None known | Mitigated |
+| T-E2-4 | E | Anonymous access to a BFF or proxied endpoint | Fallback policy requires a session; the anonymous allow-list is checked by [`EndpointAuthorizationTests`][bff-endpoint-tests]; with the demo sign-in on, its two paths are the only additions (`TheDemoPaths_AreTheOnlyAnonymousEndpointsItAdds` in [`DemoSignInTests`][demo-tests]) | None known | Mitigated |
 | T-E2-5 | T | The live hub (SignalR WebSocket) used cross-site | WebSocket upgrade only from the BFF's own origin, `negotiate` needs `X-CSRF` ([`CsrfHeaderMiddleware`][csrf]; [`LiveHubTests`][livehub-tests]); events carry ids only (ADR-020) | None known | Mitigated |
 | T-E2-6 | D | Request flooding or large bodies | 1 MiB body limit (`413`), 300 requests a minute per user or IP (`429`) ([`RequestSizeLimitMiddleware`][size-limit], [`BffRateLimiting`][rate-limit]; [`RateLimitTests`][rate-tests]) | Distributed floods beyond one instance's limit; no WAF or DDoS plan (R7) | Accepted |
 | T-E2-7 | I | Error details or stack revealed | `UseExceptionHandler` + ProblemDetails; `Server`, `X-Powered-By` removed ([`SpaHostingTests`][spa-tests]) | In the `Development` environment (`aspire run`) the developer exception page is active | Mitigated |
 | T-E2-8 | S | Spoofed client IP (`X-Forwarded-For`) to dodge the anonymous rate limit in Azure | Container Apps' Envoy ingress appends the client address and the framework takes the last hop (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`, publish mode only) | The setting trusts every proxy; only Envoy can reach the BFF, so the last hop is Envoy's | Accepted (R8) |
+| T-E2-10 | S | Login CSRF through the demo sign-in: another site signs the visitor in as a persona | `POST /bff/demo/sign-in` needs `X-CSRF: 1` like every `/bff` call, so a cross-site form or simple request is refused before the handler ([`CsrfHeaderMiddleware`][csrf]; `SignIn_WithoutTheAntiForgeryHeader_Is401_AndReachesNoIdentityProvider` in [`DemoSignInTests`][demo-tests]); `409` while a session exists, so it never replaces one | None known | Mitigated |
+| T-E2-11 | E | The demo sign-in on where it must not be: anyone who reaches the BFF signs in as any persona without a password | Off by default and not mapped when off (the `/bff` catch-all answers `401`/`404`, no persona password is configured; `DemoSignInOffTests`); `BffDemoSignInValidator` stops the BFF from starting with it on outside `Development` or with Entra External ID ([`DemoSignInValidationTests`][demo-tests]); the AppHost sets it in run mode only, and the Azure publish model has no `Bff__DemoSignIn__*` setting ([`AppHostBffModelTests`][apphost-bff-tests], [`AppHostAzurePublishTests`][apphost-publish-tests]) | In a local demo run it is on by design: whoever reaches `https://localhost:7100` can act as any persona | Accepted (R13) |
+| T-E2-12 | T, I | The demo sign-in's server-side form fill redirected: a tampered login page makes the BFF send the password, or any request, elsewhere | Every request of `DemoLoginAgent` (the authorization URL, each redirect, the form's action) must be on the authority's scheme, host and port; at most 8 steps, 15-second timeout, no automatic redirects, its own cookies per sign-in; it stops at the BFF's own `/signin-oidc` and returns only that URL ([`DemoLoginAgent`][demo-agent]; [`DemoSignInTests`][demo-tests]) | Parsing Keycloak's login form ties the demo to its markup (`#kc-form-login`); a change breaks the demo sign-in (`502`), not the normal sign-in | Mitigated |
 | T-E2-9 | R | A user denies having read a patient record | `PatientRecordAccessed` for case-scoped reads (#85, [audit-log.md §7](../architecture/audit-log.md#7-access-auditing-who-read-which-case)) | Best effort: no outbox in the BFF, events lost if it crashes | Accepted (R6) |
 
 ### E3 BFF session store and key ring
@@ -172,6 +177,7 @@ Status: **Mitigated** (controls in place with evidence, residual risk low), **Pa
 | T-E4-1 | S | Password guessing / credential stuffing against a persona | Keycloak brute-force detection (5 failures, wait growing to 15 min; #93), password policy (15 to 128 characters, not the user name or e-mail, history 3; #93), generated 24-character persona passwords never committed ([`carebridge-realm.json`][realm]; [`CareBridgeIdentityHostingExtensions`][identity-hosting]); Entra External ID in Azure has its own smart lockout | No MFA for the demo personas | Accepted (R1) |
 | T-E4-2 | S | Authorization code interception or injection | Confidential client with PKCE S256 required, exact redirect URIs, no implicit or password grant, device and CIBA grants off ([`carebridge-realm.json`][realm]; [`KeycloakRealmTests`][realm-tests]) | None known | Mitigated |
 | T-E4-3 | S, E | A token minted for one context replayed against another | One audience per context (token exchange locally, per-API scope in Entra); every API checks `aud` and `azp` ([`ConfigureCareBridgeJwtBearer`][jwt]; [`ZeroTrustServiceTests`][zerotrust-tests], [`EntraExternalIdTokenTests`][entra-tests]) | None known | Mitigated |
+| T-E4-5 | I | Persona passwords disclosed by the demo sign-in | The passwords reach the BFF only in a local demo run, as environment variables referencing the generated secret parameters (`WithDemoSignIn`, [`CareBridgeBffHostingExtensions`][bff-hosting]); never in a tracked file, never in an answer (`GET /bff/demo/personas` lists keys only; the sign-in answers with the BFF's callback URL, checked in [`DemoSignInTests`][demo-tests] and `DemoSignIn_SignsThePersonaInThroughKeycloaksLoginForm_WithoutAPasswordOrTokenInTheBrowser` in [`BffKeycloakTests`][bff-keycloak-tests]); not logged | The passwords are in the BFF process's environment during a demo run | Mitigated |
 | T-E4-4 | I | Client secret disclosure | Secret is a generated Aspire parameter (user secrets) locally, a Key Vault reference in Azure; never in a tracked file (gitleaks on every PR, [`gitleaks.yml`][gitleaks]) | A developer machine compromise exposes local secrets (out of scope) | Mitigated |
 
 ### E5 Context APIs
@@ -271,6 +277,7 @@ The residual risks that matter most, highest first:
 | R10 | Plausible but false device readings | No device attestation in a simulator-only feed | Real devices |
 | R11 | Newest audit records can be truncated undetected; no append-only role in Azure | Anchoring needs a scheduled job, which the project does not run ([audit-log.md §5](../architecture/audit-log.md#5-what-the-chain-cannot-show-the-newest-records)) | Immutable anchor storage |
 | R12 | ZAP Low/Informational findings listed in [section 7](#7-zap-baseline-scan) | Each is explained there | Next scan |
+| R13 | One-click demo sign-in: in a local demo run anyone who reaches the BFF can sign in as any persona (T-E2-11) | It is the point of the demo (#100); synthetic personas and data only; the BFF serves `localhost`, allows it only in `Development` with Keycloak, and the Azure model cannot turn it on | Any shared or hosted demo, or real users |
 
 ## 6. Follow-ups (not fixed in #93)
 
@@ -351,6 +358,9 @@ calls (such as a context's version prefix without a resource).
 [size-limit]: ../../src/Bff/CareBridge.Bff/Security/RequestSizeLimitMiddleware.cs
 [rate-limit]: ../../src/Bff/CareBridge.Bff/Security/BffRateLimiting.cs
 [spa-session]: ../../src/Frontend/src/shared/auth/session.ts
+[spa-demo-session]: ../../src/Frontend/src/shared/demo/demo-session.ts
+[demo-agent]: ../../src/Bff/CareBridge.Bff/Demo/DemoLoginAgent.cs
+[bff-hosting]: ../../src/AppHost/CareBridge.Hosting/CareBridgeBffHostingExtensions.cs
 [jwt]: ../../src/BuildingBlocks/CareBridge.BuildingBlocks.Security/Authentication/ConfigureCareBridgeJwtBearer.cs
 [role-permissions]: ../../src/BuildingBlocks/CareBridge.BuildingBlocks.Security/RolePermissions.cs
 [identity-hosting]: ../../src/AppHost/CareBridge.Hosting/CareBridgeIdentityHostingExtensions.cs
@@ -361,6 +371,10 @@ calls (such as a context's version prefix without a resource).
 [csrf-tests]: ../../tests/Bff.Tests/CsrfTests.cs
 [spa-tests]: ../../tests/Bff.Tests/SpaHostingTests.cs
 [session-tests]: ../../tests/Bff.Tests/SessionTests.cs
+[demo-tests]: ../../tests/Bff.Tests/DemoSignInTests.cs
+[bff-keycloak-tests]: ../../tests/Bff.Integration.Tests/BffKeycloakTests.cs
+[apphost-bff-tests]: ../../tests/CareBridge.AppHost.Tests/AppHostBffModelTests.cs
+[apphost-publish-tests]: ../../tests/CareBridge.AppHost.Tests/AppHostAzurePublishTests.cs
 [proxy-tests]: ../../tests/Bff.Tests/ProxyTests.cs
 [bff-endpoint-tests]: ../../tests/Bff.Tests/EndpointAuthorizationTests.cs
 [livehub-tests]: ../../tests/Bff.Tests/LiveHubTests.cs

@@ -146,6 +146,16 @@ through the AppHost) and the token carries application roles only; a BFF token m
 type Applications on the monitoring API) is documented in `infra/entra/README.md`, not created. See
 [Security](../developer/security.md#6-client-credentials).
 
+**#100, 2026-12-05: a one-click demo sign-in, for local demo runs only.** §1 has the user authenticate at the identity
+provider, and the BFF never handle a password. For the demo's persona landing page the BFF may now fill in Keycloak's
+login form itself for a synthetic persona (`POST /bff/demo/sign-in`): it runs the same authorization code flow with
+PKCE, state, nonce and `login_hint`, posts the persona's generated password from an Aspire secret parameter, and hands
+the browser its own `/signin-oidc` callback, so the handler creates the session as after any sign-in and no token or
+password reaches the browser. It is not ROPC: the realm still has direct access grants off. It is off by default
+(`Bff:DemoSignIn:Enabled`), set by the AppHost in run mode only (`AppHost:DemoSignIn`), and the BFF refuses to start with
+it outside `Development` or with Entra External ID. See the [BFF README](../../src/Bff/CareBridge.Bff/README.md#demo-sign-in)
+and the [threat model](../security/threat-model.md) (T-E2-10 to T-E2-12, T-E4-5, R13).
+
 ## Alternatives Considered
 
 **Duende BFF Security Framework:** This is a mature implementation of the same pattern (session management, CSRF header, YARP integration). It was rejected because Duende.BFF is free only for development, testing and personal projects, and production use requires a commercial license (it is sold with the Duende IdentityServer tiers). A public demo that anyone can fork should not depend on license eligibility. The pattern needs only a few hundred lines on top of the ASP.NET Core OIDC/cookie handlers and YARP. Duende's design informs ours.

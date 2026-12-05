@@ -22,6 +22,10 @@ namespace CareBridge.AppHost;
 /// Start the device simulator (#73, resource <c>device-simulator</c>) with the AppHost. Default <see langword="false"/>:
 /// it is in the dashboard but starts only from its Start button (tools/DeviceSimulator/README.md). Run mode only.
 /// </param>
+/// <param name="DemoSignIn">
+/// Turn on the BFF's one-click sign-in as a demo persona on the landing page (#100, <c>Bff:DemoSignIn</c>). Default
+/// <see langword="true"/>: a local run is a demo. Run mode only; a published BFF never has it.
+/// </param>
 /// <param name="ServiceBusEmulatorRestartAfter">
 /// How long the Service Bus emulator may take to become healthy after its container starts before the AppHost restarts
 /// it, once (#276, CareBridgeServiceBusEmulatorWatchdog). Default 3 minutes; zero turns the restart off. Run mode only.
@@ -32,6 +36,7 @@ internal sealed record AppHostOptions(
     Uri BffUrl,
     bool UseAzureSqlEdge,
     bool StartDeviceSimulator,
+    bool DemoSignIn,
     TimeSpan ServiceBusEmulatorRestartAfter)
 {
     public const string SectionName = "AppHost";
@@ -48,6 +53,7 @@ internal sealed record AppHostOptions(
             BffUrl: section.GetValue(nameof(BffUrl), DefaultBffUrl) ?? DefaultBffUrl,
             UseAzureSqlEdge: section.GetValue(nameof(UseAzureSqlEdge), RuntimeInformation.OSArchitecture == Architecture.Arm64),
             StartDeviceSimulator: section.GetValue(nameof(StartDeviceSimulator), false),
+            DemoSignIn: section.GetValue(nameof(DemoSignIn), true),
             ServiceBusEmulatorRestartAfter: section.GetValue(
                 nameof(ServiceBusEmulatorRestartAfter),
                 CareBridgeServiceBusEmulatorWatchdog.DefaultRestartAfter));

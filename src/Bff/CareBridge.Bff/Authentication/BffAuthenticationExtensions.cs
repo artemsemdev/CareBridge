@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using CareBridge.Bff.Configuration;
+using CareBridge.Bff.Demo;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -122,9 +123,25 @@ internal static partial class BffAuthenticationExtensions
         oidc.NonceCookie.SameSite = SameSiteMode.Lax;
         oidc.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
 
+        oidc.Events.OnRedirectToIdentityProvider = AddLoginHint;
         oidc.Events.OnTokenValidated = KeepOnlyStandardClaims;
         oidc.Events.OnRedirectToIdentityProviderForSignOut = AddIdTokenHint;
         oidc.Events.OnRemoteFailure = HandleRemoteFailure;
+    }
+
+    /// <summary>
+    /// The demo sign-in (#100) names the persona in <c>login_hint</c>, the standard OIDC hint, so the identity provider's
+    /// log and login form show whom the BFF signs in. The item leaves the properties here, before the handler protects
+    /// them into the state. A sign-in through <c>/bff/login</c> never has it.
+    /// </summary>
+    private static Task AddLoginHint(RedirectContext context)
+    {
+        if (context.Properties.Items.Remove(DemoSignInEndpoints.LoginHintItem, out var hint) && !string.IsNullOrEmpty(hint))
+        {
+            context.ProtocolMessage.LoginHint = hint;
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>

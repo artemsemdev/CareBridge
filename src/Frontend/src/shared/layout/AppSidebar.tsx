@@ -101,6 +101,7 @@ export function AppSidebar({
                             href={item.href}
                             onClick={onLinkClick}
                             aria-current={isActive ? "page" : undefined}
+                            data-tour={`nav-${item.id}`}
                           >
                             <item.icon aria-hidden="true" />
                             <span>

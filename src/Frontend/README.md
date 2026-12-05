@@ -234,6 +234,15 @@ when it was checked) is shown and requested only with `audit.verify`, and the CS
 - **A session that expires while the app is open**: the next API call gets `401`, `UnauthorizedError` reaches
   `createQueryClient({ onUnauthorized })`, and the router's handler starts the sign-in, once, back to the current
   path and query. Screens do not handle `401` themselves.
+- **The demo** (#100, `src/shared/demo`, `src/shared/tour`, `src/app/demo`): with the BFF's demo sign-in on
+  (`GET /bff/demo/personas` answers; the AppHost turns it on in `aspire run`), the signed-out `/` is the persona
+  landing page, whose cards `POST /bff/demo/sign-in` with `X-CSRF: 1` and navigate to the BFF's callback URL it
+  returns (local URLs only). Off, `/` is the plain signed-out home page. The user menu's "Switch persona" signs out
+  and leaves the chosen persona in `sessionStorage`, and the landing page signs it in when the sign-out is back. The
+  product tour (`ProductTour`, its steps per role in `src/app/demo/tour-steps.ts`) starts once after a one-click
+  sign-in and from the user menu. The synthetic-data banner shows on every page, with the demo data's last reset from
+  `GET /bff/demo/status` (#99) when it answers. The tests and stories mock all three (`src/shared/demo/testing`); by
+  default the demo sign-in is off and the status `404`.
 - **No development user.** Every build reads the user from the BFF, so the app needs the BFF: run it with
   `aspire run` and open https://localhost:7100. `pnpm dev` on its own has no BFF behind `/bff/user` and shows
   "CareBridge could not start"; work on components in Storybook, which uses the demo personas.
