@@ -26,9 +26,12 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 | [018](018-identity-oidc-bff.md) | Identity: OIDC BFF, Keycloak Locally, Entra External ID in Azure, Zero-Trust Services | Accepted |
 | [019](019-test-strategy-and-quality-gates.md) | Test Strategy and Quality Gates | Accepted |
 | [020](020-live-updates-signalr-in-the-bff.md) | Live Updates with SignalR Self-Hosted in the BFF, Fed by a Non-Durable Service Bus Subscription | Accepted |
+| [021](021-documentation-site-zensical.md) | Documentation Site with Zensical on GitHub Pages | Accepted |
 
 ## Adding an ADR
 
 1. Copy the structure of the latest ADR and use the next free number: `NNN-short-slug.md`.
-2. Open a PR that links the issue it resolves; add a row to this table.
+2. Open a PR that links the issue it resolves; add a row to this table, and the page to the `nav` of
+   [`zensical.toml`](../../zensical.toml) (the [documentation site](../deployment/ci-cd.md#documentation-site) does not
+   build with a page missing from it).
 3. If it replaces a decision, set the old ADR's status to `Superseded by ADR-NNN` in the same PR.

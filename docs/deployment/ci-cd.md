@@ -25,6 +25,7 @@ is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 | [`mutation.yml`](../../.github/workflows/mutation.yml) | Manual dispatch (before each release); pull requests that change the mutation set-up; no scheduled runs | Mutation testing: Stryker.NET on each `*.Domain` project (fails below 60 %), StrykerJS on each feature of `src/features` (trend); HTML reports as `mutation-*` artifacts, the scores and the README badge line in the summary ([test strategy §4.5](../testing/test-strategy.md#45-mutation-testing)) | [#95](https://github.com/artemsemdev/CareBridge/issues/95) |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`diagrams.yml`](../../.github/workflows/diagrams.yml) | Pull requests and pushes to `master` that change `docs/diagrams/**`, `docs/images/**`, `skills-lock.json` or the diagram scripts; manual dispatch (no scheduled runs) | `diagrams`: installs the pinned Archify release and verifies the skills against `skills-lock.json`, runs `archify doctor`, validates every diagram source, re-renders it and runs the strict provenance and real-browser gates, fails on a stale render, a render without a source or a missing linked export, and runs the verification's negative tests ([Diagrams workflow](#diagrams-workflow)). Not a required check. | [#101](https://github.com/artemsemdev/CareBridge/issues/101) |
+| [`docs-site.yml`](../../.github/workflows/docs-site.yml) | Pull requests and pushes to `master` that change `docs/**`, `zensical.toml`, `scripts/docs/**` or the workflow; manual dispatch (no scheduled runs) | Documentation site: `build` checks every link of `docs/`, builds the site with Zensical in strict mode (a broken internal link or anchor fails); on `master` only, `deploy` publishes it to GitHub Pages at <https://artemsemdev.github.io/CareBridge/>. Pull requests never deploy ([Documentation site](#documentation-site)). Not a required check. | [#108](https://github.com/artemsemdev/CareBridge/issues/108) |
 | [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 | [`dependency-review.yml`](../../.github/workflows/dependency-review.yml) | Every pull request | Blocks new dependencies with high or critical vulnerabilities or strong copyleft licenses | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
@@ -34,8 +35,8 @@ is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 | [`zap.yml`](../../.github/workflows/zap.yml) | Manual dispatch (before a release), pull requests that change `.zap/**`, the workflow, `tests/e2e/scripts/zap-scan.ts` or the BFF's `Security/` middleware; no scheduled runs | `zap-baseline`: authenticated OWASP ZAP baseline scan of the BFF and the SPA against the AppHost ([ZAP baseline scan](#zap-baseline-scan)) | [#93](https://github.com/artemsemdev/CareBridge/issues/93) |
 
 [Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions (workflows and the
-composite actions in `.github/actions/*`), NuGet packages, the npm packages of both SPAs and of the E2E tests (pnpm for the v2 SPA and `tests/e2e`), and
-the dev container's features and base image. Updates are grouped (one pull request per ecosystem for minor and patch
+composite actions in `.github/actions/*`), NuGet packages, the npm packages of both SPAs and of the E2E tests (pnpm for the v2 SPA and `tests/e2e`),
+the dev container's features and base image, and the documentation site's Python tools (pip, `scripts/docs/requirements.txt`). Updates are grouped (one pull request per ecosystem for minor and patch
 updates; NuGet and npm major updates one per package), labeled `dependencies` plus `ecosystem:<name>`, and proposed
 only after a 7-day release cooldown (security updates are not delayed). `Verify.XunitV3` is held below 33.0 for
 licensing reasons ([how to write tests §3](../testing/how-to-write-tests.md#3-snapshot-tests-verify)). A NuGet update changes
@@ -437,6 +438,52 @@ reads those bytes from the Git object store. The browser gate uses the Google Ch
 needs, and the job only opens the renders it just wrote. Without a browser the gate fails instead of being skipped.
 The PNG and WebP exports are not byte-reproducible across machines, so the job checks that every linked export
 exists, not its pixels.
+
+## Documentation site
+
+[`docs-site.yml`](../../.github/workflows/docs-site.yml) ([#108](https://github.com/artemsemdev/CareBridge/issues/108))
+builds `docs/` into a static site with [Zensical](https://zensical.org/) and publishes it on GitHub Pages at
+<https://artemsemdev.github.io/CareBridge/>. Why Zensical, and not Material for MkDocs or Astro Starlight:
+[ADR-021](../decisions/021-documentation-site-zensical.md). The site has the same pages as `docs/`, in the navigation
+of [`zensical.toml`](../../zensical.toml), search, a light and a dark theme, the mermaid diagrams, and the
+interactive Archify diagrams as static pages, previewed in the [gallery](../diagrams/gallery.md).
+
+| Job | When | Permissions | Steps |
+|---|---|---|---|
+| `build` | Pull requests and pushes to `master` that change `docs/**`, `zensical.toml`, `scripts/docs/**` or the workflow; manual dispatch | `contents: read` | Installs the pinned tools (`pip install --require-hashes -r scripts/docs/requirements.txt`, Python 3.14), runs `scripts/docs/build-site.py --self-test`, then `scripts/docs/build-site.py`. On `master` only, uploads the site as the Pages artifact |
+| `deploy` | After `build`, on `master` only (never for a pull request) | `pages: write`, `id-token: write`; environment `github-pages` | `actions/configure-pages` (fails when Pages is not enabled with "GitHub Actions" as its source), `actions/deploy-pages` |
+
+`scripts/docs/build-site.py` does the work, and runs the same way locally:
+
+1. It checks every relative link, image and anchor of `docs/` with the functions of `check-links.py`, that every
+   page is in the `nav` of `zensical.toml` and that every Archify render under `docs/diagrams` is linked from the
+   gallery.
+2. It copies the files of `docs/` that git knows to `artifacts/docs-site/docs` and rewrites the links that only work
+   on GitHub: a link to a file outside `docs/` (source code, workflows) points at the file on GitHub at the commit
+   being built, a link to a folder of `docs/` points at its README, a page's link to itself at its own anchor. The
+   Markdown in `docs/` is not changed.
+3. It runs `zensical build --strict` on that copy into `artifacts/docs-site/site`: a link to a page or an anchor that
+   does not exist fails the build. Two Markdown extensions make lists render as on GitHub (`mdx_truly_sane_lists` for
+   lists nested by two or three spaces, [`scripts/docs/github_lists.py`](../../scripts/docs/github_lists.py) for a
+   list right after a paragraph), and the heading anchors are GitHub's.
+
+All actions are pinned to commit SHAs; the tools are pinned by version and sha256 in
+[`scripts/docs/requirements.txt`](../../scripts/docs/requirements.txt), compiled with pip-compile from
+`requirements.in` and updated by Dependabot. Runs on the same ref queue instead of cancelling each other, except for
+pull requests, where a newer push cancels the older run.
+
+To build and look at the site locally (Python 3.14, as in CI):
+
+```bash
+python3.14 -m venv artifacts/docs-venv
+artifacts/docs-venv/bin/pip install --require-hashes -r scripts/docs/requirements.txt
+artifacts/docs-venv/bin/python scripts/docs/build-site.py           # strict build into artifacts/docs-site/site
+artifacts/docs-venv/bin/python scripts/docs/build-site.py --serve   # http://localhost:8000/CareBridge/
+```
+
+`--serve` serves the staged copy: after editing a page in `docs/`, run it again. Adding a page means adding it to
+`nav` in `zensical.toml`; adding an Archify diagram means adding it to the gallery
+([diagrams, "Add a diagram"](../diagrams/README.md#add-a-diagram)).
 
 ## Releases
 

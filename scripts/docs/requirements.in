@@ -1,0 +1,7 @@
+# The documentation site's build tools (#108, ADR-021). requirements.txt pins them with hashes; regenerate it with
+# Python 3.14 (the version of .github/workflows/docs-site.yml) after changing this file:
+#   pip install pip-tools
+#   pip-compile --generate-hashes --strip-extras --allow-unsafe scripts/docs/requirements.in
+# Dependabot (pip) proposes updates to requirements.txt.
+zensical
+mdx-truly-sane-lists

@@ -68,6 +68,8 @@ Architecture details: [Architecture](docs/architecture/README.md) (C4: [system c
 
 ## Documentation Map
 
+[![Docs site](https://github.com/artemsemdev/CareBridge/actions/workflows/docs-site.yml/badge.svg?branch=master)](https://github.com/artemsemdev/CareBridge/actions/workflows/docs-site.yml) Read the documentation as a site, with search and the interactive diagrams: **<https://artemsemdev.github.io/CareBridge/>**
+
 | Need | Document |
 |---|---|
 | Product intent and scope | [Domain Overview](docs/product/domain-overview.md), [System Context](docs/architecture/01-system-context.md), [Observation Reference](docs/domain/observation-reference.md) (LOINC codes, UCUM units, ranges and alert thresholds); v0.6 (historical): [PRD](docs/archive/v0.6/product/prd.md), [Core Workflows](docs/archive/v0.6/product/core-workflows.md) |

@@ -159,3 +159,22 @@ updates:
     commit-message:
       prefix: build
       include: scope
+
+  # The documentation site's build tools (#108, ADR-021): scripts/docs/requirements.in, compiled with hashes into
+  # requirements.txt by pip-compile, which Dependabot runs again for each update. One pull request for all of them.
+  - package-ecosystem: pip
+    directory: "/scripts/docs"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      docs-site:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - "ecosystem:pip"
+    commit-message:
+      prefix: build
+      include: scope
