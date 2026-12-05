@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests of the deploy workflow's scripts (#59) against a fake Azure CLI (scripts/azure/tests/fake-az), a fake Aspire
 # CLI, curl and pnpm: the migration jobs, the revision capture, the switch to the new revisions, the health wait, the
-# rollback and the clean-up, the post-deployment smoke script, deploy.sh --migration-jobs and teardown.sh (#57). Nothing
+# rollback and the clean-up, the post-deployment smoke script, deploy.sh --migration-jobs, teardown.sh (#57), and
+# postgres-power.sh and spin-up.sh (#97). Nothing
 # here talks to Azure. Run by the azure-infra job in .github/workflows/ci.yml.
 #
 #   scripts/azure/tests/cd-scripts.test.sh
@@ -379,7 +380,6 @@ chmod +x "$fakes/aspire"
 
 deploy_env=(
   AZURE_SUBSCRIPTION_ID=00000000-0000-0000-0000-000000000000
-  CAREBRIDGE_BUDGET_ALERT_EMAIL=alerts@example.com
   CAREBRIDGE_BFF_OIDC_AUTHORITY=https://example.ciamlogin.com/00000000-0000-0000-0000-000000000000/v2.0
   CAREBRIDGE_BFF_OIDC_CLIENT_ID=00000000-0000-0000-0000-000000000001
   CAREBRIDGE_ENTRA_TENANT_ID=00000000-0000-0000-0000-000000000000
@@ -445,6 +445,32 @@ expect_status 0
 if grep -q -F -- "Parameters__alert-email" <<<"$output"; then
   fail "alert-email was passed although CAREBRIDGE_ALERT_EMAIL is unset. Output:"$'\n'"$output"
 fi
+end
+
+begin "deploy.sh passes CAREBRIDGE_POSTGRES_AUTO_STOP as the postgres-auto-stop parameter (#97)"
+for value in true false; do
+  run env PATH="$fakes:$PATH" "${deploy_env[@]}" CAREBRIDGE_POSTGRES_AUTO_STOP="$value" "$scripts/deploy.sh" dev --dry-run
+  expect_status 0
+  expect_output "Parameters__postgres-auto-stop=..."
+done
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/deploy.sh" dev --dry-run
+if grep -q -F -- "Parameters__postgres-auto-stop" <<<"$output"; then
+  fail "postgres-auto-stop was passed although CAREBRIDGE_POSTGRES_AUTO_STOP is unset. Output:"$'\n'"$output"
+fi
+end
+
+begin "deploy.sh rejects a CAREBRIDGE_POSTGRES_AUTO_STOP that is not true or false"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" CAREBRIDGE_POSTGRES_AUTO_STOP=yes "$scripts/deploy.sh" dev
+expect_status 2
+expect_output "CAREBRIDGE_POSTGRES_AUTO_STOP"
+expect_no_call "^aspire"
+end
+
+begin "deploy.sh refuses CAREBRIDGE_BUDGET_ALERT_EMAIL, which CAREBRIDGE_ALERT_EMAIL replaces (#97)"
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" CAREBRIDGE_BUDGET_ALERT_EMAIL=alerts@example.com "$scripts/deploy.sh" dev
+expect_status 2
+expect_output "CAREBRIDGE_ALERT_EMAIL"
+expect_no_call "^aspire"
 end
 
 begin "deploy.sh refuses --key-vault-only together with --migration-jobs"
@@ -563,6 +589,189 @@ expect_status 2
 [ ! -s "$FAKE_AZ_LOG" ] || fail "az was called: $(cat "$FAKE_AZ_LOG")"
 teardown dev --force
 expect_status 2
+end
+
+begin "teardown --confirm with the resource group's name deletes like --yes"
+teardown_state
+teardown dev --confirm cb-dev-rg
+expect_status 0
+expect_call "group delete --name cb-dev-rg --yes $sub"
+expect_call "keyvault purge --name cb-dev-kv-abc123 --location swedencentral $sub"
+[ "$(grep -c -E ' delete | purge ' "$FAKE_AZ_LOG")" -eq 4 ] || fail "expected exactly four deletions. Calls:"$'\n'"$(cat "$FAKE_AZ_LOG")"
+end
+
+begin "teardown --confirm with another name stops before calling Azure at all"
+teardown_state
+for wrong in cb-demo-rg dev cb-dev-rg- ""; do
+  teardown dev --confirm "$wrong"
+  expect_status 2
+  expect_output "nothing was deleted"
+done
+[ ! -s "$FAKE_AZ_LOG" ] || fail "az was called: $(cat "$FAKE_AZ_LOG")"
+end
+
+begin "teardown --confirm checks the name against AZURE_RESOURCE_GROUP when it is set"
+teardown_state
+run env PATH="$az_bin:$PATH" AZURE_RESOURCE_GROUP=my-carebridge-rg "$scripts/teardown.sh" dev --confirm cb-dev-rg
+expect_status 2
+[ ! -s "$FAKE_AZ_LOG" ] || fail "az was called: $(cat "$FAKE_AZ_LOG")"
+run env PATH="$az_bin:$PATH" AZURE_RESOURCE_GROUP=my-carebridge-rg "$scripts/teardown.sh" dev --confirm my-carebridge-rg
+expect_status 0
+expect_call "group delete --name my-carebridge-rg --yes"
+end
+
+begin "teardown --confirm --dry-run deletes nothing"
+teardown_state
+teardown dev --confirm cb-dev-rg --dry-run
+expect_status 0
+expect_output "Dry run: nothing was deleted."
+expect_no_call " delete | purge "
+end
+
+begin "teardown rejects --confirm without a name, and --confirm together with --yes"
+teardown_state
+teardown dev --confirm
+expect_status 2
+teardown dev --confirm cb-dev-rg --yes
+expect_status 2
+[ ! -s "$FAKE_AZ_LOG" ] || fail "az was called: $(cat "$FAKE_AZ_LOG")"
+end
+
+# --- postgres-power.sh (#97) ----------------------------------------------------------------------------------------
+
+begin "postgres-power start starts a stopped server and leaves a ready one alone"
+echo true >"$FAKE_AZ_STATE/group-exists"
+printf 'cb-dev-psql-abc123\tStopped\ncb-dev-psql-def456\tReady\n' >"$FAKE_AZ_STATE/postgres-servers"
+run "$scripts/postgres-power.sh" "$rg" start
+expect_status 0
+expect_call "postgres flexible-server list --resource-group $rg --query [].[name, state] --output tsv"
+expect_call "postgres flexible-server start --resource-group $rg --name cb-dev-psql-abc123"
+expect_no_call "start --resource-group $rg --name cb-dev-psql-def456"
+expect_output "cb-dev-psql-def456 is Ready; nothing to start."
+end
+
+begin "postgres-power stop stops a ready server; status changes nothing"
+echo true >"$FAKE_AZ_STATE/group-exists"
+printf 'cb-dev-psql-abc123\tReady\n' >"$FAKE_AZ_STATE/postgres-servers"
+run "$scripts/postgres-power.sh" "$rg" stop
+expect_status 0
+expect_call "postgres flexible-server stop --resource-group $rg --name cb-dev-psql-abc123"
+: >"$FAKE_AZ_LOG"
+run "$scripts/postgres-power.sh" "$rg" status
+expect_status 0
+expect_output "cb-dev-psql-abc123: Ready"
+expect_no_call "flexible-server (start|stop)"
+end
+
+begin "postgres-power --dry-run prints the command and starts nothing"
+echo true >"$FAKE_AZ_STATE/group-exists"
+printf 'cb-dev-psql-abc123\tStopped\n' >"$FAKE_AZ_STATE/postgres-servers"
+run "$scripts/postgres-power.sh" "$rg" start --dry-run
+expect_status 0
+expect_output "DRY-RUN: $AZ postgres flexible-server start --resource-group $rg --name cb-dev-psql-abc123"
+expect_no_call "flexible-server start"
+end
+
+begin "postgres-power does nothing when the resource group does not exist"
+run "$scripts/postgres-power.sh" "$rg" start
+expect_status 0
+expect_output "does not exist"
+expect_no_call "postgres"
+end
+
+begin "postgres-power rejects an unknown action"
+run "$scripts/postgres-power.sh" "$rg" restart
+expect_status 2
+[ ! -s "$FAKE_AZ_LOG" ] || fail "az was called: $(cat "$FAKE_AZ_LOG")"
+end
+
+# --- spin-up.sh (#97) -----------------------------------------------------------------------------------------------
+
+# An environment whose PostgreSQL server the schedule has stopped, with its vault, the BFF and the migration jobs.
+spin_up_state() {
+  echo true >"$FAKE_AZ_STATE/group-exists"
+  printf 'cb-dev-psql-abc123\tStopped\n' >"$FAKE_AZ_STATE/postgres-servers"
+  echo cb-dev-kv-abc123 >"$FAKE_AZ_STATE/vault"
+  bff_state
+  printf 'Provisioned\tHealthy\tRunning\n' >"$FAKE_AZ_STATE/bff.health"
+  set_job_statuses 'Succeeded\n'
+}
+
+spin_up() {
+  run env PATH="$fakes:$PATH" "${deploy_env[@]}" "$scripts/spin-up.sh" "$@"
+}
+
+aspire_args="--apphost src/AppHost/CareBridge.AppHost/CareBridge.AppHost.csproj --environment dev --non-interactive"
+
+begin "spin-up starts PostgreSQL, checks the client secret, migrates, deploys, switches the traffic and probes the BFF"
+spin_up_state
+spin_up dev
+expect_status 0
+pg_call="postgres flexible-server start --resource-group $rg --name cb-dev-psql-abc123"
+vault_call="aspire do provision-keyvault $aspire_args"
+secret_call="keyvault secret show --vault-name cb-dev-kv-abc123 --name bff-oidc-client-secret --query id --output tsv"
+jobs_call="aspire do deploy-bff-migrator $aspire_args"
+run_call="containerapp job start --name bff-migrator --resource-group $rg --query name --output tsv"
+deploy_call="aspire deploy $aspire_args"
+traffic_call="containerapp ingress traffic set --name bff --resource-group $rg --revision-weight latest=100"
+for call in "$pg_call" "$vault_call" "$secret_call" "$jobs_call" "$run_call" "$deploy_call" "$traffic_call"; do
+  expect_call "$call"
+done
+expect_order "$pg_call" "$vault_call"
+expect_order "$vault_call" "$secret_call"
+expect_order "$secret_call" "$jobs_call"
+expect_order "$jobs_call" "$run_call"
+expect_order "$run_call" "$deploy_call"
+expect_order "$deploy_call" "$traffic_call"
+grep -q "curl .*https://bff.example.azurecontainerapps.io/health/ready" "$FAKE_AZ_LOG" || fail "no readiness probe"
+expect_no_call "persona-.*-password"
+expect_output "Environment dev is up: https://bff.example.azurecontainerapps.io"
+if grep -q -F -- "synthetic-password" <<<"$output"; then
+  fail "spin-up printed a secret's value. Output:"$'\n'"$output"
+fi
+end
+
+begin "spin-up stops with exit 3 and the setup-entra command when the vault has no client secret, before any deployment"
+spin_up_state
+echo bff-oidc-client-secret >"$FAKE_AZ_STATE/missing-secrets"
+spin_up dev
+expect_status 3
+expect_output "has no secret 'bff-oidc-client-secret'"
+expect_output "setup-entra.ps1"
+expect_call "aspire do provision-keyvault $aspire_args"
+expect_no_call "deploy-bff-migrator|^aspire deploy|job start|traffic set"
+end
+
+begin "spin-up --smoke runs the @smoke tests against the BFF"
+spin_up_state
+spin_up dev --smoke
+expect_status 0
+expect_output "pnpm test:smoke in e2e"
+expect_call "keyvault secret show --vault-name cb-dev-kv-abc123 --name persona-cora-password --query value --output tsv"
+end
+
+begin "spin-up of a torn-down environment skips PostgreSQL and continues"
+spin_up_state
+echo false >"$FAKE_AZ_STATE/group-exists"
+spin_up dev
+expect_status 0
+expect_no_call "postgres flexible-server"
+expect_call "aspire deploy $aspire_args"
+end
+
+begin "spin-up writes the BFF's URL to GITHUB_OUTPUT"
+spin_up_state
+run env PATH="$fakes:$PATH" "${deploy_env[@]}" GITHUB_OUTPUT="$work/spin-up-output" "$scripts/spin-up.sh" dev
+expect_status 0
+grep -q -x -F "url=https://bff.example.azurecontainerapps.io" "$work/spin-up-output" || fail "GITHUB_OUTPUT: $(cat "$work/spin-up-output" 2>/dev/null)"
+end
+
+begin "spin-up rejects an invalid environment or option without calling anything"
+spin_up Prod
+expect_status 2
+spin_up dev --yes
+expect_status 2
+[ ! -s "$FAKE_AZ_LOG" ] || fail "something was called: $(cat "$FAKE_AZ_LOG")"
 end
 
 echo

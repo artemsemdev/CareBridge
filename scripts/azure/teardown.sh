@@ -4,11 +4,13 @@
 # it, and finally the soft-deleted Key Vault, which is purged so that its name and contents are really gone.
 # The data is synthetic and reseeded on the next deployment (ADR-010, ADR-013), so nothing is lost.
 #
-#   scripts/azure/teardown.sh <env> [--yes] [--dry-run]
+#   scripts/azure/teardown.sh <env> [--confirm <resource-group> | --yes] [--dry-run]
 #
-#   <env>       dev or demo
-#   --yes       do not ask for confirmation (for CI)
-#   --dry-run   list what would be deleted, delete nothing
+#   <env>                       dev or demo
+#   --confirm <resource-group>  confirm without a terminal (teardown.yml, #97): the name must be the resource group
+#                               this run deletes, or the script stops before calling Azure at all
+#   --yes                       do not ask for confirmation
+#   --dry-run                   list what would be deleted, delete nothing
 #
 # Optional environment variables:
 #   AZURE_SUBSCRIPTION_ID   subscription (default: the Azure CLI's current subscription)
@@ -24,7 +26,7 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: $0 <env> [--yes] [--dry-run]   (env: 2-8 lowercase letters or digits, for example dev or demo)" >&2
+  echo "Usage: $0 <env> [--confirm <resource-group> | --yes] [--dry-run]   (env: 2-8 lowercase letters or digits, for example dev or demo)" >&2
   exit 2
 }
 
@@ -33,15 +35,27 @@ environment="$1"
 shift
 assume_yes=false
 dry_run=false
-for argument in "$@"; do
-  case "$argument" in
+confirmation=""
+confirm_given=false
+while [ $# -gt 0 ]; do
+  case "$1" in
     --yes) assume_yes=true ;;
     --dry-run) dry_run=true ;;
+    --confirm)
+      [ $# -ge 2 ] || usage
+      confirm_given=true
+      confirmation="$2"
+      shift
+      ;;
     *) usage ;;
   esac
+  shift
 done
 
 if ! printf '%s' "$environment" | grep -Eq '^[a-z][a-z0-9]{1,7}$'; then
+  usage
+fi
+if [ "$confirm_given" = true ] && [ "$assume_yes" = true ]; then
   usage
 fi
 
@@ -52,6 +66,15 @@ fi
 
 resource_group="${AZURE_RESOURCE_GROUP:-cb-$environment-rg}"
 budget="cb-$environment-budget"
+
+# The non-interactive confirmation is checked before anything talks to Azure: a mistyped name deletes nothing.
+if [ "$confirm_given" = true ]; then
+  if [ "$confirmation" != "$resource_group" ]; then
+    echo "The confirmation '$confirmation' is not the resource group this run would delete ($resource_group); nothing was deleted." >&2
+    exit 2
+  fi
+  assume_yes=true
+fi
 
 subscription_args=()
 if [ -n "${AZURE_SUBSCRIPTION_ID:-}" ]; then
@@ -97,7 +120,7 @@ fi
 
 if [ "$assume_yes" != true ]; then
   if [ ! -t 0 ]; then
-    echo "Refusing to delete without confirmation: run interactively or pass --yes." >&2
+    echo "Refusing to delete without confirmation: run interactively, or pass --confirm $resource_group or --yes." >&2
     exit 2
   fi
   printf 'This permanently deletes the %s environment. Type the resource group name (%s) to continue: ' "$environment" "$resource_group"
