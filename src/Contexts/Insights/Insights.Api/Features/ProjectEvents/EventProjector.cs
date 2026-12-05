@@ -49,11 +49,11 @@ public sealed partial class EventProjector(TimeProvider clock, InsightsMetrics m
         await using var owned = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
 
         await ProjectionGate.EnterSharedAsync(db.Database, cancellationToken);
-        var isNew = await EventArchive.TryAppendAsync(db.Database, archived, integrationEvent, clock.GetUtcNow(), cancellationToken);
+        var now = clock.GetUtcNow();
+        var isNew = await EventArchive.TryAppendAsync(db.Database, archived, integrationEvent, now, cancellationToken);
         if (isNew)
         {
-            await ProjectionWriter.ApplyAsync(db, Projector.Project(archived), cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
+            await ProjectionWriter.ApplyAsync(db, Projector.Project(archived), now, cancellationToken);
         }
 
         if (owned is not null)

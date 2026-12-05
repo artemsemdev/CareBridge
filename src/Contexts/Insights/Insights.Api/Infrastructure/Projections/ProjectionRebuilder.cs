@@ -196,8 +196,7 @@ internal sealed partial class ProjectionRebuilder(TimeProvider clock, ILogger<Pr
             await shadow.Database.UseTransactionAsync(transaction.GetDbTransaction(), cancellationToken);
             foreach (var record in tail)
             {
-                await ProjectionWriter.ApplyAsync(shadow, Projector.Project(ToArchivedEvent(record)), cancellationToken);
-                await shadow.SaveChangesAsync(cancellationToken);
+                await ProjectionWriter.ApplyAsync(shadow, Projector.Project(ToArchivedEvent(record)), clock.GetUtcNow(), cancellationToken);
             }
         }
 

@@ -63,7 +63,11 @@ deletes a row.
    duplicate publish), stop: nothing else changes, and the additive counters are not counted twice.
 3. Project the event and merge the changed rows into the tables (`ProjectionWriter`). Two events about the same row
    racing each other: the loser fails on the row version (`xmin`) or the primary key, and Wolverine retries it (20, 50,
-   100, 250, 500 ms), when it merges into the winner's row.
+   100, 250, 500 ms), when it merges into the winner's row. The one row many events share, a day's
+   `alert_stats_daily` count, is written last and atomically instead: `INSERT ... ON CONFLICT (day, severity) DO UPDATE
+   SET raised = raised + excluded.raised, ...`. A concurrent writer waits for the row lock until the commit instead of
+   failing, so a burst of alerts loses no race and needs no retry (#280: read, added to and written back under `xmin`,
+   it ran out of retries under the k6 load and dead-lettered alerts).
 4. Commit with Wolverine's inbox row. A payload insights cannot read (an unknown enum member, an empty id, a code
    longer than the column) is non-transient and dead-lettered at once.
 
@@ -201,7 +205,10 @@ dotnet test tests/Insights.Integration.Tests    # Docker: PostgreSQL 18 and the 
   with an identical checksum, the same checksum from another delivery order, lost projections restored, events projected
   during a rebuild kept, a version change rebuilding without being asked, alert counts once per event; restart
   persistence (a new host on the same database serves the same dashboard and timeline); real contract events on the
-  Service Bus emulator, a redelivered message archived once, and the dashboard over the broker equal to the archive's.
+  Service Bus emulator, a redelivered message archived once, and the dashboard over the broker equal to the archive's;
+  `ConcurrencyTests` (#280): 64 alert events of one day and severity projected at once with no retry lose no race and
+  count exactly, racing copies and redeliveries count once, a count rolled back with its transaction counts once when
+  redelivered, and the same burst over the broker dead-letters nothing.
 - **AppHost** (`tests/CareBridge.AppHost.Tests`): `AppHostInsightsModelTests` (database, migrator, identity, the
   subscription on every topic, the BFF route, the Azure parameter and Bicep), and the smoke test reads the case timeline
   through the BFF once a completed task's event has reached insights.
