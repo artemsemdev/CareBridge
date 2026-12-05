@@ -12,6 +12,13 @@ internal static class RepositoryPaths
     public static string RuleDefinitionsFolder =>
         Path.Combine(Root, "src", "Contexts", "Monitoring", "Monitoring.Domain", "Rules", "Definitions");
 
+    /// <summary>Gets the observation reference page, whose tables document the catalog and the rules.</summary>
+    public static string ObservationReferenceDoc => Path.Combine(Root, "docs", "domain", "observation-reference.md");
+
+    /// <summary>Gets the monitoring API's configuration file, which holds the alert lifecycle settings.</summary>
+    public static string MonitoringApiAppSettings =>
+        Path.Combine(Root, "src", "Contexts", "Monitoring", "Monitoring.Api", "appsettings.json");
+
     /// <summary>Gets the rule definition files: every JSON file of the folder but the schema.</summary>
     public static IReadOnlyList<string> RuleDefinitionFiles =>
     [

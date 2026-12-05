@@ -56,7 +56,10 @@ a loose sensor) and is refused at ingestion; whether a plausible value is **abno
 
 The ranges keep the legacy Observation Service's bounds where it had one; diastolic pressure and SpO2 are new (SpO2 is
 `59408-5`, pulse oximetry, rather than the arterial `2708-6`: every reading comes from a fingertip oximeter). Glucose
-stays in mg/dL, as in the legacy service and the rule catalog.
+stays in mg/dL, as in the legacy service and the rule catalog. [Observation
+reference](../../../docs/domain/observation-reference.md) puts each type's code, unit, plausible range and alert
+thresholds per severity in one table, with the LOINC and UCUM checks; `ObservationReferenceDocTests` keeps it in step
+with the catalog and the rule files.
 
 ### The rules of a reading
 
@@ -146,7 +149,8 @@ between the highest `below` limit and the lowest `above` limit are the normal ra
 | `threshold.blood-glucose` | `2339-0` | High > 300, High < 70 | v0.6 (TE-12 to TE-14) |
 | `threshold.body-temperature` | `8310-5` | Medium > 38.5 | v0.6 (TE-15, TE-16) |
 
-Body weight has no threshold rule: an absolute weight says nothing on its own (TE-17); its rule is the trend.
+Body weight has no threshold rule: an absolute weight says nothing on its own (TE-17); its rule is the trend. The
+[observation reference](../../../docs/domain/observation-reference.md) lists every type's bands by severity.
 
 ### The weight-gain trend
 
@@ -571,7 +575,9 @@ dotnet test tests/Monitoring.Integration.Tests    # Docker: PostgreSQL and the S
 - **Unit tests**: every code, unit and range bound of the catalog, the unit, value, decimal-place and time rules, and
   the aggregate and its event. For the rules: the embedded definitions load, match their schema and the tables above;
   every refusal of the loader (`RuleLoadValidationTests`); each band's limit and the value just past it; the trend's
-  windows, baseline, ties, losses, evidence and the heart-failure week.
+  windows, baseline, ties, losses, evidence and the heart-failure week. `ObservationReferenceDocTests` parses the tables
+  of [docs/domain/observation-reference.md](../../../docs/domain/observation-reference.md) and compares them with the
+  catalog, the rule files, the missed-milestone severity and the alert settings in `appsettings.json`.
 - **Acceptance cases**: `ThresholdAcceptanceCasesTests` runs the 19 legacy threshold cases
   (`tests/AcceptanceCases/caregap/threshold-evaluator.json`, TE-17 included) through the rule catalog.
 - **Property-based tests** (CsCheck): a value is accepted exactly when it is in range with at most two decimals and the
