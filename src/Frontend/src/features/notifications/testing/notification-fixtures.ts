@@ -1,6 +1,6 @@
 // Test-only: synthetic in-app notifications (ADR-010) for the notification center's tests and stories, as the
-// Notifications API returns them (`NotificationResponse`). The texts follow the API's templates: ids, severity and type
-// only, never a reading or a name.
+// Notifications API returns them (`NotificationResponse`). The texts follow the API's templates: ids, codes, types and
+// times only, never a reading or a name.
 import type {
   NotificationResponse,
   Severity,
@@ -17,7 +17,7 @@ export function notificationId(n: number): string {
   return `019ae1d0-0000-7000-8000-${String(n).padStart(12, "0")}`;
 }
 
-const severityWords: Record<Severity, string> = {
+const severityWords: Record<NonNullable<Severity>, string> = {
   critical: "Critical",
   high: "High",
   medium: "Medium",
@@ -39,11 +39,12 @@ export function buildNotification(
   const createdAt = new Date(
     Date.parse(notificationFixtureNow) - minutesAgo * 60_000,
   ).toISOString();
-  const word = severityWords[severity];
+  const word = severity === null ? "" : severityWords[severity];
   return {
     id: notificationId(n),
     kind: "alertRaised",
     alertId: `019ae1a0-0000-7000-8000-${String(n).padStart(12, "0")}`,
+    appointmentId: null,
     caseId: notificationCaseId,
     severity,
     alertType: "threshold",
@@ -55,6 +56,27 @@ export function buildNotification(
     isRead: false,
     ...overrides,
   };
+}
+
+/**
+ * A missed appointment's notification as the API returns it (#269): an unread `appointmentMissed` of a follow-up visit
+ * the patient did not come to, with no alert, severity or alert type, linking to the case's Appointments tab.
+ */
+export function buildMissedAppointmentNotification(
+  n: number,
+  overrides: Partial<NotificationResponse> & { minutesAgo?: number } = {},
+): NotificationResponse {
+  return buildNotification(n, {
+    kind: "appointmentMissed",
+    alertId: null,
+    appointmentId: `019ae1b0-0000-7000-8000-${String(n).padStart(12, "0")}`,
+    severity: null,
+    alertType: null,
+    subject: `[CareBridge] Missed follow-up visit on case ${notificationCaseId}`,
+    body: `Follow-up visit scheduled for 2026-12-03 09:00 UTC missed for case ${notificationCaseId}: the patient did not come. Open the appointments of the case to follow up.`,
+    link: `/cases/${notificationCaseId}?tab=appointments`,
+    ...overrides,
+  });
 }
 
 /** Newest first: a critical alert and an escalation unread, two older ones read. */

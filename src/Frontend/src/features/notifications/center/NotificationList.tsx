@@ -16,14 +16,17 @@ import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import type { StatusTone } from "@/shared/ui/status-badge";
 
-const severityTones: Record<Severity, StatusTone> = {
+/** An alert's severity; a notification that is not about an alert (a missed appointment) has none. */
+type AlertSeverity = NonNullable<Severity>;
+
+const severityTones: Record<AlertSeverity, StatusTone> = {
   critical: "critical",
   high: "high",
   medium: "medium",
   low: "info",
 };
 
-const severityLabels: Record<Severity, string> = {
+const severityLabels: Record<AlertSeverity, string> = {
   critical: "Critical",
   high: "High",
   medium: "Medium",
@@ -33,6 +36,7 @@ const severityLabels: Record<Severity, string> = {
 const kindLabels: Record<NotificationKind, string> = {
   alertRaised: "Alert raised",
   alertEscalated: "Alert escalated",
+  appointmentMissed: "Appointment missed",
 };
 
 export interface NotificationListProps {
@@ -51,8 +55,9 @@ export interface NotificationListProps {
 
 /**
  * A list of notifications, newest first. An unread one is highlighted (a tinted surface and a bold subject) and says
- * "Unread" to a screen reader, so it never depends on colour; it has a "Mark read" button. The subject links to the
- * notification's target (an alert queue, a case or a task, a local address only); following it marks it read.
+ * "Unread" to a screen reader, so it never depends on colour; it has a "Mark read" button. An alert's notification
+ * shows its severity; a missed appointment's has none, only its kind. The subject links to the notification's target
+ * (an alert queue, a case's tab or a task, a local address only); following it marks it read.
  */
 export function NotificationList({
   notifications,
@@ -68,7 +73,7 @@ export function NotificationList({
         icon={BellOffIcon}
         headingLevel={headingLevel}
         title="No notifications"
-        description="Alerts and escalations sent to you appear here."
+        description="Alerts, escalations and missed appointments sent to you appear here."
       />
     );
   }
@@ -86,9 +91,11 @@ export function NotificationList({
         >
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge tone={severityTones[notification.severity]}>
-                {severityLabels[notification.severity]}
-              </StatusBadge>
+              {notification.severity !== null && (
+                <StatusBadge tone={severityTones[notification.severity]}>
+                  {severityLabels[notification.severity]}
+                </StatusBadge>
+              )}
               <span className="text-xs text-muted-foreground">
                 {kindLabels[notification.kind]}
               </span>

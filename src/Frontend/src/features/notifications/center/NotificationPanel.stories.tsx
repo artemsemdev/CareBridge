@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import { NotificationPanel } from "@/features/notifications/center/NotificationPanel";
 import {
+  buildMissedAppointmentNotification,
   notificationFixtureNow,
   notificationId,
   sampleNotifications,
@@ -80,6 +81,25 @@ export const OpensTarget: Story = {
       canvas.getByRole("link", { name: "View all notifications" }),
     );
     await expect(args.onViewAll).toHaveBeenCalledOnce();
+  },
+};
+
+/** A missed appointment (#269): its kind and no severity badge; the subject links to the case's Appointments tab. */
+export const MissedAppointment: Story = {
+  args: {
+    notifications: [
+      buildMissedAppointmentNotification(9, { minutesAgo: 1 }),
+      ...sampleNotifications,
+    ],
+    unreadCount: 3,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const [missed] = canvasElement.querySelectorAll("li[data-notification-id]");
+    await expect(missed).toHaveTextContent(/^Appointment missed/);
+    await expect(missed?.querySelector("[data-slot=status-badge]")).toBeNull();
+    await expect(
+      canvas.getByRole("link", { name: /Missed follow-up visit/ }),
+    ).toHaveAttribute("href", expect.stringMatching(/\?tab=appointments$/));
   },
 };
 
