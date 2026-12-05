@@ -53,6 +53,7 @@ graph LR
     T --> C[contract-tests]
     T --> X[context-template]
     T --> I[integration-tests]
+    T --> RS[resilience-tests]
     T --> S[apphost-smoke]
     T --> E2E[e2e-smoke]
     T --> WEB[web]
@@ -63,6 +64,7 @@ graph LR
     A --> V
     C --> V
     I --> V
+    RS --> V
     S --> V
     WEB --> WC[web-coverage-comment]
 ```
@@ -91,6 +93,7 @@ the test jobs, and `web-coverage-comment` for `web`. The workflow targets **unde
 | `context-template` | `scripts/ci/verify-context-template.sh`: generates a context from `templates/carebridge-context` into a throwaway copy of the repository, then in that copy builds it with `-warnaserror`, checks its formatting, runs its tests with `CAREBRIDGE_REQUIRE_DOCKER=true`, the architecture tests with the skip policy and the contract tests ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)) | 20 min |
 | `azure-infra` | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI and scans every module, compiled to ARM, with the pinned Trivy's Azure checks (exceptions in `.trivyignore.yaml`); then ShellCheck and the tests of the deploy and teardown scripts against a fake Azure CLI (`scripts/azure/tests/cd-scripts.test.sh`, [testing the deployment scripts](#testing-the-deployment-scripts)); then `scripts/ci/verify-entra-setup.ps1`: PSScriptAnalyzer, `-PlanOnly` and input validation, and the fake Microsoft Graph test of `infra/entra/setup-entra.ps1`. No Azure credentials; the templates and scripts are a reference that this project does not deploy ([how it is verified locally](azure.md#how-it-is-verified-locally)) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
+| `resilience-tests` (not required yet) | `scripts/ci/run-tests.sh resilience`: the resilience and chaos scenarios of `tests/Resilience.Tests` (#92: broker outage, PostgreSQL restart, poison message and dead-letter replay), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true`; builds only that project ([test strategy](../testing/test-strategy.md), row 15) | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
 | `e2e-smoke` | The Playwright `@smoke` tests of `tests/e2e` (#56): the Release build, the shared [`prepare-e2e`](../../.github/actions/prepare-e2e/action.yml) composite action (pnpm and Node.js, a check that `@playwright/test` matches `src/Frontend`, `pnpm install --frozen-lockfile`, `playwright install --with-deps chromium`, and the development certificate trusted by .NET and by Chromium's NSS database), `pnpm lint`, `pnpm typecheck` and `pnpm format:check`, then `pnpm test:smoke`: the global setup starts the AppHost, every persona signs in through Keycloak, and every visited page gets an axe scan. Writes the summary (`tests/e2e/scripts/summary.ts`) and always uploads the `e2e-smoke` artifact ([E2E tests](#end-to-end-tests)). Not in the ruleset yet | 30 min |
 | `web` | In `src/Frontend` (the v2 SPA, #51): `pnpm/action-setup` (the pnpm version from `packageManager`), `actions/setup-node` with the pnpm store cache, `pnpm install --frozen-lockfile`, then `pnpm lint` (zero warnings), `pnpm typecheck` (TypeScript 7), `pnpm format:check`, `pnpm test:coverage` (Vitest with the coverage gates, #55; writes the coverage summary and uploads `web-coverage`), `playwright install --with-deps chromium` and `pnpm test:storybook` (every story as an interaction and axe test in Chromium, light and dark, #52), `pnpm build`, and a check that the build left the committed TanStack Router route tree (`src/routeTree.gen.ts`, #54) unchanged | 10 min |
@@ -205,7 +208,7 @@ workflows, `images` from `images.yml`, plus `dependency-review`, `gitleaks` and 
 ([Security workflows](#security-workflows)); CodeQL gates through the ruleset's code scanning rule. `images` is the one
 stable check of the images workflow: it fails unless every `image (<name>)` job passed, so adding an image does not
 change the ruleset ([container images](container-images.md#the-images-workflow)). `web-coverage-comment` only reports
-and is not required.
+and is not required; `resilience-tests` runs on every pull request but is not in the ruleset yet.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 

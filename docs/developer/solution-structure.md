@@ -74,13 +74,15 @@ CareBridge/
 │   ├── Bff.Tests/                    v2  BFF component tests against a fake OIDC provider and an echo API (#49)
 │   ├── Bff.Integration.Tests/        v2  BFF against real Keycloak and PostgreSQL (Docker, #49)
 │   ├── CareBridge.AppHost.Tests/     v2  AppHost model tests and the smoke test (#37, #49)
-│   └── DeviceSimulator.Tests/        v2  Device simulator: scenarios, run, clients; batches to the real Monitoring API (#73)
+│   ├── DeviceSimulator.Tests/        v2  Device simulator: scenarios, run, clients; batches to the real Monitoring API (#73)
+│   └── Resilience.Tests/             v2  Resilience and chaos scenarios on the real CareManagement API, dead-letter tool (Docker, #92)
 │
 ├── scripts/
 │   ├── build-migration-bundles.sh    v2  EF Core migration bundles per context (#38)
 │   └── ci/verify-context-template.sh v2  Generates a context into a throwaway copy and tests it (#174)
 │
 └── tools/
+    ├── DeadLetters/                  v2  carebridge-dead-letters: list, replay and purge a context's dead letters (#92)
     └── DeviceSimulator/              v2  Remote-monitoring device simulator for live demo data (#73); a host under the architecture rules
 ```
 

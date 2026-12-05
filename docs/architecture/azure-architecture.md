@@ -329,7 +329,7 @@ Every subscription has an associated dead-letter queue (DLQ). Messages are dead-
 - The consumer explicitly dead-letters the message (e.g., deserialization failure, business rule violation that is not retryable).
 - The message TTL expires (configured at 24 hours for most topics).
 
-DLQ depth is monitored via Managed Prometheus metrics and surfaced in the operations dashboard. The Platform Administrator persona (Alex Kumar) uses the Dead-Letter Inspector to review, replay, or discard failed messages. See [Failed Message Processing runbook](../runbooks/failed-message-processing.md) for operational procedures.
+DLQ depth is monitored via Managed Prometheus metrics and surfaced in the operations dashboard. The Platform Administrator persona (Alex Kumar) uses the dead-letter tool (`tools/DeadLetters`, #92) to review, replay, or discard failed messages. See the [dead-letter replay runbook](../runbooks/dead-letter-replay.md) for operational procedures.
 
 ### Sessions
 

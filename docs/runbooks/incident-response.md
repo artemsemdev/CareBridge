@@ -25,7 +25,7 @@
    kubectl get pods -n carebridge-app
    kubectl get events -n carebridge-app --sort-by=.lastTimestamp | tail -20
    ```
-4. **Check Service Bus DLQ counts** on Service Bus Health dashboard. Growing DLQ = messages failing.
+4. **Check Service Bus DLQ counts** on Service Bus Health dashboard. Growing DLQ = messages failing; follow [dead-letter replay](dead-letter-replay.md).
 5. **Check recent deployments.** Was anything deployed in the last 2 hours?
    ```bash
    helm history <service> -n carebridge-app | tail -5
