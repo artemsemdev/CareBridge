@@ -102,7 +102,9 @@ export const budgets = [
     title:
       "Abnormal observation → alert raised: p95 < 30 s, every probe alerts",
     thresholds: {
-      alert_raised_latency: ["p(95)<30000"],
+      // min>=0 is not a budget but the probe's own check (#286): its alert cannot be raised before its reading was sent,
+      // so a negative latency means the probe matched another alert, and the run fails rather than report it.
+      alert_raised_latency: ["p(95)<30000", "min>=0"],
       alert_raised: ["rate==1"],
     },
     measured: [

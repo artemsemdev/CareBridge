@@ -58,13 +58,15 @@ BFF hop and are stricter than the services' own server time.
 | Ingestion acknowledgment **p95 < 200 ms** | `p(95) < 200` | `observation_ingestion` | [NFRs](../product/non-functional-requirements.md) |
 | Dashboard read **p95 < 300 ms** | `p(95) < 300` over the dashboard screen's four insights reads, errors < 1 % | `dashboard`: Omar, 2 views a second through the BFF | #91 |
 | Case list **p95 < 200 ms** | `p(95) < 200`, errors < 1 % | `case_list`: Cora, 10 first pages a second through the BFF | #91 |
-| Abnormal observation → alert raised **p95 < 30 s**, every probe alerts | `p(95) < 30000`, `alert_raised == 1` | `alert_latency`: one abnormal reading every 10 s, during the load above | [NFRs](../product/non-functional-requirements.md), [ADR-014](../decisions/014-right-sized-service-decomposition.md) |
+| Abnormal observation → alert raised **p95 < 30 s**, every probe alerts | `p(95) < 30000`, `alert_raised == 1`; and `min >= 0`, the probe's own check: a negative latency means it measured another alert (#286) | `alert_latency`: one abnormal reading every 10 s, during the load above, each probe waiting for its own alert | [NFRs](../product/non-functional-requirements.md), [ADR-014](../decisions/014-right-sized-service-decomposition.md) |
 
 ### Measured
 
 Each run writes its numbers to the job summary and keeps them in the workflow's `performance-<run>` artifact (k6's
-`summary.json`, 90 days), which is where the runner's trend lives. The runner's numbers are recorded here once the
-workflow has run on the pull request that added it.
+`summary.json`, 90 days), which is where the runner's trend lives.
+
+**Runner** (`performance` workflow, GitHub-hosted `ubuntu-latest`): to be re-measured with the corrected alert probe
+([#286](https://github.com/artemsemdev/CareBridge/issues/286)).
 
 **Local reference run** (2026-12-05, 3 minutes after the 30-second warm-up, every scenario at once): an Apple Silicon
 laptop with Docker Desktop (8 GB VM) running the whole AppHost and k6. Faster than the runner, so it shows the headroom,
@@ -76,11 +78,45 @@ not the gate.
 | Ingestion acknowledgment | p95 18 ms (median 8 ms, p99 35 ms) | p95 < 200 ms |
 | Dashboard read | p95 26 ms over the four reads (key figures p95 35 ms; the other three 17 ms) | p95 < 300 ms |
 | Case list | p95 16 ms (median 6 ms) | p95 < 200 ms |
-| Abnormal observation → alert raised | p95 93 ms, 19 of 19 probes alerted | p95 < 30 s |
-| Abnormal observation → on the insights timeline (reported, no budget) | median 1.06 s, max 1.3 s (the probe polls once a second) | — |
+| Abnormal observation → alert raised | p95 93 ms, 19 of 19 probes alerted: **biased**, see the corrected probe below | p95 < 30 s |
+| Abnormal observation → on the insights timeline (reported, no budget) | median 1.06 s, max 1.3 s (the probe polls once a second): **biased** the same way | — |
 
 The services' own server spans agree: monitoring's batch endpoint p95 16 ms, care-management's case list p95 5 ms,
 insights' dashboard p95 24 ms and the other insights reads p95 ≤ 6 ms; the BFF adds about 10 ms at p95.
+
+**The alert probe measured the wrong alert until [#286](https://github.com/artemsemdev/CareBridge/issues/286).** Every
+alert number in this section before #286, here and in the #272 table below, is biased. The probe took the first alert of
+its case and the first alert entry of the case's timeline, but setup discharges the probe cases up to 20 days back, so
+care-management's milestone scheduler soon marks some of their milestones missed and monitoring raises a High
+missed-milestone alert for each, before the probe's reading. The alert list puts the older of two High alerts first, so
+the probe measured that alert: its latency was negative, `Math.max(0, …)` turned it into 0 ms and the probe counted as
+alerted whether or not its own alert came; on the timeline it found the older alert's entry, projected long before. In
+the k6 logs of the #272 runs, 13 of 19 probes (both runs) had negative values. The probe now waits for the
+`threshold.heart-rate` alert whose `observationId` is its own reading's, then for that alert's `alert-raised` timeline
+entry, and a negative latency fails the run (`alert_raised_latency: min >= 0`). Two runs with it (2026-12-05, the
+machine above, AppHost alone on it, the #272 pool caps and the insights fix of
+[#280](https://github.com/artemsemdev/CareBridge/issues/280), below); the old probe's view is a diagnostic in the same
+runs, which also read the case's first alert as the old probe did:
+
+| Budget | Run 1 | Run 2 | Budget |
+|---|---|---|---|
+| Ingestion | 36,020 observations in 180 s, 0 errors | 36,020 in 180 s, 0 errors | 200/s, < 1 % errors |
+| Ingestion acknowledgment | p95 14 ms | p95 13 ms | p95 < 200 ms |
+| Dashboard read | p95 21 ms | p95 20 ms | p95 < 300 ms |
+| Case list | p95 13 ms | p95 11 ms | p95 < 200 ms |
+| Abnormal observation → alert raised (its own alert) | p95 39 ms (median 22 ms, 7 to 45 ms), 19 of 19 | p95 35 ms (median 22 ms, 7 to 39 ms), 19 of 19 | p95 < 30 s |
+| Probes whose first alert was an older missed-milestone alert (the old probe's view) | 13 of 19 (it would have reported p95 24 ms, 19 of 19) | 7 of 19 (p95 35 ms, 19 of 19) | — |
+| Abnormal observation → its alert on the insights timeline (reported, no budget) | 6 of 19 within 60 s: median 30.4 s, p95 52.1 s | 5 of 19 within 60 s (the first five probes): median 1.09 s, max 1.26 s | — |
+| The same, as the old probe saw it | 15 of 19, median 90 ms | 7 of 19, median 1.08 s | — |
+
+**The alert budget holds by a wide margin:** monitoring evaluates the rules from its durable local queue, without the
+broker, so a probe's own alert is raised in tens of milliseconds, and the corrected p95 is close to the biased one.
+**The timeline numbers were the misleading ones:** the old probe often found an older alert's entry that was already
+there, and so hid that most probes' own `alert-raised` does not reach insights within a minute under this load. Insights
+logged no concurrency failure in either run (only the `pk_case_state` noise below), while the emulator's namespace
+answered `50002 ... is being throttled` to the contexts: the delay is the Service Bus emulator's delivery rate, tracked
+in [#287](https://github.com/artemsemdev/CareBridge/issues/287). It does not touch the alert budget, which ends at
+monitoring.
 
 **Bottleneck found and fixed.** The first full-rate runs failed the ingestion budgets: two thirds of the batches
 answered 500 and the reads had multi-second tails. The services' error logs showed
@@ -109,7 +145,7 @@ budget still holds** (2026-12-05, the machine above, AppHost alone on it):
 | Ingestion acknowledgment | p95 14 ms | p95 22 ms | p95 < 200 ms |
 | Dashboard read | p95 22 ms | p95 37 ms | p95 < 300 ms |
 | Case list | p95 12 ms | p95 20 ms | p95 < 200 ms |
-| Abnormal observation → alert raised | p95 22 ms, 19 of 19 | p95 27 ms, 19 of 19 | p95 < 30 s |
+| Abnormal observation → alert raised | p95 22 ms, 19 of 19 (biased: 13 of 19 probes measured an older alert, #286) | p95 27 ms, 19 of 19 (biased: 13 of 19 measured an older alert) | p95 < 30 s |
 
 Requests sometimes wait for a pooled connection, so the tails grow by about 10 ms and stay far inside the
 budgets. A first run with the caps, while other tests loaded the machine, gave the same picture (p95 23, 36 and 20 ms).
@@ -130,8 +166,8 @@ sent over the emulator were dead-lettered. Measured with the caps (2026-12-05, t
 |---|---|---|
 | `DbUpdateConcurrencyException`s | 775 (705 and 814 in the #272 runs) | 0, 0, 0 |
 | Dead letters | 21 (20 and 21 in the #272 runs) | 0, 0, 0 |
-| Probe alerts on the insights timeline within 60 s | 15 of 18 | 17 of 19, 6 of 18, 18 of 18 |
-| Abnormal reading → on the insights timeline (reported, no budget) | median 57 ms, p95 43.3 s | median 11.2 s, 57 ms, 9.1 s; p95 51.4 s, 13.6 s, 35.8 s |
+| Probe alerts on the insights timeline within 60 s (biased, #286) | 15 of 18 | 17 of 19, 6 of 18, 18 of 18 |
+| Abnormal reading → on the insights timeline (reported, no budget; biased, #286) | median 57 ms, p95 43.3 s | median 11.2 s, 57 ms, 9.1 s; p95 51.4 s, 13.6 s, 35.8 s |
 
 Every budget above held in every run. **The timeline latency is not insights' any more:** it is the time the Service Bus
 emulator takes to deliver, and it varies from run to run. In the first run after the fix, the first probe's `alert-raised`
@@ -139,10 +175,12 @@ reached notifications, audit, coordination and insights together, 45 s after mon
 at the first attempt in 46 ms; in the second, the other consumers got it after 67 to 70 s and insights not within the
 trace. Sampled every 5 s during the third run, insights' inbox never held more than 40 messages and its sessions were
 idle, yet it archived only about 3,000 events while 36,000 observations were recorded: the emulator delivers well below
-200 messages a second to a subscription under this load. Two follow-ups remain, outside #280: the broker's delivery rate
-under load, and the probe itself, which takes the first alert of its case: when the probe case's care plan already had a
-missed milestone (its discharge date is up to 20 days back), it measures that older alert (the negative "alert raised
-after" values in the k6 log) instead of its own.
+200 messages a second to a subscription under this load. Two follow-ups remained, outside #280: the broker's delivery
+rate under load ([#287](https://github.com/artemsemdev/CareBridge/issues/287)), and the probe itself, which took the
+first alert of its case, so 10 or 11 of the 18 or 19 probes of each run above measured an older missed-milestone alert
+and its timeline entry instead of their own (the negative "alert raised after" values in the k6 log). The probe rows of
+this table are biased by it; [#286](https://github.com/artemsemdev/CareBridge/issues/286) fixed the probe, and its runs
+are in the corrected table above.
 
 **Expected noise in the error logs.** When setup opens its 200 cases, insights' `case-opened` and
 `case-status-changed` projections race for the same new row a few times (`23505 ... "pk_case_state"`). The loser is
