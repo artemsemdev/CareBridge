@@ -10,6 +10,8 @@ import {
 import { toast } from "sonner";
 import { useLiveUpdates } from "@/app/live/use-live-updates";
 import { returnUrlOf } from "@/app/routing/guards";
+import { pageTitle } from "@/app/routing/page-title";
+import { RouteAnnouncer } from "@/app/routing/RouteAnnouncer";
 import { taskNavCount, taskSummaryQueryOptions } from "@/features/coordination";
 import { alertNavCount, alertSummaryQueryOptions } from "@/features/monitoring";
 import {
@@ -39,6 +41,8 @@ import type { NavCounts } from "@/shared/layout/navigation";
  * - The sidebar, the breadcrumbs and the command palette navigate with the router (`onNavigate`), not a page load.
  * - Live updates (#81): while a user is signed in, one connection to the BFF's hub refreshes the alerts, notifications
  *   and tasks as they change and toasts what the user should see at once (`useLiveUpdates`).
+ * - The page's title (`pageTitle`, from the breadcrumbs, or the 403, 404 or error page shown) is the document's title,
+ *   and a navigation to another page is announced to screen readers (`RouteAnnouncer`).
  * - Sign in is a browser navigation to `/bff/login`, back to the current page; sign out posts to `/bff/logout`
  *   and then follows the identity provider's logout URL. A failed sign-out shows a toast.
  */
@@ -57,6 +61,21 @@ export function RootLayout() {
           ? []
           : [{ label: match.staticData.breadcrumb, href: match.pathname }],
       ),
+  });
+  const title = useMatches({
+    select: (matches) =>
+      pageTitle({
+        breadcrumbs: matches.flatMap((match) =>
+          match.staticData.breadcrumb === undefined
+            ? []
+            : [match.staticData.breadcrumb],
+        ),
+        // Only the root route matches an address no route knows: the router shows its not-found component.
+        notFound:
+          matches.length <= 1 ||
+          matches.some((match) => match.status === "notFound"),
+        error: matches.find((match) => match.status === "error")?.error,
+      }),
   });
   const canReadAlerts = hasPermission(session, "alerts.read");
   const alertSummary = useQuery({
@@ -109,6 +128,7 @@ export function RootLayout() {
         signOutMutation.mutate();
       }}
     >
+      <RouteAnnouncer title={title} />
       <Outlet />
     </AppShell>
   );

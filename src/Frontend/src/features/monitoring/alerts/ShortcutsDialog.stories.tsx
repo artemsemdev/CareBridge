@@ -29,6 +29,10 @@ export const Triage: Story = {
     ]) {
       await expect(within(dialog).getByText(description)).toBeVisible();
     }
+    // WCAG 2.1.4: the single-character shortcuts can be turned off.
+    await expect(
+      within(dialog).getByRole("checkbox", { name: "Single-key shortcuts" }),
+    ).toBeVisible();
     await settleAnimations();
   },
 };

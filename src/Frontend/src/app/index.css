@@ -210,12 +210,34 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    /* CareBridge: shadcn/ui's default is outline-ring/50. A half-transparent focus outline (the browser's own focus
+       ring on links and other elements without a ring of their own) falls below the 3:1 of WCAG 1.4.11; --ring itself
+       is checked at 3:1 against the background (tokens.test.ts). See docs/accessibility.md. */
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans;
+    /* WCAG 2.4.11 (focus not obscured): the header is sticky, so an element that gets the focus while scrolling up
+       would otherwise be scrolled under it. The browser keeps this much room free above a focused or scrolled-to
+       element. */
+    scroll-padding-top: calc(var(--header-height) + 0.5rem);
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* prefers-reduced-motion: no animation and no transition anywhere (dialogs and sheets fading, zooming and sliding in,
+   the sidebar's width, the skeletons' pulse, spinners). Animations still run, for 0.01 ms, so Radix UI's presence
+   logic, which waits for animationend before it unmounts a closing dialog, keeps working. Sonner's toasts drop their
+   own motion (src/app/live, README.md "Live updates"). Checked by tests/a11y/motion.spec.ts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

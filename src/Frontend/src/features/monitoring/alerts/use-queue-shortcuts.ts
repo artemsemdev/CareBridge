@@ -4,6 +4,10 @@ import {
   shortcutFor,
 } from "@/features/monitoring/alerts/queue-shortcuts";
 import type { QueueShortcutId } from "@/features/monitoring/alerts/queue-shortcuts";
+import {
+  characterShortcutsEnabled,
+  isCharacterKey,
+} from "@/features/monitoring/alerts/shortcut-preference";
 
 /** Where a shortcut was pressed. */
 export interface ShortcutContext {
@@ -16,7 +20,8 @@ export interface ShortcutContext {
 /**
  * Listens for the queue's shortcuts on the whole document while the queue is shown (`queue-shortcuts.ts`), and hands
  * each one to `handle`, which returns `true` when it acted (the key's default is then prevented). Keys pressed with
- * Ctrl, ⌘ or Alt, while typing in a field, or in a dialog or menu never reach it.
+ * Ctrl, ⌘ or Alt, while typing in a field, or in a dialog or menu never reach it, and neither do the single-character
+ * ones while the user has turned them off (`shortcut-preference.ts`, WCAG 2.1.4).
  */
 export function useQueueShortcuts(
   handle: (shortcut: QueueShortcutId, context: ShortcutContext) => boolean,
@@ -32,7 +37,8 @@ export function useQueueShortcuts(
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
-        isOwnedElsewhere(event.target)
+        isOwnedElsewhere(event.target) ||
+        (isCharacterKey(event.key) && !characterShortcutsEnabled())
       ) {
         return;
       }
