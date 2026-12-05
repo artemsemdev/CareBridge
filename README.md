@@ -71,6 +71,7 @@ Architecture details: [Solution Architecture](docs/architecture/solution-archite
 |---|---|
 | Product intent and scope | [PRD](docs/product/prd.md), [Domain Overview](docs/product/domain-overview.md), [Core Workflows](docs/product/core-workflows.md) |
 | Architecture | [Solution Architecture](docs/architecture/solution-architecture.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md), [Quality Attributes](docs/architecture/05-quality-attributes.md) (performance budgets, SLOs) |
+| Security | [Threat Model (STRIDE)](docs/security/threat-model.md), [OWASP ASVS 5.0 Level 2 Checklist](docs/security/asvs-l2.md), the authenticated [ZAP baseline scan](docs/security/threat-model.md#7-zap-baseline-scan), [Security Policy](SECURITY.md) |
 | Accessibility | [WCAG 2.2 AA audit of the SPA](docs/accessibility.md): scope, method, results per criterion and screen, the manual screen-reader checklist and the conformance statement |
 | Delivery status | [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [Releases](https://github.com/artemsemdev/CareBridge/releases), [Rewrite plan](docs/v2/rewrite-plan.md), [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10), [v0.6 archive](docs/archive/v0.6/) |
 | Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Releasing](docs/developer/releasing.md), [Architecture Overview for Developers](docs/developer/architecture-overview-for-developers.md), [Coding Boundaries](docs/developer/coding-boundaries.md), [Solution Structure (v2)](docs/developer/solution-structure.md) |
@@ -87,5 +88,5 @@ The v2 roadmap supersedes the v0.6 milestones above. See [ROADMAP.md](ROADMAP.md
 ## Project Standards
 
 - [Contributing Guide](CONTRIBUTING.md)
-- [Security Policy](SECURITY.md)
+- [Security Policy](SECURITY.md), [Threat Model](docs/security/threat-model.md) and [ASVS 5.0 Level 2 Checklist](docs/security/asvs-l2.md)
 - [License](LICENSE)
