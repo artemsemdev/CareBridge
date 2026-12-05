@@ -20,6 +20,7 @@ read on GitHub too. The [source code](https://github.com/artemsemdev/CareBridge)
 
 | If you want to | Read |
 |---|---|
+| Read the story of the rewrite | The [case study: v0.6 to v2](case-study.md): what was wrong, the decisions, how it was delivered, the before/after metrics |
 | Understand the problem and the scope | [Domain overview](product/domain-overview.md), [positioning](positioning.md) |
 | See how it is built | [Architecture](architecture/README.md): the C4 views 01–05 and the reference pages |
 | Know why it is built this way | [Architecture decision records](decisions/README.md) |
@@ -31,7 +32,8 @@ read on GitHub too. The [source code](https://github.com/artemsemdev/CareBridge)
 
 ## Sections
 
-- **Overview**: this page, the [positioning](positioning.md) and the [v2 rewrite plan](v2/rewrite-plan.md).
+- **Overview**: this page, the [case study](case-study.md), the [positioning](positioning.md) and the
+  [v2 rewrite plan](v2/rewrite-plan.md).
 - **Product**: the [domain](product/domain-overview.md), the [observation reference](domain/observation-reference.md)
   (LOINC codes, UCUM units, ranges and alert thresholds) and the [accessibility audit](accessibility.md).
 - **Architecture**: [system context](architecture/01-system-context.md),

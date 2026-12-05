@@ -2,39 +2,40 @@
 
 | | |
 |---|---|
-| **Status** | Draft for review (issue #23, milestone M0 · Discovery & Decisions) |
-| **Last updated** | 2026-12-02 |
-| **Applies to** | `v2` rewrite in progress; the `v0.6` codebase it started from is deleted since #89 (tag `v0.6-legacy`) |
+| **Status** | Current for v2 (M8 · Portfolio Launch, before `v2.0.0`); first drafted in M0 ([#23](https://github.com/artemsemdev/CareBridge/issues/23)), refreshed for v2 in [#109](https://github.com/artemsemdev/CareBridge/issues/109) |
+| **Last updated** | 2026-12-05 |
+| **Applies to** | `master`: the v2 code. The v0.6 code was deleted at the last cutover ([#89](https://github.com/artemsemdev/CareBridge/issues/89)); the tag `v0.6-legacy` keeps it |
 | **Reused in** | GitHub "About" card, README, LinkedIn, CV, recruiter messages |
 
-This document is the single source for how CareBridge describes itself. Every other place that describes the project (README, repo card, profiles) should copy from here, not paraphrase.
+This document is the single source for how CareBridge describes itself. Every other place that describes the project
+(README, repo card, profiles, CV) should copy from here, not paraphrase. The story behind it is the
+[case study](case-study.md).
 
-> **Snapshot of 2026-12-02 (M0).** Since then the v2 contexts replaced every v0.6 service, and the last cutover
-> ([#89](https://github.com/artemsemdev/CareBridge/issues/89)) deleted the v0.6 code: the gateway, the services, RabbitMQ,
-> Docker Compose and the v0.6 SPA. The "Today (`v0.6`)" column and the topic statuses below describe the code as it
-> was then; refresh them before reusing any of this text.
-
-**Honesty rule:** describe what exists today in the present tense. Describe the v2 target as "in progress" or "planned" until it ships. Never list a capability, cloud service or standard that is not in the code yet without marking it as planned.
+**Honesty rule:** describe what exists today in the present tense. Describe anything else as "planned". Never list a
+capability, cloud service or standard that is not in the code without marking it as planned. In particular: CareBridge
+is **not deployed** (the Azure templates are a reference, verified locally and in CI), it is a **solo** project, and it
+runs on **synthetic data** only. A blurb that implies a live Azure system, a team or real patients is wrong.
 
 ---
 
-## 1. Reality check: what exists today vs. what is planned
+## 1. Reality check: v0.6, v2 today, and what is not built
 
-| Area | Today (`v0.6`, .NET 9) | v2 target (in progress, `v2.0.0` planned for 2027) |
+| Area | v0.6 (deleted, tag `v0.6-legacy`) | v2 today (`master`) |
 |---|---|---|
-| Product workflow | Intake, care plans and milestones, observations, care-gap alerts, tasks, appointments, notifications, dashboard, case timeline, audit view, all on synthetic data | Same workflow, rebuilt on a cleaner domain model, plus a guided live demo with persona logins |
-| Backend | 9 ASP.NET Core Minimal API services + 1 gateway, EF Core / SQL Server, database per service | 6 bounded-context services + a YARP BFF on .NET 11 / C# 15 and Aspire 17, PostgreSQL per service |
-| Messaging | RabbitMQ through a hand-rolled publisher/consumer, best-effort publish | Wolverine with a transactional outbox/inbox, Azure Service Bus (emulator locally), dead-letter handling |
-| Read side | Reporting read models and audit trail (in memory) | Persistent CQRS projections, tamper-evident audit log |
-| Identity | Mock principal in the gateway (no real authentication) | OIDC BFF with cookie session, Keycloak locally, Microsoft Entra External ID in Azure, JWT validation in every service |
-| Observability | OpenTelemetry (console exporter), Serilog, health checks, resilience handlers, correlation IDs | OpenTelemetry logs/metrics/traces to the Aspire dashboard and Azure Monitor, trace context through messages |
-| Frontend | React 19, TypeScript, Tailwind 3, React Query | React 19.3, TypeScript 7, Tailwind 4, TanStack, typed client generated from OpenAPI |
-| Tests | 140 unit tests | Unit, property-based, API, messaging integration, contract, architecture, a11y, E2E (Playwright), load (k6), mutation |
-| CI/CD and hosting | None; local Docker Compose only | GitHub Actions with security gates (CodeQL, gitleaks, Trivy, SBOM), OIDC to Azure, Azure Container Apps |
-| Interoperability | FHIR-aligned concepts in the docs only | FHIR R4 facade (stretch milestone M9, may be cut) |
-| Process | 12 ADRs, PRD, personas, workflows, NFRs, runbooks | GitHub Issues with acceptance criteria, ADRs 013–019, protected trunk, Conventional Commits, release-please, Archify diagrams |
+| Product workflow | Intake, care plans and milestones, observations, care-gap alerts, tasks, appointments, notifications, dashboard, timeline, audit view, on synthetic data | The same workflow on a rebuilt domain model, for four synthetic personas with role-based access, a one-click persona sign-in, a product tour and a synthetic data generator |
+| Backend | 9 Minimal API services and a gateway on .NET 9, EF Core on SQL Server | 6 bounded-context services and a YARP BFF on .NET 11 and Aspire 17, EF Core on PostgreSQL 18, one database per context |
+| Messaging | RabbitMQ through a hand-rolled client, best-effort publish | Wolverine with a transactional outbox and durable inbox over Azure Service Bus (the emulator locally), retries, dead letters and a replay tool |
+| Read side and audit | In memory | Persistent insights projections rebuilt from an event archive; an append-only, hash-chained audit log |
+| Identity | A mock principal in the gateway | OIDC BFF with a cookie session, Keycloak locally, Entra External ID in the Azure templates, JWT validation per context audience |
+| Observability | OpenTelemetry to the console, a correlation id | OpenTelemetry logs, metrics and traces, W3C trace context across HTTP and messages, the Aspire dashboard; Azure Monitor in the templates |
+| Frontend | React 19, Tailwind 3, 6 pages, no tests | React 19, TypeScript, Tailwind 4, TanStack Router and Query, clients generated from OpenAPI, Storybook |
+| Tests | 140 unit tests | 18 test types defined, 16 of them running in CI ([test strategy](testing/test-strategy.md#3-test-type-matrix)) |
+| CI/CD and hosting | None; Docker Compose | GitHub Actions with security gates (CodeQL, dependency review, gitleaks, Trivy), signed images with SBOMs; Azure Container Apps Bicep generated from the AppHost, **never deployed** |
+| Process | 12 ADRs, PRD, personas, NFRs | GitHub issues with acceptance criteria, ADR-013 to ADR-021, a ruleset on `master`, Conventional Commits, a pre-release per milestone, Archify diagrams, a documentation site |
 
-AKS, Cosmos DB and Azure Health Data Services were part of the v0.6 design docs and are **not** built. v2 replaces them with Azure Container Apps and PostgreSQL. Kubernetes and FHIR move to the stretch milestone. None of them should appear in a description of the project as if they existed.
+**Not built, so never claim it:** a hosted demo or any Azure deployment; AKS or Kubernetes (planned in M9, on kind);
+FHIR (planned in M9); Cosmos DB and Azure Health Data Services (descoped); real patient data, certification,
+multi-tenancy (not planned).
 
 ---
 
@@ -42,36 +43,58 @@ AKS, Cosmos DB and Azure Health Data Services were part of the v0.6 design docs 
 
 ### 2.1 What does it do?
 
-CareBridge coordinates the first 30 days after a patient leaves the hospital. A discharge creates a case. The case gets a care plan with time-boxed milestones (outreach within 48 hours, medication review within 72 hours, follow-up visit within 7 days). Home-monitoring readings flow in, and rules raise care-gap alerts for abnormal values or missed milestones. Alerts become coordinator tasks, appointments and notifications. A dashboard, a per-case timeline and an audit trail show who did what and when.
+CareBridge coordinates the first 30 days after a patient leaves the hospital. A discharge creates a case. The case gets a
+care plan with time-boxed milestones. Home-monitoring readings flow in, and rules (thresholds and a weight-gain trend)
+raise care-gap alerts for abnormal values or missed milestones. Alerts become coordinator tasks with SLAs, appointments
+and notifications, pushed live to the browser. A dashboard, a per-case timeline and a tamper-evident audit log show who
+did what and when.
 
 All data is synthetic. CareBridge is not an EHR, a medical device or a certified clinical system.
 
 ### 2.2 Who is it for?
 
-- **Product users (fictional, synthetic):** care coordinators who work 40–60 active cases, clinicians who review escalations, operations managers who watch SLAs and readmission risk, and platform administrators who manage rules and templates.
-- **Real audience of the repository:** engineering managers, hiring managers, architects and potential clients who want to see how the author designs, builds, tests, secures and documents a non-trivial distributed system, and how the author leads a rewrite.
+- **Product users (fictional, synthetic):** Cora the care coordinator, Dr. Lee the clinician, Omar the operations
+  manager and Ava the auditor ([ADR-018](decisions/018-identity-oidc-bff.md)).
+- **Real audience of the repository:** engineering and hiring managers, staff and principal engineers, architects and
+  potential clients who want to see how the author assesses a system, decides, builds, tests, secures and documents it,
+  and runs a rewrite.
 
 ### 2.3 What problem does it solve?
 
-The weeks after discharge are when follow-up breaks down: missed appointments, unnoticed bad readings, outreach that never happens. Coordination teams often track this across spreadsheets, inboxes and the EHR. CareBridge puts the whole post-discharge window into one event-driven workflow, so risk surfaces as an actionable task with an owner and a deadline, and every step is traceable.
+The weeks after discharge are when follow-up breaks down: missed appointments, unnoticed bad readings, outreach that
+never happens. CareBridge puts that window into one event-driven workflow, so a risk becomes a task with an owner and a
+deadline, and every step is traceable.
 
-For the repository's real audience, it solves a different problem: most portfolio projects are either a CRUD demo or a slide deck of buzzwords. CareBridge is a bounded, believable domain that is deep enough to show real architecture trade-offs, and small enough that every claim can be checked in the code.
+For the repository's real audience, it solves a different problem: most portfolio projects are either a CRUD demo or a
+slide deck of buzzwords. CareBridge is a bounded, believable domain deep enough to show real architecture trade-offs, and
+small enough that every claim can be checked in the code.
 
 ### 2.4 Why is it technically interesting?
 
-- **Event-driven workflow across bounded contexts.** One discharge fans out into care plans, monitoring rules, alerts, tasks and notifications through integration events, with database-per-service ownership and a CQRS read side for the dashboard and timeline.
-- **Healthcare-shaped non-functional requirements.** Audit of every significant action, PHI minimization in event contracts (a v2 rule), role-based access per persona (v2), and a hard synthetic-data boundary (ADR-010).
-- **Reliability is a first-class topic.** v0.6 has health checks, resilience handlers and correlation IDs. The v2 rewrite fixes the known gaps on purpose: transactional outbox/inbox instead of best-effort publish, dead-letter queues instead of infinite requeue, persistent audit instead of in-memory storage.
-- **A real migration, not a greenfield.** v2 is an incremental strangler-fig rewrite of a working system from .NET 9 to .NET 11 and Aspire, from 10 deployables to 7, one bounded context at a time, with the legacy code deleted as each context cuts over.
-- **Modern stack with explicit trade-offs.** Each major choice (runtime version, messaging library, hosting, identity, test strategy) is recorded in an ADR, including what was rejected and why (for example, MassTransit and MediatR because of license changes, AKS because of cost and scope).
+- **Event-driven bounded contexts that are enforced, not just drawn.** Six contexts own their data and talk only through
+  integration events with a transactional outbox and inbox; architecture tests fail the build on a cross-context
+  reference or an HTTP call between contexts.
+- **Healthcare-shaped requirements in code.** PHI-free event contracts checked by a test, permissions per endpoint
+  checked for every persona, an append-only hash-chained audit log, and a hard synthetic-data boundary
+  ([ADR-010](decisions/010-synthetic-data-only.md)).
+- **Measured quality.** k6 budgets on a CI runner, a trace of one reading through every context, an 83 % mutation score
+  on the domain, an OWASP ASVS level 2 self-assessment and a WCAG 2.2 AA audit, each with its method written down.
+- **A real migration, not a greenfield.** A strangler-fig rewrite of a working .NET 9 system to .NET 11 and Aspire,
+  10 deployables to 7, one context at a time, with the legacy code deleted at each cutover.
+- **Explicit trade-offs.** Each major choice is an ADR that names what was rejected and why (MassTransit and Duende BFF
+  for their licenses, AKS for cost and operations, a 100 % coverage mandate for its low value).
 
 ### 2.5 What makes it different from a normal pet project?
 
-- **It is honest about its state.** The rewrite started with a written assessment of the v0.6 codebase that lists 23 findings against it, including missing authentication, lost events and a docs-vs-reality gap. The README and repo card are being corrected to match the code.
-- **It is run like a product team's codebase.** PRD, personas, workflows and NFRs come first. Work is tracked as GitHub issues with acceptance criteria, sizes, priorities and milestones. Decisions are ADRs. v2 adds a protected trunk, required CI checks, Conventional Commits and release notes per milestone.
-- **Testing and security are planned per layer, not bolted on.** The v2 test strategy names every test type, its tool and the gate it blocks (PR, on demand, pre-release). Security gates (CodeQL, dependency review, gitleaks, Trivy, SBOM) are part of the CI design.
-- **It will be deployed and demoable.** The v2 target is a live Azure demo with persona logins and synthetic data, not only a `docker-compose up` (planned for `v2.0.0`).
-- **Before/after evidence.** The v0.6 → v2 journey is documented as a case study, so reviewers can see judgment over time, not just a final snapshot.
+- **It is honest about its state.** The rewrite started with a written assessment of 23 findings against v0.6, the first
+  being that its docs described a system that did not exist. The v2 docs cite the files they describe, and the README
+  lists the current limitations.
+- **It is run like a product team's codebase.** Issues with acceptance criteria, sizes and priorities; ADRs; a ruleset on
+  `master`; squash merges with Conventional Commits; a release per milestone with known limitations in its notes.
+- **Testing and security are designed per layer.** Every test type has a tool, a location and a gate; security scans run
+  on every pull request.
+- **Before/after evidence.** The [case study](case-study.md) shows the v0.6 baseline, the decisions, the delivery and the
+  metrics, so a reviewer sees judgment over time, not only a final snapshot.
 
 ---
 
@@ -93,20 +116,16 @@ Azure templates are never deployed.
 
 ## 4. Engineering-angle sentence
 
-**Use now:**
-
-> Built as a production-style open-source project: a documented product scope (PRD, personas, NFRs), ADR-driven architecture, event-driven .NET microservices with OpenTelemetry and automated tests, and an in-progress v2 rewrite that adds CI security gates, OIDC authentication, a transactional outbox and Azure Container Apps deployment.
-
-**Use after `v2.0.0` ships** (only keep items that are actually delivered):
-
-> Built as a production-style open-source project: ADR-driven architecture, event-driven .NET 11 microservices with a transactional outbox, OIDC-secured BFF, end-to-end OpenTelemetry, a layered test suite (unit to Playwright E2E), CI security gates and keyless deployment to Azure Container Apps.
+> Built as a production-style open-source project: ADR-driven architecture, six event-driven .NET 11 bounded contexts with
+> a transactional outbox, an OIDC backend-for-frontend, end-to-end OpenTelemetry, 18 test types from domain unit tests to
+> Playwright and k6, CI security gates, and Azure Container Apps templates generated from the Aspire AppHost.
 
 ---
 
 ## 5. GitHub topics
 
-Proposed in #107 (20 of GitHub's 20-topic limit): the M0 set below without `azure`, plus the v2 building blocks that now
-exist in the code.
+Proposed in #107 (20 of GitHub's 20-topic limit): the M0 set without `azure`, plus the v2 building blocks that exist in
+the code.
 
 ```
 dotnet  csharp  aspnet-core  aspire  microservices  event-driven  ddd  cqrs
@@ -114,59 +133,88 @@ wolverine  postgresql  azure-service-bus  azure-container-apps  bicep
 react  typescript  opentelemetry  healthcare  care-coordination  synthetic-data  portfolio
 ```
 
-The M0 set (16 topics), with its reasons as they were then:
-
-```
-dotnet  csharp  aspnet-core  microservices  event-driven  cqrs  ddd
-react  typescript  opentelemetry  healthcare  care-coordination
-synthetic-data  aspire  azure  portfolio
-```
-
-| Topic | Status today | Reason |
-|---|---|---|
-| `dotnet`, `csharp`, `aspnet-core` | Exists | Core backend stack |
-| `microservices`, `event-driven` | Exists | 9 services + gateway communicating through RabbitMQ events |
-| `cqrs` | Exists (in-memory read side) | Reporting read models for dashboard and timeline; made persistent in v2 |
-| `ddd` | Partial | Bounded contexts and database per service exist; rich aggregates are a v2 goal |
-| `react`, `typescript` | Exists | SPA |
-| `opentelemetry` | Exists | Tracing/metrics wired in shared infrastructure; full pipeline in v2 |
-| `healthcare`, `care-coordination` | Exists | Domain |
-| `synthetic-data` | Exists | Hard rule (ADR-010) and a differentiator for a healthcare repo |
-| `aspire`, `azure` | In progress | The active rewrite target. The description says "in progress", so the topic is not an overclaim. Remove if the rewrite stalls. |
-| `portfolio` | Exists | Honest framing for the audience |
-
-**Deliberately left out for now:**
-
-| Topic | Why not yet | Add when |
-|---|---|---|
-| `fhir` | Only FHIR-aligned concepts in docs; the FHIR R4 facade is stretch scope (M9) and may be cut | The FHIR R4 intake/export lands |
-| `kubernetes`, `aks` | Not built; descoped from the core plan | Kubernetes on kind lands (M9) |
-| `rabbitmq` | Being replaced by Azure Service Bus in v2 | Not planned |
-| `azure-service-bus`, `postgresql`, `keycloak`, `wolverine` | Not in the code yet | Their M1/M2 issues are merged, if there is room under the 20-topic limit |
+**Left out on purpose:** `fhir` and `kubernetes` until M9 delivers them ([#114](https://github.com/artemsemdev/CareBridge/issues/114),
+[#116](https://github.com/artemsemdev/CareBridge/issues/116)); `aks`, `cosmos-db` and `rabbitmq` (not in the code);
+`azure` alone (it would suggest a deployment; `azure-container-apps` and `bicep` say what exists).
 
 ---
 
-## 6. Reusable blurbs
+## 6. Career assets
 
-These avoid personal details on purpose; add the author's name and link where the channel needs it.
+Copy these as they are. They contain no personal details on purpose; add the author's name and links where the channel
+needs them. Every number is backed by the evidence listed under the blurbs; update both together.
 
-**LinkedIn headline line:**
+### 6.1 Elevator pitch (one paragraph)
 
-> Building CareBridge: an open-source, event-driven .NET care coordination platform (v2 rewrite to .NET 11, Aspire and Azure in progress)
+> CareBridge is an open-source care coordination platform for the first 30 days after a hospital discharge, built on
+> synthetic data. I found that its first version's documentation described a system that didn't exist: no
+> authentication, an in-memory audit trail, messaging that lost events, an unsupported runtime. So I wrote a 23-finding
+> assessment and nine ADRs, and rewrote it incrementally as a strangler fig: ten .NET 9 deployables became six
+> event-driven bounded contexts and a backend-for-frontend on .NET 11 and Aspire, one context at a time, each cutover
+> deleting the code it replaced. Today it has a transactional outbox, OIDC with no tokens in the browser, a hash-chained
+> audit log, 18 kinds of tests with an 83 % mutation score, and docs where every claim links to the code that backs it.
 
-**CV bullet (short):**
+### 6.2 CV bullets
 
-> Designed and built CareBridge, an open-source post-discharge care coordination platform: 9 event-driven .NET microservices, React/TypeScript SPA, OpenTelemetry, 12 ADRs and 140 automated tests, on synthetic data.
+**Short:**
 
-**CV bullet (leadership variant):**
+> Designed and built CareBridge, an open-source post-discharge care coordination platform: six event-driven .NET 11
+> bounded contexts on Aspire, a YARP BFF with OIDC and a React/TypeScript SPA, on synthetic data.
 
-> Leading the incremental strangler-fig rewrite of a 10-service .NET 9 system to .NET 11, Aspire and Azure Container Apps: wrote the technical assessment (23 findings across security, reliability and docs accuracy), planned 10 milestones and 96 scoped issues, and set ADR-backed technology decisions and a layered test and security-gate strategy.
+**Strong** (outcomes and numbers):
 
-**Recruiter message sentence:**
+> Rewrote a 10-service .NET 9 system into 6 bounded contexts and a BFF on .NET 11 and Aspire: transactional outbox and
+> inbox over Azure Service Bus, OIDC with no tokens in the browser, a hash-chained audit log; raised testing from 140 unit
+> tests to 18 test types (domain line coverage 99 %, mutation score 83 %) and met every k6 budget in CI
+> (200 readings/s; ingestion, dashboard and case-list p95 under 50 ms).
 
-> For a concrete example of how I work, CareBridge is an open-source post-discharge care coordination platform I designed and built with event-driven .NET microservices and React; I am currently leading its rewrite to .NET 11, Aspire and Azure, tracked openly with ADRs and GitHub issues.
+**Leadership** (technical leadership of a solo project; no team is implied):
 
-When v2 ships, replace "in progress" / "currently leading its rewrite" with the delivered facts and add the demo URL.
+> Led the v0.6 → v2 rewrite of CareBridge end to end: wrote the technical assessment (23 findings across security,
+> reliability and docs accuracy), recorded nine ADRs with rejected alternatives, planned 10 milestones as GitHub issues
+> with acceptance criteria, and delivered the first eight as a strangler fig on trunk, with a pre-release per milestone
+> and the legacy code deleted at each of four cutovers.
+
+### 6.3 LinkedIn project blurb
+
+> **CareBridge: post-discharge care coordination (open source, synthetic data)**
+>
+> A reference implementation of a healthcare workflow: a discharge opens a case, home readings are checked against
+> rules, and risks become alerts, tasks and notifications, pushed live to the browser. Six event-driven bounded contexts
+> on .NET 11 and Aspire with a transactional outbox over Azure Service Bus, an OIDC backend-for-frontend, a React and
+> TypeScript SPA, OpenTelemetry tracing across every hop, and Azure Container Apps templates generated from the AppHost.
+>
+> The interesting part is the rewrite: I assessed the first version against its own documentation, found 23 gaps, and
+> rebuilt it one bounded context at a time, with ADRs, a release per milestone and 18 kinds of automated tests. The case
+> study walks through the findings, the decisions and the before/after metrics.
+
+### 6.4 Recruiter message paragraph
+
+> For a concrete example of how I work, have a look at CareBridge, an open-source care coordination platform I designed
+> and built. Its case study shows the part I'd most like to discuss: I assessed the first version, found that its
+> documentation promised far more than the code did, and led an incremental rewrite to .NET 11, Aspire and an
+> event-driven architecture, with each decision recorded as an ADR and each claim backed by a test or a measurement. It
+> runs locally with one command on synthetic data; the Azure templates are included but not deployed.
+
+### 6.5 LinkedIn headline line
+
+> Built CareBridge: an open-source, event-driven .NET 11 care coordination platform, rewritten from v0.6 as a strangler fig
+
+### 6.6 Evidence behind the numbers
+
+| Claim | Evidence |
+|---|---|
+| 10 deployables → 6 bounded contexts and a BFF | [Case study §7](case-study.md#7-metrics), [ADR-014](decisions/014-right-sized-service-decomposition.md) |
+| 23 findings | [Rewrite plan §2.3](v2/rewrite-plan.md#23-findings) |
+| Nine ADRs (ADR-013 to ADR-021) | [Decisions](decisions/README.md) |
+| 10 milestones planned, the first eight (M0–M7) delivered, a pre-release per milestone, four cutovers | [Case study §4](case-study.md#4-how-it-was-delivered), [releases](https://github.com/artemsemdev/CareBridge/releases) (M0 had no release; `v2.0.0` closes M8) |
+| 140 unit tests → 18 test types | [Rewrite plan §2.1](v2/rewrite-plan.md#21-inventory), [test strategy §3](testing/test-strategy.md#3-test-type-matrix) (16 of the 18 run in CI) |
+| Domain line coverage 99 % | 98.7–99.8 % per domain project in CI ([case study §7](case-study.md#7-metrics)) |
+| Mutation score 83 % | 83.2 % of 1,924 mutants ([test strategy §4.5](testing/test-strategy.md#45-mutation-testing)) |
+| 200 readings/s; ingestion, dashboard and case-list p95 under 50 ms | Ingestion p95 41 ms, dashboard p95 23 ms, case list p95 13 ms on a GitHub runner ([quality attributes](architecture/05-quality-attributes.md#measured)) |
+| No tokens in the browser | [ADR-018](decisions/018-identity-oidc-bff.md), [`SessionTests`](../tests/Bff.Tests/SessionTests.cs) |
+
+When `v2.0.0` ships, add "released as v2.0.0" where it helps, and keep "not deployed" until the project is.
 
 ---
 
@@ -175,6 +223,8 @@ When v2 ships, replace "in progress" / "currently leading its rewrite" with the 
 - Source: [`docs/images/social-preview.svg`](images/social-preview.svg)
 - Upload: [`docs/images/social-preview.png`](images/social-preview.png) (1280 × 640, GitHub's recommended size)
 
-The image shows the project name, the tagline "Post-discharge care coordination, the first 30 days after hospital discharge", current stack keywords ("Event-driven .NET 11", "React + TypeScript", "OpenTelemetry", "Synthetic data only"), and the line "v2 · .NET 11 · Aspire · Azure Container Apps templates" (#107; until then "v2 rewrite in progress"). The PNG is the SVG rendered at 1280 × 640 in Chromium (for example with Playwright: load the SVG in a 1280 × 640 page and screenshot the `svg` element); render it again after every change to the SVG.
+The image shows the project name, the tagline "Post-discharge care coordination, the first 30 days after hospital
+discharge", stack keywords, and a status line: "v2 rewrite in progress" until #107, then
+"v2 · .NET 11 · Aspire · Azure Container Apps templates". Render the PNG again after every change to the SVG.
 
 The PNG is uploaded manually in **Settings → General → Social preview**; GitHub has no API for it.

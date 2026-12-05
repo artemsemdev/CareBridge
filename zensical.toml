@@ -22,6 +22,7 @@ validation = { invalid_links = true, invalid_link_anchors = true }
 nav = [
   { "Overview" = [
     "README.md",
+    { "Case study: v0.6 to v2" = "case-study.md" },
     { "Positioning" = "positioning.md" },
     { "v2 rewrite plan" = "v2/rewrite-plan.md" },
   ] },
