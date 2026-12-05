@@ -304,13 +304,23 @@ for (const theme of ["light", "dark"] as const) {
       await expect(
         dialog.getByRole("combobox", { name: "Go to" }),
       ).toBeFocused();
-      await page.keyboard.press("ArrowDown");
       // The option is chosen with aria-selected, not the DOM focus (which stays in the box): its ring is the indicator.
-      const selected = dialog.locator("[role=option][aria-selected=true]");
-      await expect(selected).toHaveCount(1);
-      expect(
-        await selected.evaluate((option) => getComputedStyle(option).boxShadow),
-      ).toMatch(/0px 0px 0px 2px/);
+      // cmdk chooses the first option on open; ArrowDown moves to the second. Both the state and the ring are waited
+      // for (auto-retrying), since the style is read from the element cmdk marks, after React has re-rendered it.
+      const options = dialog.getByRole("option");
+      await expect(options.first()).toHaveAttribute("aria-selected", "true");
+      await page.keyboard.press("ArrowDown");
+      const selected = options.nth(1);
+      await expect(selected).toHaveAttribute("aria-selected", "true");
+      await expect(selected).toHaveAttribute("data-selected", "true");
+      await expect(
+        dialog.locator("[role=option][aria-selected=true]"),
+      ).toHaveCount(1);
+      await expect
+        .poll(() =>
+          selected.evaluate((option) => getComputedStyle(option).boxShadow),
+        )
+        .toMatch(/0px 0px 0px 2px/);
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await expect(opener).toBeFocused();

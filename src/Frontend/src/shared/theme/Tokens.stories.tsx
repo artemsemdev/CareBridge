@@ -51,7 +51,7 @@ function TokenSheet() {
     <div className="flex max-w-4xl flex-col gap-8">
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Surfaces and text</h2>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {surfaces.map(([classes, label]) => (
             <div key={label} className={`rounded-lg p-3 text-sm ${classes}`}>
               {label}
@@ -67,7 +67,7 @@ function TokenSheet() {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Status</h2>
-        <div className="grid grid-cols-5 gap-3 text-sm">
+        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
           {statuses.map(([tone, label]) => (
             <div key={tone} className="flex flex-col gap-2">
               <div className={`rounded-lg p-2 font-medium ${solid[tone]}`}>
