@@ -1,0 +1,456 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Discharge to an active care plan: intake, transactional outbox and subscribers",
+    "output": "docs/diagrams/runtime/discharge-to-care-plan.sequence.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    },
+    "legend": {
+      "entries": {
+        "emphasis": {
+          "label": "One database transaction (data + outbox)"
+        },
+        "security": {
+          "label": "Token for the API's audience"
+        },
+        "dashed": {
+          "label": "Asynchronous, after the commit"
+        },
+        "return": {
+          "label": "Response"
+        },
+        "default": {
+          "label": "Request or call"
+        }
+      }
+    }
+  },
+  "participants": [
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "SPA (Cora)",
+      "sublabel": "NewCaseSheet",
+      "explanation": "Cora, the care coordinator, submits the intake form. Only users with cases.write (care coordinators) see it, and the API checks the permission itself. The form posts through the generated care-management client with an Idempotency-Key per submission and X-CSRF: 1 on every request. On 201 the response seeds the case query and the app navigates to the case page; the case lists are invalidated without a refetch.",
+      "sources": [
+        {
+          "path": "src/Frontend/src/features/care-management/intake/NewCaseSheet.tsx",
+          "line": 20,
+          "end_line": 51,
+          "label": "submit and navigate"
+        },
+        {
+          "path": "src/Frontend/src/features/care-management/api/cases.ts",
+          "line": 72,
+          "end_line": 105,
+          "label": "openCaseMutationOptions"
+        },
+        {
+          "path": "src/Frontend/src/shared/api/client.ts",
+          "line": 5,
+          "end_line": 17,
+          "label": "X-CSRF header"
+        }
+      ]
+    },
+    {
+      "id": "bff",
+      "type": "security",
+      "label": "BFF",
+      "sublabel": "YARP + session",
+      "explanation": "The BFF requires X-CSRF on /api/*, drops the browser's cookie, X-CSRF and Authorization headers, forwards /api/care-management/{rest} to the context's /api/{rest} with a Bearer token for the audience carebridge-care-management, and rewrites the relative Location of the 201 back to the browser's path.",
+      "sources": [
+        {
+          "path": "src/Bff/CareBridge.Bff/Proxy/ProxyRoutes.cs",
+          "line": 8,
+          "end_line": 27,
+          "label": "route table"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/Proxy/AccessTokenMiddleware.cs",
+          "line": 8,
+          "end_line": 40,
+          "label": "Bearer per audience"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/Security/CsrfHeaderMiddleware.cs",
+          "line": 5,
+          "end_line": 30,
+          "label": "X-CSRF check"
+        }
+      ]
+    },
+    {
+      "id": "cmApi",
+      "type": "backend",
+      "label": "Care Mgmt API",
+      "sublabel": "OpenCaseHandler",
+      "explanation": "POST /api/v1/cases, permission cases.write. The validator answers 400 for an invalid field; the handler runs CaseIntake, adds the case and its plan, stages the three mapped integration events with IIntegrationEventPublisher and commits once through IUnitOfWork.",
+      "sources": [
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Features/OpenCase/OpenCaseEndpoint.cs",
+          "line": 29,
+          "end_line": 63,
+          "label": "POST /api/v1/cases"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Features/OpenCase/OpenCaseHandler.cs",
+          "line": 11,
+          "end_line": 72,
+          "label": "one transaction"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Features/FeatureRegistration.cs",
+          "line": 78,
+          "end_line": 81,
+          "label": "needs cases.write"
+        }
+      ]
+    },
+    {
+      "id": "intake",
+      "type": "backend",
+      "label": "CaseIntake",
+      "sublabel": "domain, no I/O",
+      "explanation": "Case.Open creates the case in status Open. The template catalog selects the template whose ICD-10 prefix is the longest prefix of the primary diagnosis, else general, and instantiates its milestones from the discharge date. The plan is created as a draft and CaseLifecyclePolicy.ActivateCarePlan activates it, which moves the case from Open to Active.",
+      "sources": [
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Api/Features/OpenCase/CaseIntake.cs",
+          "line": 9,
+          "end_line": 61,
+          "label": "CaseIntake.Open"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Domain/Templates/CarePlanTemplateCatalog.cs",
+          "line": 136,
+          "end_line": 149,
+          "label": "SelectFor: longest prefix"
+        },
+        {
+          "path": "src/Contexts/CareManagement/CareManagement.Domain/Policies/CaseLifecyclePolicy.cs",
+          "line": 38,
+          "end_line": 51,
+          "label": "ActivateCarePlan"
+        }
+      ]
+    },
+    {
+      "id": "cmDb",
+      "type": "database",
+      "label": "Care Mgmt DB",
+      "sublabel": "Postgres + outbox",
+      "explanation": "The context's own database. Wolverine's EF Core outbox is enrolled in the same DbContext, so the business rows and the wolverine_outgoing_envelopes rows commit in one transaction; a rolled-back transaction publishes nothing.",
+      "sources": [
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/Outbox/WolverineOutboxPublisher.cs",
+          "line": 9,
+          "end_line": 47,
+          "label": "SaveChangesAndFlushMessages"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 216,
+          "end_line": 231,
+          "label": "durable outbox and inbox"
+        }
+      ]
+    },
+    {
+      "id": "bus",
+      "type": "messagebus",
+      "label": "Service Bus",
+      "sublabel": "topic per event",
+      "explanation": "Each event version has its own topic, named after the event: carebridge.care-management.case-opened.v1, carebridge.care-management.case-status-changed.v1 and carebridge.care-management.care-plan-activated.v1. The AppHost declares one subscription per consuming context; for these three topics they are audit and insights.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 99,
+          "end_line": 109,
+          "label": "topics and subscriptions"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 269,
+          "end_line": 281,
+          "label": "publish to topic"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/MessagingTopology.cs",
+          "line": 32,
+          "end_line": 42,
+          "label": "topic name"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "backend",
+      "label": "audit",
+      "sublabel": "AuditEventsHandler",
+      "explanation": "One handler for every audited event: it appends one record to the SHA-256 hash chain, in one transaction with the durable inbox. A redelivery is discarded by the inbox, an already logged event id is skipped, and a unique index rejects anything that slips past both.",
+      "sources": [
+        {
+          "path": "src/Contexts/Audit/Audit.Api/Features/RecordEvents/AuditEventsHandler.cs",
+          "line": 16,
+          "end_line": 109,
+          "label": "append to the chain"
+        }
+      ]
+    },
+    {
+      "id": "insights",
+      "type": "backend",
+      "label": "insights",
+      "sublabel": "EventProjector",
+      "explanation": "InsightsEventsHandler hands each event to the EventProjector, which archives it once by its id in event_archive and projects it in the same transaction: case-opened and case-status-changed into case_state and the case timeline, care-plan-activated into milestone_state and the timeline.",
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/InsightsEventsHandler.cs",
+          "line": 64,
+          "end_line": 92,
+          "label": "case and plan handlers"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Features/ProjectEvents/EventProjector.cs",
+          "line": 13,
+          "end_line": 77,
+          "label": "archive + project"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Domain/Projections/Projector.cs",
+          "line": 45,
+          "end_line": 64,
+          "label": "projection rows"
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 158,
+      "to": 278,
+      "label": "1 · Intake request"
+    },
+    {
+      "from": 288,
+      "to": 592,
+      "label": "2 · One transaction: data + outbox"
+    },
+    {
+      "from": 608,
+      "to": 704,
+      "label": "3 · Response"
+    },
+    {
+      "from": 714,
+      "to": 908,
+      "label": "4 · After the commit: relay and subscribers"
+    }
+  ],
+  "messages": [
+    {
+      "id": "post-bff",
+      "from": "spa",
+      "to": "bff",
+      "label": "POST /api/care-management/v1/cases",
+      "note": "cookie, X-CSRF, Idempotency-Key",
+      "y": 176
+    },
+    {
+      "id": "post-api",
+      "from": "bff",
+      "to": "cmApi",
+      "label": "POST /api/v1/cases + Bearer",
+      "variant": "security",
+      "note": "aud carebridge-care-management",
+      "y": 234
+    },
+    {
+      "id": "run-intake",
+      "from": "cmApi",
+      "to": "intake",
+      "label": "CaseIntake.Open",
+      "note": "case Open; template by ICD-10 prefix",
+      "y": 306
+    },
+    {
+      "id": "intake-result",
+      "from": "intake",
+      "to": "cmApi",
+      "label": "case + plan Active",
+      "variant": "return",
+      "note": "ActivateCarePlan: case Open → Active",
+      "y": 374
+    },
+    {
+      "id": "insert-rows",
+      "from": "cmApi",
+      "to": "cmDb",
+      "label": "INSERT case, plan, milestones",
+      "variant": "emphasis",
+      "emphasis": true,
+      "y": 442
+    },
+    {
+      "id": "outbox-opened",
+      "from": "cmApi",
+      "to": "cmDb",
+      "label": "outbox: case-opened",
+      "variant": "emphasis",
+      "emphasis": true,
+      "y": 476
+    },
+    {
+      "id": "outbox-status",
+      "from": "cmApi",
+      "to": "cmDb",
+      "label": "outbox: case-status-changed",
+      "variant": "emphasis",
+      "emphasis": true,
+      "y": 510
+    },
+    {
+      "id": "outbox-plan",
+      "from": "cmApi",
+      "to": "cmDb",
+      "label": "outbox: care-plan-activated",
+      "variant": "emphasis",
+      "emphasis": true,
+      "y": 544
+    },
+    {
+      "id": "commit",
+      "from": "cmDb",
+      "to": "cmApi",
+      "label": "COMMIT: all or nothing",
+      "variant": "return",
+      "emphasis": true,
+      "y": 578
+    },
+    {
+      "id": "created",
+      "from": "cmApi",
+      "to": "bff",
+      "label": "201 Created, Location, ETag",
+      "variant": "return",
+      "y": 626
+    },
+    {
+      "id": "created-spa",
+      "from": "bff",
+      "to": "spa",
+      "label": "201 → case page",
+      "variant": "return",
+      "note": "response seeds the case query",
+      "y": 660
+    },
+    {
+      "id": "relay",
+      "from": "cmApi",
+      "to": "bus",
+      "label": "Wolverine relays 3 envelopes",
+      "variant": "dashed",
+      "emphasis": true,
+      "note": "durability agent re-sends on failure",
+      "y": 732
+    },
+    {
+      "id": "to-audit",
+      "from": "bus",
+      "to": "audit",
+      "label": "3 events · sub audit",
+      "variant": "dashed",
+      "note": "hash-chained record each",
+      "y": 790
+    },
+    {
+      "id": "to-insights",
+      "from": "bus",
+      "to": "insights",
+      "label": "3 events · sub insights",
+      "variant": "dashed",
+      "note": "archive + projections",
+      "y": 848
+    }
+  ],
+  "activations": [
+    {
+      "participant": "bff",
+      "from": 171,
+      "to": 665,
+      "type": "security"
+    },
+    {
+      "participant": "cmApi",
+      "from": 229,
+      "to": 737,
+      "type": "backend"
+    },
+    {
+      "participant": "intake",
+      "from": 301,
+      "to": 379,
+      "type": "backend"
+    },
+    {
+      "participant": "cmDb",
+      "from": 437,
+      "to": 583,
+      "type": "database"
+    },
+    {
+      "participant": "bus",
+      "from": 727,
+      "to": 853,
+      "type": "messagebus"
+    },
+    {
+      "participant": "audit",
+      "from": 785,
+      "to": 815,
+      "type": "backend"
+    },
+    {
+      "participant": "insights",
+      "from": 843,
+      "to": 873,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Transactional outbox",
+      "items": [
+        "OpenCaseHandler stages case-opened, case-status-changed (Open → Active) and care-plan-activated through IIntegrationEventPublisher, then commits once",
+        "The case, the plan, its milestones and the outbox envelopes are stored together or not at all",
+        "Nothing reaches Service Bus before the commit; if the broker is down after it, the durability agent relays the stored envelopes later"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Who reacts",
+      "items": [
+        "The three topics have two subscriptions each in the AppHost: audit and insights",
+        "Coordination, notifications and monitoring do not subscribe to them: they react later to other events (milestone-missed, alert-raised)",
+        "Each subscriber handles an event at most once: durable inbox plus a unique event id in its own store"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Other outcomes",
+      "items": [
+        "Missing X-CSRF: the BFF answers 401 and forwards nothing",
+        "Invalid field: 400 validation problem, nothing stored, no event",
+        "Same Idempotency-Key again: the first 201 is replayed (an in-process store per API instance), no second case"
+      ]
+    }
+  ]
+}

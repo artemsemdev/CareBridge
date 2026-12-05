@@ -194,10 +194,11 @@ Planned: v2 system context, containers and Azure deployment ([#102](https://gith
 
 ### runtime
 
-Planned: sequence and dataflow diagrams of the core flows ([#103](https://github.com/artemsemdev/CareBridge/issues/103)).
-
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
+| Discharge to an active care plan: intake through the BFF, one transaction for the data and the outbox, the relay and the subscribers | sequence | [json](runtime/discharge-to-care-plan.sequence.json) | [html](runtime/discharge-to-care-plan.sequence.html) | [png](../images/runtime/discharge-to-care-plan.png), [dark png](../images/runtime/discharge-to-care-plan-dark.png), [webp](../images/runtime/discharge-to-care-plan.webp), [dark webp](../images/runtime/discharge-to-care-plan-dark.webp) | `d2c2c1e` |
+| Observation to dashboard: ingestion, rule evaluation, alert, task, notification, projection, live push and re-read | sequence | [json](runtime/observation-to-dashboard.sequence.json) | [html](runtime/observation-to-dashboard.sequence.html) | [png](../images/runtime/observation-to-dashboard.png), [dark png](../images/runtime/observation-to-dashboard-dark.png), [webp](../images/runtime/observation-to-dashboard.webp), [dark webp](../images/runtime/observation-to-dashboard-dark.webp) | `d2c2c1e` |
+| Event choreography: every integration event from its publisher through its topic to its subscribers, with a PHI class per event | dataflow | [json](runtime/event-choreography.dataflow.json) | [html](runtime/event-choreography.dataflow.html) | [png](../images/runtime/event-choreography.png), [dark png](../images/runtime/event-choreography-dark.png), [webp](../images/runtime/event-choreography.webp), [dark webp](../images/runtime/event-choreography-dark.webp) | `d2c2c1e` |
 
 ### domain
 
