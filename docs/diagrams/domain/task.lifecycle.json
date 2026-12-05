@@ -1,0 +1,118 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Care task lifecycle (coordination)",
+    "subtitle": "Any other status/action pair is refused: DomainError.InvalidTransition, 409 Conflict, nothing changes. The two assignee rules refuse with 403 (NotPermitted).",
+    "output": "docs/diagrams/domain/task.lifecycle.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "mainPath": ["open", "inprogress", "completed"],
+  "states": [
+    {
+      "id": "open",
+      "type": "start",
+      "label": "Open",
+      "sublabel": "in the work queue",
+      "tag": "assigned or not",
+      "explanation": "Created from a monitoring alert (CreateFromAlert: priority from the severity, due the priority's SLA after the alert was raised, one task per alert) or by a coordinator (CreateManual). Assign sets or changes the assignee on any task that is not closed, without changing its status.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTask.cs", "line": 158, "end_line": 271, "label": "CreateFromAlert / CreateManual" },
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTask.cs", "line": 324, "end_line": 346, "label": "Assign" },
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTaskStatus.cs", "line": 7, "end_line": 23 }
+      ]
+    },
+    {
+      "id": "inprogress",
+      "type": "active",
+      "label": "InProgress",
+      "sublabel": "assignee working on it",
+      "explanation": "Start assigns an unassigned task to the user who starts it. A task assigned to someone else is refused with 403 (task.assigned-to-another) until it is reassigned.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTask.cs", "line": 356, "end_line": 379, "label": "Start" },
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTask.cs", "line": 138, "end_line": 146, "label": "TargetStatus" },
+        { "path": "src/Contexts/Coordination/Coordination.Api/Features/Shared/DomainProblems.cs", "line": 23, "end_line": 33, "label": "409 / 403 mapping" }
+      ]
+    },
+    {
+      "id": "completed",
+      "type": "success",
+      "label": "Completed",
+      "sublabel": "publishes task-completed",
+      "tag": "terminal",
+      "explanation": "Only the assignee completes a task (403 task.only-assignee-completes for anyone else). Its status change publishes task-completed with the alert and milestone ids, which can complete a care-plan milestone.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTask.cs", "line": 389, "end_line": 408, "label": "Complete" }
+      ]
+    },
+    {
+      "id": "deferred",
+      "type": "waiting",
+      "label": "Deferred",
+      "sublabel": "cannot be done now",
+      "explanation": "The assignee stays. A deferred task is still overdue once its due date passes, and it is reopened before it is worked on again.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTask.cs", "line": 414, "end_line": 436, "label": "Defer / Reopen" },
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTask.cs", "line": 315, "end_line": 315, "label": "IsOverdue" }
+      ]
+    },
+    {
+      "id": "canceled",
+      "type": "neutral",
+      "label": "Canceled",
+      "sublabel": "no longer needed",
+      "tag": "terminal",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/CareTasks/CareTask.cs", "line": 442, "end_line": 454, "label": "Cancel" }
+      ]
+    }
+  ],
+  "transitions": [
+    { "id": "open-inprogress", "from": "open", "to": "inprogress", "label": "start", "note": "not assigned to another", "variant": "emphasis" },
+    { "id": "inprogress-completed", "from": "inprogress", "to": "completed", "label": "complete", "note": "assignee only", "variant": "emphasis" },
+    { "id": "inprogress-open", "from": "inprogress", "to": "open", "label": "reopen" },
+    { "id": "open-deferred", "from": "open", "to": "deferred", "label": "defer" },
+    { "id": "inprogress-deferred", "from": "inprogress", "to": "deferred", "label": "defer" },
+    { "id": "deferred-open", "from": "deferred", "to": "open", "label": "reopen" },
+    { "id": "open-canceled", "from": "open", "to": "canceled", "label": "cancel" },
+    { "id": "inprogress-canceled", "from": "inprogress", "to": "canceled", "label": "cancel" },
+    { "id": "deferred-canceled", "from": "deferred", "to": "canceled", "label": "cancel" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Guards",
+      "items": [
+        "start: an unassigned task is assigned to the caller; one assigned to someone else is 403 task.assigned-to-another (the 409 check runs first)",
+        "complete: only from InProgress and only by the assignee, else 403 task.only-assignee-completes",
+        "assign: any task that is not Completed or Canceled (else 409); the status does not change"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Refused: 409 Conflict",
+      "items": [
+        "Open: complete, reopen",
+        "InProgress: start",
+        "Deferred: start, complete, defer",
+        "Completed and Canceled: every action"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Covered by tests",
+      "items": [
+        "CareTaskLifecycleTests: all 9 allowed moves and every refused pair, plus the two 403 rules",
+        "CareTaskProperties: any sequence follows the state machine and the narrowing rules",
+        "TaskAcceptanceCasesTests: the v0.6 transition catalog; TaskCommandTests (API): 409 and 403"
+      ]
+    }
+  ]
+}

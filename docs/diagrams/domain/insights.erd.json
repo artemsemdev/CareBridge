@@ -1,0 +1,743 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Insights database (insights)",
+    "subtitle": "One PostgreSQL database per context. Columns, keys and indexes from the EF Core model snapshot; ids of other contexts are plain uuid columns, never foreign keys.",
+    "output": "docs/diagrams/domain/insights.erd.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "event_archive",
+      "label": "event_archive",
+      "sublabel": "every consumed event, replayable",
+      "tag": "event archive",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "event_type",
+          "type": "varchar(128)"
+        },
+        {
+          "name": "event_version",
+          "type": "integer"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "payload",
+          "type": "jsonb"
+        },
+        {
+          "name": "position",
+          "type": "bigint identity",
+          "key": "uk"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 31,
+          "end_line": 84,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ArchiveModel.cs",
+          "line": 66,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "projection_rebuilds",
+      "label": "projection_rebuilds",
+      "sublabel": "one row per rebuild",
+      "tag": "event archive",
+      "row": 1,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "checksum_after",
+          "type": "varchar(64)"
+        },
+        {
+          "name": "checksum_before",
+          "type": "varchar(64)"
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "projection_version",
+          "type": "integer"
+        },
+        {
+          "name": "replayed_events",
+          "type": "bigint"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "tail_events",
+          "type": "bigint"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 86,
+          "end_line": 157,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ArchiveModel.cs",
+          "line": 79,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "id": "case_state",
+      "label": "case_state",
+      "sublabel": "one row per case",
+      "tag": "case read models",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "discharged_on",
+          "type": "date null"
+        },
+        {
+          "name": "opened_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "readmitted_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "status_changed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 371,
+          "end_line": 431,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ProjectionModel.cs",
+          "line": 54,
+          "end_line": 62
+        }
+      ]
+    },
+    {
+      "id": "milestone_state",
+      "label": "milestone_state",
+      "sublabel": "one row per milestone",
+      "tag": "case read models",
+      "row": 1,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "milestone_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "care_plan_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "due_on",
+          "type": "date null"
+        },
+        {
+          "name": "milestone_code",
+          "type": "varchar(64) null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "status_changed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 433,
+          "end_line": 499,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ProjectionModel.cs",
+          "line": 93,
+          "end_line": 101
+        }
+      ]
+    },
+    {
+      "id": "case_timeline",
+      "label": "case_timeline",
+      "sublabel": "one row per event of a case",
+      "tag": "case read models",
+      "row": 2,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "alert_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "appointment_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "care_plan_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "category",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "event_type",
+          "type": "varchar(64)"
+        },
+        {
+          "name": "milestone_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "notification_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "observation_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "severity",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "summary",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "task_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 598,
+          "end_line": 697,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ProjectionModel.cs",
+          "line": 40,
+          "end_line": 52
+        }
+      ]
+    },
+    {
+      "id": "alert_state",
+      "label": "alert_state",
+      "sublabel": "one row per alert",
+      "tag": "work read models",
+      "row": 0,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "alert_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "acknowledged_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "alert_type",
+          "type": "varchar(32)"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "escalated_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "milestone_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "raised_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "rule_code",
+          "type": "varchar(128) null"
+        },
+        {
+          "name": "severity",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 218,
+          "end_line": 302,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ProjectionModel.cs",
+          "line": 64,
+          "end_line": 75
+        }
+      ]
+    },
+    {
+      "id": "task_state",
+      "label": "task_state",
+      "sublabel": "one row per task",
+      "tag": "work read models",
+      "row": 1,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "alert_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "assigned_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "assignee_user_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "milestone_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "priority",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "status_changed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "task_type_code",
+          "type": "varchar(64) null"
+        },
+        {
+          "name": "terms_set_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 501,
+          "end_line": 596,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ProjectionModel.cs",
+          "line": 77,
+          "end_line": 91
+        }
+      ]
+    },
+    {
+      "id": "appointment_state",
+      "label": "appointment_state",
+      "sublabel": "one row per appointment",
+      "tag": "work read models",
+      "row": 2,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "appointment_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "appointment_type",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "missed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "scheduled_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "status_changed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 304,
+          "end_line": 369,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ProjectionModel.cs",
+          "line": 103,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "alert_stats_daily",
+      "label": "alert_stats_daily",
+      "sublabel": "PK (day, severity)",
+      "tag": "daily metrics",
+      "row": 0,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "day",
+          "type": "date",
+          "key": "pk"
+        },
+        {
+          "name": "severity",
+          "type": "varchar(16)",
+          "key": "pk"
+        },
+        {
+          "name": "acknowledged",
+          "type": "integer"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "escalated",
+          "type": "integer"
+        },
+        {
+          "name": "raised",
+          "type": "integer"
+        },
+        {
+          "name": "resolved",
+          "type": "integer"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/Migrations/InsightsDbContextModelSnapshot.cs",
+          "line": 159,
+          "end_line": 216,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Insights/Insights.Api/Infrastructure/Persistence/ProjectionModel.cs",
+          "line": 113,
+          "end_line": 118
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Keys and indexes",
+      "items": [
+        "Each read model is keyed by the source aggregate id (case_id, alert_id, task_id, milestone_id, appointment_id) or by event_id; alert_stats_daily by (day, severity)",
+        "event_archive.position is an identity column, unique: the replay order; event_id is the primary key, so an event is archived once",
+        "No foreign keys: projections join on case_id and the other ids when queried, and are rebuilt from event_archive"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Conventions",
+      "items": [
+        "created_at, created_by, updated_at, updated_by and the xmin row version (optimistic concurrency, If-Match) come from ApplyCareBridgeConventions on every audited table",
+        "event_archive is excluded from the conventions (no xmin, no created/updated columns)"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Wolverine envelope tables (not entities)",
+      "items": [
+        "The EF model maps wolverine.wolverine_incoming_envelopes (durable inbox) and wolverine.wolverine_outgoing_envelopes (transactional outbox), excluded from this context's migrations",
+        "Wolverine creates and owns its schema in the migrator; an outbox row commits in the same transaction as the business rows"
+      ]
+    }
+  ]
+}

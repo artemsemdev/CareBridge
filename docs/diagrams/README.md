@@ -204,17 +204,32 @@ Planned: sequence and dataflow diagrams of the core flows ([#103](https://github
 
 ### domain
 
-Planned: lifecycles, ERDs and the coordinator workflow ([#104](https://github.com/artemsemdev/CareBridge/issues/104)).
+The state machines of the five aggregates, each with the guards, the refused (409) pairs and the domain tests that
+cover its transitions in its cards; one ERD per context database, from the EF Core model snapshot; and the care
+coordinator's daily loop through the SPA.
 
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
+| Case lifecycle (care-management) | lifecycle | [json](domain/case.lifecycle.json) | [html](domain/case.lifecycle.html) | [png](../images/domain/case.png), [dark png](../images/domain/case-dark.png), [webp](../images/domain/case.webp), [dark webp](../images/domain/case-dark.webp) | `d2c2c1e` |
+| Care plan and milestone lifecycle (care-management) | lifecycle | [json](domain/care-plan.lifecycle.json) | [html](domain/care-plan.lifecycle.html) | [png](../images/domain/care-plan.png), [dark png](../images/domain/care-plan-dark.png), [webp](../images/domain/care-plan.webp), [dark webp](../images/domain/care-plan-dark.webp) | `d2c2c1e` |
+| Alert lifecycle (monitoring) | lifecycle | [json](domain/alert.lifecycle.json) | [html](domain/alert.lifecycle.html) | [png](../images/domain/alert.png), [dark png](../images/domain/alert-dark.png), [webp](../images/domain/alert.webp), [dark webp](../images/domain/alert-dark.webp) | `d2c2c1e` |
+| Task lifecycle (coordination) | lifecycle | [json](domain/task.lifecycle.json) | [html](domain/task.lifecycle.html) | [png](../images/domain/task.png), [dark png](../images/domain/task-dark.png), [webp](../images/domain/task.webp), [dark webp](../images/domain/task-dark.webp) | `d2c2c1e` |
+| Appointment lifecycle (coordination) | lifecycle | [json](domain/appointment.lifecycle.json) | [html](domain/appointment.lifecycle.html) | [png](../images/domain/appointment.png), [dark png](../images/domain/appointment-dark.png), [webp](../images/domain/appointment.webp), [dark webp](../images/domain/appointment-dark.webp) | `d2c2c1e` |
+| Care management database | erd | [json](domain/care-management.erd.json) | [html](domain/care-management.erd.html) | [png](../images/domain/care-management.png), [dark png](../images/domain/care-management-dark.png), [webp](../images/domain/care-management.webp), [dark webp](../images/domain/care-management-dark.webp) | `d2c2c1e` |
+| Monitoring database | erd | [json](domain/monitoring.erd.json) | [html](domain/monitoring.erd.html) | [png](../images/domain/monitoring.png), [dark png](../images/domain/monitoring-dark.png), [webp](../images/domain/monitoring.webp), [dark webp](../images/domain/monitoring-dark.webp) | `d2c2c1e` |
+| Coordination database | erd | [json](domain/coordination.erd.json) | [html](domain/coordination.erd.html) | [png](../images/domain/coordination.png), [dark png](../images/domain/coordination-dark.png), [webp](../images/domain/coordination.webp), [dark webp](../images/domain/coordination-dark.webp) | `d2c2c1e` |
+| Notifications database | erd | [json](domain/notifications.erd.json) | [html](domain/notifications.erd.html) | [png](../images/domain/notifications.png), [dark png](../images/domain/notifications-dark.png), [webp](../images/domain/notifications.webp), [dark webp](../images/domain/notifications-dark.webp) | `d2c2c1e` |
+| Audit database | erd | [json](domain/audit.erd.json) | [html](domain/audit.erd.html) | [png](../images/domain/audit.png), [dark png](../images/domain/audit-dark.png), [webp](../images/domain/audit.webp), [dark webp](../images/domain/audit-dark.webp) | `d2c2c1e` |
+| Insights database | erd | [json](domain/insights.erd.json) | [html](domain/insights.erd.html) | [png](../images/domain/insights.png), [dark png](../images/domain/insights-dark.png), [webp](../images/domain/insights.webp), [dark webp](../images/domain/insights-dark.webp) | `d2c2c1e` |
+| Coordinator daily work (Cora) | workflow | [json](domain/coordinator-daily-work.workflow.json) | [html](domain/coordinator-daily-work.workflow.html) | [png](../images/domain/coordinator-daily-work.png), [dark png](../images/domain/coordinator-daily-work-dark.png), [webp](../images/domain/coordinator-daily-work.webp), [dark webp](../images/domain/coordinator-daily-work-dark.webp) | `d2c2c1e` |
 
 ### repository
 
-Planned: the repository and solution tree ([#104](https://github.com/artemsemdev/CareBridge/issues/104)).
+The solution at folder level: the top-level folders, the projects of `src/` and the four projects of a context.
 
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
+| CareBridge solution layout | tree | [json](repository/solution.tree.json) | [html](repository/solution.tree.html) | [png](../images/repository/solution.png), [dark png](../images/repository/solution-dark.png), [webp](../images/repository/solution.webp), [dark webp](../images/repository/solution-dark.webp) | `d2c2c1e` |
 
 ### delivery
 

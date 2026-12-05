@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Coordination database (coordination)",
+    "subtitle": "EF Core model snapshot; no foreign keys across contexts.",
+    "output": "docs/diagrams/domain/coordination.erd.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "care_tasks",
+      "label": "care_tasks",
+      "sublabel": "CareTask aggregate (work queue)",
+      "tag": "tasks",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "alert_id",
+          "type": "uuid null (unique if set)",
+          "key": "uk"
+        },
+        {
+          "name": "assigned_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "assignee_id",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "canceled_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "canceled_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "completed_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "deferred_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "description",
+          "type": "varchar(2000)"
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "milestone_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "opened_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "priority",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "priority_rank",
+          "type": "integer computed"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "title",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "type",
+          "type": "varchar(32)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Infrastructure/Persistence/Migrations/CoordinationDbContextModelSnapshot.cs",
+          "line": 162,
+          "end_line": 307,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Infrastructure/Persistence/CareTaskConfiguration.cs",
+          "line": 1,
+          "end_line": 95
+        }
+      ]
+    },
+    {
+      "id": "appointments",
+      "label": "appointments",
+      "sublabel": "Appointment aggregate",
+      "tag": "appointments",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "booked_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "booked_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "canceled_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "canceled_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "completed_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "duration_minutes",
+          "type": "integer"
+        },
+        {
+          "name": "location",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "milestone_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "missed_after",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "missed_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "missed_reason",
+          "type": "varchar(16) null"
+        },
+        {
+          "name": "no_show_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "no_show_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "proposed_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "scheduled_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "type",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Infrastructure/Persistence/Migrations/CoordinationDbContextModelSnapshot.cs",
+          "line": 31,
+          "end_line": 160,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Coordination/Coordination.Api/Infrastructure/Persistence/AppointmentConfiguration.cs",
+          "line": 1,
+          "end_line": 61
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Keys and indexes",
+      "items": [
+        "care_tasks.alert_id: unique where not null, so one monitoring alert gets at most one task",
+        "care_tasks: queue index (due_at, priority_rank desc, id); (assignee_id, status); (status, due_at); case_id",
+        "appointments: (scheduled_at, id) and (case_id, scheduled_at, id)",
+        "The two tables are independent: no foreign key between them. case_id, alert_id and milestone_id are ids from care-management and monitoring"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Conventions",
+      "items": [
+        "created_at, created_by, updated_at, updated_by and the xmin row version (optimistic concurrency, If-Match) come from ApplyCareBridgeConventions on every audited table",
+        "care_tasks.priority_rank is a stored computed column (Low 0 to Urgent 3)"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Wolverine envelope tables (not entities)",
+      "items": [
+        "The EF model maps wolverine.wolverine_incoming_envelopes (durable inbox) and wolverine.wolverine_outgoing_envelopes (transactional outbox), excluded from this context's migrations",
+        "Wolverine creates and owns its schema in the migrator; an outbox row commits in the same transaction as the business rows"
+      ]
+    }
+  ]
+}

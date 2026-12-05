@@ -1,0 +1,127 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Appointment lifecycle (coordination)",
+    "subtitle": "A missed appointment is a recorded fact, not a status. Any other status/action pair is refused: DomainError.InvalidTransition, 409 Conflict, nothing changes.",
+    "output": "docs/diagrams/domain/appointment.lifecycle.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "mainPath": ["proposed", "booked", "completed"],
+  "states": [
+    {
+      "id": "proposed",
+      "type": "start",
+      "label": "Proposed",
+      "sublabel": "time not confirmed yet",
+      "explanation": "Propose validates the case, the type (FollowUp, LabWork, Specialist), a start in the future and at most 365 days ahead, a duration of 5 to 480 minutes, a location of at most 200 characters and an optional care-plan milestone.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/Appointment.cs", "line": 165, "end_line": 215, "label": "Propose" },
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/Appointment.cs", "line": 144, "end_line": 151, "label": "TargetStatus" },
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/AppointmentStatus.cs", "line": 7, "end_line": 39 }
+      ]
+    },
+    {
+      "id": "booked",
+      "type": "active",
+      "label": "Booked",
+      "sublabel": "confirmed, miss check scheduled",
+      "explanation": "Book records who and when and fixes MissedAfter: the start plus the grace period of MissedAppointmentPolicy (4 hours by default). An appointment whose start has passed cannot be booked: 409 with rule appointment.start-in-the-past.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/Appointment.cs", "line": 258, "end_line": 279, "label": "Book" },
+        { "path": "src/Contexts/Coordination/Coordination.Api/Features/Shared/DomainProblems.cs", "line": 23, "end_line": 33, "label": "409 mapping" }
+      ]
+    },
+    {
+      "id": "missed",
+      "type": "waiting",
+      "label": "Booked, reported missed",
+      "sublabel": "status stays Booked",
+      "tag": "MissedAt set",
+      "explanation": "The missed-appointment check, scheduled at booking for MissedAfter, finds the appointment still Booked and records MissedAt with reason not-completed (AppointmentMissed). It does not mark a no-show: only a coordinator knows the patient did not attend, and a visit recorded late can still be completed.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/Appointment.cs", "line": 375, "end_line": 406, "label": "DetectMissed" },
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/MissedAppointmentPolicy.cs" }
+      ]
+    },
+    {
+      "id": "completed",
+      "type": "success",
+      "label": "Completed",
+      "sublabel": "publishes appointment-completed",
+      "tag": "terminal",
+      "explanation": "Records who and when. Its status change publishes appointment-completed with the milestone id, which can complete a care-plan milestone.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/Appointment.cs", "line": 289, "end_line": 301, "label": "Complete" }
+      ]
+    },
+    {
+      "id": "noshow",
+      "type": "failure",
+      "label": "NoShow",
+      "sublabel": "patient did not attend",
+      "tag": "terminal",
+      "explanation": "A coordinator marks it. Unless the check reported it missed already, it is now missed with reason no-show (AppointmentMissed); an appointment is reported missed at most once.",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/Appointment.cs", "line": 328, "end_line": 346, "label": "MarkNoShow" }
+      ]
+    },
+    {
+      "id": "canceled",
+      "type": "neutral",
+      "label": "Canceled",
+      "sublabel": "called off",
+      "tag": "terminal",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Domain/Appointments/Appointment.cs", "line": 307, "end_line": 319, "label": "Cancel" }
+      ]
+    }
+  ],
+  "transitions": [
+    { "id": "proposed-booked", "from": "proposed", "to": "booked", "label": "book", "note": "start still ahead", "variant": "emphasis" },
+    { "id": "booked-completed", "from": "booked", "to": "completed", "label": "complete", "variant": "emphasis" },
+    { "id": "proposed-canceled", "from": "proposed", "to": "canceled", "label": "cancel" },
+    { "id": "booked-canceled", "from": "booked", "to": "canceled", "label": "cancel" },
+    { "id": "booked-noshow", "from": "booked", "to": "noshow", "label": "mark no-show", "variant": "security" },
+    { "id": "booked-missed", "from": "booked", "to": "missed", "label": "grace passed", "note": "scheduled check", "variant": "dashed" },
+    { "id": "missed-completed", "from": "missed", "to": "completed", "label": "complete late" },
+    { "id": "missed-noshow", "from": "missed", "to": "noshow", "label": "no-show" },
+    { "id": "missed-canceled", "from": "missed", "to": "canceled", "label": "cancel" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Guards",
+      "items": [
+        "book: only while the start is still ahead, else 409 rule appointment.start-in-the-past (the 409 InvalidTransition check runs first)",
+        "missed check: idempotent (AlreadyMissed), stale when scheduled for another booking (StaleMissCheck), not due before MissedAfter (MissNotDue); on a Proposed or closed appointment it is an InvalidTransition",
+        "Completing after a miss keeps MissedAt; marking a no-show after a miss raises no second AppointmentMissed"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Refused: 409 Conflict",
+      "items": [
+        "Proposed: complete, mark no-show",
+        "Booked: book",
+        "Completed, Canceled and NoShow: every action"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Covered by tests",
+      "items": [
+        "AppointmentLifecycleTests: the full status x action table (TargetStatus and Apply), booking rule, completion after a miss, no-show after a miss",
+        "MissedDetectionTests: the check on a fake clock, idempotency, stale and early checks, closed and proposed appointments",
+        "AppointmentProperties: any sequence follows the state machine and reports a miss at most once; AppointmentCommandTests (API): 409"
+      ]
+    }
+  ]
+}

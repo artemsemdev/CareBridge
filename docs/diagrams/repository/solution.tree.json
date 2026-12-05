@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "title": "CareBridge solution layout",
+    "subtitle": "Top-level folders of the repository and the projects of src/. Every context has the same four projects; only Contracts may be referenced by another context.",
+    "output": "docs/diagrams/repository/solution.tree.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "layout": {
+    "direction": "right"
+  },
+  "nodes": [
+    { "id": "repo", "label": "CareBridge/", "sublabel": "CareBridge.slnx, global.json", "sources": [{ "path": "CareBridge.slnx" }] },
+
+    { "id": "src", "label": "src/", "parent": "repo", "sublabel": "the running system", "sources": [{ "path": "src" }] },
+    { "id": "apphost", "label": "AppHost/", "parent": "src", "sublabel": "Aspire AppHost, Hosting extensions", "sources": [{ "path": "src/AppHost" }] },
+    { "id": "bff", "label": "Bff/", "parent": "src", "sublabel": "YARP BFF, sessions, live hub", "sources": [{ "path": "src/Bff" }] },
+    { "id": "buildingblocks", "label": "BuildingBlocks/", "parent": "src", "sublabel": "Api, Data, Messaging, Security…", "sources": [{ "path": "src/BuildingBlocks" }] },
+    { "id": "servicedefaults", "label": "ServiceDefaults/", "parent": "src", "sublabel": "telemetry, health, resilience", "sources": [{ "path": "src/ServiceDefaults" }] },
+    { "id": "frontend", "label": "Frontend/", "parent": "src", "sublabel": "React + Vite SPA (pnpm)", "sources": [{ "path": "src/Frontend" }] },
+    { "id": "contexts", "label": "Contexts/", "parent": "src", "sublabel": "six bounded contexts", "sources": [{ "path": "src/Contexts" }] },
+
+    { "id": "cm", "label": "CareManagement/", "parent": "contexts", "sublabel": "cases, care plans", "sources": [{ "path": "src/Contexts/CareManagement" }] },
+    { "id": "cm_domain", "label": "CareManagement.Domain/", "parent": "cm", "sublabel": "aggregates, rules", "sources": [{ "path": "src/Contexts/CareManagement/CareManagement.Domain" }] },
+    { "id": "cm_api", "label": "CareManagement.Api/", "parent": "cm", "sublabel": "Features/ slices, EF Core", "sources": [{ "path": "src/Contexts/CareManagement/CareManagement.Api" }] },
+    { "id": "cm_contracts", "label": "CareManagement.Contracts/", "parent": "cm", "sublabel": "integration events", "sources": [{ "path": "src/Contexts/CareManagement/CareManagement.Contracts" }] },
+    { "id": "cm_migrator", "label": "CareManagement.Migrator/", "parent": "cm", "sublabel": "migrations, Wolverine schema", "sources": [{ "path": "src/Contexts/CareManagement/CareManagement.Migrator" }] },
+    { "id": "mon", "label": "Monitoring/", "parent": "contexts", "sublabel": "observations, alerts", "sources": [{ "path": "src/Contexts/Monitoring" }] },
+    { "id": "coord", "label": "Coordination/", "parent": "contexts", "sublabel": "tasks, appointments", "sources": [{ "path": "src/Contexts/Coordination" }] },
+    { "id": "notif", "label": "Notifications/", "parent": "contexts", "sublabel": "in-app, e-mail", "sources": [{ "path": "src/Contexts/Notifications" }] },
+    { "id": "audit", "label": "Audit/", "parent": "contexts", "sublabel": "append-only audit trail", "sources": [{ "path": "src/Contexts/Audit" }] },
+    { "id": "insights", "label": "Insights/", "parent": "contexts", "sublabel": "event archive, read models", "sources": [{ "path": "src/Contexts/Insights" }] },
+
+    { "id": "tests", "label": "tests/", "parent": "repo", "sublabel": "unit, integration, contract, architecture, AppHost", "sources": [{ "path": "tests" }] },
+    { "id": "e2e", "label": "e2e/", "parent": "tests", "sublabel": "Playwright", "sources": [{ "path": "tests/e2e" }] },
+    { "id": "perf", "label": "performance/", "parent": "tests", "sublabel": "k6 budgets", "sources": [{ "path": "tests/performance" }] },
+
+    { "id": "contracts", "label": "contracts/", "parent": "repo", "sublabel": "event schemas, OpenAPI documents", "sources": [{ "path": "contracts" }] },
+
+    { "id": "tools", "label": "tools/", "parent": "repo", "sublabel": "operator and demo tools", "sources": [{ "path": "tools" }] },
+    { "id": "devicesim", "label": "DeviceSimulator/", "parent": "tools", "sublabel": "synthetic readings", "sources": [{ "path": "tools/DeviceSimulator" }] },
+    { "id": "deadletters", "label": "DeadLetters/", "parent": "tools", "sublabel": "list, replay, purge", "sources": [{ "path": "tools/DeadLetters" }] },
+
+    { "id": "infra", "label": "infra/", "parent": "repo", "sublabel": "identity and IaC", "sources": [{ "path": "infra" }] },
+    { "id": "infra_azure", "label": "azure/", "parent": "infra", "sublabel": "Bicep generated from the AppHost", "sources": [{ "path": "infra/azure" }] },
+    { "id": "infra_entra", "label": "entra/", "parent": "infra", "sublabel": "Entra ID setup script", "sources": [{ "path": "infra/entra" }] },
+    { "id": "infra_keycloak", "label": "keycloak/", "parent": "infra", "sublabel": "local realm, personas", "sources": [{ "path": "infra/keycloak" }] },
+
+    { "id": "scripts", "label": "scripts/", "parent": "repo", "sublabel": "CI and release scripts", "sources": [{ "path": "scripts" }] },
+    { "id": "scripts_ci", "label": "ci/", "parent": "scripts", "sublabel": "what each CI job runs", "sources": [{ "path": "scripts/ci" }] },
+    { "id": "scripts_azure", "label": "azure/", "parent": "scripts", "sublabel": "deploy.sh and helpers (templates only)", "sources": [{ "path": "scripts/azure" }] },
+
+    { "id": "templates", "label": "templates/", "parent": "repo", "sublabel": "new-context scaffold", "sources": [{ "path": "templates/carebridge-context" }] },
+    { "id": "docs", "label": "docs/", "parent": "repo", "sublabel": "architecture, ADRs, product, diagrams", "sources": [{ "path": "docs" }] },
+    { "id": "spikes", "label": "spikes/", "parent": "repo", "sublabel": "messaging spike", "sources": [{ "path": "spikes/messaging" }] }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Every context, four projects",
+      "items": [
+        "<Context>.Domain: aggregates and rules, no infrastructure",
+        "<Context>.Api: Minimal API vertical slices, EF Core, Wolverine handlers",
+        "<Context>.Contracts: integration events, the only project another context may reference",
+        "<Context>.Migrator: applies the migrations and the Wolverine schema"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Tests per ADR-019",
+      "items": [
+        "<Context>.Domain.Tests, .Api.Tests, .Integration.Tests (Testcontainers)",
+        "Architecture.Tests enforce the dependency rules; Contracts.Tests the event snapshots",
+        "CareBridge.AppHost.Tests: AppHost model and smoke tests; e2e/ Playwright; performance/ k6"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Not deployed",
+      "items": [
+        "infra/azure is generated from the AppHost and verified in CI; it is a template, never applied",
+        "scripts/azure holds the deploy inputs for whoever applies it"
+      ]
+    }
+  ]
+}

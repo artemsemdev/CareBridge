@@ -1,0 +1,324 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Coordinator daily work (Cora)",
+    "subtitle": "Cora's loop through the SPA: every screen and action shown exists for the care coordinator role. The contexts' events feed her queues and inbox; live pushes refresh the screens.",
+    "output": "docs/diagrams/domain/coordinator-daily-work.workflow.html",
+    "locale": "en",
+    "animation": "trace",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "frontend": { "label": "SPA screen" },
+        "backend": { "label": "Context event handler" },
+        "security": { "label": "Sign-in (BFF)" },
+        "messagebus": { "label": "Live push (BFF)" }
+      }
+    },
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "lanes": [
+    { "id": "events", "label": "Contexts react (events)" },
+    { "id": "session", "label": "Session (BFF)" },
+    { "id": "overview", "label": "Start of day" },
+    { "id": "queues", "label": "Queues" },
+    { "id": "casepage", "label": "Case page" },
+    { "id": "casetabs", "label": "Case tabs" }
+  ],
+  "phases": [
+    { "id": "start", "label": "Sign in + overview", "fromCol": 0, "toCol": 1 },
+    { "id": "triage", "label": "Triage + work", "fromCol": 2, "toCol": 4, "variant": "emphasis" },
+    { "id": "followup", "label": "Case follow-up", "fromCol": 5, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": ["signin", "home", "dashboard", "inbox", "alerts", "tasks", "drawer", "casedetail", "careplan"],
+  "nodes": [
+    {
+      "id": "signin",
+      "lane": "session",
+      "col": 0,
+      "type": "security",
+      "label": "Sign in",
+      "sublabel": "OIDC, cookie session",
+      "explanation": "The BFF signs Cora in with OpenID Connect (Keycloak locally) and keeps the tokens in its cookie session; the SPA never sees a token. Her role, care coordinator, grants cases, care plans, observations, alerts triage, coordination read/write/assign, the inbox and insights read; not the audit log.",
+      "sources": [
+        { "path": "src/Bff/CareBridge.Bff/Authentication/BffAuthenticationExtensions.cs", "line": 18, "end_line": 60, "label": "cookie + OIDC" },
+        { "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Security/RolePermissions.cs", "line": 14, "end_line": 32, "label": "care coordinator permissions" }
+      ]
+    },
+    {
+      "id": "live",
+      "lane": "session",
+      "col": 1,
+      "type": "messagebus",
+      "label": "Live hub",
+      "sublabel": "SignalR pushes",
+      "explanation": "The BFF's live hub pushes PHI-free ids when an alert, a task or a notification changes; the SPA invalidates the matching queries and reads again through the APIs. Without the connection the screens poll every 30 seconds.",
+      "sources": [
+        { "path": "src/Bff/CareBridge.Bff/Live/LiveHub.cs", "line": 6, "end_line": 26 },
+        { "path": "src/Frontend/src/app/live/live-updates.ts", "line": 65, "end_line": 86, "label": "startLiveUpdates" }
+      ]
+    },
+    {
+      "id": "home",
+      "lane": "overview",
+      "col": 0,
+      "type": "frontend",
+      "label": "Home",
+      "sublabel": "/ (welcome)",
+      "explanation": "Cora lands on Home after sign-in: a welcome page, since only the operations manager has a landing screen of his own (the dashboard). The sidebar lists the screens her permissions allow.",
+      "sources": [
+        { "path": "src/Frontend/src/routes/index.tsx", "line": 5, "end_line": 29 },
+        { "path": "src/Frontend/src/shared/layout/navigation.ts", "line": 172, "end_line": 196, "label": "landingByRole" },
+        { "path": "src/Frontend/src/app/HomePage.tsx", "line": 6, "end_line": 30 }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "lane": "overview",
+      "col": 1,
+      "type": "frontend",
+      "label": "Dashboard",
+      "sublabel": "/insights",
+      "explanation": "The operations dashboard (insights.read): key figures, alerts per day, task SLA compliance and the workload by coordinator over 7, 30 or 90 days. The KPI cards link to the alert queue and the work queue.",
+      "sources": [
+        { "path": "src/Frontend/src/routes/insights.tsx", "line": 10, "end_line": 24 },
+        { "path": "src/Frontend/src/features/insights/dashboard/DashboardPage.tsx", "line": 22, "end_line": 33 },
+        { "path": "src/Frontend/src/features/insights/dashboard/KpiCards.tsx", "line": 90, "end_line": 130, "label": "links to the queues" }
+      ]
+    },
+    {
+      "id": "inbox",
+      "lane": "overview",
+      "col": 2,
+      "type": "frontend",
+      "label": "Inbox + bell",
+      "sublabel": "/inbox",
+      "explanation": "The header bell shows the unread count and the newest notifications; the inbox has them all, unread only on request. Opening one marks it read and follows its link: an alert goes to /alerts?caseId=, a missed appointment to the case's Appointments tab.",
+      "sources": [
+        { "path": "src/Frontend/src/routes/inbox.tsx", "line": 6, "end_line": 15 },
+        { "path": "src/Frontend/src/features/notifications/center/NotificationBell.tsx", "line": 16, "end_line": 23 },
+        { "path": "src/Contexts/Notifications/Notifications.Api/Infrastructure/Templates/NotificationTemplates.cs", "line": 180, "end_line": 191, "label": "notification links" }
+      ]
+    },
+    {
+      "id": "alerts",
+      "lane": "queues",
+      "col": 2,
+      "type": "frontend",
+      "label": "Alert queue",
+      "sublabel": "/alerts: ack, resolve",
+      "tag": "alerts.triage",
+      "explanation": "Alerts in triage order (most severe, then oldest), with filters in the address. Cora acknowledges, acknowledges a selection in one batch, or resolves with a note; keyboard shortcuts; an Open Critical alert counts down to its escalation. A 409 says someone else handled it, a 412 that it changed. Each row links to its case.",
+      "sources": [
+        { "path": "src/Frontend/src/routes/alerts.tsx", "line": 6, "end_line": 15 },
+        { "path": "src/Frontend/src/features/monitoring/alerts/AlertQueuePage.tsx", "line": 46, "end_line": 58 },
+        { "path": "src/Frontend/src/features/monitoring/alerts/use-alert-triage.ts", "line": 20, "end_line": 37 }
+      ]
+    },
+    {
+      "id": "tasks",
+      "lane": "queues",
+      "col": 3,
+      "type": "frontend",
+      "label": "Work queue",
+      "sublabel": "/tasks: mine, overdue",
+      "explanation": "Tasks earliest due first. Views: assigned to me (the default), due soon, overdue, unassigned, everyone; filters for status, priority, type and case; board or list. Start, complete and reopen from a card or a row.",
+      "sources": [
+        { "path": "src/Frontend/src/routes/tasks.tsx", "line": 6, "end_line": 16 },
+        { "path": "src/Frontend/src/features/coordination/tasks/TaskQueuePage.tsx", "line": 36, "end_line": 49 },
+        { "path": "src/Frontend/src/features/coordination/tasks/task-queue-search.ts", "line": 57, "end_line": 70, "label": "views" }
+      ]
+    },
+    {
+      "id": "drawer",
+      "lane": "queues",
+      "col": 4,
+      "type": "frontend",
+      "label": "Task drawer",
+      "sublabel": "start, complete, defer",
+      "tag": "coordination.write",
+      "explanation": "The task in a drawer (?task=): every lifecycle action (start, complete, reopen, defer, cancel) and the assignment (coordination.assign), each over the task's ETag. It links to the task's case and to its alert.",
+      "sources": [
+        { "path": "src/Frontend/src/features/coordination/tasks/use-task-actions.ts", "line": 19, "end_line": 35 },
+        { "path": "src/Frontend/src/features/coordination/tasks/task-actions.ts", "line": 7, "end_line": 43 },
+        { "path": "src/Frontend/src/features/coordination/tasks/TaskDetails.tsx", "line": 115, "end_line": 155, "label": "case and alert links" }
+      ]
+    },
+    {
+      "id": "caselist",
+      "lane": "casepage",
+      "col": 3,
+      "type": "frontend",
+      "label": "Cases",
+      "sublabel": "/cases, New case",
+      "tag": "cases.write",
+      "explanation": "The caseload with filters, sort and Load more. New case opens the intake in a sheet; on 201 the app goes straight to the new case, opened with its activated care plan.",
+      "sources": [
+        { "path": "src/Frontend/src/features/care-management/cases/CaseListPage.tsx", "line": 26, "end_line": 40 },
+        { "path": "src/Frontend/src/features/care-management/intake/NewCaseSheet.tsx", "line": 20, "end_line": 50 }
+      ]
+    },
+    {
+      "id": "casedetail",
+      "lane": "casepage",
+      "col": 4,
+      "type": "frontend",
+      "label": "Case overview",
+      "sublabel": "hold, resume, close",
+      "explanation": "One case with its sections as tabs (?tab=). The Overview carries the case status actions: put on hold, resume, close with an outcome, mark readmitted. Cora has no Audit tab (no audit.read).",
+      "sources": [
+        { "path": "src/Frontend/src/routes/cases.$caseId.tsx", "line": 8, "end_line": 19 },
+        { "path": "src/Frontend/src/features/care-management/case-detail/CaseDetailPage.tsx", "line": 41, "end_line": 59 },
+        { "path": "src/Frontend/src/features/care-management/overview/CaseStatusActions.tsx", "line": 11, "end_line": 29 }
+      ]
+    },
+    {
+      "id": "careplan",
+      "lane": "casepage",
+      "col": 5,
+      "type": "frontend",
+      "label": "Care plan tab",
+      "sublabel": "complete, skip",
+      "explanation": "The plan and its milestones; Cora completes a due milestone or skips one with a reason, over the plan's ETag. A missed milestone is completed late only by its follow-up task or an appointment.",
+      "sources": [
+        { "path": "src/Frontend/src/features/care-management/care-plan/CarePlanTab.tsx", "line": 29, "end_line": 34 },
+        { "path": "src/Frontend/src/features/care-management/care-plan/use-milestone-actions.ts", "line": 15, "end_line": 28 }
+      ]
+    },
+    {
+      "id": "observations",
+      "lane": "casetabs",
+      "col": 4,
+      "type": "frontend",
+      "label": "Observations",
+      "sublabel": "record, case alerts",
+      "explanation": "The readings, a form to record one by hand (observations.record) and, in the side column, the case's unresolved alerts, which show a new alert without a reload.",
+      "sources": [
+        { "path": "src/Frontend/src/features/monitoring/record/RecordObservationCard.tsx", "line": 36, "end_line": 45 },
+        { "path": "src/Frontend/src/features/monitoring/alerts/CaseAlertsPanel.tsx", "line": 35, "end_line": 44 }
+      ]
+    },
+    {
+      "id": "appointments",
+      "lane": "casetabs",
+      "col": 5,
+      "type": "frontend",
+      "label": "Appointments tab",
+      "sublabel": "propose, book, complete",
+      "explanation": "The case's appointments in start order, missed and overdue ones marked; propose (with an Idempotency-Key), book, complete, mark a no-show or cancel. The /appointments page across cases is a placeholder, not built yet.",
+      "sources": [
+        { "path": "src/Frontend/src/features/coordination/appointments/CaseAppointmentsTab.tsx", "line": 39, "end_line": 45 },
+        { "path": "src/Frontend/src/features/coordination/appointments/use-appointment-actions.ts", "line": 33, "end_line": 38 },
+        { "path": "src/Frontend/src/routes/appointments.tsx", "line": 5, "end_line": 22, "label": "placeholder" }
+      ]
+    },
+    {
+      "id": "raised",
+      "lane": "events",
+      "col": 1,
+      "type": "backend",
+      "label": "Alert raised",
+      "sublabel": "rule hit, missed milestone",
+      "explanation": "Monitoring raises an alert when a reading hits a rule, or when care-management reports a missed milestone, and publishes alert-raised through its outbox.",
+      "sources": [
+        { "path": "src/Contexts/Monitoring/Monitoring.Api/Features/RaiseAlerts/RuleHitAlerting.cs", "line": 14, "end_line": 17 },
+        { "path": "src/Contexts/Monitoring/Monitoring.Api/Features/RaiseAlerts/MissedMilestoneAlerting.cs", "line": 1, "end_line": 83 }
+      ]
+    },
+    {
+      "id": "notified",
+      "lane": "events",
+      "col": 2,
+      "type": "backend",
+      "label": "Notified",
+      "sublabel": "in-app, e-mail",
+      "explanation": "Notifications handles alert-raised and alert-escalated: at most one notification per recipient and channel.",
+      "sources": [
+        { "path": "src/Contexts/Notifications/Notifications.Api/Features/Notify/AlertEventsHandler.cs", "line": 10, "end_line": 28 }
+      ]
+    },
+    {
+      "id": "taskcreated",
+      "lane": "events",
+      "col": 3,
+      "type": "backend",
+      "label": "Task created",
+      "sublabel": "one per alert",
+      "explanation": "Coordination creates the alert's follow-up task, at most once per alert (unique alert_id), for alerts at or above the minimum severity (every alert by default).",
+      "sources": [
+        { "path": "src/Contexts/Coordination/Coordination.Api/Features/CreateAlertTasks/AlertTaskCreation.cs", "line": 13, "end_line": 31 }
+      ]
+    },
+    {
+      "id": "milestone",
+      "lane": "events",
+      "col": 5,
+      "type": "backend",
+      "label": "Milestone done",
+      "sublabel": "task or appointment",
+      "explanation": "Care-management handles task-completed and appointment-completed that carry a milestone id, and completes the milestone (late, when it was missed).",
+      "sources": [
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/CompleteMilestoneFromCoordination/TaskCompletedHandler.cs", "line": 1, "end_line": 48 },
+        { "path": "src/Contexts/CareManagement/CareManagement.Api/Features/CompleteMilestoneFromCoordination/AppointmentCompletedHandler.cs", "line": 1, "end_line": 49 },
+        { "path": "docs/product/core-workflows.md", "line": 248, "end_line": 276, "label": "missed-milestone follow-up" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "signin", "to": "home", "label": "lands", "variant": "emphasis", "route": "drop", "fromSide": "bottom", "toSide": "top" },
+    { "from": "home", "to": "dashboard", "label": "nav", "variant": "emphasis" },
+    { "from": "dashboard", "to": "inbox", "label": "bell", "variant": "emphasis" },
+    { "from": "dashboard", "to": "alerts", "label": "KPI link", "variant": "dashed", "fromSide": "bottom", "toSide": "left" },
+    { "from": "inbox", "to": "alerts", "label": "open", "variant": "emphasis", "route": "drop", "fromSide": "bottom", "toSide": "top" },
+    { "from": "alerts", "to": "tasks", "label": "follow up", "variant": "emphasis" },
+    { "from": "tasks", "to": "drawer", "label": "open task", "variant": "emphasis" },
+    { "from": "drawer", "to": "casedetail", "label": "open case", "variant": "emphasis", "route": "drop", "fromSide": "bottom", "toSide": "top" },
+    { "from": "casedetail", "to": "careplan", "label": "tab", "variant": "emphasis" },
+    { "from": "caselist", "to": "casedetail", "label": "row" },
+    { "from": "casedetail", "to": "observations", "label": "tab", "route": "drop", "fromSide": "bottom", "toSide": "top" },
+    { "from": "careplan", "to": "appointments", "label": "tab", "route": "drop", "fromSide": "bottom", "toSide": "top" },
+    { "from": "raised", "to": "notified", "label": "alert-raised", "variant": "dashed" },
+    { "from": "raised", "to": "taskcreated", "label": "alert-raised", "variant": "dashed", "route": "up-channel", "fromSide": "top", "toSide": "top" },
+    { "from": "notified", "to": "inbox", "label": "notification", "variant": "dashed", "route": "drop", "fromSide": "bottom", "toSide": "top" },
+    { "from": "taskcreated", "to": "tasks", "label": "new task", "variant": "dashed", "route": "drop", "fromSide": "bottom", "toSide": "top" },
+    { "from": "raised", "to": "live", "label": "push", "variant": "dashed", "route": "drop", "fromSide": "bottom", "toSide": "top" },
+    { "from": "drawer", "to": "milestone", "label": "task-completed", "variant": "dashed" },
+    { "from": "milestone", "to": "careplan", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "The loop",
+      "items": [
+        "Sign in, glance at the dashboard, read the inbox",
+        "Triage the alert queue: acknowledge, resolve with a note",
+        "Work the queue: start and complete the follow-up tasks, open the case for context",
+        "On the case: milestones, readings, appointments, the case status"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "What feeds it",
+      "items": [
+        "alert-raised gives a notification (Notifications) and a follow-up task (Coordination); each consumer has its own subscription",
+        "A follow-up task or an appointment completes its milestone, late if it was missed",
+        "Live pushes from the BFF refresh the queues, the inbox and the dashboard"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Not built yet",
+      "items": [
+        "Home is a welcome page; the dashboard is /insights",
+        "/appointments across cases is a placeholder: appointments live on the case's tab",
+        "The Audit tab and /audit need audit.read, which Cora does not have"
+      ]
+    }
+  ]
+}

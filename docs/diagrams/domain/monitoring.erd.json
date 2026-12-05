@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Monitoring database (monitoring)",
+    "subtitle": "One PostgreSQL database per context. Columns, keys and indexes from the EF Core model snapshot; ids of other contexts are plain uuid columns, never foreign keys.",
+    "output": "docs/diagrams/domain/monitoring.erd.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "observations",
+      "label": "observations",
+      "sublabel": "Observation aggregate (readings)",
+      "tag": "readings",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "source",
+          "type": "text"
+        },
+        {
+          "name": "code",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "unit",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "value",
+          "type": "numeric(6,2)"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Infrastructure/Persistence/Migrations/MonitoringDbContextModelSnapshot.cs",
+          "line": 204,
+          "end_line": 282,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Infrastructure/Persistence/ObservationConfiguration.cs",
+          "line": 1,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "alerts",
+      "label": "alerts",
+      "sublabel": "Alert aggregate (triage queue)",
+      "tag": "alerts",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "acknowledged_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "acknowledged_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "deduplication_key",
+          "type": "varchar(64) null (unique per case)"
+        },
+        {
+          "name": "description",
+          "type": "varchar(1000)"
+        },
+        {
+          "name": "escalated_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "evidence",
+          "type": "jsonb null"
+        },
+        {
+          "name": "last_occurred_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "milestone_id",
+          "type": "uuid null (unique if set)",
+          "key": "uk"
+        },
+        {
+          "name": "observation_code",
+          "type": "varchar(10) null"
+        },
+        {
+          "name": "observation_id",
+          "type": "uuid null"
+        },
+        {
+          "name": "observation_ids",
+          "type": "uuid[]"
+        },
+        {
+          "name": "raised_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "repeat_count",
+          "type": "integer"
+        },
+        {
+          "name": "resolution_note",
+          "type": "varchar(1000) null"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz null"
+        },
+        {
+          "name": "resolved_by",
+          "type": "varchar(256) null"
+        },
+        {
+          "name": "xmin",
+          "type": "xid (system, row version)"
+        },
+        {
+          "name": "rule_id",
+          "type": "varchar(64) null"
+        },
+        {
+          "name": "rule_version",
+          "type": "integer null"
+        },
+        {
+          "name": "severity",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "severity_rank",
+          "type": "integer computed"
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)"
+        },
+        {
+          "name": "title",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "type",
+          "type": "varchar(32)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_by",
+          "type": "varchar(256) null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Infrastructure/Persistence/Migrations/MonitoringDbContextModelSnapshot.cs",
+          "line": 31,
+          "end_line": 202,
+          "label": "snapshot"
+        },
+        {
+          "path": "src/Contexts/Monitoring/Monitoring.Api/Infrastructure/Persistence/AlertConfiguration.cs",
+          "line": 1,
+          "end_line": 130
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "observation-alerts",
+      "from": "observations",
+      "to": "alerts",
+      "label": "observation_id, observation_ids[] (logical, no FK)",
+      "fromCardinality": "one",
+      "toCardinality": "many",
+      "fromOptional": true,
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Keys and indexes",
+      "items": [
+        "alerts.milestone_id: unique where not null (one missed-milestone alert per milestone)",
+        "alerts: unique (case_id, deduplication_key) where deduplication_key is not null: at most one alert per case and rule absorbs repeats",
+        "alerts: triage index (severity_rank desc, raised_at, id); severity_rank is a stored computed column",
+        "observations: (case_id, effective_at desc, id) and (case_id, code, effective_at desc, id) for the charts",
+        "No foreign key: an alert names its raising observation and repeat observations by id (uuid, uuid[]); a missed-milestone alert has none"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Conventions",
+      "items": [
+        "created_at, created_by, updated_at, updated_by and the xmin row version (optimistic concurrency, If-Match) come from ApplyCareBridgeConventions on every audited table",
+        "alerts.evidence is jsonb: what the rule decided on"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Wolverine envelope tables (not entities)",
+      "items": [
+        "The EF model maps wolverine.wolverine_incoming_envelopes (durable inbox) and wolverine.wolverine_outgoing_envelopes (transactional outbox), excluded from this context's migrations",
+        "Wolverine creates and owns its schema in the migrator; an outbox row commits in the same transaction as the business rows"
+      ]
+    }
+  ]
+}
