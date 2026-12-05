@@ -2,6 +2,7 @@ using Azure.Core;
 using CareBridge.Bff.AccessAudit;
 using CareBridge.Bff.Authentication;
 using CareBridge.Bff.Configuration;
+using CareBridge.Bff.Demo;
 using CareBridge.Bff.Endpoints;
 using CareBridge.Bff.Live;
 using CareBridge.Bff.Persistence;
@@ -46,6 +47,7 @@ public static class BffHostingExtensions
             .BindConfiguration(BffOptions.SectionName)
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BffOptions>, BffOptionsValidator>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BffOptions>, BffDemoSignInValidator>());
 
         // Kestrel's own cap, for bodies without Content-Length; RequestSizeLimitMiddleware answers with ProblemDetails.
         services.AddOptions<KestrelServerOptions>()
@@ -89,6 +91,10 @@ public static class BffHostingExtensions
         services.AddSingleton<OidcTokenClient>();
         services.AddSingleton<AudienceTokenProvider>();
         services.AddSingleton<EndSessionHandles>();
+
+        // The one-click demo sign-in (#100): its endpoints exist only with Bff:DemoSignIn:Enabled, which the validator
+        // allows only in Development with Keycloak.
+        services.AddSingleton<DemoLoginAgent>();
 
         // Deny by default: every endpoint needs a session unless it is explicitly anonymous (ADR-018 §3).
         services.AddAuthorizationBuilder()
@@ -156,6 +162,7 @@ public static class BffHostingExtensions
 
         app.MapDefaultEndpoints();
         app.MapBffEndpoints();
+        app.MapDemoSignIn(options.DemoSignIn);
         app.MapBffLiveHub();
         app.MapReverseProxy(proxy =>
             {

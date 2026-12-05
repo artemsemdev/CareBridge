@@ -227,6 +227,14 @@
   }
 }
 
+/* The product tour (src/shared/tour/ProductTour.tsx, #100) outlines the element its step explains, in the focus ring's
+   colour (3:1 against the background, like the focus ring), inside the element so that no container clips it. Outside
+   any layer, so that it wins over the components' own outline utilities (outline-hidden). */
+[data-tour-active] {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+
 /* prefers-reduced-motion: no animation and no transition anywhere (dialogs and sheets fading, zooming and sliding in,
    the sidebar's width, the skeletons' pulse, spinners). Animations still run, for 0.01 ms, so Radix UI's presence
    logic, which waits for animationend before it unmounts a closing dialog, keeps working. Sonner's toasts drop their

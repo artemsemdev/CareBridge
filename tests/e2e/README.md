@@ -115,7 +115,8 @@ tests/e2e
 │   │                          waitForCaseRecords(seed, ...): a case's records of these event types
 │   └── pages/                 page objects: the app shell, the case list and case page, the Observations tab,
 │                              the work queue, the Appointments tab, the notification center, the dashboard,
-│                              the Timeline tab, the audit explorer, the sign-in pages
+│                              the Timeline tab, the audit explorer, the sign-in pages, the demo's landing page and
+│                              product tour
 ├── tests/
 │   ├── auth.setup.ts          the setup project: signs each persona in once, saves .auth/<persona>.json
 │   ├── journeys/              the five core journeys of the demo (#90), each across contexts and personas; see
@@ -134,6 +135,9 @@ tests/e2e
 │   │                          E2E_ENFORCE_PERF_BUDGET=true, else under 5 s (a shared CI runner) (#87); a case's
 │   │                          timeline shows its alert and task, filtered by category in the address (#88)
 │   ├── shell/                 every screen per persona; the 404 page; WCAG 2.2 AA checks (accessibility.spec.ts)
+│   ├── demo/                  @smoke: the demo's one-click persona sign-in and product tour (dismissed, restarted,
+│   │                          finished); full suite: the persona switcher, Cora to Dr. Lee (#100). Skipped where the
+│   │                          BFF's demo sign-in is off
 │   ├── session/               a session that ends while the app is open
 │   └── harness/               the seed fixture's contract
 └── scripts/
@@ -189,7 +193,7 @@ The file also has each persona's landing screen, which `/` shows once signed in 
 Home for Cora, Dr. Lee and Ava, the dashboard (Insights) for Omar (#87). `signInFromHome` and the specs that open `/`
 expect `persona.landing`; `screenShown(screen, persona)` gives the screen a navigation link really shows.
 
-There are two ways to be signed in:
+There are three ways to be signed in:
 
 - **Signing in in the test**, through the form: `signInFromHome(shell, login, persona)` (`support/flows.ts`). The
   smoke tests do this, as does any test that ends its session (sign-out, expiry).
@@ -197,6 +201,10 @@ There are two ways to be signed in:
   cookies to `.auth/<persona>.json` (gitignored). `test.use({ persona: "cora" })` starts the test's browser with them.
   Never end a saved session in a test (sign out, `/bff/logout`): the other tests share it. `pnpm test:smoke` skips the
   setup project, so `@smoke` tests must sign in themselves.
+- **The demo's one-click sign-in** (#100): with the BFF's demo sign-in on (the AppHost turns it on in run mode), the
+  signed-out `/` is the persona landing page, and `DemoLandingPage.signInAs(persona)` signs a persona in with one
+  click: the BFF fills in Keycloak's form itself. Only `tests/demo/` uses it, to test the demo; every other test signs
+  in through the form or a saved session. `DemoLandingPage.isOffered` tells whether the environment has it.
 
 ## Writing a test
 

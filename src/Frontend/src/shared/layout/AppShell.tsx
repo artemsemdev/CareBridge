@@ -1,6 +1,10 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { CurrentUser } from "@/shared/auth/types";
+import type {
+  DemoPersonaKey,
+  DemoPersonaProfile,
+} from "@/shared/demo/persona-profiles";
 import type { BreadcrumbEntry } from "@/shared/layout/AppBreadcrumbs";
 import { AppHeader } from "@/shared/layout/AppHeader";
 import { AppSidebar } from "@/shared/layout/AppSidebar";
@@ -45,6 +49,19 @@ export interface AppShellProps {
   onNavigate?: (href: string) => void;
   onSignIn?: () => void;
   onSignOut?: () => void;
+  /**
+   * A notice above the header on every page, signed in or not: the app passes the synthetic-data banner (#100).
+   */
+  notice?: ReactNode;
+  /** Starts the product tour from the user menu (#100). Without it the menu has no tour item. */
+  onStartTour?: () => void;
+  /**
+   * The demo personas the user menu offers to switch to (#100): the demo sign-in's personas other than the user's own.
+   * Empty or absent outside a demo.
+   */
+  switchPersonas?: readonly DemoPersonaProfile[];
+  /** Signs out and in again as the persona (#100). */
+  onSwitchPersona?: (persona: DemoPersonaKey) => void;
   /** The page content, rendered in the main landmark inside an error boundary. */
   children: ReactNode;
 }
@@ -68,6 +85,10 @@ export function AppShell({
   onNavigate,
   onSignIn,
   onSignOut,
+  notice,
+  onStartTour,
+  switchPersonas,
+  onSwitchPersona,
   children,
 }: AppShellProps) {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -101,6 +122,7 @@ export function AppShell({
           />
         )}
         <SidebarInset>
+          {notice}
           <AppHeader
             user={user}
             breadcrumbs={trail}
@@ -111,6 +133,9 @@ export function AppShell({
             }}
             onSignIn={onSignIn}
             onSignOut={onSignOut}
+            onStartTour={onStartTour}
+            switchPersonas={switchPersonas}
+            onSwitchPersona={onSwitchPersona}
           />
           <main
             id={MAIN_CONTENT_ID}

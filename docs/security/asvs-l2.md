@@ -80,7 +80,7 @@ inventories), security event logging (F1) and session management features of a m
 | 1.3.3 | 2 | Data being passed to a potentially dangerous context is sanitized beforehand to enforce safety measures, such as only allowing characters which are safe for this context… | Met | Data reaching a spreadsheet is escaped ([csv-tests]); e-mail is built with MimeKit ([smtp]); logs are structured. |
 | 1.3.4 | 2 | User-supplied Scalable Vector Graphics (SVG) scriptable content is validated or sanitized to contain only tags and attributes (such as draw graphics) that are safe for… | N/A | No user-supplied SVG (no uploads). |
 | 1.3.5 | 2 | The application sanitizes or disables user-supplied scriptable or expression template language content, such as Markdown, CSS or XSL stylesheets, BBCode, or similar. | N/A | No user-supplied Markdown, CSS or other template content. |
-| 1.3.6 | 2 | The application protects against Server-side Request Forgery (SSRF) attacks, by validating untrusted data against an allowlist of protocols, domains, paths and ports and… | Met | No request goes to a URL taken from user input: the BFF calls only the configured authority and the contexts' configured addresses ([proxy-routes]); the contexts make no outbound HTTP calls. |
+| 1.3.6 | 2 | The application protects against Server-side Request Forgery (SSRF) attacks, by validating untrusted data against an allowlist of protocols, domains, paths and ports and… | Met | No request goes to a URL taken from user input: the BFF calls only the configured authority and the contexts' configured addresses ([proxy-routes]); the demo sign-in's form fill (#100, local demo runs only) refuses any URL, redirect or form action off the authority's origin ([demo-agent], threat model T-E2-12); the contexts make no outbound HTTP calls. |
 | 1.3.7 | 2 | The application protects against template injection attacks by not allowing templates to be built based on untrusted input. Where there is no alternative, any untrusted… | Met | E-mail templates are embedded resources, checked at start-up and rendered with strict variables ([templates]); none is built from input. |
 | 1.3.8 | 2 | The application appropriately sanitizes untrusted input before use in Java Naming and Directory Interface (JNDI) queries and that JNDI is configured securely to prevent… | N/A | No JNDI (.NET). |
 | 1.3.9 | 2 | The application sanitizes content before it is sent to memcache to prevent injection attacks. | N/A | No memcache. |
@@ -170,7 +170,7 @@ inventories), security event logging (F1) and session management features of a m
 |---|---|---|---|---|
 | 3.5.1 | 1 | If the application does not rely on the CORS preflight mechanism to prevent disallowed cross-origin requests to use sensitive functionality, these requests are validated… | Met | The only request to sensitive functionality that cannot carry `X-CSRF`, the live hub's WebSocket upgrade, must come from the BFF's own `Origin` ([csrf], [livehub-tests]). |
 | 3.5.2 | 1 | If the application relies on the CORS preflight mechanism to prevent disallowed cross-origin use of sensitive functionality, it is not possible to call the functionality… | Met | Every `/api` and `/bff` request needs the custom `X-CSRF` header, which forces a preflight that the BFF never grants ([csrf], [csrf-tests]). |
-| 3.5.3 | 1 | HTTP requests to sensitive functionality use appropriate HTTP methods such as POST, PUT, PATCH, or DELETE, and not methods defined by the HTTP specification as "safe"… | Met | Changes use POST, PUT, PATCH or DELETE; logout is a POST; the GET navigations (`/bff/login`, the end-session redirect) act on no existing session. |
+| 3.5.3 | 1 | HTTP requests to sensitive functionality use appropriate HTTP methods such as POST, PUT, PATCH, or DELETE, and not methods defined by the HTTP specification as "safe"… | Met | Changes use POST, PUT, PATCH or DELETE; logout and the demo sign-in (#100) are POSTs; the GET navigations (`/bff/login`, the end-session redirect) act on no existing session. |
 | 3.5.4 | 2 | Separate applications are hosted on different hostnames to leverage the restrictions provided by same-origin policy, including how documents or scripts loaded by one… | Met | The BFF's origin serves only CareBridge; Keycloak and the Aspire dashboard have their own origins. |
 | 3.5.5 | 2 | Messages received by the postMessage interface are discarded if the origin of the message is not trusted, or if the syntax of the message is invalid. | N/A | No `postMessage` listeners. |
 
@@ -252,7 +252,7 @@ inventories), security event logging (F1) and session management features of a m
 |---|---|---|---|---|
 | 6.1.1 | 1 | Application documentation defines how controls such as rate limiting, anti-automation, and adaptive response, are used to defend against attacks such as credential… | Met | Threat model T-E4-1: Keycloak brute-force detection and password policy (#93, [realm]), the BFF's rate limit, Entra External ID's smart lockout in Azure. |
 | 6.1.2 | 2 | A list of context-specific words is documented in order to prevent their use in passwords. The list could include permutations of organization names, product names… | Risk-accepted | No context-specific word list: passwords belong to the identity provider and the four demo personas have generated 24-character passwords (threat model R1). |
-| 6.1.3 | 2 | If the application includes multiple authentication pathways, these are all documented together with the security controls and authentication strength which must be… | Met | People: OIDC through the BFF; machines: client credentials for the device simulator only ([identity-doc], threat model E8). |
+| 6.1.3 | 2 | If the application includes multiple authentication pathways, these are all documented together with the security controls and authentication strength which must be… | Met | People: OIDC through the BFF; machines: client credentials for the device simulator only ([identity-doc], threat model E8). The demo's one-click sign-in (#100) is the same OIDC code flow with the BFF filling in the login form for a synthetic persona, in a local `Development` run with Keycloak only, documented in [bff-readme] and the threat model (T-E2-10 to T-E2-12, T-E4-5, R13). |
 
 ### V6.2 Password Security
 
@@ -278,7 +278,7 @@ inventories), security event logging (F1) and session management features of a m
 | 6.3.1 | 1 | Controls to prevent attacks such as credential stuffing and password brute force are implemented according to the application's security documentation. | Met | As 6.1.1 (#93). |
 | 6.3.2 | 1 | Default user accounts (e.g., "root", "admin", or "sa") are not present in the application or are disabled. | Risk-accepted | Keycloak's bootstrap `admin` (master realm) and PostgreSQL's `postgres` exist locally, each with a generated password parameter; neither exists in Azure (Keycloak is not published; PostgreSQL uses Entra authentication). |
 | 6.3.3 | 2 | Either a multi-factor authentication mechanism or a combination of single-factor authentication mechanisms, must be used in order to access the application. For L3, one… | Risk-accepted | No MFA for the demo personas (threat model R1). |
-| 6.3.4 | 2 | If the application includes multiple authentication pathways, there are no undocumented pathways and that security controls and authentication strength are enforced… | Met | No other path: deny by default in the BFF and every context, machine clients allow-listed per API ([jwt], [machine-tests]). |
+| 6.3.4 | 2 | If the application includes multiple authentication pathways, there are no undocumented pathways and that security controls and authentication strength are enforced… | Met | No other path: deny by default in the BFF and every context, machine clients allow-listed per API ([jwt], [machine-tests]). The demo sign-in (#100) is documented (6.1.3), not mapped unless turned on, and refused by the BFF outside `Development` with Keycloak ([demo-tests]). |
 
 ### V6.4 Authentication Factor Lifecycle and Recovery
 
@@ -427,7 +427,7 @@ inventories), security event logging (F1) and session management features of a m
 
 | # | L | Requirement | Status | Evidence and notes |
 |---|---|---|---|---|
-| 10.2.1 | 2 | If the code flow is used, the OAuth client has protection against browser-based request forgery attacks, commonly known as cross-site request forgery (CSRF), which… | Met | PKCE S256 and `state` ([session-tests]: `Login_StartsTheCodeFlow_WithPkceS256_AndNoTokenInTheBrowser`). |
+| 10.2.1 | 2 | If the code flow is used, the OAuth client has protection against browser-based request forgery attacks, commonly known as cross-site request forgery (CSRF), which… | Met | PKCE S256 and `state` ([session-tests]: `Login_StartsTheCodeFlow_WithPkceS256_AndNoTokenInTheBrowser`); the demo sign-in (#100) runs the same challenge and needs `X-CSRF` ([demo-tests]). |
 | 10.2.2 | 2 | If the OAuth client can interact with more than one authorization server, it has a defense against mix-up attacks. For example, it could require that the authorization… | N/A | One authorization server per environment. |
 
 ### V10.3 OAuth Resource Server
@@ -567,7 +567,7 @@ inventories), security event logging (F1) and session management features of a m
 | 13.2.1 | 2 | Communications between backend application components that don't support the application's standard user session mechanism, including APIs, middleware, and data layers… | Met | APIs: per-audience JWT; PostgreSQL and Service Bus: managed identities in Azure, generated credentials locally. |
 | 13.2.2 | 2 | Communications between backend application components, including local or operating system services, APIs, middleware, and data layers, are performed with accounts… | Partial | Service Bus Data Sender/Receiver only (no Manage); the audit API's login is append-only locally; but each app's identity is a PostgreSQL Entra administrator in Azure (threat model R3). |
 | 13.2.3 | 2 | If a credential has to be used for service authentication, the credential being used by the consumer is not a default credential (e.g., root/root or admin/admin). | Risk-accepted | Every credential is generated, except the Service Bus emulator's fixed development key, which only the local emulator accepts. |
-| 13.2.4 | 2 | An allowlist is used to define the external resources or systems with which the application is permitted to communicate (e.g., for outbound requests, data loads, or file… | Met | Outbound destinations are configuration only: the authority, the contexts (service discovery), SMTP. |
+| 13.2.4 | 2 | An allowlist is used to define the external resources or systems with which the application is permitted to communicate (e.g., for outbound requests, data loads, or file… | Met | Outbound destinations are configuration only: the authority, the contexts (service discovery), SMTP; the demo sign-in stays on the authority's origin ([demo-agent]). |
 | 13.2.5 | 2 | The web or application server is configured with an allowlist of resources or systems to which the server can send requests or load data or files from. | Met | The proxy routes only `/api/{context}/...` to configured contexts ([proxy-routes]). |
 
 ### V13.3 Secret Management
@@ -712,6 +712,7 @@ inventories), security event logging (F1) and session management features of a m
 
 [headers]: ../../src/Bff/CareBridge.Bff/Security/SecurityHeadersMiddleware.cs
 [csrf]: ../../src/Bff/CareBridge.Bff/Security/CsrfHeaderMiddleware.cs
+[demo-agent]: ../../src/Bff/CareBridge.Bff/Demo/DemoLoginAgent.cs
 [size-limit]: ../../src/Bff/CareBridge.Bff/Security/RequestSizeLimitMiddleware.cs
 [rate-limit]: ../../src/Bff/CareBridge.Bff/Security/BffRateLimiting.cs
 [bff-auth]: ../../src/Bff/CareBridge.Bff/Authentication/BffAuthenticationExtensions.cs
@@ -748,6 +749,7 @@ inventories), security event logging (F1) and session management features of a m
 [openapi]: ../../contracts/openapi
 [spa-tests]: ../../tests/Bff.Tests/SpaHostingTests.cs
 [session-tests]: ../../tests/Bff.Tests/SessionTests.cs
+[demo-tests]: ../../tests/Bff.Tests/DemoSignInTests.cs
 [csrf-tests]: ../../tests/Bff.Tests/CsrfTests.cs
 [livehub-tests]: ../../tests/Bff.Tests/LiveHubTests.cs
 [rate-tests]: ../../tests/Bff.Tests/RateLimitTests.cs

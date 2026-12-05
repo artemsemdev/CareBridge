@@ -35,7 +35,7 @@ public class BffHost : IAsyncLifetime
     }
 
     /// <inheritdoc />
-    public async ValueTask InitializeAsync()
+    public virtual async ValueTask InitializeAsync()
     {
         _provider = await FakeOidcProvider.StartAsync();
         _echo = await EchoApi.StartAsync();

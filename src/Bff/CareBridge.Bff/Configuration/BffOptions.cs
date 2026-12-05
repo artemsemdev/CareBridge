@@ -80,6 +80,9 @@ public sealed class BffOptions
     /// <summary>Gets or sets the timeout and circuit breaker of the calls to the context APIs (#92).</summary>
     public BffResilienceOptions Resilience { get; set; } = new();
 
+    /// <summary>Gets or sets the one-click sign-in as a demo persona (#100). Off unless the AppHost turns it on.</summary>
+    public BffDemoSignInOptions DemoSignIn { get; set; } = new();
+
     /// <summary>Gets the scope that asks for a token for <paramref name="audience"/>.</summary>
     /// <param name="audience">The context audience, for example <c>carebridge-care-management</c>.</param>
     /// <returns>The scope.</returns>
@@ -167,6 +170,35 @@ public sealed class BffResilienceOptions
 
     /// <summary>Gets or sets how long an open circuit answers <c>503</c> before it lets a trial call through. Default 15 s.</summary>
     public TimeSpan BreakDuration { get; set; } = TimeSpan.FromSeconds(15);
+}
+
+/// <summary>
+/// The one-click sign-in as a demo persona (#100, <c>Demo/DemoSignInEndpoints.cs</c>): the landing page's persona cards
+/// sign in with the normal authorization code flow and PKCE, in which the BFF itself fills in the identity provider's
+/// login form with the persona's password, so the password never reaches the browser. Off by default; the AppHost turns
+/// it on for local runs only (<c>AppHost:DemoSignIn</c>), and the BFF refuses to start with it outside the Development
+/// environment or with an identity provider other than Keycloak. While it is off, its endpoints do not exist.
+/// </summary>
+public sealed class BffDemoSignInOptions
+{
+    /// <summary>Gets or sets a value indicating whether the demo sign-in endpoints are mapped. Default <see langword="false"/>.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>
+    /// Gets the personas a visitor may sign in as, by key in kebab case (<c>cora</c>, <c>dr-lee</c>, ...). The AppHost
+    /// sets each one's user name and its generated password parameter; never a value in a tracked file.
+    /// </summary>
+    public Dictionary<string, BffDemoPersonaOptions> Personas { get; } = new(StringComparer.Ordinal);
+}
+
+/// <summary>A demo persona's account in the local realm.</summary>
+public sealed class BffDemoPersonaOptions
+{
+    /// <summary>Gets or sets the Keycloak user name, for example <c>dr.lee</c>.</summary>
+    public string? UserName { get; set; }
+
+    /// <summary>Gets or sets the password. Comes from the persona's Aspire secret parameter, never from a file.</summary>
+    public string? Password { get; set; }
 }
 
 /// <summary>A v2 context API behind the BFF.</summary>

@@ -1,0 +1,48 @@
+- main:
+    - heading "Explore CareBridge" [level=1]
+    - paragraph: "You are not signed in. CareBridge coordinates patients' care after they leave hospital: care plans, remote readings and alerts, follow-up tasks, notifications and an audit trail. Pick a persona to sign in with one click; a short tour shows you around. Every patient, reading and person here is synthetic."
+    - status
+    - list "Demo personas":
+        - listitem:
+            - heading "Cora" [level=2]
+            - text: Care coordinator
+            - paragraph: "Runs the caseload after discharge: takes patients in, keeps their care plans on track and works the follow-up queue."
+            - heading "Try this" [level=3]
+            - list:
+                - listitem: Take a patient in from Cases and watch the care plan activate.
+                - listitem: Record an abnormal reading on a case's Observations tab; the alert appears without a reload.
+                - listitem: Start and complete the follow-up task in Tasks.
+            - button "Sign in as Cora"
+        - listitem:
+            - heading "Dr. Lee" [level=2]
+            - text: Clinician
+            - paragraph: "Reviews the patients who need a clinician: triages alerts, reads vital-sign trends and adjusts care plans."
+            - heading "Try this" [level=3]
+            - list:
+                - listitem: Acknowledge and resolve an alert in Alerts.
+                - listitem: Open a case and read its vital-sign charts on the Observations tab.
+                - listitem: Check the care plan's milestones on the Care plan tab.
+            - button "Sign in as Dr. Lee"
+        - listitem:
+            - heading "Omar" [level=2]
+            - text: Operations manager
+            - paragraph: "Watches the whole operation: open alerts, task SLAs and workload on the dashboard, and who works on what."
+            - heading "Try this" [level=3]
+            - list:
+                - listitem: Read today's open alerts and SLA figures on the Insights dashboard.
+                - listitem: Assign unassigned tasks in the Tasks work queue.
+                - listitem: Look up who opened a case in the Audit log.
+            - button "Sign in as Omar"
+        - listitem:
+            - heading "Ava" [level=2]
+            - text: Auditor
+            - paragraph: "Checks the record, without access to case data: the tamper-evident audit log, its hash chain and exports."
+            - heading "Try this" [level=3]
+            - list:
+                - listitem: See the audit chain verified at the top of the Audit log.
+                - listitem: Open an access record and read it in full.
+                - listitem: Export a case's audit trail as CSV.
+            - button "Sign in as Ava"
+    - paragraph:
+        - text: Prefer the sign-in form?
+        - button "Sign in with a user name and password"

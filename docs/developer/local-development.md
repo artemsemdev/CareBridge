@@ -278,6 +278,7 @@ The `AppHost` section of `src/AppHost/CareBridge.AppHost/appsettings.json` can b
 | `AppHost:BffUrl` | `https://localhost:7100` | Base URL of the v2 BFF. Sets the redirect URIs of the `carebridge-bff` client in the Keycloak realm. |
 | `AppHost:UseAzureSqlEdge` | `true` on arm64, else `false` | SQL image of the Service Bus emulator, see below. |
 | `AppHost:StartDeviceSimulator` | `false` | Start `device-simulator` with everything else instead of from its Start button (#73). |
+| `AppHost:DemoSignIn` | `true` | Turn on the BFF's one-click demo sign-in (#100): the persona landing page and the persona switcher. Run mode only; `false` leaves the BFF without it. See [Running the demo](#running-the-demo). |
 | `AppHost:ServiceBusEmulatorRestartAfter` | `00:03:00` | Restart the Service Bus emulator, once, when it is not healthy this long after its container started; `00:00:00` turns it off. See [the emulator does not become healthy](#the-service-bus-emulator-does-not-become-healthy). |
 
 ---
@@ -325,11 +326,24 @@ Names and e-mail addresses (`cora@example.com`, …) are synthetic. The subjects
 ### Signing in through the BFF
 
 1. Open https://localhost:7100.
-2. The SPA, or a direct visit to https://localhost:7100/bff/login, redirects to the Keycloak login page.
+2. The header's "Sign in" button, or a direct visit to https://localhost:7100/bff/login, redirects to the Keycloak login page.
 3. Sign in as `cora`, `dr.lee`, `omar` or `ava` with the password from `aspire secret get Parameters:keycloak-cora-password` (or the dashboard).
 4. Keycloak redirects back to `/signin-oidc`, and the BFF creates the session and returns you to the page you started from.
 
 `https://localhost:7100/bff/user` (with the header `X-CSRF: 1`) shows who you are: `sub`, `name`, `roles` and the permissions of your role. It never returns a token. Sign out with a `POST /bff/logout` from the SPA; the BFF revokes the refresh token and ends the Keycloak session too.
+
+### Running the demo
+
+`aspire run` starts the demo experience of #100 with everything else; no password is needed:
+
+1. Open https://localhost:7100. Signed out, the home page is the persona landing page: a card per persona with its role, what it does and what to try.
+2. Press **Sign in as Cora** (or another persona). The BFF signs the persona in through Keycloak, and a short product tour of the persona's screens starts (five to seven steps; the arrow keys move between them, Escape ends it).
+3. The user menu (your name in the header) starts the tour again (**Take the product tour**) and switches persona (**Switch persona**): it signs you out and the landing page signs the other persona in.
+4. Every page shows the "Synthetic data — not a medical device" banner, with the time the demo data was last reset once the BFF reports it (`GET /bff/demo/status`, #99; until then the banner shows without a time).
+
+**Where it is configured.** `AppHost:DemoSignIn` ([AppHost switches](#apphost-switches), default `true`) makes the AppHost call `WithDemoSignIn` (`src/AppHost/CareBridge.Hosting/CareBridgeBffHostingExtensions.cs`) in run mode only. It sets the BFF's `Bff:DemoSignIn:Enabled=true` and, per persona, `Bff:DemoSignIn:Personas:<key>:UserName` and `:Password`, the latter a reference to the persona's secret parameter (`keycloak-cora-password`, …), never a value in a file. The BFF's default is off, and it refuses to start with the flag on outside the `Development` environment or with another identity provider than Keycloak (`BffDemoSignInValidator`). A published (Azure) BFF never has it: the publish model has no `Bff__DemoSignIn__*` setting. To run without it: `aspire run -- --AppHost:DemoSignIn=false`; the landing page is then the plain signed-out home page and the user menu has no switcher.
+
+**How it signs in.** The SPA posts `{ persona }` to `POST /bff/demo/sign-in` with `X-CSRF: 1`. The BFF starts the same authorization code flow as `/bff/login` (PKCE, state, nonce, `login_hint`), fills in Keycloak's login form itself with the persona's password, and answers with its own `/signin-oidc?code=…&state=…` URL; the browser navigates to it and the BFF creates the session as for any sign-in. The password and the tokens stay on the server. See the [BFF's README](../../src/Bff/CareBridge.Bff/README.md#demo-sign-in) and the [threat model](../security/threat-model.md).
 
 ---
 

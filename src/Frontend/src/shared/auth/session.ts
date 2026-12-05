@@ -20,8 +20,12 @@ export const bffPaths = {
 /**
  * A same-origin request to the BFF with `X-CSRF: 1`, which every `/bff/*` call except the two browser navigations
  * needs. A failed `fetch` becomes a `NetworkError`, as in the API client; a cancelled one keeps its `AbortError`.
+ * A JSON `body` gets its `Content-Type`.
  */
-async function bffFetch(path: string, init: RequestInit): Promise<Response> {
+export async function bffFetch(
+  path: string,
+  init: Omit<RequestInit, "headers">,
+): Promise<Response> {
   try {
     // Absolute, like the API client: Node's fetch, which the tests run on, does not resolve relative URLs.
     return await globalThis.fetch(new URL(path, globalThis.location.origin), {
@@ -30,6 +34,9 @@ async function bffFetch(path: string, init: RequestInit): Promise<Response> {
       headers: {
         [csrfHeader.name]: csrfHeader.value,
         Accept: "application/json",
+        ...(typeof init.body === "string"
+          ? { "Content-Type": "application/json" }
+          : {}),
       },
     });
   } catch (error) {

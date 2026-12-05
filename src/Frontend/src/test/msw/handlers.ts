@@ -8,6 +8,7 @@ import { monitoringHandlers } from "@/features/monitoring/testing/handlers";
 import { notificationHandlers } from "@/features/notifications/testing/notification-handlers";
 import { generatedHandlers } from "@/shared/api/generated/testing";
 import { bffSessionHandlers } from "@/shared/auth/testing/bff-session";
+import { demoHandlers } from "@/shared/demo/testing/demo-handlers";
 
 /**
  * The default MSW request handlers: the API every test starts with. Mock the BFF API with relative paths
@@ -22,12 +23,15 @@ import { bffSessionHandlers } from "@/shared/auth/testing/bff-session";
  * - The BFF's own endpoints (#54): `GET /bff/user` answers `401`, so every test starts signed out, and
  *   `POST /bff/logout` answers a logout URL. A test signs a persona in with `server.use(sessionHandler(demoPersonas.cora))`
  *   or `renderRoute(path, { user })` (src/test/router.tsx).
+ * - The BFF's demo endpoints (#100): the one-click demo sign-in is off (`GET /bff/demo/personas` answers `401`) and
+ *   `GET /bff/demo/status` answers `404`, as before #99. `demoPersonasHandler` and `demoStatusHandler` change them.
  * - A single test changes the API for itself with `server.use(...)`; the setup resets those after every test.
  *
  * Any request no handler answers fails the test (`onUnhandledFrame: "error"` in src/test/setup.ts).
  */
 export const handlers: AnyHandler[] = [
   ...bffSessionHandlers,
+  ...demoHandlers,
   ...careManagementHandlers,
   ...monitoringHandlers,
   ...coordinationHandlers,

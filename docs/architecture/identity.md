@@ -48,6 +48,7 @@ flowchart LR
 | One API per context | Bearer-only clients `carebridge-<context>` | App registrations with identifier URI `api://<tenant ID>/carebridge-<context>`, scope `access_as_user`, v2 tokens |
 | Roles | Realm roles in the `roles` claim | App roles (same names) on the BFF and every API, in the `roles` claim |
 | Personas | Four realm users, generated passwords in user secrets | Four local accounts, generated passwords in Key Vault, **Assignment required** on every app |
+| One-click demo sign-in (#100) | On in `aspire run` (`AppHost:DemoSignIn`): the BFF fills in the login form for a persona, with its password parameter ([BFF README](../../src/Bff/CareBridge.Bff/README.md#demo-sign-in)) | Never: the publish model does not set it, and the BFF refuses it with Entra External ID or outside `Development` |
 | Machine clients (#73) | `carebridge-device-simulator`: client credentials, client role `Observations.Ingest` of `carebridge-monitoring`, generated secret parameter `keycloak-device-simulator-secret` | Not created: the simulator runs locally only. [infra/entra](../../infra/entra/README.md#device-simulator-not-created) describes the app role and app registration |
 | Token per audience | RFC 8693 token exchange of the session's access token | The session's refresh token redeemed for `api://<tenant ID>/<audience>/access_as_user` |
 | Selected by | `Bff:IdentityProvider = Keycloak` (default) | `Bff:IdentityProvider = EntraExternalId` and `Bff:ApiScopeTemplate`, set by the AppHost in publish mode |

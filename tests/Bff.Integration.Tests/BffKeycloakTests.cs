@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Bff.Integration.Tests.Infrastructure;
 using Bff.Tests.Infrastructure;
 using CareBridge.Bff;
+using CareBridge.Bff.Demo;
 using CareBridge.Bff.Endpoints;
 using CareBridge.Bff.Persistence;
 using CareBridge.BuildingBlocks.Security;
@@ -111,6 +112,47 @@ public sealed class BffKeycloakTests(BffWithKeycloakFixture fixture) : IClassFix
         (await db.DataProtectionKeys.CountAsync(ct)).ShouldBeGreaterThan(0);
         (await db.Database.GetPendingMigrationsAsync(ct)).ShouldBeEmpty();
         db.Database.HasPendingModelChanges().ShouldBeFalse("every model change has a migration");
+    }
+
+    [IntegrationTheory]
+    [MemberData(nameof(PersonaLogins))]
+    public async Task DemoSignIn_SignsThePersonaInThroughKeycloaksLoginForm_WithoutAPasswordOrTokenInTheBrowser(string userName, string personaKey)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var persona = Personas.ByKey(personaKey);
+        using var browser = fixture.DemoFactory.CreateClient(fixture.DemoFactory.ClientOptions);
+
+        // One click on the landing page: the BFF runs the code flow with PKCE (pushed to Keycloak, which offers PAR) and
+        // fills in Keycloak's real login form with the persona's generated password.
+        using var signIn = await browser.SendApiAsync(
+            HttpMethod.Post, BffPaths.DemoSignIn, JsonContent.Create(new { persona = userName.Replace('.', '-'), returnUrl = "/cases" }));
+        signIn.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await signIn.Content.ReadAsStringAsync(ct);
+        body.ShouldNotMatch(JwtShape.Pattern);
+        body.ShouldNotContain(await fixture.GetPasswordAsync(userName));
+        var redirectUrl = (await signIn.Content.ReadFromJsonAsync<DemoSignInResponse>(ct)).ShouldNotBeNull().RedirectUrl;
+        redirectUrl.ShouldStartWith($"{BffPaths.SignInCallback}?");
+
+        using var callback = await browser.GetAsync(new Uri(redirectUrl, UriKind.Relative), ct);
+        callback.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        callback.Headers.Location.ShouldNotBeNull().ToString().ShouldBe("/cases");
+
+        using var user = await browser.GetApiAsync(BffPaths.User);
+        user.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var shown = (await user.Content.ReadFromJsonAsync<BffUserResponse>(ct)).ShouldNotBeNull();
+        shown.Sub.ShouldBe(persona.Subject);
+        shown.Roles.ShouldBe([persona.Role]);
+    }
+
+    [IntegrationFact]
+    public async Task DemoSignIn_DoesNotExist_OnTheBffWithoutTheFlag()
+    {
+        using var browser = fixture.Factory.CreateClient(fixture.Factory.ClientOptions);
+
+        using var signIn = await browser.SendApiAsync(HttpMethod.Post, BffPaths.DemoSignIn, JsonContent.Create(new { persona = "cora" }));
+
+        signIn.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        signIn.Headers.Contains("Set-Cookie").ShouldBeFalse();
     }
 
     private async Task<int> CountSessionsAsync()

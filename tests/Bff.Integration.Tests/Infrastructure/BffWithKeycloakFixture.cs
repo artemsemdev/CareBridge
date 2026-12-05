@@ -40,9 +40,16 @@ public sealed class BffWithKeycloakFixture(PostgresFixture postgres) : AspireApp
     private CareBridgeIdentityResources? _identity;
     private EchoApi? _echo;
     private KeycloakBffFactory? _factory;
+    private KeycloakBffFactory? _demoFactory;
 
     /// <summary>Gets the BFF.</summary>
     public KeycloakBffFactory Factory => _factory ?? throw new InvalidOperationException("Not started; the tests need Docker.");
+
+    /// <summary>
+    /// Gets a second BFF on the same realm and database, as the AppHost runs it for a local demo (#100): Development, with
+    /// the one-click demo sign-in on for the four personas and their generated passwords.
+    /// </summary>
+    public KeycloakBffFactory DemoFactory => _demoFactory ?? throw new InvalidOperationException("Not started; the tests need Docker.");
 
     /// <summary>Gets the connection string of the BFF's database.</summary>
     public string DatabaseConnectionString { get; private set; } = string.Empty;
@@ -89,6 +96,17 @@ public sealed class BffWithKeycloakFixture(PostgresFixture postgres) : AspireApp
 
         _factory = new KeycloakBffFactory(settings);
         _ = _factory.Server;
+
+        var demoSettings = new Dictionary<string, string?>(settings) { ["Bff:DemoSignIn:Enabled"] = "true" };
+        foreach (var persona in CareBridgeIdentityHostingExtensions.Personas)
+        {
+            var key = persona.UserName.Replace('.', '-');
+            demoSettings[$"Bff:DemoSignIn:Personas:{key}:UserName"] = persona.UserName;
+            demoSettings[$"Bff:DemoSignIn:Personas:{key}:Password"] = await GetPasswordAsync(persona.UserName);
+        }
+
+        _demoFactory = new KeycloakBffFactory(demoSettings, Environments.Development);
+        _ = _demoFactory.Server;
     }
 
     /// <summary>Gets the generated password of a persona.</summary>
@@ -171,6 +189,11 @@ public sealed class BffWithKeycloakFixture(PostgresFixture postgres) : AspireApp
             await _factory.DisposeAsync();
         }
 
+        if (_demoFactory is not null)
+        {
+            await _demoFactory.DisposeAsync();
+        }
+
         if (_echo is not null)
         {
             await _echo.DisposeAsync();
@@ -184,12 +207,15 @@ public sealed class BffWithKeycloakFixture(PostgresFixture postgres) : AspireApp
 public sealed class KeycloakBffFactory : WebApplicationFactory<Program>
 {
     private readonly IReadOnlyDictionary<string, string?> _settings;
+    private readonly string _environment;
 
     /// <summary>Initializes a new instance of the <see cref="KeycloakBffFactory"/> class.</summary>
     /// <param name="settings">The BFF's configuration.</param>
-    public KeycloakBffFactory(IReadOnlyDictionary<string, string?> settings)
+    /// <param name="environment">The host environment; Production unless a test needs Development (the demo sign-in).</param>
+    public KeycloakBffFactory(IReadOnlyDictionary<string, string?> settings, string? environment = null)
     {
         _settings = settings;
+        _environment = environment ?? Environments.Production;
         ClientOptions.BaseAddress = BffWithKeycloakFixture.BffUrl;
         ClientOptions.AllowAutoRedirect = false;
         ClientOptions.HandleCookies = true;
@@ -200,7 +226,7 @@ public sealed class KeycloakBffFactory : WebApplicationFactory<Program>
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.UseEnvironment(Environments.Production);
+        builder.UseEnvironment(_environment);
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);

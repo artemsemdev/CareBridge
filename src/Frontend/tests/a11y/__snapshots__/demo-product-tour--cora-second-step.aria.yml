@@ -1,0 +1,56 @@
+- link "Skip to content":
+    - /url: "#main-content"
+- list:
+    - listitem:
+        - link "CareBridge Care coordination":
+            - /url: /
+- navigation "Main":
+    - text: Workspace
+    - list:
+        - listitem:
+            - link "Home":
+                - /url: /
+        - listitem:
+            - link "Inbox (3)":
+                - /url: /inbox
+    - text: Care
+    - list:
+        - listitem:
+            - link "Cases":
+                - /url: /cases
+        - listitem:
+            - link "Alerts (4)":
+                - /url: /alerts
+        - listitem:
+            - link /Tasks \(\d+\)/:
+                - /url: /tasks
+        - listitem:
+            - link "Appointments":
+                - /url: /appointments
+    - text: Oversight
+    - list:
+        - listitem:
+            - link "Insights":
+                - /url: /insights
+- paragraph: Synthetic data only
+- region "Synthetic data notice":
+    - text: Synthetic data — not a medical device Demo data last reset
+    - time: /5 Dec \d+, \d+:\d+ UTC/
+- banner:
+    - button "Toggle Sidebar"
+    - navigation "Breadcrumb":
+        - list:
+            - listitem: Home
+    - button "Go to…"
+    - button "Cora Care coordinator"
+- main:
+    - heading "Welcome, Cora" [level=1]
+    - paragraph: Synthetic page content.
+- region "Notifications alt+T"
+- 'dialog "Cases: your caseload"':
+    - paragraph: Product tour · Step 2 of 7
+    - 'heading "Cases: your caseload" [level=2]'
+    - button "End the tour"
+    - text: Every patient you coordinate, with their care plan, readings, tasks, appointments and timeline. Start a new intake here; the care plan activates by itself.
+    - button "Back"
+    - button "Next"

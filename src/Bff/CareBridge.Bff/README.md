@@ -25,6 +25,8 @@ ServiceDefaults, never a context (`tests/Architecture.Tests`).
 | `GET /bff/user` | Session, `X-CSRF: 1` | `{ sub, name, roles, permissions }`. `permissions` come from `RolePermissions.For(user)` in `CareBridge.BuildingBlocks.Security`, the same matrix the services enforce; the SPA uses them only to show or hide actions. Never a token. `Cache-Control: no-store`. |
 | `POST /bff/logout` | Anonymous (succeeds with an expired session too), `X-CSRF: 1` | Revokes the refresh token, deletes the session and the cookie, and returns `{ logoutUrl }`. |
 | `GET /bff/logout/end-session?handle=...` | Anonymous, browser navigation | Redeems the single-use handle (valid 2 minutes) that `POST /bff/logout` returned and redirects to the identity provider's end-session endpoint with the `id_token_hint` (RP-initiated logout), which returns to `/signout-callback-oidc` and then `/`. The ID token never reaches the browser. |
+| `GET /bff/demo/personas` | Anonymous, `X-CSRF: 1`; only with the demo sign-in on | `{ personas: ["ava", "cora", "dr-lee", "omar"] }`: the keys of the personas the one-click sign-in offers. Never a user name or a password. See [Demo sign-in](#demo-sign-in). |
+| `POST /bff/demo/sign-in` | Anonymous, `X-CSRF: 1`; only with the demo sign-in on | `{ persona, returnUrl }` → `{ redirectUrl }`, the BFF's own `/signin-oidc?code=…&state=…` for the browser to navigate to. `400` for an unknown persona, `409` when already signed in, `502` when the identity provider did not sign the persona in. |
 | `/bff/hubs/live` (SignalR: `POST .../negotiate`, then the WebSocket or long polling) | Session; `X-CSRF: 1` on negotiate and long polling, the BFF's own `Origin` on the WebSocket upgrade | Server-to-client pushes of PHI-free ids; see [Live updates](#live-updates). |
 | `/api/{context}/{**rest}` | Session, `X-CSRF: 1` | Proxied to the context's `/api/{rest}` with `Authorization: Bearer <token for carebridge-{context}>`. |
 | `/health/live`, `/health/ready` | Anonymous | ServiceDefaults probes. |
@@ -161,12 +163,43 @@ everything as environment variables; there is no secret in `appsettings.json`.
 | `MaxRequestBodySize` | `1048576` | |
 | `AccessAudit:Window`, `:QueueCapacity` | `00:05:00` (at most an hour; `00:00:00` audits every read), `10000` | |
 | `Resilience:Timeout` | `00:00:30` | How long a proxied call may wait for a context's response headers ([Context resilience](#context-resilience)) |
+| `DemoSignIn:Enabled` | `false` | AppHost, run mode only, with `AppHost:DemoSignIn` (default `true`). Allowed only in the `Development` environment with Keycloak; the BFF does not start otherwise |
+| `DemoSignIn:Personas:{key}:UserName`, `:Password` | none | AppHost, run mode only: each persona's Keycloak user name and its secret parameter (`keycloak-cora-password`, …); keys in kebab case (`dr-lee`) |
 | `Resilience:FailureRatio`, `:MinimumThroughput`, `:SamplingDuration`, `:BreakDuration` | `0.5`, `10`, `00:00:30`, `00:00:15` | The per-context circuit breaker |
 
 `ConnectionStrings:bff-db` comes from the AppHost's database reference. `ConnectionStrings:messaging` comes from
 `bff.WithLiveUpdates(messaging)` and `bff.WithAccessAuditing(messaging)`: the emulator's connection string locally, the
 namespace's endpoint in Azure (the BFF's managed identity: Data Receiver for the live feed, Data Sender for the access
 events). Without it the hub runs but nothing feeds it, and access auditing is off with a warning (the component tests).
+
+## Demo sign-in
+
+The demo's one-click sign-in (#100, `Demo/`): the SPA's landing page offers a card per persona, and a press signs the
+persona in without typing a password. It is off by default and exists only where the AppHost turns it on, for a local
+demo run (`AppHost:DemoSignIn`, [local development](../../../docs/developer/local-development.md#running-the-demo)).
+
+- **The same flow as `/bff/login`.** `POST /bff/demo/sign-in` runs the OIDC handler's challenge, with state, nonce,
+  PKCE `S256`, PAR when Keycloak offers it, and `login_hint` set to the persona's user name (an
+  `AuthenticationProperties` item that `OnRedirectToIdentityProvider` turns into the parameter). The challenge's
+  correlation and nonce cookies go to the browser on the answer, as on a `/bff/login` redirect.
+- **The BFF fills in the login form.** Instead of redirecting the browser, `DemoLoginAgent` opens the authorization
+  URL, reads Keycloak's login form (`#kc-form-login`) and posts the persona's user name and password, with its own
+  short-lived cookies, then stops at the redirect to `/signin-oidc` and returns it as `redirectUrl`. Every request
+  stays on the authority's origin (scheme, host and port), with at most 8 steps and a 15-second timeout.
+- **The browser finishes the sign-in.** It navigates to `redirectUrl`; the handler checks the state, the correlation
+  and nonce cookies and the PKCE verifier, redeems the code and creates the session exactly as after a typed sign-in.
+  No password and no token is ever in an answer to the browser, and the session cookie is the usual `__Host-` cookie.
+- **Off means absent.** With `DemoSignIn:Enabled` false nothing is mapped: both paths fall to the `/bff` catch-all
+  (`401` before a sign-in, `404` after), and no persona password is configured. With it on,
+  `BffDemoSignInValidator` refuses to start the BFF outside `Development`, with Entra External ID, without personas,
+  or with a persona missing its user name or password. The Azure publish model sets no `Bff__DemoSignIn__*` setting
+  (`AppHostAzurePublishTests`).
+- **Login CSRF.** The sign-in is a `POST` that needs `X-CSRF: 1`, which a cross-site form or a simple request cannot
+  send, so another site cannot sign a visitor in as a persona. `409` while signed in: the persona switcher signs out
+  first.
+
+The threat model covers it as its own entry point
+([threat model](../../../docs/security/threat-model.md), "Demo sign-in").
 
 ## Access auditing
 
@@ -266,9 +299,15 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
   (`LiveHubTests`: session, `X-CSRF`, `Origin`, groups, no client invocations). Access auditing: which proxied reads
   publish what (`AccessAuditTests`), the window (`AccessWindowTests`), the wire format against the contract
   (`AccessEventWireFormatTests`) and the route table against the OpenAPI contracts (`AuditedReadsTests`).
+- `tests/Bff.Tests/DemoSignInTests.cs` (no Docker): the demo sign-in against the fake provider's Keycloak-like login
+  form: the personas listed, the form filled in on the server with `login_hint`, the callback creating the session,
+  `X-CSRF` required, unknown personas, non-local return URLs, a wrong password (`502`, no session) and `409` while
+  signed in; with the flag off, the paths answer `401`/`404`, set no cookie and reach no identity provider; and the
+  validator (the BFF does not start with the flag on in `Production`).
 - `tests/Bff.Integration.Tests` (Docker): the BFF against the real Keycloak realm and PostgreSQL. Every persona signs
   in through the Keycloak login form; it checks `/bff/user`, a token exchanged per context audience, the logout at
-  Keycloak, and that sessions and Data Protection keys are in the database. `LiveHubKeycloakTests`: anonymous callers
+  Keycloak, and that sessions and Data Protection keys are in the database. Every persona signs in with the demo
+  sign-in through the real login form too, and the BFF without the flag has no demo paths. `LiveHubKeycloakTests`: anonymous callers
   are refused, each persona joins its own user groups and its role's group only, a user receives only their own
   notifications, and the auditor (no `alerts.read`) receives no alert.
 - `tests/e2e/tests/monitoring/live-alerts.spec.ts`: an alert raised while the queue is open appears without a reload
