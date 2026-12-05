@@ -22,12 +22,24 @@ trap 'rm -rf "$work"' EXIT
 passed=0
 failed=0
 
-# fixture: a fresh copy of the diagrams and their exports, laid out like the repository (docs/diagrams, docs/images).
+# fixture: a fresh copy of the legacy diagrams and their exports, laid out like the repository (docs/diagrams,
+# docs/images), with an index that keeps only the rows linking legacy files. Every case changes the legacy diagram,
+# so the other areas are left out: they would only slow each case down and tie it to files outside the copy.
 fixture() {
   rm -rf "$work/docs"
-  mkdir -p "$work/docs"
-  cp -R docs/diagrams "$work/docs/diagrams"
-  cp -R docs/images "$work/docs/images"
+  mkdir -p "$work/docs/diagrams" "$work/docs/images"
+  cp -R docs/diagrams/legacy "$work/docs/diagrams/legacy"
+  [ -f docs/diagrams/.gitignore ] && cp docs/diagrams/.gitignore "$work/docs/diagrams/.gitignore"
+  cp -R docs/images/legacy "$work/docs/images/legacy"
+  python3 -I -c '
+import re, sys
+link = re.compile(r"\]\(([^)#\s]+)")
+for line in open(sys.argv[1], encoding="utf-8"):
+    targets = link.findall(line) if line.lstrip().startswith("|") else []
+    if any("legacy/" not in t and not t.startswith(("http://", "https://")) for t in targets):
+        continue
+    sys.stdout.write(line)
+' docs/diagrams/README.md > "$work/docs/diagrams/README.md"
 }
 
 # expect <name> <0|1> [<text the output must contain>]
