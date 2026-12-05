@@ -187,10 +187,13 @@ planned in [`docs/v2/rewrite-plan.md` section 7](../v2/rewrite-plan.md#7-archify
 
 ### architecture
 
-Planned: v2 system context, containers and Azure deployment ([#102](https://github.com/artemsemdev/CareBridge/issues/102)); the "after" SPA Architecture Diagnosis ([#105](https://github.com/artemsemdev/CareBridge/issues/105)).
+Planned: the "after" SPA Architecture Diagnosis ([#105](https://github.com/artemsemdev/CareBridge/issues/105)).
 
 | Diagram | Type | Source | Render | Export | Pinned commit |
 |---|---|---|---|---|---|
+| v2 system context: personas, devices, identity provider, e-mail, telemetry | architecture | [json](architecture/system-context.architecture.json) | [html](architecture/system-context.architecture.html) | [png](../images/architecture/system-context.png), [dark png](../images/architecture/system-context-dark.png), [webp](../images/architecture/system-context.webp), [dark webp](../images/architecture/system-context-dark.webp) | `d2c2c1e` |
+| v2 containers (`aspire run`): SPA, BFF, six context APIs and databases, Service Bus topics | architecture | [json](architecture/containers.architecture.json) | [html](architecture/containers.architecture.html) | [png](../images/architecture/containers.png), [dark png](../images/architecture/containers-dark.png), [webp](../images/architecture/containers.webp), [dark webp](../images/architecture/containers-dark.webp) | `d2c2c1e` |
+| v2 Azure deployment topology (generated Bicep, never deployed) | architecture | [json](architecture/azure-deployment.architecture.json) | [html](architecture/azure-deployment.architecture.html) | [png](../images/architecture/azure-deployment.png), [dark png](../images/architecture/azure-deployment-dark.png), [webp](../images/architecture/azure-deployment.webp), [dark webp](../images/architecture/azure-deployment-dark.webp) | `d2c2c1e` |
 
 ### runtime
 

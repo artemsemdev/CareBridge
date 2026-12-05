@@ -1,0 +1,867 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CareBridge v2 containers (aspire run)",
+    "output": "docs/diagrams/architecture/containers.architecture.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "components": [
+    {
+      "id": "keycloak",
+      "type": "security",
+      "label": "Keycloak",
+      "sublabel": "realm carebridge · run mode",
+      "explanation": "Local identity provider, run mode only. Imports infra/keycloak/carebridge-realm.json on every start: realm roles, the BFF client, one audience per context, the four personas and the device simulator's client. Microsoft Entra External ID replaces it in the Azure templates.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 54,
+          "end_line": 73,
+          "label": "run mode"
+        },
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeIdentityHostingExtensions.cs",
+          "line": 101,
+          "end_line": 141,
+          "label": "AddCareBridgeKeycloak"
+        }
+      ],
+      "pos": [
+        1440,
+        40
+      ],
+      "size": [
+        180,
+        72
+      ]
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "SPA",
+      "sublabel": "React 19 · Vite · SignalR client",
+      "explanation": "The user interface of all four personas. Same origin as the BFF (the Vite dev server behind it locally, static files in the BFF's image when published). Sends the session cookie and X-CSRF: 1 on every call; holds no token.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 34,
+          "end_line": 43,
+          "label": "Vite app"
+        },
+        {
+          "path": "src/Frontend/src/shared/api/client.ts",
+          "line": 5,
+          "end_line": 17,
+          "label": "X-CSRF"
+        },
+        {
+          "path": "src/Frontend/src/shared/live/hub-connection.ts",
+          "line": 46,
+          "end_line": 60,
+          "label": "live hub"
+        }
+      ],
+      "pos": [
+        690,
+        40
+      ],
+      "size": [
+        300,
+        72
+      ]
+    },
+    {
+      "id": "dashboard",
+      "type": "cloud",
+      "label": "Aspire AppHost + dashboard",
+      "sublabel": "OTLP logs · metrics · traces of every process",
+      "explanation": "aspire run starts every resource in this diagram from the AppHost; each .NET process calls AddServiceDefaults and exports OpenTelemetry logs, metrics and traces over OTLP to the dashboard. Arrows to it are omitted: every process sends.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 1,
+          "end_line": 9,
+          "label": "AppHost"
+        },
+        {
+          "path": "src/ServiceDefaults/CareBridge.ServiceDefaults/ServiceDefaultsExtensions.cs",
+          "line": 168,
+          "end_line": 188,
+          "label": "OTLP exporter"
+        }
+      ],
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        380,
+        72
+      ]
+    },
+    {
+      "id": "mailpit",
+      "type": "cloud",
+      "label": "Mailpit",
+      "sublabel": "SMTP · web inbox",
+      "explanation": "Local SMTP server with a web inbox for the notification e-mails. Azure Communication Services Email replaces it in the Azure templates.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 31,
+          "end_line": 32,
+          "label": "AddMailPit"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/NotificationsEmailExtensions.cs",
+          "line": 47,
+          "end_line": 55,
+          "label": "SMTP in run mode"
+        }
+      ],
+      "pos": [
+        40,
+        348
+      ],
+      "size": [
+        130,
+        64
+      ]
+    },
+    {
+      "id": "devsim",
+      "type": "external",
+      "label": "Device simulator",
+      "sublabel": "run mode only",
+      "explanation": "tools/DeviceSimulator: synthetic live readings for the demo caseload, posted straight to the monitoring API with its own client-credentials token (role Observations.Ingest), not through the BFF. Waits for its Start button unless AppHost:StartDeviceSimulator is true.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/DeviceSimulatorExtensions.cs",
+          "line": 34,
+          "end_line": 61,
+          "label": "AddDeviceSimulator"
+        },
+        {
+          "path": "tools/DeviceSimulator/Monitoring/MonitoringClient.cs",
+          "line": 10,
+          "end_line": 20,
+          "label": "batch API"
+        }
+      ],
+      "pos": [
+        1440,
+        190
+      ],
+      "size": [
+        140,
+        72
+      ]
+    },
+    {
+      "id": "bff",
+      "type": "backend",
+      "emphasis": true,
+      "label": "BFF · ASP.NET Core + YARP",
+      "sublabel": "OIDC cookie session · /api/{context} proxy with a token per audience · SignalR hub /bff/hubs/live · access auditing",
+      "tag": "the only process the browser talks to",
+      "explanation": "OpenID Connect sign-in with a server-side session, CSRF header check, YARP routes /api/{context}/... to each context API with a bearer token for its audience, a circuit breaker per context, the live hub (plain ServiceBusProcessors on its 'bff' subscription, no inbox) and patient-record-accessed events (plain ServiceBusSender from an in-memory queue, no outbox).",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeBffHostingExtensions.cs",
+          "line": 77,
+          "end_line": 128,
+          "label": "AddCareBridgeBff"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/BffHostingExtensions.cs",
+          "line": 88,
+          "end_line": 108,
+          "label": "auth, live, proxy"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 221,
+          "end_line": 229,
+          "label": "live updates, access audit"
+        }
+      ],
+      "pos": [
+        250,
+        190
+      ],
+      "size": [
+        1160,
+        80
+      ]
+    },
+    {
+      "id": "bffdb",
+      "type": "database",
+      "label": "bff-db",
+      "sublabel": "same server · sessions, keys",
+      "tag": "bff-migrator",
+      "explanation": "The BFF's own database: server-side sessions (ticket store) and the Data Protection key ring. Migrated by bff-migrator before the BFF starts.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeBffHostingExtensions.cs",
+          "line": 94,
+          "end_line": 108,
+          "label": "database, migrator"
+        },
+        {
+          "path": "src/Bff/CareBridge.Bff/BffHostingExtensions.cs",
+          "line": 70,
+          "end_line": 86,
+          "label": "sessions, keys"
+        }
+      ],
+      "pos": [
+        470,
+        40
+      ],
+      "size": [
+        170,
+        72
+      ]
+    },
+    {
+      "id": "bus",
+      "type": "messagebus",
+      "label": "Azure Service Bus · messaging",
+      "sublabel": "emulator locally · 21 topics carebridge.<context>.<event>.v1 · one subscription per consuming context (56)",
+      "tag": "subscriptions: audit 21 · insights 20 · bff 8 · notifications 3 · care-management 2 · coordination 1 · monitoring 1",
+      "explanation": "One topic per integration event version, one subscription per consuming context, declared with AddCareBridgeIntegrationEvent and rendered into the emulator's Config.json (and into Bicep when published). Wolverine sends from each context's outbox and receives into its durable inbox; nothing creates broker entities at run time.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 21,
+          "end_line": 29,
+          "label": "emulator"
+        },
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeMessagingHostingExtensions.cs",
+          "line": 53,
+          "end_line": 91,
+          "label": "topics, subscriptions"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 239,
+          "end_line": 281,
+          "label": "publish, listen"
+        }
+      ],
+      "pos": [
+        40,
+        700
+      ],
+      "size": [
+        1580,
+        84
+      ]
+    },
+    {
+      "id": "notifications",
+      "type": "backend",
+      "label": "notifications API",
+      "sublabel": "routing · inbox · e-mail",
+      "tag": "after notifications-migrator",
+      "explanation": "Routing rules, templates, the in-app inbox and e-mail. Subscribes to alert-raised, alert-escalated and appointment-missed; publishes notification-sent. E-mail goes through the durable local queue email-delivery to Mailpit over SMTP in run mode.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 174,
+          "end_line": 189,
+          "label": "topics and context"
+        },
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 116,
+          "end_line": 151,
+          "label": "AddCareBridgeContext"
+        }
+      ],
+      "pos": [
+        215,
+        340
+      ],
+      "size": [
+        170,
+        80
+      ]
+    },
+    {
+      "id": "notifications-db",
+      "type": "database",
+      "label": "notifications",
+      "sublabel": "outbox · inbox",
+      "explanation": "Database notifications on the shared server, owned by notifications alone. Wolverine's outbox, inbox and dead letters live here and commit in one transaction with the data. notifications-migrator applies the migrations and creates Wolverine's tables, then exits; the API starts only after it succeeded.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 128,
+          "end_line": 148,
+          "label": "database, migrator, API"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 216,
+          "end_line": 237,
+          "label": "outbox, inbox"
+        }
+      ],
+      "pos": [
+        175,
+        500
+      ],
+      "size": [
+        110,
+        68
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "backend",
+      "label": "audit API",
+      "sublabel": "hash-chained audit log",
+      "tag": "after audit-migrator",
+      "explanation": "The tamper-evident audit log: every integration event, read from its own subscription on all 21 topics, including the BFF's patient-record-accessed. Append-only runtime login and a SHA-256 hash chain. Publishes nothing.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 191,
+          "end_line": 204,
+          "label": "topics and context"
+        },
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 116,
+          "end_line": 151,
+          "label": "AddCareBridgeContext"
+        }
+      ],
+      "pos": [
+        410,
+        340
+      ],
+      "size": [
+        170,
+        80
+      ]
+    },
+    {
+      "id": "audit-db",
+      "type": "database",
+      "label": "audit",
+      "sublabel": "outbox · inbox",
+      "explanation": "Database audit on the shared server, owned by audit alone. Wolverine's outbox, inbox and dead letters live here and commit in one transaction with the data. audit-migrator applies the migrations and creates Wolverine's tables, then exits; the API starts only after it succeeded.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 128,
+          "end_line": 148,
+          "label": "database, migrator, API"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 216,
+          "end_line": 237,
+          "label": "outbox, inbox"
+        }
+      ],
+      "pos": [
+        370,
+        500
+      ],
+      "size": [
+        110,
+        68
+      ]
+    },
+    {
+      "id": "insights",
+      "type": "backend",
+      "label": "insights API",
+      "sublabel": "event archive · read models",
+      "tag": "after insights-migrator",
+      "explanation": "The read side: keeps every event in an append-only archive and projects it, in the same transaction, into the dashboard, case timeline, alerts per day, task SLA and workload read models. Subscribes to the 20 context topics (all but patient-record-accessed); publishes nothing and calls no other service.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 206,
+          "end_line": 219,
+          "label": "topics and context"
+        },
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 116,
+          "end_line": 151,
+          "label": "AddCareBridgeContext"
+        }
+      ],
+      "pos": [
+        605,
+        340
+      ],
+      "size": [
+        170,
+        80
+      ]
+    },
+    {
+      "id": "insights-db",
+      "type": "database",
+      "label": "insights",
+      "sublabel": "outbox · inbox",
+      "explanation": "Database insights on the shared server, owned by insights alone. Wolverine's outbox, inbox and dead letters live here and commit in one transaction with the data. insights-migrator applies the migrations and creates Wolverine's tables, then exits; the API starts only after it succeeded.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 128,
+          "end_line": 148,
+          "label": "database, migrator, API"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 216,
+          "end_line": 237,
+          "label": "outbox, inbox"
+        }
+      ],
+      "pos": [
+        565,
+        500
+      ],
+      "size": [
+        110,
+        68
+      ]
+    },
+    {
+      "id": "coordination",
+      "type": "backend",
+      "label": "coordination API",
+      "sublabel": "tasks · appointments",
+      "tag": "after coordination-migrator",
+      "explanation": "Care tasks with SLA due dates and assignment, and appointments. Publishes task-created, task-assigned, task-status-changed, task-completed, appointment-booked, appointment-status-changed, appointment-completed and appointment-missed (8 topics); subscribes to monitoring's alert-raised, which becomes a follow-up task.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 149,
+          "end_line": 172,
+          "label": "topics and context"
+        },
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 116,
+          "end_line": 151,
+          "label": "AddCareBridgeContext"
+        }
+      ],
+      "pos": [
+        985,
+        340
+      ],
+      "size": [
+        170,
+        80
+      ]
+    },
+    {
+      "id": "coordination-db",
+      "type": "database",
+      "label": "coordination",
+      "sublabel": "outbox · inbox",
+      "explanation": "Database coordination on the shared server, owned by coordination alone. Wolverine's outbox, inbox and dead letters live here and commit in one transaction with the data. coordination-migrator applies the migrations and creates Wolverine's tables, then exits; the API starts only after it succeeded.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 128,
+          "end_line": 148,
+          "label": "database, migrator, API"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 216,
+          "end_line": 237,
+          "label": "outbox, inbox"
+        }
+      ],
+      "pos": [
+        1085,
+        500
+      ],
+      "size": [
+        110,
+        68
+      ]
+    },
+    {
+      "id": "care-management",
+      "type": "backend",
+      "label": "care-management API",
+      "sublabel": "cases · care plans · milestones",
+      "tag": "after care-management-migrator",
+      "explanation": "Cases, care plans, milestones and the milestone scheduler. Publishes case-opened, case-status-changed, care-plan-activated, milestone-completed, milestone-skipped and milestone-missed (6 topics); subscribes to coordination's task-completed and appointment-completed.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 99,
+          "end_line": 124,
+          "label": "topics and context"
+        },
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 116,
+          "end_line": 151,
+          "label": "AddCareBridgeContext"
+        }
+      ],
+      "pos": [
+        1180,
+        340
+      ],
+      "size": [
+        170,
+        80
+      ]
+    },
+    {
+      "id": "care-management-db",
+      "type": "database",
+      "label": "care_management",
+      "sublabel": "outbox · inbox",
+      "explanation": "Database care_management on the shared server, owned by care-management alone. Wolverine's outbox, inbox and dead letters live here and commit in one transaction with the data. care-management-migrator applies the migrations and creates Wolverine's tables, then exits; the API starts only after it succeeded.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 128,
+          "end_line": 148,
+          "label": "database, migrator, API"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 216,
+          "end_line": 237,
+          "label": "outbox, inbox"
+        }
+      ],
+      "pos": [
+        1280,
+        500
+      ],
+      "size": [
+        110,
+        68
+      ]
+    },
+    {
+      "id": "monitoring",
+      "type": "backend",
+      "label": "monitoring API",
+      "sublabel": "observations · rules · alerts",
+      "tag": "after monitoring-migrator",
+      "explanation": "Observations (from the BFF and the device simulator), the rules engine, alerts and their escalation. Publishes observation-recorded and alert-raised/-acknowledged/-resolved/-escalated (5 topics); subscribes to care-management's milestone-missed.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 126,
+          "end_line": 147,
+          "label": "topics and context"
+        },
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 116,
+          "end_line": 151,
+          "label": "AddCareBridgeContext"
+        }
+      ],
+      "pos": [
+        1375,
+        340
+      ],
+      "size": [
+        170,
+        80
+      ]
+    },
+    {
+      "id": "monitoring-db",
+      "type": "database",
+      "label": "monitoring",
+      "sublabel": "outbox · inbox",
+      "explanation": "Database monitoring on the shared server, owned by monitoring alone. Wolverine's outbox, inbox and dead letters live here and commit in one transaction with the data. monitoring-migrator applies the migrations and creates Wolverine's tables, then exits; the API starts only after it succeeded.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.Hosting/CareBridgeHostingExtensions.cs",
+          "line": 128,
+          "end_line": 148,
+          "label": "database, migrator, API"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridgeMessagingExtensions.cs",
+          "line": 216,
+          "end_line": 237,
+          "label": "outbox, inbox"
+        }
+      ],
+      "pos": [
+        1475,
+        500
+      ],
+      "size": [
+        110,
+        68
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "PostgreSQL 18",
+      "wraps": [
+        "notifications-db",
+        "audit-db",
+        "insights-db",
+        "coordination-db",
+        "care-management-db",
+        "monitoring-db"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "spa-bff",
+      "from": "spa",
+      "to": "bff",
+      "label": "HTTPS · cookie + X-CSRF",
+      "variant": "emphasis"
+    },
+    {
+      "id": "bff-spa",
+      "from": "bff",
+      "to": "spa",
+      "label": "SignalR push (ids)",
+      "variant": "dashed"
+    },
+    {
+      "id": "bff-keycloak",
+      "from": "bff",
+      "to": "keycloak",
+      "label": "OIDC code + PKCE, token exchange",
+      "variant": "security"
+    },
+    {
+      "id": "devsim-keycloak",
+      "from": "devsim",
+      "to": "keycloak",
+      "label": "client credentials",
+      "variant": "security"
+    },
+    {
+      "id": "devsim-monitoring",
+      "from": "devsim",
+      "to": "monitoring",
+      "label": "POST observations:batch"
+    },
+    {
+      "id": "bff-bffdb",
+      "from": "bff",
+      "to": "bffdb",
+      "label": "EF Core"
+    },
+    {
+      "id": "notifications-mailpit",
+      "from": "notifications",
+      "to": "mailpit",
+      "label": "SMTP"
+    },
+    {
+      "id": "bff-notifications",
+      "from": "bff",
+      "to": "notifications",
+      "label": "/api/notifications"
+    },
+    {
+      "id": "bff-audit",
+      "from": "bff",
+      "to": "audit",
+      "label": "/api/audit"
+    },
+    {
+      "id": "bff-insights",
+      "from": "bff",
+      "to": "insights",
+      "label": "/api/insights"
+    },
+    {
+      "id": "bff-coordination",
+      "from": "bff",
+      "to": "coordination",
+      "label": "/api/coordination"
+    },
+    {
+      "id": "bff-care-management",
+      "from": "bff",
+      "to": "care-management",
+      "label": "/api/care-management"
+    },
+    {
+      "id": "bff-monitoring",
+      "from": "bff",
+      "to": "monitoring",
+      "label": "/api/monitoring"
+    },
+    {
+      "id": "notifications-store",
+      "from": "notifications",
+      "to": "notifications-db",
+      "label": "EF Core + outbox"
+    },
+    {
+      "id": "audit-store",
+      "from": "audit",
+      "to": "audit-db",
+      "label": "EF Core + outbox"
+    },
+    {
+      "id": "insights-store",
+      "from": "insights",
+      "to": "insights-db",
+      "label": "EF Core + outbox"
+    },
+    {
+      "id": "coordination-store",
+      "from": "coordination",
+      "to": "coordination-db",
+      "label": "EF Core + outbox"
+    },
+    {
+      "id": "care-management-store",
+      "from": "care-management",
+      "to": "care-management-db",
+      "label": "EF Core + outbox"
+    },
+    {
+      "id": "monitoring-store",
+      "from": "monitoring",
+      "to": "monitoring-db",
+      "label": "EF Core + outbox"
+    },
+    {
+      "id": "notifications-pub",
+      "from": "notifications",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "notifications-sub",
+      "from": "bus",
+      "to": "notifications",
+      "variant": "dashed"
+    },
+    {
+      "id": "audit-sub",
+      "from": "bus",
+      "to": "audit",
+      "variant": "dashed"
+    },
+    {
+      "id": "insights-sub",
+      "from": "bus",
+      "to": "insights",
+      "variant": "dashed"
+    },
+    {
+      "id": "bff-pub",
+      "from": "bff",
+      "to": "bus",
+      "variant": "dashed"
+    },
+    {
+      "id": "bff-sub",
+      "from": "bus",
+      "to": "bff",
+      "variant": "dashed"
+    },
+    {
+      "id": "coordination-pub",
+      "from": "coordination",
+      "to": "bus",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "coordination-sub",
+      "from": "bus",
+      "to": "coordination",
+      "variant": "dashed"
+    },
+    {
+      "id": "care-management-sub",
+      "from": "bus",
+      "to": "care-management",
+      "variant": "dashed"
+    },
+    {
+      "id": "care-management-pub",
+      "from": "care-management",
+      "to": "bus",
+      "variant": "dashed"
+    },
+    {
+      "id": "monitoring-sub",
+      "from": "bus",
+      "to": "monitoring",
+      "variant": "dashed"
+    },
+    {
+      "id": "monitoring-pub",
+      "from": "monitoring",
+      "to": "bus",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "Outbox and inbox (Wolverine)",
+      "items": [
+        "A context API writes its data and the outgoing event to its own database in one transaction; Wolverine then sends from the outbox to the event's topic",
+        "Each consuming context reads its own subscription (named after the context) into a durable inbox in its database; handlers are idempotent",
+        "The BFF is the exception: plain ServiceBusProcessors for live pushes (no inbox) and a plain sender for patient-record-accessed (no outbox)"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Who publishes, who subscribes",
+      "items": [
+        "care-management: case-opened, case-status-changed, care-plan-activated, milestone-completed/-skipped/-missed; milestone-missed goes to monitoring",
+        "monitoring: observation-recorded, alert-raised/-acknowledged/-resolved/-escalated; alert-raised goes to coordination, raised and escalated to notifications",
+        "coordination: task-created/-assigned/-status-changed/-completed, appointment-booked/-status-changed/-completed/-missed; the two completions go to care-management, appointment-missed to notifications",
+        "notifications: notification-sent; BFF: patient-record-accessed (audit only)",
+        "audit subscribes to all 21 topics, insights to the 20 context topics; the BFF to the 4 alert, 3 task and notification-sent topics"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Start-up order",
+      "items": [
+        "PostgreSQL (one server, one database per context and one for the BFF) and the Service Bus emulator start first",
+        "Each migrator runs to completion before its API starts (WaitForCompletion); a failed migrator leaves its API stopped",
+        "The BFF waits for its migrator, Keycloak, Service Bus and the context APIs it routes to"
+      ]
+    }
+  ]
+}

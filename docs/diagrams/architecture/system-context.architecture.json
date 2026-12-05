@@ -1,0 +1,393 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CareBridge v2 system context",
+    "output": "docs/diagrams/architecture/system-context.architecture.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/artemsemdev/CareBridge.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "d2c2c1ee832b779c54b00c6f44e525a7bb5d3eb1"
+    }
+  },
+  "components": [
+    {
+      "id": "cora",
+      "type": "external",
+      "icon": "person",
+      "label": "Cora · care coordinator",
+      "sublabel": "CareCoordinator · cases, plans, tasks",
+      "explanation": "Role CareCoordinator. Opens cases at intake, works care-plan milestones, records readings, triages alerts, works and assigns tasks, coordinates appointments and reads the dashboard.",
+      "sources": [
+        {
+          "path": "infra/keycloak/carebridge-realm.json",
+          "line": 54,
+          "end_line": 70,
+          "label": "realm user"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Security/RolePermissions.cs",
+          "line": 16,
+          "end_line": 32,
+          "label": "permissions"
+        }
+      ],
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        230,
+        72
+      ]
+    },
+    {
+      "id": "drlee",
+      "type": "external",
+      "icon": "person",
+      "label": "Dr. Lee · clinician",
+      "sublabel": "Clinician · readings, alerts, milestones",
+      "explanation": "Role Clinician. Reads cases and tasks, records readings, triages alerts, completes and skips care-plan milestones, reads the dashboard.",
+      "sources": [
+        {
+          "path": "infra/keycloak/carebridge-realm.json",
+          "line": 71,
+          "end_line": 87,
+          "label": "realm user"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Security/RolePermissions.cs",
+          "line": 33,
+          "end_line": 45,
+          "label": "permissions"
+        }
+      ],
+      "pos": [
+        40,
+        152
+      ],
+      "size": [
+        230,
+        72
+      ]
+    },
+    {
+      "id": "omar",
+      "type": "external",
+      "icon": "person",
+      "label": "Omar · operations",
+      "sublabel": "OpsManager · caseload, tasks, audit",
+      "explanation": "Role OpsManager. Reads the caseload, alerts and tasks, reassigns tasks, reads the dashboard and the audit log.",
+      "sources": [
+        {
+          "path": "infra/keycloak/carebridge-realm.json",
+          "line": 88,
+          "end_line": 104,
+          "label": "realm user"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Security/RolePermissions.cs",
+          "line": 46,
+          "end_line": 59,
+          "label": "permissions"
+        }
+      ],
+      "pos": [
+        40,
+        264
+      ],
+      "size": [
+        230,
+        72
+      ]
+    },
+    {
+      "id": "ava",
+      "type": "external",
+      "icon": "person",
+      "label": "Ava · auditor",
+      "sublabel": "Auditor · audit read, verify, export",
+      "explanation": "Role Auditor. Reads, verifies and exports the audit log; sees no clinical screens.",
+      "sources": [
+        {
+          "path": "infra/keycloak/carebridge-realm.json",
+          "line": 105,
+          "end_line": 121,
+          "label": "realm user"
+        },
+        {
+          "path": "src/BuildingBlocks/CareBridge.BuildingBlocks.Security/RolePermissions.cs",
+          "line": 60,
+          "end_line": 66,
+          "label": "permissions"
+        }
+      ],
+      "pos": [
+        40,
+        376
+      ],
+      "size": [
+        230,
+        72
+      ]
+    },
+    {
+      "id": "carebridge",
+      "type": "backend",
+      "emphasis": true,
+      "label": "CareBridge",
+      "sublabel": "post-discharge care coordination",
+      "tag": "SPA · BFF · 6 contexts · PostgreSQL · Service Bus",
+      "explanation": "One system, run by the Aspire AppHost: the React SPA served by the BFF, six bounded-context APIs (care-management, monitoring, coordination, notifications, audit, insights), one PostgreSQL database per context and Azure Service Bus between them. Synthetic data only (ADR-010).",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 34,
+          "end_line": 52,
+          "label": "SPA and BFF"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 94,
+          "end_line": 124,
+          "label": "bounded contexts"
+        }
+      ],
+      "pos": [
+        480,
+        40
+      ],
+      "size": [
+        300,
+        408
+      ]
+    },
+    {
+      "id": "idp",
+      "type": "security",
+      "label": "Identity provider",
+      "sublabel": "Keycloak locally · Entra External ID in Azure",
+      "explanation": "Run mode: Keycloak imports the carebridge realm (roles, the BFF client, one audience per context, the four personas, the device simulator's client) on every start. Published: Microsoft Entra External ID, set up by infra/entra.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 54,
+          "end_line": 92,
+          "label": "Keycloak or Entra"
+        },
+        {
+          "path": "infra/keycloak/carebridge-realm.json",
+          "line": 417,
+          "end_line": 425,
+          "label": "BFF client"
+        }
+      ],
+      "pos": [
+        930,
+        40
+      ],
+      "size": [
+        300,
+        72
+      ]
+    },
+    {
+      "id": "devices",
+      "type": "external",
+      "label": "Home devices",
+      "sublabel": "device simulator stands in, run mode only",
+      "explanation": "No real devices: tools/DeviceSimulator posts synthetic readings for the demo caseload. It is an AppHost resource in run mode only and waits for its Start button unless AppHost:StartDeviceSimulator is true.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 231,
+          "end_line": 238,
+          "label": "AddDeviceSimulator"
+        },
+        {
+          "path": "tools/DeviceSimulator/Monitoring/MonitoringClient.cs",
+          "line": 10,
+          "end_line": 20,
+          "label": "batch API"
+        },
+        {
+          "path": "infra/keycloak/carebridge-realm.json",
+          "line": 470,
+          "end_line": 480,
+          "label": "client credentials"
+        }
+      ],
+      "pos": [
+        1330,
+        40
+      ],
+      "size": [
+        260,
+        72
+      ]
+    },
+    {
+      "id": "telemetry",
+      "type": "cloud",
+      "label": "Telemetry backend",
+      "sublabel": "Aspire dashboard · Azure Monitor",
+      "explanation": "Every process exports logs, metrics and traces with OpenTelemetry: over OTLP to the Aspire dashboard when OTEL_EXPORTER_OTLP_ENDPOINT is set, and with the Azure Monitor exporter to Application Insights when APPLICATIONINSIGHTS_CONNECTION_STRING is set.",
+      "sources": [
+        {
+          "path": "src/ServiceDefaults/CareBridge.ServiceDefaults/ServiceDefaultsExtensions.cs",
+          "line": 168,
+          "end_line": 188,
+          "label": "exporters"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AzureLandingZoneExtensions.cs",
+          "line": 169,
+          "end_line": 177,
+          "label": "App Insights"
+        }
+      ],
+      "pos": [
+        930,
+        276
+      ],
+      "size": [
+        300,
+        72
+      ]
+    },
+    {
+      "id": "email",
+      "type": "cloud",
+      "label": "E-mail service",
+      "sublabel": "Mailpit locally · Azure Communication Services",
+      "explanation": "The notifications context e-mails alert and missed-appointment notifications to the staff personas: over SMTP to Mailpit (web inbox) in run mode, and with Azure Communication Services Email and the API's managed identity when published.",
+      "sources": [
+        {
+          "path": "src/AppHost/CareBridge.AppHost/AppHost.cs",
+          "line": 31,
+          "end_line": 32,
+          "label": "Mailpit"
+        },
+        {
+          "path": "src/AppHost/CareBridge.AppHost/NotificationsEmailExtensions.cs",
+          "line": 36,
+          "end_line": 75,
+          "label": "SMTP or ACS"
+        },
+        {
+          "path": "src/Contexts/Notifications/README.md",
+          "line": 105,
+          "end_line": 127,
+          "label": "e-mail channel"
+        }
+      ],
+      "pos": [
+        930,
+        376
+      ],
+      "size": [
+        300,
+        72
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "cora-uses",
+      "from": "cora",
+      "to": "carebridge",
+      "label": "browser · HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "drlee-uses",
+      "from": "drlee",
+      "to": "carebridge",
+      "label": "browser · HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "omar-uses",
+      "from": "omar",
+      "to": "carebridge",
+      "label": "browser · HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ava-uses",
+      "from": "ava",
+      "to": "carebridge",
+      "label": "browser · HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "sign-in",
+      "from": "carebridge",
+      "to": "idp",
+      "label": "OIDC sign-in, tokens",
+      "variant": "security"
+    },
+    {
+      "id": "readings",
+      "from": "devices",
+      "to": "carebridge",
+      "label": "POST readings batch",
+      "fromSide": "bottom",
+      "toSide": "right"
+    },
+    {
+      "id": "device-token",
+      "from": "devices",
+      "to": "idp",
+      "label": "client credentials",
+      "variant": "security",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "otel",
+      "from": "carebridge",
+      "to": "telemetry",
+      "label": "logs, metrics, traces",
+      "variant": "dashed"
+    },
+    {
+      "id": "mail",
+      "from": "carebridge",
+      "to": "email",
+      "label": "notification e-mails"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Locally and in the Azure templates",
+      "items": [
+        "Identity: Keycloak (realm imported on every start) / Microsoft Entra External ID",
+        "E-mail: Mailpit over SMTP / Azure Communication Services Email",
+        "Telemetry: Aspire dashboard over OTLP / Application Insights and Log Analytics",
+        "Home devices: the device simulator, run mode only; not part of the Azure templates"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Trust",
+      "items": [
+        "Staff sign in at the identity provider; the BFF keeps the session and the tokens, the browser never sees one",
+        "The device simulator gets its own client-credentials token (role Observations.Ingest) and posts to the monitoring API, not through the BFF"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Scope",
+      "items": [
+        "Synthetic data only (ADR-010): the personas, the caseload and the readings are generated",
+        "Notifications go to staff; there is no patient-facing channel",
+        "The Azure templates are generated and verified, never deployed by this project"
+      ]
+    }
+  ]
+}
