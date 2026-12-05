@@ -114,13 +114,35 @@ budget still holds** (2026-12-05, the machine above, AppHost alone on it):
 Requests sometimes wait for a pooled connection, so the tails grow by about 10 ms and stay far inside the
 budgets. A first run with the caps, while other tests loaded the machine, gave the same picture (p95 23, 36 and 20 ms).
 
-**Found on the way: insights' alert projection.** Both runs, with and without the caps, show insights losing races for a
-projection row on `alert-raised` far more often than the reference run above: 429 `DbUpdateConcurrencyException`s and
-10 dead letters without the caps, 814 and 21 with them (fewer connections leave more time between a handler's read and
-its write). The five short retries of `InsightsEventsHandler` do not always win, so some alerts reach the insights
-timeline only late (p95 about 24 s without the caps, 30 s with them; reported, no budget) or not at all. It predates
-#272, which makes it about twice as frequent; the fix belongs to insights' projections (a hot row needs another write
-pattern or more retries), not to the connection budget, and is left for a follow-up.
+**Insights' alert projection: found and fixed in [#280](https://github.com/artemsemdev/CareBridge/issues/280).** Runs with
+the #272 pool caps (7 connections per context API pool) showed insights losing races on `alert-raised`: every alert event
+of a UTC day and severity adds to one `alert_stats_daily` row, which the projection read, added to and wrote back under
+the row's `xmin` token. Setup's 200 cases raise a few hundred missed-milestone alerts within seconds, so nearly every
+concurrent handler lost (`DbUpdateConcurrencyException`), the five short retries of `InsightsEventsHandler` ran out and the
+event was dead-lettered. `alert-raised` is the only consumed event whose only update is that row, and every logged
+exception came from it. The count is now one atomic `INSERT ... ON CONFLICT (day, severity) DO UPDATE SET n = n +
+excluded.n`, the last statement before the commit: a concurrent writer waits for the row instead of failing
+([`ProjectionWriter`](../../src/Contexts/Insights/Insights.Api/Infrastructure/Projections/ProjectionWriter.cs)).
+`ConcurrencyTests` reproduce the race: before the fix, 38 of 39 projections at once lost it, and 12 of 40 alert events
+sent over the emulator were dead-lettered. Measured with the caps (2026-12-05, the machine above, AppHost alone on it):
+
+| Insights under the k6 load | Before #280 | After #280 (3 runs) |
+|---|---|---|
+| `DbUpdateConcurrencyException`s | 775 (705 and 814 in the #272 runs) | 0, 0, 0 |
+| Dead letters | 21 (20 and 21 in the #272 runs) | 0, 0, 0 |
+| Probe alerts on the insights timeline within 60 s | 15 of 18 | 17 of 19, 6 of 18, 18 of 18 |
+| Abnormal reading → on the insights timeline (reported, no budget) | median 57 ms, p95 43.3 s | median 11.2 s, 57 ms, 9.1 s; p95 51.4 s, 13.6 s, 35.8 s |
+
+Every budget above held in every run. **The timeline latency is not insights' any more:** it is the time the Service Bus
+emulator takes to deliver, and it varies from run to run. In the first run after the fix, the first probe's `alert-raised`
+reached notifications, audit, coordination and insights together, 45 s after monitoring sent it, and insights projected it
+at the first attempt in 46 ms; in the second, the other consumers got it after 67 to 70 s and insights not within the
+trace. Sampled every 5 s during the third run, insights' inbox never held more than 40 messages and its sessions were
+idle, yet it archived only about 3,000 events while 36,000 observations were recorded: the emulator delivers well below
+200 messages a second to a subscription under this load. Two follow-ups remain, outside #280: the broker's delivery rate
+under load, and the probe itself, which takes the first alert of its case: when the probe case's care plan already had a
+missed milestone (its discharge date is up to 20 days back), it measures that older alert (the negative "alert raised
+after" values in the k6 log) instead of its own.
 
 **Expected noise in the error logs.** When setup opens its 200 cases, insights' `case-opened` and
 `case-status-changed` projections race for the same new row a few times (`23505 ... "pk_case_state"`). The loser is

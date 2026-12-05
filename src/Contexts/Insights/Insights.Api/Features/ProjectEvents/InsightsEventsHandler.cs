@@ -20,7 +20,9 @@ namespace Insights.Api.Features.ProjectEvents;
 /// <b>Concurrent events.</b> Two events that change the same projection row at once (a task's assignment and its status
 /// change, say) are serialized by the row's <c>xmin</c> token or, when both create it, its primary key: the loser fails
 /// with a concurrency conflict or a unique violation and <see cref="Configure"/> retries it within milliseconds, on the
-/// winner's committed row. The merges are order-independent, so the result is the one either order gives.
+/// winner's committed row. The merges are order-independent, so the result is the one either order gives. The daily
+/// alert counts, which every alert event of a day and severity shares, never race: they are added atomically, and a
+/// concurrent writer waits for the row instead of failing (<c>ProjectionWriter</c>, #280).
 /// </para>
 /// <para>
 /// <b>Refused events.</b> An event that breaks its contract can never be projected and is dead-lettered at once

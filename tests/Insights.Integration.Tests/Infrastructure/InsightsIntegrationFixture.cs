@@ -180,6 +180,64 @@ public sealed class InsightsIntegrationFixture : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// Archives and projects events into a database all at once, as a consumer with that many handlers in parallel does:
+    /// each in its own transaction on its own connection, released together once every connection is open. Nothing is
+    /// retried, so a lost race is an exception.
+    /// </summary>
+    /// <param name="database">The database.</param>
+    /// <param name="events">The events and their ids.</param>
+    /// <returns>The exceptions the projections threw: none when every event was projected at the first attempt.</returns>
+    public static async Task<IReadOnlyList<Exception>> ProjectConcurrentlyAsync(PostgresDatabase database, IReadOnlyCollection<(Guid EventId, object Event)> events)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentNullException.ThrowIfNull(events);
+
+        using var meters = new ServiceCollection().AddMetrics().BuildServiceProvider();
+        var projector = new EventProjector(TimeProvider.System, new InsightsMetrics(meters.GetRequiredService<IMeterFactory>()), NullLogger<EventProjector>.Instance);
+        var opened = 0;
+        var allOpen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failures = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+
+        // Room on the test server (100 connections): close what the earlier tests' pools keep idle. Unpooled: these
+        // connections close with their contexts instead of idling in a pool after the call.
+        NpgsqlConnection.ClearAllPools();
+        var unpooled = new NpgsqlConnectionStringBuilder(database.ConnectionString) { Pooling = false }.ConnectionString;
+        var projections = events.Select(entry => Task.Run(
+            async () =>
+            {
+                await using var db = Open(unpooled);
+                try
+                {
+                    await db.Database.OpenConnectionAsync(CancellationToken);
+                }
+                finally
+                {
+                    if (Interlocked.Increment(ref opened) == events.Count)
+                    {
+                        allOpen.SetResult();
+                    }
+                }
+
+                await start.Task;
+                try
+                {
+                    await projector.ProjectAsync(db, entry.EventId, entry.Event, CancellationToken);
+                }
+                catch (Exception exception) when (exception is DbUpdateException or PostgresException)
+                {
+                    failures.Add(exception);
+                }
+            },
+            CancellationToken)).ToList();
+
+        await allOpen.Task.WaitAsync(CancellationToken);
+        start.SetResult();
+        await Task.WhenAll(projections);
+        return [.. failures];
+    }
+
     /// <summary>Computes the checksum of a database's live projections.</summary>
     /// <param name="database">The database.</param>
     /// <returns>The checksum.</returns>
