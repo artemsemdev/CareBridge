@@ -56,8 +56,8 @@ public sealed class ProjectionProperties
         Gen.Int[0, 100_000].Sample(seed =>
         {
             // Every partial row an event contributes, grouped by the row it lands in: merging a group in any grouping and
-            // order, and merging a part twice, gives the same row. This is what lets the live consumer retry a lost race
-            // and still converge.
+            // order, and merging a part twice, gives the same row. This is what lets the live consumer project the events
+            // of one row in whatever order its listeners take them and still converge.
             var changes = Scenario(seed, 2).Select(Projector.Project).ToList();
             AssertJoin(changes.Select(change => change.Case).OfType<CaseState>(), state => state.CaseId, CaseState.Merge);
             AssertJoin(changes.Select(change => change.Alert).OfType<AlertState>(), state => state.AlertId, AlertState.Merge);

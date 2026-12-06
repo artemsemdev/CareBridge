@@ -61,13 +61,17 @@ deletes a row.
 1. Take the projection gate shared (`pg_advisory_xact_lock_shared`): many events project concurrently.
 2. `INSERT ... ON CONFLICT (event_id) DO NOTHING` into the archive. If the row was already there (a redelivery, a
    duplicate publish), stop: nothing else changes, and the additive counters are not counted twice.
-3. Project the event and merge the changed rows into the tables (`ProjectionWriter`). Two events about the same row
-   racing each other: the loser fails on the row version (`xmin`) or the primary key, and Wolverine retries it (20, 50,
-   100, 250, 500 ms), when it merges into the winner's row. The one row many events share, a day's
-   `alert_stats_daily` count, is written last and atomically instead: `INSERT ... ON CONFLICT (day, severity) DO UPDATE
-   SET raised = raised + excluded.raised, ...`. A concurrent writer waits for the row lock until the commit instead of
-   failing, so a burst of alerts loses no race and needs no retry (#280: read, added to and written back under `xmin`,
-   it ran out of retries under the k6 load and dead-lettered alerts).
+3. Project the event and merge the changed rows into the tables (`ProjectionWriter`). First lock each state row the
+   event changes, in key order (`ProjectionRowLocks`: `pg_advisory_xact_lock(table, row)`, which also covers a row not
+   created yet): a second event about the same row waits for the first to commit, then merges into its row. Events
+   about one entity arrive together on different topics (intake publishes `case-opened` and `case-status-changed` in
+   one transaction), and before #318 both inserted the new row: the loser failed on the primary key (`pk_case_state`)
+   and was retried. Should a write still fail on the row version (`xmin`) or a primary key, Wolverine retries it (20,
+   50, 100, 250, 500 ms). The one row many events share, a day's `alert_stats_daily` count, is written last and
+   atomically instead: `INSERT ... ON CONFLICT (day, severity) DO UPDATE SET raised = raised + excluded.raised, ...`. A
+   concurrent writer waits for the row lock until the commit instead of failing, so a burst of alerts loses no race and
+   needs no retry (#280: read, added to and written back under `xmin`, it ran out of retries under the k6 load and
+   dead-lettered alerts).
 4. Commit with Wolverine's inbox row. A payload insights cannot read (an unknown enum member, an empty id, a code
    longer than the column) is non-transient and dead-lettered at once.
 
@@ -208,7 +212,9 @@ dotnet test tests/Insights.Integration.Tests    # Docker: PostgreSQL 18 and the 
   Service Bus emulator, a redelivered message archived once, and the dashboard over the broker equal to the archive's;
   `ConcurrencyTests` (#280): 64 alert events of one day and severity projected at once with no retry lose no race and
   count exactly, racing copies and redeliveries count once, a count rolled back with its transaction counts once when
-  redelivered, and the same burst over the broker dead-letters nothing.
+  redelivered, and the same burst over the broker dead-letters nothing; `StateRowRaceTests` (#318): the intake events of
+  a case, and every event of a case history, projected at once with no retry lose no race on a state row and give the
+  rows of a serial order.
 - **AppHost** (`tests/CareBridge.AppHost.Tests`): `AppHostInsightsModelTests` (database, migrator, identity, the
   subscription on every topic, the BFF route, the Azure parameter and Bicep), and the smoke test reads the case timeline
   through the BFF once a completed task's event has reached insights.

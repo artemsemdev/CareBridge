@@ -218,11 +218,15 @@ and its timeline entry instead of their own (the negative "alert raised after" v
 this table are biased by it; [#286](https://github.com/artemsemdev/CareBridge/issues/286) fixed the probe, and its runs
 are in the corrected table above.
 
-**Expected noise in the error logs.** When setup opens its 200 cases, insights' `case-opened` and
-`case-status-changed` projections race for the same new row a few times (`23505 ... "pk_case_state"`). The loser is
-retried within milliseconds by design ([`InsightsEventsHandler`](../../src/Contexts/Insights/Insights.Api/Features/ProjectEvents/InsightsEventsHandler.cs)),
-but EF Core logs each attempt as an error. The BFF's `IOException: The encryption operation failed` lines are k6
-closing its TLS connections at the end of the run.
+**Expected noise in the error logs.** The BFF's `IOException: The encryption operation failed` lines are k6 closing its
+TLS connections at the end of the run. The runs above also logged `23505 ... "pk_case_state"` from insights when setup
+opened its 200 cases: intake publishes `case-opened` and `case-status-changed` in one transaction, insights' listeners
+projected both at once, and each inserted the new `case_state` row; the loser was retried within milliseconds, but EF
+Core logged each attempt as an error. Fixed in [#318](https://github.com/artemsemdev/CareBridge/issues/318): the
+projection writer locks each state row before it reads it
+([`ProjectionRowLocks`](../../src/Contexts/Insights/Insights.Api/Infrastructure/Projections/ProjectionRowLocks.cs)), so
+the second event waits for the first and merges into its row. `StateRowRaceTests` reproduce the race: before the fix,
+12 of 12 intakes projected at once lost it.
 
 ### The Service Bus emulator's ceiling
 

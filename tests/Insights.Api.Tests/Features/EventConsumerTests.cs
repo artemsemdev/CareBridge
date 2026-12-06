@@ -97,8 +97,7 @@ public sealed class EventConsumerTests(InsightsApiFactory factory)
             new Co.TaskCompleted(taskId, caseId, assignee, now.AddMinutes(-2)),
         ];
 
-        // Wolverine's pipeline: the row's xmin token or primary key makes all but one writer fail, and the handler's
-        // policy retries them on the committed row.
+        // Wolverine's pipeline: the task row's lock makes each writer wait for the one before it, which has committed.
         await Task.WhenAll(events.Select(@event => InsightsApi.InvokeAsync(factory, @event)));
 
         var oracle = await InsightsApi.OracleAsync(factory);
