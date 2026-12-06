@@ -29,7 +29,7 @@ contract change, run `python3 scripts/docs/generate-contract-docs.py` and commit
 
 | Deployable | Code | Database (AppHost resource → database) | Owns | BFF route |
 |---|---|---|---|---|
-| care-management | [`src/Contexts/CareManagement`](../../src/Contexts/CareManagement/README.md) | `care-management-db` → `care_management` | Cases, care plans, milestones; the care-plan templates (embedded JSON) | `/api/care-management/...` |
+| care-management | [`src/Contexts/CareManagement`](../../src/Contexts/CareManagement/README.md) | `care-management-db` → `care_management` | Cases, care plans, milestones; the care-plan templates (embedded JSON) | `/api/care-management/...`; `/fhir/r4`, `/fhir/r4/metadata`, `/fhir/r4/Bundle` |
 | monitoring | [`src/Contexts/Monitoring`](../../src/Contexts/Monitoring/README.md) | `monitoring-db` → `monitoring` | Observations, alerts; the observation catalog and the rules (embedded JSON) | `/api/monitoring/...` |
 | coordination | [`src/Contexts/Coordination`](../../src/Contexts/Coordination/README.md) | `coordination-db` → `coordination` | Care tasks, appointments | `/api/coordination/...` |
 | notifications | [`src/Contexts/Notifications`](../../src/Contexts/Notifications/README.md) | `notifications-db` → `notifications` | Notifications (the in-app inbox and the e-mail delivery log); routing rules and recipients (configuration) | `/api/notifications/...` |
@@ -76,6 +76,11 @@ From [`contracts/openapi/care-management.v1.json`](../../contracts/openapi/care-
 | `POST` | `/api/v1/cases/{id}/care-plan/milestones/{milestoneId}:skip` | `SkipMilestone` | Skip a milestone | `If-Match` (required) | 200, 400, 404, 409, 412, 428, 500 |
 
 <!-- END GENERATED: endpoints:care-management -->
+
+The FHIR R4 facade ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)) is not in the OpenAPI
+document: `GET /fhir/r4/metadata` (`cases.read`, the CapabilityStatement) and `POST /fhir/r4` or `POST /fhir/r4/Bundle`
+(`cases.write`, a discharge `transaction` Bundle that opens a case through the same intake). The BFF routes them at the
+same path. See [API and event contracts](api-and-event-contracts.md#fhir-r4-facade).
 
 ### Events
 
@@ -366,7 +371,7 @@ From [`contracts/openapi/insights.v1.json`](../../contracts/openapi/insights.v1.
 ## bff
 
 The Backend-for-Frontend ([ADR-018 §1](../decisions/018-identity-oidc-bff.md)): the only process the browser talks to.
-It holds the OIDC session, proxies `/api/{context}/{**rest}` to the context APIs with YARP and a token per audience,
+It holds the OIDC session, proxies `/api/{context}/{**rest}` and the FHIR R4 facade's `/fhir/r4/...` to the context APIs with YARP and a token per audience,
 serves the SPA, pushes live updates over SignalR ([ADR-020](../decisions/020-live-updates-signalr-in-the-bff.md)) and
 reports case reads to audit. It has no OpenAPI document: its own endpoints are listed in its
 [README](../../src/Bff/CareBridge.Bff/README.md#endpoints).
@@ -378,6 +383,7 @@ reports case reads to audit. It has no OpenAPI document: its own endpoints are l
 | `GET /bff/demo/personas`, `POST /bff/demo/sign-in` | The one-click demo sign-in (#100): mapped only when the AppHost turns it on in run mode; the same authorization code flow as `/bff/login`, with the BFF filling in Keycloak's login form for the persona ([BFF README](../../src/Bff/CareBridge.Bff/README.md#demo-sign-in)) |
 | `/bff/hubs/live` | The SignalR hub: PHI-free change notices (`alertChanged`, `taskChanged`, `notificationReceived`) |
 | `/api/{context}/{**rest}` | The context APIs above, with the session's token exchanged for the context's audience |
+| `/fhir/r4`, `/fhir/r4/metadata`, `/fhir/r4/Bundle` | The FHIR R4 facade, at the same path in the context that serves it (care-management), with that context's token ([BFF README](../../src/Bff/CareBridge.Bff/README.md#fhir-routes)) |
 | `/health/live`, `/health/ready` | Probes |
 | anything else | The SPA |
 

@@ -232,10 +232,14 @@ public sealed class DevServerTests : IAsyncLifetime
 
         using var user = await browser.GetApiAsync("/bff/user");
         using var api = await browser.GetApiAsync($"/api/{BffFactory.ContextName}/x");
+        using var fhir = await browser.GetApiAsync("/fhir/r4/metadata");
+        using var unknownFhir = await browser.GetApiAsync("/fhir/r4/Patient");
         using var health = await browser.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
 
         user.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         api.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        fhir.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        unknownFhir.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, "an unclaimed /fhir path is the BFF's, never the dev server's");
         health.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

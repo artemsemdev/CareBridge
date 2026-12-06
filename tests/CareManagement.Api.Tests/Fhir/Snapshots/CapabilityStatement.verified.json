@@ -1,0 +1,66 @@
+{
+  "resourceType": "CapabilityStatement",
+  "id": "carebridge-fhir-facade",
+  "url": "https://carebridge.example/fhir/CapabilityStatement/carebridge-fhir-facade",
+  "version": "1",
+  "name": "CareBridgeFhirFacade",
+  "title": "CareBridge FHIR R4 facade",
+  "status": "active",
+  "experimental": true,
+  "date": "2026-12-06",
+  "publisher": "CareBridge",
+  "description": "A FHIR R4 facade over CareBridge's care-management context: a hospital discharge arrives as a transaction Bundle of one Patient, one Encounter and its Conditions and becomes a post-discharge case with an active care plan. The resources are read, validated and mapped, not stored as FHIR resources. Synthetic data only.",
+  "kind": "instance",
+  "software": {
+    "name": "CareBridge care-management"
+  },
+  "implementation": {
+    "description": "CareBridge FHIR R4 facade, reached through the CareBridge BFF at /fhir/r4"
+  },
+  "fhirVersion": "4.0.1",
+  "format": [
+    "json",
+    "application/fhir+json"
+  ],
+  "rest": [
+    {
+      "mode": "server",
+      "documentation": "Errors are OperationOutcome resources: 400 for a body that is not valid FHIR R4 JSON, 413 for a body above 1 MiB, 415 for another media type, 422 for a Bundle that breaks the intake rules, 409 for a conflict, 401 and 403 for authentication and authorization.",
+      "security": {
+        "cors": false,
+        "service": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/restful-security-service",
+                "code": "OAuth"
+              }
+            ],
+            "text": "OAuth"
+          }
+        ],
+        "description": "Reached only through the CareBridge BFF, with its session cookie and the X-CSRF: 1 header. The BFF calls this API with an OAuth 2.0 bearer token for the care-management audience. Reading this statement needs the cases.read permission; a transaction needs cases.write."
+      },
+      "resource": [
+        {
+          "type": "Patient",
+          "documentation": "Accepted only inside a transaction Bundle. CareBridge keeps only its identifier of the system https://carebridge.example/fhir/sid/patient-ref: a synthetic reference, PT- and 6 to 10 digits. Other patient data is read past and never stored."
+        },
+        {
+          "type": "Encounter",
+          "documentation": "Accepted only inside a transaction Bundle: the finished hospital stay. Its period.end is the discharge date, at most 365 days ago."
+        },
+        {
+          "type": "Condition",
+          "documentation": "Accepted only inside a transaction Bundle. The code needs an ICD-10-CM coding (http://hl7.org/fhir/sid/icd-10-cm) from the value set https://carebridge.example/fhir/ValueSet/discharge-diagnoses|1. The primary diagnosis is the Condition that Encounter.diagnosis ranks 1, or the only one."
+        }
+      ],
+      "interaction": [
+        {
+          "code": "transaction",
+          "documentation": "POST [base] or POST [base]/Bundle: a transaction Bundle of one Patient, one Encounter and one or more Conditions, each entry a POST of its resource type. It opens one case and activates its care plan, in one database transaction; the response is a transaction-response Bundle. An Idempotency-Key header makes a retry safe."
+        }
+      ]
+    }
+  ]
+}

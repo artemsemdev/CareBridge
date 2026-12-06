@@ -30,6 +30,11 @@ public sealed class AuthorizationMatrixTests(CareManagementAuthorizationFactory 
         { "GET", "/api/v1/cases/{id:guid}/care-plan", Permissions.CarePlans.Read },
         { "POST", "/api/v1/cases/{id:guid}/care-plan/milestones/{milestoneId:guid}:complete", Permissions.CarePlans.Write },
         { "POST", "/api/v1/cases/{id:guid}/care-plan/milestones/{milestoneId:guid}:skip", Permissions.CarePlans.Write },
+
+        // The FHIR R4 facade (ADR-022): intake as POST /api/v1/cases, the capability statement for any reader of cases.
+        { "GET", "/fhir/r4/metadata", Permissions.Cases.Read },
+        { "POST", "/fhir/r4", Permissions.Cases.Write },
+        { "POST", "/fhir/r4/Bundle", Permissions.Cases.Write },
     };
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();

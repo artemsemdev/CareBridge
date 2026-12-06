@@ -58,6 +58,7 @@ nav = [
       "decisions/019-test-strategy-and-quality-gates.md",
       "decisions/020-live-updates-signalr-in-the-bff.md",
       "decisions/021-documentation-site-zensical.md",
+      "decisions/022-fhir-r4-facade-with-the-firely-sdk.md",
     ] },
     { "v0.6" = [
       "decisions/001-microservices-architecture.md",

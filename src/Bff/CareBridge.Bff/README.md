@@ -6,7 +6,8 @@ The v2 Backend-for-Frontend ([#49](https://github.com/artemsemdev/CareBridge/iss
 - it signs users in with OpenID Connect and keeps the session on the server, so the browser holds a cookie and never
   a token;
 - it routes `/api/{context}/...` to the v2 context APIs with YARP, each request carrying an access token for that
-  context's audience;
+  context's audience, and the FHIR R4 facade's paths under `/fhir/r4` to the context that serves each (see
+  [FHIR routes](#fhir-routes));
 - it serves the v2 SPA (`src/Frontend`): the Vite dev server behind it in Aspire, the `pnpm build` output from
   `wwwroot` when published;
 - it pushes live updates to the SPA over SignalR (#81, [ADR-020](../../../docs/decisions/020-live-updates-signalr-in-the-bff.md)),
@@ -30,10 +31,11 @@ ServiceDefaults, never a context (`tests/Architecture.Tests`).
 | `POST /bff/demo/sign-in` | Anonymous, `X-CSRF: 1`; only with the demo sign-in on | `{ persona, returnUrl }` → `{ redirectUrl }`, the BFF's own `/signin-oidc?code=…&state=…` for the browser to navigate to. `400` for an unknown persona, `409` when already signed in, `502` when the identity provider did not sign the persona in. |
 | `/bff/hubs/live` (SignalR: `POST .../negotiate`, then the WebSocket or long polling) | Session; `X-CSRF: 1` on negotiate and long polling, the BFF's own `Origin` on the WebSocket upgrade | Server-to-client pushes of PHI-free ids; see [Live updates](#live-updates). |
 | `/api/{context}/{**rest}` | Session, `X-CSRF: 1` | Proxied to the context's `/api/{rest}` with `Authorization: Bearer <token for carebridge-{context}>`. |
+| `/fhir/r4`, `/fhir/r4/metadata`, `/fhir/r4/Bundle` | Session, `X-CSRF: 1` | The FHIR R4 facade ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md)): proxied at the same path to the context that serves it, today care-management, with a token for its audience. See [FHIR routes](#fhir-routes). |
 | `/health/live`, `/health/ready` | Anonymous | ServiceDefaults probes. |
 | Anything else | Anonymous | The SPA: a file from `wwwroot`, `index.html` for a client-side route, or `404` for a missing file. In Aspire run mode, the Vite dev server. |
 
-Any other path under `/api` or `/bff` is a `404` ProblemDetails, never `index.html`. That includes the v0.6 API paths the
+Any other path under `/api`, `/fhir` or `/bff` is a `404` ProblemDetails, never `index.html`. That includes the v0.6 API paths the
 legacy gateway served (`/api/cases`, `/api/dashboard`, `/api/cases/{caseId}/timeline`, ...): the BFF's legacy routes
 were removed with the legacy stack at the last cutover (#89).
 
@@ -92,13 +94,13 @@ cache is the same.
 
 ## CSRF, redirects and headers
 
-- **`X-CSRF: 1`** is required on every request to `/api` and `/bff`, except the browser navigations `/bff/login` and
+- **`X-CSRF: 1`** is required on every request to `/api`, `/fhir` and `/bff`, except the browser navigations `/bff/login` and
   `/bff/logout/end-session` and the OIDC callbacks. A missing header is `401` ProblemDetails (ADR-018 §1). A cross-site
   page cannot send the header without a CORS preflight, which the BFF never grants; `SameSite=Strict` is the second
   layer. The one other exception is the live hub's WebSocket upgrade, which a browser cannot give a header: it must
   carry the BFF's own `Origin` instead (`403` otherwise), and it needs the connection token of a negotiate request that
   did carry the header.
-- **No redirects for API calls.** An unauthenticated request to `/api` or `/bff` gets `401` ProblemDetails, an
+- **No redirects for API calls.** An unauthenticated request to `/api`, `/fhir` or `/bff` gets `401` ProblemDetails, an
   authenticated one without access `403`. Only page navigations are redirected to the sign-in.
 - **What the proxy forwards** (legacy finding F13): method, path, query, body and the other request headers pass
   through unchanged. The browser's `Cookie`, `Authorization` and `X-CSRF` are removed; the BFF adds the context token
@@ -121,12 +123,12 @@ cache is the same.
   | `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` | `same-origin` |
   | `Cross-Origin-Embedder-Policy` | `require-corp` (#93) |
   | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`, outside Development and never for loopback hosts (`UseHsts`) |
-  | `Cache-Control` | `no-store` on `/api` and `/bff` responses that set no policy of their own (#93) |
+  | `Cache-Control` | `no-store` on `/api`, `/fhir` and `/bff` responses that set no policy of their own (#93) |
 
   While the BFF proxies the Vite dev server (Aspire run mode only), the CSP also allows `'unsafe-inline'` scripts and
   styles for React Refresh and Vite's injected CSS, and drops `upgrade-insecure-requests`.
 - **Limits.** Request bodies over `Bff:MaxRequestBodySize` (1 MiB) are `413`. A fixed-window rate limit per user
-  (`sub`; the IP address before sign-in) of 300 requests a minute applies to `/api` and `/bff`; over it, `429`
+  (`sub`; the IP address before sign-in) of 300 requests a minute applies to `/api`, `/fhir` and `/bff`; over it, `429`
   ProblemDetails with `Retry-After`.
 
 ## SPA hosting
@@ -289,6 +291,30 @@ bff.WithContextRoute(careManagement.Api);   // /api/care-management/... with aud
 
 The route, the cluster and the audience follow from the name. The context's `WithCareBridgeIdentity(identity)` makes it
 accept the exchanged tokens (#50).
+
+### FHIR routes
+
+The FHIR R4 facade ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #114) gives a FHIR
+client one base, `/fhir/r4`, whose paths different contexts may serve. `Proxy/FhirRoutes.cs` is the table: each row is
+a path template under the base and the context that serves it.
+
+| Path | Context | What |
+|---|---|---|
+| `/fhir/r4` | care-management | `POST`: the FHIR transaction interaction, a discharge Bundle |
+| `/fhir/r4/metadata` | care-management | `GET`: the CapabilityStatement |
+| `/fhir/r4/Bundle` | care-management | `POST`: the same discharge intake |
+
+`ProxyRoutes.Build` adds a route per row whose context is in `Bff:Contexts`, to that context's cluster with its
+audience and circuit breaker, like its `/api` route. The path is forwarded unchanged: each context maps its part of
+the facade at `/fhir/r4` too (care-management: [FHIR facade](../../Contexts/CareManagement/README.md#fhir-r4-facade)).
+`/fhir` is treated as an API path everywhere else: session, `X-CSRF: 1`, `401`/`403` instead of redirects, the rate
+limit, `no-store`, and a `404` ProblemDetails for a path no row claims. The BFF's own errors (`401`, `404`, `413`,
+`429`, `502` to `504`) stay ProblemDetails; the facade's are FHIR `OperationOutcome`s. No AppHost change is needed:
+the rows of a context appear with its `WithContextRoute`.
+
+A context that serves more of the facade, such as the read-only export of #115, adds its rows to the table, for example
+`new("CarePlan/{**rest}", "care-management")`; a path belongs to one context. `FhirRouteTests` covers the forwarding,
+the CSRF and session rules and the `404`.
 
 ## Running and testing
 

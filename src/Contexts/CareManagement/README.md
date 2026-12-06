@@ -9,7 +9,7 @@ routes cases and care plans only here, under `/api/care-management`. The context
 | Project | What it holds | Status |
 |---------|---------------|--------|
 | `CareManagement.Domain` | The domain model: the `Case` and `CarePlan` aggregates, their state machines, value objects, domain events and the cross-aggregate policy; the care plan templates as data, with diagnosis-driven selection. No infrastructure. | Done ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)) |
-| `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | Done: intake and query API ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), care plan and milestone API and the milestone scheduler ([#64](https://github.com/artemsemdev/CareBridge/issues/64)) |
+| `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | Done: intake and query API ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), care plan and milestone API and the milestone scheduler ([#64](https://github.com/artemsemdev/CareBridge/issues/64)), FHIR R4 intake ([#114](https://github.com/artemsemdev/CareBridge/issues/114), see [FHIR R4 facade](#fhir-r4-facade)) |
 | `CareManagement.Contracts` | The integration events other contexts consume (see [Integration events](#integration-events)). The only project they may reference. | Done ([#65](https://github.com/artemsemdev/CareBridge/issues/65)) |
 | `CareManagement.Migrator` | Applies the migrations, creates Wolverine's message store and seeds the demo caseload. Runs before the API. | Done ([#63](https://github.com/artemsemdev/CareBridge/issues/63)) |
 
@@ -431,6 +431,68 @@ CAREBRIDGE_EXPORT_OPENAPI=true dotnet test tests/CareManagement.Api.Tests --filt
 
 Every command publishes its [integration events](#integration-events) in the transaction that saves it.
 
+## FHIR R4 facade
+
+A hospital system can send a discharge as FHIR R4 instead of the REST API's JSON
+([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #114). The facade lives in
+`Features/Fhir` (FHIR JSON, `OperationOutcome`s, the CapabilityStatement, its endpoints) and `Features/FhirIntake`
+(the Bundle rules and the intake), and parses and serializes with the Firely SDK (`Hl7.Fhir.R4`). It is mapped at
+`/fhir/r4`, outside `/api/v1` and its OpenAPI document; through the BFF the path is the same
+([BFF, FHIR routes](../../Bff/CareBridge.Bff/README.md#fhir-routes)).
+
+| Endpoint | Permission | What it does |
+|---|---|---|
+| `GET /fhir/r4/metadata` | `cases.read` | The CapabilityStatement: FHIR 4.0.1, JSON only, the transaction interaction and what is read from Patient, Encounter and Condition. Snapshot: `tests/CareManagement.Api.Tests/Fhir/Snapshots/CapabilityStatement.verified.json`. |
+| `POST /fhir/r4` | `cases.write` | The FHIR transaction interaction: a discharge Bundle. |
+| `POST /fhir/r4/Bundle` | `cases.write` | The same intake under the resource type's name. |
+
+**The Bundle.** `type` is `transaction`, with 1 to 50 entries, each a `POST` of its resource type (`request.url` is
+`Patient`, `Encounter` or `Condition`) with a unique `fullUrl`. It holds:
+
+- exactly one **Patient** with exactly one identifier of the system
+  `https://carebridge.example/fhir/sid/patient-ref`: the patient reference (`PT-` and 6 to 10 digits). Nothing else of
+  the Patient is read or kept;
+- exactly one **Encounter**, `finished`, whose `subject` is the Patient's `fullUrl`. `period.end` is the discharge
+  date (its date part), within the intake rule of `POST /api/v1/cases` (not in the future, at most 365 days ago);
+- one or more **Conditions** about the Patient (and, when `encounter` is set, the Encounter), not `refuted` or
+  `entered-in-error`, each with an ICD-10-CM coding (`http://hl7.org/fhir/sid/icd-10-cm`) whose code is in the value
+  set `https://carebridge.example/fhir/ValueSet/discharge-diagnoses`
+  (`Features/FhirIntake/discharge-diagnoses.valueset.json`, embedded in the assembly and loaded at start). The primary
+  diagnosis is the Condition the Encounter's `diagnosis` ranks 1, or the only Condition.
+
+**The value set** is a curated subset of ICD-10-CM, 25 codes: the heart-failure, COPD and post-surgical codes the
+care-plan templates select on (I50.x, I11.0, I13.0, J43.9, J44.x, Z47.1, Z48.812, Z48.815, T81.41XA) and common
+discharge diagnoses that take the general plan (A41.9, E11.65, E11.9, I21.4, I63.9, J18.9, N17.9, N39.0). The codes
+and their displays come from the public ICD-10-CM code set (US NCHS); it is a demo list, not a clinical value set.
+`DischargeDiagnosisValueSetTests` checks that every code is a valid `DiagnosisCode` and that every template's codes are
+reachable.
+
+**The intake.** A Bundle that passes becomes an `OpenCaseRequest` for the REST API's intake handler (`OpenCaseHandler`):
+the same domain rules, transaction, outbox events (`case-opened`, `case-status-changed`, `care-plan-activated`) and
+template selection as `POST /api/v1/cases`. The handler is resolved only after the Bundle passed, so a refused Bundle
+never reaches the database. The answer is `200` with a `transaction-response` Bundle: one entry per request entry, in
+order, each `201 Created` with an informational `OperationOutcome` that says what was kept (the case id, the discharge
+date, the care plan). No FHIR resource is stored, and nothing of the Bundle is logged. An `Idempotency-Key` works as on
+the REST API: a retry replays the first response.
+
+**Errors** are `OperationOutcome`s in `application/fhir+json`, each issue with a FHIR issue type, `diagnostics` and,
+where there is one, the FHIRPath of the element at fault in `expression`; the trace id is in the extension
+`https://carebridge.example/fhir/StructureDefinition/trace-id`. Diagnostics name elements but never repeat a value
+that was sent. `FhirProblemDetailsWriter` turns every other problem under `/fhir/r4` (`401`, `403`, `404`, `405`, a
+reused idempotency key, `500`) into an `OperationOutcome` too; the REST API keeps RFC 9457 problems.
+
+| Status | When |
+|---|---|
+| `400` | The body is not FHIR R4 JSON or not a Bundle: malformed JSON, an unknown element, a missing required element, a bad primitive or a code outside a required binding (the Firely SDK's strict parser). |
+| `413` | The body is larger than 1 MiB. |
+| `415` | The body is not `application/fhir+json` or `application/json`; FHIR XML is not supported. |
+| `422` | The Bundle breaks an intake rule above, the value set included, or the domain refuses a value (the discharge date). |
+| `409` | The domain refuses the intake as a conflict (`DomainError.RuleViolated`, `InvalidTransition`). |
+
+**Samples.** [`samples/fhir`](../../../samples/fhir/README.md) has synthetic discharge Bundles that are accepted and,
+in `invalid/`, Bundles that are refused. `FhirSampleTests` runs every one through the parser and the rules;
+`FhirIntakeTests` posts every valid one to the API on PostgreSQL and checks the case and plan it opens.
+
 ## Milestone scheduler
 
 Milestones fall due by the calendar, so something has to move them: `Features/AdvanceMilestones`, the one slice without
@@ -595,6 +657,11 @@ dotnet test tests/CareManagement.Integration.Tests    # Docker: PostgreSQL and t
   milestone by a task or an appointment, delivered twice, in a plan its miss completed, and refused for a skipped
   milestone, another case and a canceled plan). `IntegrationEventMapperTests` unit-test
   the mapping and that the wire JSON carries no patient reference, diagnosis, title or reason.
+- **FHIR tests** (`CareManagement.Api.Tests/Fhir`): the Bundle rules one by one (`DischargeBundleReaderTests`), the
+  value set, the parser's issues and their redaction, every sample of `samples/fhir` (`FhirSampleTests`), the
+  CapabilityStatement snapshot and every error as an `OperationOutcome` over HTTP without a database
+  (`FhirFacadeTests`), and, on PostgreSQL, every valid sample opening its case and plan, the events, idempotent replay
+  and refused samples storing nothing (`FhirIntakeTests`).
 - **Integration tests** (`CareManagement.Integration.Tests`): the migrator on an empty database (migrations, message
   store, demo caseload) and again on a migrated one, and the API connected to the Service Bus emulator, with the
   AppHost's topics for the context and a test-only `test-tap` subscription on each, from which the tests read the

@@ -38,6 +38,8 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <!-- The FHIR R4 facade (Features/Fhir, Features/FhirIntake, ADR-022): the Firely SDK's R4 model and JSON (de)serializer. -->
+    <PackageReference Include="Hl7.Fhir.R4" />
     <!-- dotnet ef migrations and migration bundles (docs/developer/data-access.md, section 4). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <!--
@@ -48,6 +50,11 @@
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <PackageReference Include="Microsoft.CodeAnalysis" />
     <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The value set of FHIR intake (Features/FhirIntake), loaded by name at start-up. -->
+    <EmbeddedResource Include="Features\FhirIntake\discharge-diagnoses.valueset.json" LogicalName="discharge-diagnoses.valueset.json" />
   </ItemGroup>
 
   <ItemGroup>

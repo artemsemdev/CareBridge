@@ -28,6 +28,7 @@ public sealed class EndpointAuthorizationTests(SpaBffHost host) : IClassFixture<
         "/bff/hubs/live",            // the live hub (#81): its connect request
         "/bff/hubs/live/negotiate",  // and its negotiate request
         "/api/{**rest}",             // 404 for an unknown context
+        "/fhir/{**rest}",            // 404 for a FHIR path no context serves (#114)
         "/bff/{**rest}",             // 404 for an unknown BFF endpoint
     ];
 
@@ -63,7 +64,10 @@ public sealed class EndpointAuthorizationTests(SpaBffHost host) : IClassFixture<
             (description.Contains("policy 'default'", StringComparison.Ordinal) || description.Contains("policy ''", StringComparison.Ordinal))
             && description.Contains("roles ''", StringComparison.Ordinal));
 
-        var proxied = endpoints.Where(endpoint => endpoint.Route.StartsWith("/api/", StringComparison.Ordinal) && !SessionOnly.Contains(endpoint.Route)).ToList();
+        var proxied = endpoints
+            .Where(endpoint => endpoint.Route.StartsWith("/api/", StringComparison.Ordinal) || endpoint.Route.StartsWith("/fhir/r4", StringComparison.Ordinal))
+            .Where(endpoint => !SessionOnly.Contains(endpoint.Route))
+            .ToList();
         proxied.ShouldNotBeEmpty();
         proxied.ShouldAllBe(endpoint => endpoint.OtherAuthorization.Count > 0);
 

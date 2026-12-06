@@ -17,6 +17,11 @@ namespace CareBridge.Bff.Proxy;
 /// <c>/api/{name}/v1/cases/42</c> (<see cref="ContextLocationTransform"/>).
 /// </description></item>
 /// <item><description>
+/// <b>FHIR R4 facade (ADR-022, #114):</b> each path of <see cref="FhirRoutes"/>, <c>/fhir/r4/...</c>, to the context that
+/// serves it, at the same path, authenticated with an access token for that context's audience and through its circuit
+/// breaker, as its <c>/api</c> route.
+/// </description></item>
+/// <item><description>
 /// <b>Dev server (Aspire run mode):</b> every other path to the SPA's Vite dev server, anonymous, WebSockets (HMR) included, and sessionless (<see cref="SessionlessEndpoints"/>): the
 /// BFF does not read the session for them.
 /// </description></item>
@@ -90,13 +95,41 @@ internal static class ProxyRoutes
             });
         }
 
+        var contexts = options.Contexts.ToDictionary(
+            entry => entry.Key.ToLowerInvariant(),
+            entry => entry.Value,
+            StringComparer.Ordinal);
+        foreach (var fhir in FhirRoutes.All)
+        {
+            if (!contexts.TryGetValue(fhir.Context, out var context))
+            {
+                continue;
+            }
+
+            routes.Add(new RouteConfig
+            {
+                RouteId = FhirRoutes.RouteId(fhir),
+                ClusterId = $"context-{fhir.Context}",
+                Match = new RouteMatch { Path = FhirRoutes.PathTemplate(fhir) },
+                AuthorizationPolicy = AuthenticatedPolicy,
+                Metadata = new Dictionary<string, string>
+                {
+                    [AudienceMetadata] = Audience(fhir.Context, context),
+                    [ContextMetadata] = fhir.Context,
+                },
+
+                // The path is forwarded as it is: the context maps the facade at /fhir/r4 too.
+                Transforms = [.. ApiTransforms],
+            });
+        }
+
         if (options.Spa.DevServerAddress is { } devServer)
         {
             routes.Add(new RouteConfig
             {
                 RouteId = "spa-dev-server",
                 ClusterId = "spa-dev-server",
-                // The catch-all has the lowest precedence, so /api, /bff, /health and the callbacks win.
+                // The catch-all has the lowest precedence, so /api, /bff, /fhir, /health and the callbacks win.
                 Match = new RouteMatch { Path = "/{**rest}" },
                 AuthorizationPolicy = AnonymousPolicy,
                 Metadata = DevServerMetadata,

@@ -8,6 +8,12 @@ public static class BffPaths
     /// <summary>The prefix of the proxied APIs.</summary>
     public const string Api = "/api";
 
+    /// <summary>
+    /// The prefix of the FHIR R4 facade (ADR-022): <c>/fhir/r4/...</c>, proxied to the context that serves each path
+    /// (<c>Proxy/FhirRoutes</c>). Treated as an API: the same session, <see cref="CsrfHeader"/> and status codes.
+    /// </summary>
+    public const string Fhir = "/fhir";
+
     /// <summary>The prefix of the BFF's own endpoints.</summary>
     public const string Bff = "/bff";
 
@@ -64,16 +70,17 @@ public static class BffPaths
     public const string CsrfHeaderValue = "1";
 
     /// <summary>
-    /// Returns whether the request is for an API or BFF endpoint, which answers with status codes (401, 403, 429) and
-    /// ProblemDetails instead of redirects, and requires <see cref="CsrfHeader"/>.
+    /// Returns whether the request is for an API, FHIR or BFF endpoint, which answers with status codes (401, 403, 429)
+    /// and ProblemDetails instead of redirects, and requires <see cref="CsrfHeader"/>.
     /// </summary>
     /// <param name="request">The request.</param>
-    /// <returns><see langword="true"/> for <c>/api/*</c> and <c>/bff/*</c>.</returns>
+    /// <returns><see langword="true"/> for <c>/api/*</c>, <c>/fhir/*</c> and <c>/bff/*</c>.</returns>
     public static bool IsApiOrBff(HttpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         return request.Path.StartsWithSegments(Api, StringComparison.OrdinalIgnoreCase)
+            || request.Path.StartsWithSegments(Fhir, StringComparison.OrdinalIgnoreCase)
             || request.Path.StartsWithSegments(Bff, StringComparison.OrdinalIgnoreCase);
     }
 

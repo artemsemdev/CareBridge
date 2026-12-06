@@ -278,9 +278,10 @@ The alert-latency waterfall behind the "one reading" row:
 - **One BFF replica** carries the live updates and the case-read audit buffer, so a BFF crash can lose access-audit
   events ([ADR-020](decisions/020-live-updates-signalr-in-the-bff.md), [audit log](architecture/audit-log.md)).
 - **M8** ends with the `v2.0.0` release ([#110](https://github.com/artemsemdev/CareBridge/issues/110)).
-- **M9 · Stretch** is planned, not started: FHIR R4 intake ([#114](https://github.com/artemsemdev/CareBridge/issues/114))
-  and export ([#115](https://github.com/artemsemdev/CareBridge/issues/115)) with the Firely SDK, and a Kubernetes
-  deployment validated on kind ([#116](https://github.com/artemsemdev/CareBridge/issues/116)).
+- **M9 · Stretch** has started: FHIR R4 intake with the Firely SDK ([#114](https://github.com/artemsemdev/CareBridge/issues/114),
+  [ADR-022](decisions/022-fhir-r4-facade-with-the-firely-sdk.md)) is in; the FHIR R4 export
+  ([#115](https://github.com/artemsemdev/CareBridge/issues/115)) and a Kubernetes deployment validated on kind
+  ([#116](https://github.com/artemsemdev/CareBridge/issues/116)) are planned.
 
 ---
 

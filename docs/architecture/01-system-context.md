@@ -76,10 +76,12 @@ contexts' integration events ([02 · Containers](02-containers.md)).
 
 The v0.6 documents described capabilities that v2 does not have, and these are deliberately absent:
 
-- **No EHR, FHIR or HL7 integration.** A discharge is entered at intake by a coordinator; nothing is received from or
-  written to a hospital system. [ADR-003](../decisions/003-azure-health-data-services-fhir.md) (Azure Health Data
-  Services) records a v0.6 design that was never built; a FHIR R4 facade is stretch scope (M9) of the
-  [rewrite plan](../v2/rewrite-plan.md).
+- **No EHR or HL7 v2 integration, and FHIR only for intake.** A discharge is entered at intake by a coordinator, or
+  posted as a FHIR R4 transaction Bundle to the care-management facade at `/fhir/r4` through the BFF, with the same
+  signed-in session and permission ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)), which opens
+  the same case. There is no machine client for it. Nothing is pulled
+  from or written to a hospital system, and no FHIR resource is stored. [ADR-003](../decisions/003-azure-health-data-services-fhir.md)
+  (Azure Health Data Services) records a v0.6 design that was never built and is superseded.
 - **No patient-facing channel.** No patient portal, SMS or push to patients; notifications go to staff only.
 - **No platform administrator persona.** Health, dead letters and traces are operator concerns in the Aspire
   dashboard and Azure Monitor ([ADR-018](../decisions/018-identity-oidc-bff.md)).

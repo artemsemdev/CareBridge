@@ -119,6 +119,16 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.Scripting" Version="5.9.0" />
   </ItemGroup>
 
+  <ItemGroup Label="FHIR R4 facade (v2, #114, ADR-022)">
+    <!--
+      Verified on nuget.org on 2026-12-06. Hl7.Fhir.R4 is the Firely .NET SDK for FHIR R4 (BSD-3-Clause, as are its
+      dependencies Hl7.Fhir.Base, Hl7.Fhir.Conformance and Fhir.Metrics); 6.9.0 targets net10.0 and runs on .NET 11.
+      CareManagement.Api parses, validates and writes FHIR JSON with it (POCO model and the strict deserializer); the
+      profile validator (Firely.Fhir.Validation) and the specification package are not used.
+    -->
+    <PackageVersion Include="Hl7.Fhir.R4" Version="6.9.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Notifications (v2, #80)">
     <!--
       Verified on nuget.org on 2026-12-03. Scriban (BSD-2-Clause) renders the notification templates: a sandboxed

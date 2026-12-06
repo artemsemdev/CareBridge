@@ -8,7 +8,7 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 |---|---|---|
 | [001](001-microservices-architecture.md) | Microservices Architecture | Superseded by ADR-014 |
 | [002](002-azure-kubernetes-service.md) | Azure Kubernetes Service for Container Orchestration | Superseded by ADR-017 |
-| [003](003-azure-health-data-services-fhir.md) | Azure Health Data Services FHIR for Clinical Interoperability | Accepted (v0.6) |
+| [003](003-azure-health-data-services-fhir.md) | Azure Health Data Services FHIR for Clinical Interoperability | Superseded by ADR-022 |
 | [004](004-azure-service-bus.md) | Azure Service Bus for Asynchronous Domain Event Messaging | Superseded by ADR-016 |
 | [005](005-azure-sql-for-transactional-data.md) | Azure SQL for Transactional Service Databases | Superseded by ADR-015 |
 | [006](006-read-models-cosmos-db.md) | Cosmos DB for Read Models and Audit Store | Superseded by ADR-015 |
@@ -27,6 +27,7 @@ ADR-001 to ADR-012 describe the v0.6 architecture (tag `v0.6-legacy`). ADR-013 o
 | [019](019-test-strategy-and-quality-gates.md) | Test Strategy and Quality Gates | Accepted |
 | [020](020-live-updates-signalr-in-the-bff.md) | Live Updates with SignalR Self-Hosted in the BFF, Fed by a Non-Durable Service Bus Subscription | Accepted |
 | [021](021-documentation-site-zensical.md) | Documentation Site with Zensical on GitHub Pages | Accepted |
+| [022](022-fhir-r4-facade-with-the-firely-sdk.md) | FHIR R4 Facade with the Firely SDK | Accepted |
 
 ## Adding an ADR
 

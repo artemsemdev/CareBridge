@@ -1,6 +1,6 @@
 # ADR-003: Azure Health Data Services FHIR for Clinical Interoperability
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-022](022-fhir-r4-facade-with-the-firely-sdk.md)
 **Date:** 2026-03-27
 **Deciders:** Solution architect
 
