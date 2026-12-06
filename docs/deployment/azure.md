@@ -2,7 +2,7 @@
 
 **Document type:** Deployment reference
 **Status:** Living document. The Bicep is generated and validated in CI. **This project does not deploy it**: the templates, the deploy workflow and the scripts are a reference for anyone who wants to apply CareBridge to their own subscription (see [A reference, not a deployment](#a-reference-not-a-deployment) and [How it is verified locally](#how-it-is-verified-locally)).
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-06
 **Related:** [ADR-017](../decisions/017-azure-container-apps-hosting.md) (hosting, environments, cost), [ADR-018](../decisions/018-identity-oidc-bff.md) (identity), [Identity and Access](../architecture/identity.md) (managed identities, Key Vault, Entra External ID), [#57](https://github.com/artemsemdev/CareBridge/issues/57), [#60](https://github.com/artemsemdev/CareBridge/issues/60)
 
 ---
@@ -544,4 +544,4 @@ whoever applies the templates.
 | [#60](https://github.com/artemsemdev/CareBridge/issues/60) | Done as a reference, verified locally and not deployed by this project: Entra connection to PostgreSQL and Service Bus in the building blocks, operator administrator group, least-privilege roles, Key Vault reference for the BFF's client secret, Key Vault-wrapped Data Protection keys, `infra/entra` ([Identity and Access](../architecture/identity.md)). Open: per-database PostgreSQL roles instead of Aspire's per-app administrators |
 | [#96](https://github.com/artemsemdev/CareBridge/issues/96) | Done as a reference, verified locally and not deployed by this project: Azure Monitor export from every container app, the availability test, SLO burn-rate alerts, the action group and the operations workbook ([quality attributes](../architecture/05-quality-attributes.md#service-level-objectives)) |
 | [#97](https://github.com/artemsemdev/CareBridge/issues/97) | Done as a reference, verified locally and not deployed by this project: the context APIs scale to zero, the PostgreSQL stop schedule (Logic Apps, off by default), the budget on the action group, `spin-up.sh`, `postgres-power.sh`, `teardown.sh --confirm`, and the manual `spin-up.yml` and `teardown.yml` ([cost guardrails](#cost-guardrails-97)) |
-| [#116](https://github.com/artemsemdev/CareBridge/issues/116) | Kubernetes (stretch): `deploy/kubernetes` from the Aspire Kubernetes integration |
+| [#116](https://github.com/artemsemdev/CareBridge/issues/116) | Done, on kind only: the same AppHost publishes a Helm chart to `deploy/kubernetes/chart`, checked for drift and smoke-tested on a kind cluster in CI; not deployed to AKS ([Kubernetes](kubernetes.md)) |

@@ -56,7 +56,7 @@ The system context, interactive:
 
 | Preview | Diagram |
 |---|---|
-| <a href="delivery/rewrite-roadmap.timeline.html"><img src="../images/delivery/rewrite-roadmap.webp" alt="Rewrite roadmap timeline" width="320" loading="lazy"></a> | **Rewrite roadmap**: v0.6 to v2.0, the milestones, their releases and the strangler-fig cutovers. [Interactive](delivery/rewrite-roadmap.timeline.html) · [PNG](../images/delivery/rewrite-roadmap.png) · [dark PNG](../images/delivery/rewrite-roadmap-dark.png) |
+| <a href="delivery/rewrite-roadmap.timeline.html"><img src="../images/delivery/rewrite-roadmap.webp" alt="Rewrite roadmap timeline" width="320" loading="lazy"></a> | **Rewrite roadmap**: v0.6 to v2.1, the milestones, their releases and the strangler-fig cutovers. [Interactive](delivery/rewrite-roadmap.timeline.html) · [PNG](../images/delivery/rewrite-roadmap.png) · [dark PNG](../images/delivery/rewrite-roadmap-dark.png) |
 | <a href="delivery/alert-latency.waterfall.html"><img src="../images/delivery/alert-latency.webp" alt="Alert latency waterfall" width="320" loading="lazy"></a> | **Alert latency**: one real trace from an abnormal reading to the live push in the browser. [Interactive](delivery/alert-latency.waterfall.html) · [PNG](../images/delivery/alert-latency.png) · [dark PNG](../images/delivery/alert-latency-dark.png) |
 | <a href="delivery/v2-spa-diagnosis.html"><img src="../images/delivery/v2-spa-diagnosis.png" alt="v2 SPA architecture diagnosis" width="320" loading="lazy"></a> | **v2 SPA Architecture Diagnosis** (the "after"): Archify Code Analysis of the v2 React SPA, compared with the v0.6 baseline in [Diagrams](README.md). [Report](delivery/v2-spa-diagnosis.html) · [PNG](../images/delivery/v2-spa-diagnosis.png) |
 

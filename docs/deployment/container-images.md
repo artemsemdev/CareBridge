@@ -2,7 +2,7 @@
 
 **Document type:** Deployment reference
 **Status:** Living document. Images are built, scanned and smoke-tested on every pull request; the push to GHCR and the attestations run on `master` only (see [Verified only on `master`](#verified-only-on-master)).
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-06
 **Related:** [#58](https://github.com/artemsemdev/CareBridge/issues/58), [ADR-017](../decisions/017-azure-container-apps-hosting.md) (hosting), [CI/CD pipeline](ci-cd.md), [Azure landing zone](azure.md)
 
 ---
@@ -46,7 +46,7 @@ and verify by **digest**, which the publish job prints in its summary.
 |---|---|---|
 | Base image | `ContainerFamily=resolute-chiseled`: `aspnet:11.0-resolute-chiseled` for both images | .NET 11's images are Ubuntu 26.04 ("resolute"); there is no `11.0-noble-chiseled`. Chiseled images contain only the runtime's dependencies: no shell, no package manager. The SDK picks `aspnet`, `runtime` or `runtime-deps` from the project's framework references; the migrators reference their API and therefore ASP.NET Core. |
 | No `-extra` variant | | `InvariantGlobalization=true` (Directory.Build.props) and nothing calls `TimeZoneInfo.FindSystemTimeZoneById`; Npgsql converts `timestamptz` to UTC without the time zone database. The `-extra` images add ICU and tzdata. |
-| User | `ContainerUser=1654` | The chiseled images' `app` user. Set explicitly, so a change of base image cannot make an image run as root, and numeric, so Kubernetes can enforce `runAsNonRoot` (M9). |
+| User | `ContainerUser=1654` | The chiseled images' `app` user. Set explicitly, so a change of base image cannot make an image run as root, and numeric, so Kubernetes can enforce `runAsNonRoot` ([Helm chart](kubernetes.md#security-context)). |
 | Labels | `org.opencontainers.image.source`, `.revision`, `.version`, `.licenses`, `.title`, `.description`, `.authors`, `.url`, `.documentation`, `.base.name`, `.base.digest`, `.created` | `source` and `revision` come from Source Link (`PublishRepositoryUrl=true`); GHCR uses `source` to link the package to the repository. `version` is the current release in `.release-please-manifest.json`. |
 | Tags | `ContainerImageTags` | `dev` by default; the CI script passes `sha-<commit>`, and `aspire deploy` passes its own tag. |
 | Platform | `linux-x64` | Azure Container Apps runs amd64 only. An arm64 image would double the build, scan and SBOM work for no deployment target; `CAREBRIDGE_IMAGE_RID=linux-arm64` builds a native image on Apple silicon for local checks. |
@@ -132,8 +132,8 @@ met by keeping images framework-dependent and untrimmed.
     must exit with `0` and leave its tables (3) and the EF Core migration history behind. It then runs a second time
     against the migrated database, as every later deployment does: it must exit with `0` again and change neither the
     schema (every column, index and constraint) nor `__EFMigrationsHistory`.
-- Azure Container Apps has no read-only root filesystem setting; the property matters for the Kubernetes validation
-  (M9, `readOnlyRootFilesystem: true`) and keeps the images honest about where they write.
+- Azure Container Apps has no read-only root filesystem setting; the property matters for the Helm chart
+  ([`readOnlyRootFilesystem: true`](kubernetes.md#security-context)) and keeps the images honest about where they write.
 
 ## The images workflow
 
