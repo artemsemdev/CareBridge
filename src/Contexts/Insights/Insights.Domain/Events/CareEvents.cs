@@ -42,7 +42,10 @@ public sealed record MilestoneMissed(Guid MilestoneId, Guid CarePlanId, Guid Cas
 /// <summary><c>carebridge.monitoring.observation-recorded</c>: the fact of a reading, never its value.</summary>
 public sealed record ObservationRecorded(Guid ObservationId, Guid CaseId, string ObservationCode, DateTimeOffset EffectiveAt, DateTimeOffset RecordedAt);
 
-/// <summary><c>carebridge.monitoring.alert-raised</c>.</summary>
+/// <summary>
+/// <c>carebridge.monitoring.alert-raised</c>. <see cref="RaisedAt"/> is monitoring's processing time;
+/// <see cref="EffectiveAt"/>, when the reading that raised a rule alert was taken.
+/// </summary>
 public sealed record AlertRaised(
     Guid AlertId,
     Guid CaseId,
@@ -51,7 +54,8 @@ public sealed record AlertRaised(
     DateTimeOffset RaisedAt,
     string? RuleCode = null,
     Guid? ObservationId = null,
-    Guid? MilestoneId = null);
+    Guid? MilestoneId = null,
+    DateTimeOffset? EffectiveAt = null);
 
 /// <summary><c>carebridge.monitoring.alert-acknowledged</c>.</summary>
 public sealed record AlertAcknowledged(

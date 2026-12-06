@@ -47,7 +47,37 @@ public sealed class AlertRaisingTests(MonitoringApiFactory factory)
             alert.RaisedAt,
             "threshold.oxygen-saturation",
             1,
-            observation.Id));
+            observation.Id,
+            EffectiveAt: observation.EffectiveAt));
+    }
+
+    [IntegrationFact]
+    public async Task BackDatedReading_RaisesItsAlertNow_WithTheReadingsTime_AndTheSlaFromTheRaise()
+    {
+        using var client = factory.CreateClient(Personas.Cora);
+        var caseId = Guid.CreateVersion7();
+        var takenAt = DateTimeOffset.UtcNow.AddDays(-12);
+        var before = DateTimeOffset.UtcNow;
+
+        var (observation, session) = await factory.TrackAsync(() => ObservationApi.RecordAsync(
+            client, ObservationApi.Reading(caseId, 86m, takenAt, code: "59408-5", unit: "%")));
+
+        var alert = (await AlertApi.WaitForAlertsAsync(client, caseId, found => found.Count == 1, "a back-dated 86 % raises an alert")).Single();
+        alert.RaisedAt.ShouldBeGreaterThanOrEqualTo(before.AddSeconds(-1), "the alert is raised when the reading is evaluated");
+        alert.Evidence.ShouldNotBeNull().Readings.Single().EffectiveAt.ShouldBe(observation.EffectiveAt);
+        var raised = session.SentEvents<Published.AlertRaised>().ShouldHaveSingleItem();
+        raised.RaisedAt.ShouldBe(alert.RaisedAt);
+        raised.EffectiveAt.ShouldBe(observation.EffectiveAt);
+        raised.EffectiveAt!.Value.ShouldBe(takenAt, TimeSpan.FromMilliseconds(1));
+
+        var dueAt = await Eventually.ReturnsAsync(
+            _ => ScheduledEscalationAsync(alert.Id),
+            found => found is not null,
+            TimeSpan.FromSeconds(30),
+            "the escalation is scheduled from the raise, not the reading",
+            cancellationToken: CancellationToken);
+        dueAt!.Value.ShouldBe(alert.RaisedAt + Sla, TimeSpan.FromMilliseconds(1));
+        alert.EscalatedAt.ShouldBeNull();
     }
 
     [IntegrationFact]

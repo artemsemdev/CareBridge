@@ -69,7 +69,8 @@ internal static class ContractMapper
             At(e.RaisedAt),
             RuleCode(e.RuleCode),
             e.ObservationId,
-            e.MilestoneId),
+            e.MilestoneId,
+            At(e.EffectiveAt)),
         Mo.AlertAcknowledged e => new AlertAcknowledged(
             Id(e.AlertId, "alertId"),
             Id(e.CaseId, "caseId"),

@@ -7,6 +7,7 @@ using Insights.Api.Tests.Infrastructure;
 using Insights.Domain.Projections;
 using Insights.Domain.Queries;
 using Microsoft.AspNetCore.Mvc;
+using Mo = Monitoring.Contracts;
 
 namespace Insights.Api.Tests.Features;
 
@@ -69,6 +70,37 @@ public sealed class QueryTests(InsightsApiFactory factory)
         sla.Days.ShouldBe(InsightsReadModels.TaskSla(oracle, from, to));
         sla.CompletedOnTime.ShouldBe(sla.Days.Sum(day => day.CompletedOnTime));
         sla.ComplianceRate.ShouldBe(sla.CompletedOnTime + sla.CompletedLate == 0 ? null : (double)sla.CompletedOnTime / (sla.CompletedOnTime + sla.CompletedLate));
+    }
+
+    [IntegrationFact]
+    public async Task AlertStats_CountAnAlertRaisedFromABackDatedReading_OnTheReadingsDay()
+    {
+        // The demo generator's history (#306): a reading from 12 days ago arrives now and monitoring raises its alert now.
+        using var omar = factory.CreateClient(Personas.Omar);
+        var now = DateTimeOffset.UtcNow;
+        var takenAt = now.AddDays(-12);
+        var readingDay = AlertDayStats.DayOf(takenAt);
+        var today = AlertDayStats.DayOf(now);
+        var before = await InsightsApi.GetAsync<AlertStatsBody>(omar, "/api/v1/insights/alert-stats");
+
+        await InsightsApi.InvokeAsync(factory, new Mo.AlertRaised(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Mo.AlertType.Threshold,
+            Mo.AlertSeverity.Low,
+            now,
+            "threshold.heart-rate",
+            1,
+            Guid.CreateVersion7(),
+            EffectiveAt: takenAt));
+
+        var after = await InsightsApi.GetAsync<AlertStatsBody>(omar, "/api/v1/insights/alert-stats");
+        Raised(after, readingDay).ShouldBe(Raised(before, readingDay) + 1, "the alert counts on the day of its reading");
+        Raised(after, today).ShouldBe(Raised(before, today), "not on the day monitoring raised it");
+        after.Days.ShouldBe(InsightsReadModels.AlertStats(await InsightsApi.OracleAsync(factory), after.From, after.To));
+
+        static int Raised(AlertStatsBody body, DateOnly day) =>
+            body.Days.Single(row => row.Day == day && row.Severity == Domain.Events.AlertSeverity.Low).Raised;
     }
 
     [IntegrationFact]

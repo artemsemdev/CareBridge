@@ -1,6 +1,7 @@
 using CsCheck;
 using Monitoring.Domain.Alerts;
 using Monitoring.Domain.Common;
+using Monitoring.Domain.Observations;
 using Monitoring.Domain.Rules;
 using Monitoring.Domain.Tests.Support;
 
@@ -134,6 +135,23 @@ public sealed class AlertProperties
             held.ShouldBe(hits.Select(hit => hit.ObservationId), ignoreOrder: true);
             alerts.Sum(alert => alert.RepeatCount + 1).ShouldBe(hits.Count);
             alerts.Count(alert => alert.DeduplicationKey is not null).ShouldBe(1);
+        }, iter: Iterations);
+
+    [Fact]
+    public void AnyLateReading_RaisesAtTheEvaluationAndKeepsItsOwnTime_AndTheSlaCountsFromTheRaise() =>
+        Gen.Select(Gen.Int[0, 365 * 24 * 60], Gen.Bool).Sample((minutesLate, critical) =>
+        {
+            var takenAt = Synthetic.Now.AddMinutes(-minutesLate);
+            var reading = Readings.Of(ObservationType.OxygenSaturation, critical ? 86m : 92m, takenAt);
+            var hit = Hits.OxygenRule.Evaluate(reading, Synthetic.Now).ShouldNotBeNull();
+
+            var alert = Alert.Raise(hit);
+
+            alert.EffectiveAt.ShouldBe(takenAt);
+            alert.RaisedAt.ShouldBe(Synthetic.Now);
+            alert.EscalationDueAt(Sla).ShouldBe(critical ? Synthetic.Now + Sla : null);
+            alert.DequeueDomainEvents();
+            alert.Escalate(Sla, Synthetic.Now).Value.ShouldNotBeOfType<EscalationRecorded>("an alert is never escalated as it is raised");
         }, iter: Iterations);
 
     [Fact]

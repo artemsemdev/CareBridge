@@ -30,7 +30,7 @@ precision, PostgreSQL's) and projected into these tables:
 | `task_state` | task | Case, type, priority, status, due time, assignee (the latest assignment), completion and whether it was on time. |
 | `milestone_state` | milestone | Case, care plan, code, due date, status (planned, completed, skipped, missed). |
 | `appointment_state` | appointment | Case, type, schedule, status, missed instant. |
-| `alert_stats_daily` | (UTC day, severity) | Alerts raised, acknowledged, escalated and resolved that day: the alerts-per-day chart. |
+| `alert_stats_daily` | (UTC day, severity) | Alerts raised, acknowledged, escalated and resolved that day: the alerts-per-day chart. An alert counts as raised on the day of the reading that raised it (`alert-raised`'s `effectiveAt`, or `raisedAt` when that is earlier or absent), so late readings, such as the demo's back-dated history, land on their own days (#306). The other counts use their event's instant. |
 
 The dashboard, the workload and the SLA compliance are queries over these tables, not stored rows: they depend on the
 time they are asked at, so storing them would make them stale the moment they were written.

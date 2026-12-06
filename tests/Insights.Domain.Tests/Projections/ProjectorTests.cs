@@ -157,6 +157,42 @@ public sealed class ProjectorTests
     }
 
     [Fact]
+    public void AlertRaised_FromABackDatedReading_CountsOnTheReadingsDay()
+    {
+        // The demo generator posts last week's reading today: monitoring raises the alert now, from a reading of then.
+        var raisedAt = new DateTimeOffset(2026, 11, 30, 9, 15, 0, TimeSpan.Zero);
+        var takenAt = new DateTimeOffset(2026, 11, 21, 7, 5, 0, TimeSpan.Zero);
+        var raised = new AlertRaised(
+            AlertId, CaseId, AlertType.Threshold, AlertSeverity.High, raisedAt, "threshold.heart-rate", Guid.CreateVersion7(), EffectiveAt: takenAt);
+
+        var changes = Projector.Project(Archived(raised));
+
+        changes.AlertDay.ShouldBe(new AlertDayStats(new DateOnly(2026, 11, 21), AlertSeverity.High, 1, 0, 0, 0));
+        changes.Alert.ShouldNotBeNull().RaisedAt.ShouldBe(raisedAt, "the time to acknowledge still counts from the raise");
+        changes.Timeline.ShouldNotBeNull().OccurredAt.ShouldBe(raisedAt);
+    }
+
+    [Fact]
+    public void AlertRaised_WithoutAReadingTime_CountsOnTheRaiseDay()
+    {
+        var raisedAt = new DateTimeOffset(2026, 11, 30, 23, 59, 0, TimeSpan.Zero);
+        var raised = new AlertRaised(AlertId, CaseId, AlertType.MissedMilestone, AlertSeverity.Medium, raisedAt, MilestoneId: MilestoneId);
+
+        Projector.Project(Archived(raised)).AlertDay.ShouldBe(new AlertDayStats(new DateOnly(2026, 11, 30), AlertSeverity.Medium, 1, 0, 0, 0));
+    }
+
+    [Fact]
+    public void AlertRaised_FromAReadingOfAFastDeviceClock_CountsOnTheRaiseDay()
+    {
+        // Monitoring accepts a reading up to five minutes ahead of its clock: such an alert must not count on the next day.
+        var raisedAt = new DateTimeOffset(2026, 11, 30, 23, 58, 0, TimeSpan.Zero);
+        var raised = new AlertRaised(
+            AlertId, CaseId, AlertType.Threshold, AlertSeverity.High, raisedAt, "threshold.heart-rate", Guid.CreateVersion7(), EffectiveAt: raisedAt.AddMinutes(4));
+
+        Projector.Project(Archived(raised)).AlertDay.ShouldNotBeNull().Day.ShouldBe(new DateOnly(2026, 11, 30));
+    }
+
+    [Fact]
     public void TaskReassigned_SaysSo()
     {
         var reassigned = new TaskAssigned(TaskId, CaseId, Coordinators[1], TaskPriority.High, Start.AddHours(4), Start, Coordinators[0]);

@@ -1,7 +1,7 @@
 # Demo data
 
 **Document type:** Reference
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 The demo runs on one synthetic caseload (ADR-010: synthetic data only). Four places create data for it, and none of them
 references another's projects:
@@ -170,8 +170,12 @@ handled, its tasks and appointments created and its status changed within the mi
 means for the demo:
 
 - The case list, the plans' due dates, the readings and their charts show the 30 days as intended.
-- Alerts are raised when the readings arrive, so an alert about a reading from last week shows today's raised time.
-  Insights' daily alert counts land on the day of the reset.
+- Alerts are raised when the readings arrive, so an alert about a reading from last week shows today's raised time
+  (`raisedAt`): its acknowledgement SLA, escalation and follow-up task count from the run, as they would for a device
+  batch that arrived late. Each rule alert also carries the time its reading was taken (`effectiveAt`, in the alert's
+  evidence and in `alert-raised`, #306), and insights counts it as raised on that day. Insights' alerts-per-day chart
+  therefore shows the raised alerts across the 30 days. The acknowledgements and resolutions the run makes land on the
+  day of the reset.
 - The audit trail and the case timeline show the whole history at the time of the reset, in the order the generator
   sent it.
 - Milestones due before today that the dataset leaves open are marked missed by care management's scheduler at its next

@@ -230,6 +230,13 @@ as abnormal (`threshold`), a trend in a case's readings (`trend`) or, from #71, 
 (`missedMilestone`). It records what raised it (rule id and version, the observation code, the anchor observation, the
 evidence, or the milestone id), its severity and where triage stands.
 
+**Two times.** `raisedAt` is when monitoring raised the alert, by its own clock: the acknowledgement SLA, escalation, the
+de-duplication window, coordination's task SLA and the latency budgets count from it, because nobody can act on an alert
+before it exists. A rule alert's `effectiveAt` is when the reading that raised it was taken (the effective time of the
+anchor observation, from the evidence), and a missed-milestone alert has none. They differ when a reading arrives late:
+a device's batch, or the synthetic data generator's back-dated history (#306). `alert-raised` carries both, and insights
+counts an alert on the day of its reading.
+
 ### Lifecycle
 
 ```text
@@ -506,7 +513,7 @@ and rule), `ux_alerts_milestone_id` (unique where set: one alert per missed mile
 | Event | Published when | Payload |
 |---|---|---|
 | `carebridge.monitoring.observation-recorded` v1 | Every stored observation, one per item of a batch | `observationId`, `caseId`, `observationCode` (LOINC), `effectiveAt`, `recordedAt` |
-| `carebridge.monitoring.alert-raised` v1 | A new alert (not a repeat or a duplicate) | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `ruleCode?` (the rule id), `ruleVersion?`, `observationId?`, `milestoneId?` |
+| `carebridge.monitoring.alert-raised` v1 | A new alert (not a repeat or a duplicate) | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `ruleCode?` (the rule id), `ruleVersion?`, `observationId?`, `milestoneId?`, `effectiveAt?` (when the raising reading was taken; absent for a missed milestone) |
 | `carebridge.monitoring.alert-acknowledged` v1 | Open → Acknowledged | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `acknowledgedAt`, `ruleCode?`, `milestoneId?`, `escalatedAt?` |
 | `carebridge.monitoring.alert-resolved` v1 | → Resolved | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `resolvedAt`, `ruleCode?`, `milestoneId?`, `acknowledgedAt?` (absent for a direct resolve), `escalatedAt?` |
 | `carebridge.monitoring.alert-escalated` v1 | An Open Critical alert passed its acknowledgement SLA | `alertId`, `caseId`, `alertType`, `severity`, `raisedAt`, `escalatedAt`, `ruleCode?`, `milestoneId?` |

@@ -8,6 +8,6 @@ namespace Insights.Domain.Projections;
 /// </summary>
 public static class ProjectionVersion
 {
-    /// <summary>The current version.</summary>
-    public const int Current = 1;
+    /// <summary>The current version: 2 counts a raised alert on the day of its reading (#306).</summary>
+    public const int Current = 2;
 }

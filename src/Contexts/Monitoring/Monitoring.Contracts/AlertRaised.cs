@@ -17,11 +17,18 @@ namespace Monitoring.Contracts;
 /// <param name="CaseId">The case it is about.</param>
 /// <param name="AlertType">What raised it.</param>
 /// <param name="Severity">How urgent it is.</param>
-/// <param name="RaisedAt">When it was raised, in UTC.</param>
+/// <param name="RaisedAt">
+/// When it was raised, in UTC, by monitoring's clock: the start of the acknowledgement SLA and of a task's SLA.
+/// </param>
 /// <param name="RuleCode">The rule id of a threshold or trend alert, for example <c>threshold.heart-rate</c>; <see langword="null"/> for a missed milestone.</param>
 /// <param name="RuleVersion">The version of the rule's definition that raised it.</param>
 /// <param name="ObservationId">The observation that raised a rule alert: the reading, or the trend's latest reading.</param>
 /// <param name="MilestoneId">The missed care-plan milestone of a missed-milestone alert.</param>
+/// <param name="EffectiveAt">
+/// When the reading that raised a rule alert was taken (the <c>effectiveAt</c> of <paramref name="ObservationId"/>), in
+/// UTC: the alert's event time, which is earlier than <paramref name="RaisedAt"/> when the reading arrived late.
+/// Absent for a missed milestone, and from producers before #306.
+/// </param>
 [IntegrationEvent("carebridge.monitoring.alert-raised", version: 1)]
 public sealed record AlertRaised(
     Guid AlertId,
@@ -32,4 +39,5 @@ public sealed record AlertRaised(
     string? RuleCode = null,
     int? RuleVersion = null,
     Guid? ObservationId = null,
-    Guid? MilestoneId = null) : IIntegrationEvent;
+    Guid? MilestoneId = null,
+    DateTimeOffset? EffectiveAt = null) : IIntegrationEvent;
