@@ -27,12 +27,12 @@ is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests: opened, edited, synchronized, reopened | `pr-title`: the title is a Conventional Commit of at most 92 characters, because it becomes the squash commit subject and the changelog line ([releasing](../developer/releasing.md#ci-checks)) | [#46](https://github.com/artemsemdev/CareBridge/issues/46) |
 | [`diagrams.yml`](../../.github/workflows/diagrams.yml) | Pull requests and pushes to `master` that change `docs/diagrams/**`, `docs/images/**`, `skills-lock.json` or the diagram scripts; manual dispatch (no scheduled runs) | `diagrams`: installs the pinned Archify release and verifies the skills against `skills-lock.json`, runs `archify doctor`, validates every diagram source, re-renders it and runs the strict provenance and real-browser gates, fails on a stale render, a render without a source or a missing linked export, and runs the verification's negative tests ([Diagrams workflow](#diagrams-workflow)). Not a required check. | [#101](https://github.com/artemsemdev/CareBridge/issues/101) |
 | [`docs-site.yml`](../../.github/workflows/docs-site.yml) | Pull requests and pushes to `master` that change `docs/**`, `zensical.toml`, `scripts/docs/**` or the workflow; manual dispatch (no scheduled runs) | Documentation site: `build` checks every link of `docs/`, builds the site with Zensical in strict mode (a broken internal link or anchor fails); on `master` only, `deploy` publishes it to GitHub Pages at <https://artemsemdev.github.io/CareBridge/>. Pull requests never deploy ([Documentation site](#documentation-site)). Not a required check. | [#108](https://github.com/artemsemdev/CareBridge/issues/108) |
-| [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; weekly; manual dispatch | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
-| [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, weekly, manual dispatch | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| [`devcontainer.yml`](../../.github/workflows/devcontainer.yml) | Pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`; manual dispatch (no scheduled runs) | Builds the dev container on linux/amd64 (the Codespaces platform) and runs `dotnet build` and the tests without Docker (`Category!=Integration`, no AppHost smoke test) inside it. Not a required check. | [#47](https://github.com/artemsemdev/CareBridge/issues/47) |
+| [`codeql.yml`](../../.github/workflows/codeql.yml) | Every pull request, every push to `master`, manual dispatch (no scheduled runs) | CodeQL code scanning for C#, JavaScript/TypeScript and GitHub Actions ([Security workflows](#security-workflows)) | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 | [`dependency-review.yml`](../../.github/workflows/dependency-review.yml) | Every pull request | Blocks new dependencies with high or critical vulnerabilities or strong copyleft licenses | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 | [`gitleaks.yml`](../../.github/workflows/gitleaks.yml) | Every pull request, every push to `master`, manual dispatch | Secret scan of the pull request's commits, or of the full history on `master` | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
-| [`trivy.yml`](../../.github/workflows/trivy.yml) | Every pull request, every push to `master`, weekly, manual dispatch | Trivy filesystem scan: vulnerabilities, secrets, misconfigurations | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
-| [`scorecard.yml`](../../.github/workflows/scorecard.yml) | Every push to `master`, weekly, branch protection changes, manual dispatch | OpenSSF Scorecard; publishes the README badge | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| [`trivy.yml`](../../.github/workflows/trivy.yml) | Every pull request, every push to `master`, manual dispatch (no scheduled runs) | Trivy filesystem scan: vulnerabilities, secrets, misconfigurations | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
+| [`scorecard.yml`](../../.github/workflows/scorecard.yml) | Every push to `master`, branch protection changes, manual dispatch (no scheduled runs) | OpenSSF Scorecard; publishes the README badge | [#45](https://github.com/artemsemdev/CareBridge/issues/45) |
 | [`zap.yml`](../../.github/workflows/zap.yml) | Manual dispatch (before a release), pull requests that change `.zap/**`, the workflow, `tests/e2e/scripts/zap-scan.ts` or the BFF's `Security/` middleware; no scheduled runs | `zap-baseline`: authenticated OWASP ZAP baseline scan of the BFF and the SPA against the AppHost ([ZAP baseline scan](#zap-baseline-scan)) | [#93](https://github.com/artemsemdev/CareBridge/issues/93) |
 
 [Dependabot](../../.github/dependabot.yml) opens weekly update pull requests for GitHub Actions (workflows and the
@@ -561,8 +561,8 @@ CodeQL runs as **advanced setup** (this workflow). GitHub's CodeQL **default set
   before CodeQL starts tracing, then `dotnet build CareBridge.slnx -c Release --no-incremental
   -p:UseSharedCompilation=false`, so the tracer sees every compilation. JavaScript/TypeScript and Actions need no
   build (`build-mode: none`).
-- **Triggers:** pull requests, pushes to `master`, Mondays 04:30 UTC and manual dispatch. The weekly run applies new
-  queries to unchanged code.
+- **Triggers:** pull requests, pushes to `master` and manual dispatch; no schedule. New queries reach unchanged code
+  on the next push to `master` or a manual run.
 - **Excluded paths:** [`.github/codeql/codeql-config.yml`](../../.github/codeql/codeql-config.yml) excludes
   `docs/diagrams`, the generated Archify diagram pages, which are documentation, not application code, and read no
   untrusted input.
@@ -677,8 +677,8 @@ binary pinned by version and SHA-256 ([`install-syft`](../../.github/actions/ins
 
 ### OpenSSF Scorecard
 
-[`ossf/scorecard-action`](https://github.com/ossf/scorecard-action) runs on pushes to `master`, Mondays 05:15 UTC,
-`branch_protection_rule` events and manual dispatch. It uploads SARIF to the Security tab and publishes the results
+[`ossf/scorecard-action`](https://github.com/ossf/scorecard-action) runs on pushes to `master`,
+`branch_protection_rule` events and manual dispatch (no schedule). It uploads SARIF to the Security tab and publishes the results
 to api.scorecard.dev (`publish_results: true`), which serves the README badge. Publishing requires `id-token: write`
 on the Scorecard job and restricts the workflow: no workflow-level `env` or `defaults`, no workflow-level write
 permissions, and only approved actions (no `run` steps) in the Scorecard job. `cache-mode: none` blocks the Actions

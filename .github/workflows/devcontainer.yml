@@ -1,6 +1,6 @@
 # Builds the dev container (.devcontainer) on linux/amd64, the platform of GitHub Codespaces, and builds and tests
 # the solution inside it (#47: "a fresh Codespace runs aspire run and all tests"). Not a required check: it runs
-# only when the container's inputs change, weekly (to catch drift in the base image and features) and on demand.
+# only when the container's inputs change and on demand (no schedule: CareBridge runs no scheduled workflows).
 name: Dev container
 
 on:
@@ -10,9 +10,6 @@ on:
       - global.json
       - Directory.Packages.props
       - .github/workflows/devcontainer.yml
-  schedule:
-    # Mondays 05:00 UTC.
-    - cron: "0 5 * * 1"
   workflow_dispatch:
 
 # Least privilege: read the repository only. The image is built and used locally on the runner, never pushed, so

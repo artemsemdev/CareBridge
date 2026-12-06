@@ -226,7 +226,7 @@ The whole E2E suite runs on demand in [`.github/workflows/e2e-full.yml`](.github
 
 [`.github/workflows/kubernetes.yml`](.github/workflows/kubernetes.yml) (`kind-smoke`) installs that chart on a kind cluster and runs the `@smoke` tests against it, on pull requests that change `deploy/kubernetes/**`, `src/AppHost/**`, `infra/keycloak/**` or its scripts, and on manual dispatch. Reproduce it with `scripts/ci/kind-deploy.sh` ([running it on kind](docs/deployment/kubernetes.md#running-it-on-kind)); it needs Docker and the ports 7100 and 7180, so stop a running AppHost first.
 
-A further workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props`, weekly and on demand, and is not a required check.
+A further workflow, [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml), builds the dev container on linux/amd64 and runs the build and the tests without Docker inside it. It runs on pull requests that change `.devcontainer/**`, `global.json` or `Directory.Packages.props` and on demand, and is not a required check.
 
 Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/deployment/ci-cd.md#security-workflows)). Their findings appear in the job summaries and, for the scanners, in the repository's **Security** tab:
 
@@ -236,7 +236,7 @@ Security workflows run next to CI ([CI/CD Pipeline, "Security workflows"](docs/d
 | `dependency-review` | [`dependency-review.yml`](.github/workflows/dependency-review.yml) | The pull request adds no dependency with a high or critical vulnerability and none under GPL, AGPL or SSPL. Does not see NuGet versions (central package management); Trivy covers those. | `cd src/Frontend && pnpm audit --audit-level high` (npm packages only) |
 | `gitleaks` | [`gitleaks.yml`](.github/workflows/gitleaks.yml) | The pull request's commits contain no secrets (full history on `master`). Same rules as the pre-commit hook. | `gitleaks git --redact --log-opts="origin/master..HEAD" .` |
 | `trivy-fs` | [`trivy.yml`](.github/workflows/trivy.yml) | No fixable HIGH or CRITICAL vulnerability in the pinned NuGet and npm packages (unfixed ones are reported, not gated), no secret, no misconfiguration, except the reviewed entries in `.trivyignore.yaml`. | `trivy fs .` from the repository root (reads `trivy.yaml`) |
-| `scorecard` (push to `master` and weekly only) | [`scorecard.yml`](.github/workflows/scorecard.yml) | OpenSSF Scorecard rating, published to the README badge. Not a gate. | — |
+| `scorecard` (push to `master` only) | [`scorecard.yml`](.github/workflows/scorecard.yml) | OpenSSF Scorecard rating, published to the README badge. Not a gate. | — |
 
 A security finding is fixed, not suppressed. If it is a false positive or a deliberate, documented choice, accept it narrowly with its reason: secrets in `.gitleaks.toml` or `.gitleaksignore` (see [Secret hygiene](#secret-hygiene)), Trivy findings in `.trivyignore.yaml` with the path and a statement (and an `expired_at` date for vulnerabilities), CodeQL alerts by dismissing them in the Security tab with a reason.
 

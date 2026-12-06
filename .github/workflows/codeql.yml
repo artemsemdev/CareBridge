@@ -14,9 +14,6 @@ on:
   pull_request:
   push:
     branches: [master]
-  schedule:
-    # Mondays 04:30 UTC: new queries and advisories are applied to unchanged code within a week.
-    - cron: "30 4 * * 1"
   workflow_dispatch:
 
 permissions:
