@@ -233,7 +233,7 @@ the HTTP, EF Core, Npgsql and Wolverine instrumentation ([developer guide](../de
 | Tokens | `Tokens/` | `AudienceTokenProvider`: one access token per context audience, cached per audience and session |
 | Proxy | `Proxy/` | YARP routes from `ProxyRoutes`, the access-token middleware, the `Location` rewrite, and `ContextCircuitBreakerMiddleware` (Polly) with a timeout per context |
 | Security | `Security/` | The `X-CSRF` check, security headers (CSP, HSTS, COEP, ...), the request-size limit and the per-user rate limit |
-| Live updates | `Live/` | `LiveEventListener` (one processor per topic on subscription `bff`), `LiveEventRouter` (by permission, never by role list) and `LiveHub` (no client methods) |
+| Live updates | `Live/` | `LiveEventListener` (one processor per topic on subscription `bff`), `LiveEventRouter` (by permission, never by role list), `LiveHub` (no client methods) and `LiveTracing` (a consumer span per event in the publisher's trace, a span per push) |
 | Access auditing | `AccessAudit/` | `PatientRecordAccessMiddleware` and `AuditedReads`: a successful case-scoped `GET` queues `patient-record-accessed`, at most once per user and case per window; `AccessEventPublisher` sends batches |
 | SPA hosting | `Spa/` | The built SPA from `wwwroot`, or the Vite dev server in run mode |
 

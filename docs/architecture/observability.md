@@ -2,7 +2,7 @@
 
 **Document type:** Observability architecture
 **Status:** Living document
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 This document describes how CareBridge is observed in operation — what signals are emitted, how they are collected, and how engineers use them to understand system health and investigate issues. For the runbooks (local stack and Azure), see [docs/runbooks](../runbooks/README.md). How the code emits telemetry today (ServiceDefaults, the `CareBridge.*` meters, trace context through messages, PHI rules, the Aspire dashboard) is in the developer guide [docs/developer/observability.md](../developer/observability.md).
 
@@ -28,12 +28,18 @@ from this repository, so none of it runs against a real subscription; it is comp
 | OpenTelemetry signal | Table | Used for |
 |---|---|---|
 | Server spans (ASP.NET Core) | `AppRequests`: `AppRoleName` is the service (`bff`, `care-management`, `monitoring`, `coordination`, `notifications`, `audit`, `insights`), `ResultCode`, `DurationMs`, `ItemCount` | RED per service; both SLOs |
-| Client spans (HTTP, Npgsql, Service Bus, Wolverine) | `AppDependencies` | Failed dependency calls per service |
+| Consumer spans of the BFF's live relay (`CareBridge.Bff.Live`, #301) | `AppRequests` of `bff` with `ResultCode` `0` and no `Url`; the push spans under them `AppDependencies` | RED of the BFF (they add to its rate, never to its 5xx errors); the availability SLO keeps the rows with a `Url`, the HTTP requests, and the latency SLO those under `/api/` |
+| Client, producer and internal spans (HTTP, Npgsql, Service Bus, Wolverine, the live pushes) | `AppDependencies` | Failed dependency calls per service |
 | Metrics of the `CareBridge.*` and `Wolverine` meters | `AppMetrics`: `Name` is the instrument, `Sum` and `ItemCount` per export interval, `Properties` holds the tags | Domain metrics, dead letters, Wolverine throughput |
 | Logs | `AppTraces` | Investigation (KQL) |
 | Availability test | `AppAvailabilityResults` | Availability SLO |
 
 `ItemCount` restores counts when traces are sampled; every query sums it instead of counting rows.
+
+An event's trace ends at the browser push: the BFF's live relay continues the trace of the span that published the
+event and records each SignalR push under it (#301), so an alert can be followed from the reading to `alertChanged`
+in one trace, in the Aspire dashboard as in Application Insights
+([developer guide](../developer/observability.md#the-bffs-live-relay)).
 
 ### Metric catalog: what the workbook charts
 

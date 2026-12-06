@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Hosting;
@@ -20,6 +21,10 @@ namespace CareBridge.Bff.Live;
 /// Peek-lock with auto-complete: a message is completed once its pushes are sent, and abandoned (redelivered by Service
 /// Bus) if sending throws. A malformed body is dead-lettered at once, where the subscription's dead-letter count shows it.
 /// One message at a time per topic keeps the pushes of one topic in order.
+/// </para>
+/// <para>
+/// Each message is a consumer span in the trace of the span that published the event, with a span per push under it
+/// (<see cref="LiveTracing"/>, #301). The Azure SDK's own processor spans stay off, as in the contexts.
 /// </para>
 /// <para>
 /// The processors use the BFF's one Service Bus connection (<see cref="BffServiceBus"/>). Without
@@ -96,20 +101,36 @@ internal sealed partial class LiveEventListener(
         }
     }
 
-    private async Task HandleAsync(string topic, ProcessMessageEventArgs args)
+    /// <summary>Handles one message in a consumer span that continues the publisher's trace (<see cref="LiveTracing"/>).</summary>
+    /// <param name="topic">The topic the message came from.</param>
+    /// <param name="args">The processor's arguments: the message and its settlement.</param>
+    /// <returns>A task.</returns>
+    internal async Task HandleAsync(string topic, ProcessMessageEventArgs args)
     {
+        // The span's parent is the message's trace context, never what happens to be current in the processor's receive
+        // loop. An async method: the change does not leak out of it.
+        Activity.Current = null;
+        using var activity = LiveTracing.StartProcess(topic, args.Message);
         try
         {
-            await dispatcher.DispatchAsync(topic, args.Message.Body, args.CancellationToken).ConfigureAwait(false);
+            var pushes = await dispatcher.DispatchAsync(topic, args.Message.Body, args.CancellationToken).ConfigureAwait(false);
+            activity?.SetTag(LiveTracing.PushesTag, pushes);
         }
         catch (JsonException exception)
         {
+            LiveTracing.RecordFailure(activity, exception);
             LogMalformed(logger, exception, topic, args.Message.MessageId);
             await args.DeadLetterMessageAsync(
                 args.Message,
                 deadLetterReason: "MalformedEvent",
                 deadLetterErrorDescription: "The BFF could not read the fields it pushes.",
                 cancellationToken: args.CancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            // Abandoned by the processor and redelivered; the span records that this delivery failed.
+            LiveTracing.RecordFailure(activity, exception);
+            throw;
         }
     }
 

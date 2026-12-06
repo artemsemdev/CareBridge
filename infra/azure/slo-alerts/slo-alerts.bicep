@@ -99,11 +99,13 @@ var demoHoursFilter = 'hourofday(TimeGenerated) >= ${demoHoursStartUtc} and hour
 // Good and bad events of each SLO, one row per event with Total and Bad weights. ItemCount restores the counts of
 // sampled telemetry. The BFF's health probes are not traced (ServiceDefaults), so the availability test's requests are
 // counted once, as AppAvailabilityResults rows. The SignalR hub (/bff/hubs/...) holds long-lived connections and is
-// left out of the latency SLO, which covers the context APIs the SPA loads its data from.
+// left out of the latency SLO, which covers the context APIs the SPA loads its data from. The live relay's consumer
+// spans (#301) are AppRequests rows of the BFF too, without a URL or an HTTP status: the availability SLO counts the
+// HTTP requests only.
 var availabilityEvents = '''
 union
   (AppRequests
-    | where AppRoleName == "bff"
+    | where AppRoleName == "bff" and isnotempty(Url)
     | project TimeGenerated, Total = ItemCount, Bad = iff(toint(ResultCode) >= 500, ItemCount, 0)),
   (AppAvailabilityResults
     | project TimeGenerated, Total = ItemCount, Bad = iff(Success == true, 0, ItemCount))

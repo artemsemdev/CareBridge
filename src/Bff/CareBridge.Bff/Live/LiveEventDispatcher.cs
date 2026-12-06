@@ -6,7 +6,8 @@ namespace CareBridge.Bff.Live;
 
 /// <summary>
 /// Pushes an integration event to the live hub's groups (#81): <see cref="LiveEventRouter"/> decides who, the hub context
-/// sends. The Service Bus listener calls it for every message; the tests call it directly.
+/// sends. The Service Bus listener calls it for every message; the tests call it directly. Each push is a span
+/// (<see cref="LiveTracing"/>), a child of the listener's consumer span.
 /// </summary>
 /// <param name="hub">The live hub's context.</param>
 /// <param name="meterFactory">The meter factory, for the push counter.</param>
@@ -32,8 +33,18 @@ public sealed partial class LiveEventDispatcher(IHubContext<LiveHub> hub, IMeter
         var pushes = LiveEventRouter.Route(topic, body);
         foreach (var push in pushes)
         {
-            await hub.Clients.Groups(push.Groups).SendAsync(push.Method, push.Payload, cancellationToken).ConfigureAwait(false);
-            _pushes.Add(1, new KeyValuePair<string, object?>("carebridge.live.method", push.Method));
+            using var activity = LiveTracing.StartPush(push);
+            try
+            {
+                await hub.Clients.Groups(push.Groups).SendAsync(push.Method, push.Payload, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                LiveTracing.RecordFailure(activity, exception);
+                throw;
+            }
+
+            _pushes.Add(1, new KeyValuePair<string, object?>(LiveTracing.MethodTag, push.Method));
         }
 
         LogDispatched(logger, topic, pushes.Count);

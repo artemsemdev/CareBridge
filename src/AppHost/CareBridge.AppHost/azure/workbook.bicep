@@ -5,9 +5,10 @@
 // published; aspire publish copies it into infra/azure/workbook/.
 //
 // Where the data comes from: ServiceDefaults exports every service's OpenTelemetry signals with the Azure Monitor exporter
-// (#96). Server spans become AppRequests rows (AppRoleName is the service: bff, care-management, monitoring,
-// coordination, notifications, audit, insights), client spans AppDependencies rows, and every instrument of the
-// CareBridge.* and Wolverine meters AppMetrics rows whose Name is the instrument name and whose Properties are its tags.
+// (#96). Server spans, and the consumer spans of the BFF's live relay (#301), become AppRequests rows (AppRoleName is
+// the service: bff, care-management, monitoring, coordination, notifications, audit, insights), client spans
+// AppDependencies rows, and every instrument of the CareBridge.* and Wolverine meters AppMetrics rows whose Name is the
+// instrument name and whose Properties are its tags.
 // The domain metric names below are the instruments the code defines (docs/architecture/observability.md lists them);
 // tests/CareBridge.AppHost.Tests (AppHostAzureMonitorTests) fails when an instrument is added to the code without a
 // panel here, or a panel queries a name the code does not define.
@@ -161,7 +162,7 @@ var content = {
       }
     }
 
-    text('red-header', '## RED: rate, errors, duration per service\nServer requests (AppRequests) of the BFF and every context API. Errors are 5xx responses; health probes are not traced.')
+    text('red-header', '## RED: rate, errors, duration per service\nServer requests (AppRequests) of the BFF and every context API; for the BFF they include the messages of the live relay (consumer spans, result code 0). Errors are 5xx responses; health probes are not traced.')
     chart('red-summary', 'Requests, errors and duration per service', 'AppRequests\n${serviceFilter}\n| summarize Requests = sum(ItemCount), Errors = sumif(ItemCount, toint(ResultCode) >= 500), P50 = percentile(DurationMs, 50), P95 = percentile(DurationMs, 95), P99 = percentile(DurationMs, 99) by Service = AppRoleName\n| extend ErrorRate = round(100.0 * Errors / Requests, 2)\n| project Service, Requests, Errors, ErrorRate, P50, P95, P99\n| order by Service asc', 'table', '100')
     chart('red-rate', 'Request rate (requests per interval)', 'AppRequests\n${serviceFilter}\n| summarize Requests = sum(ItemCount) by AppRoleName, bin(TimeGenerated, {TimeRange:grain})\n| render timechart', 'timechart', '33')
     chart('red-errors', 'Error rate (% 5xx)', 'AppRequests\n${serviceFilter}\n| summarize ErrorRate = 100.0 * sumif(ItemCount, toint(ResultCode) >= 500) / sum(ItemCount) by AppRoleName, bin(TimeGenerated, {TimeRange:grain})\n| render timechart', 'timechart', '33')
@@ -169,7 +170,7 @@ var content = {
     chart('red-dependencies', 'Failed dependency calls (database, Service Bus, HTTP) per service', 'AppDependencies\n${serviceFilter}\n| summarize Calls = sum(ItemCount), Failed = sumif(ItemCount, Success == false), P95 = percentile(DurationMs, 95) by Service = AppRoleName, Type = DependencyType\n| order by Failed desc', 'table', '100')
 
     text('slo-header', '## Service level objectives (last 30 days, demo hours ${demoHoursStartUtc}:00-${demoHoursEndUtc}:00 UTC${demoWeekdaysOnly == 'true' ? ', Monday to Friday' : ''})\nAvailability: 99.5 % of the BFF\'s requests (5xx = bad) and availability-test results succeed. Latency: 95 % of the BFF\'s API requests (/api/...) take less than 500 ms. The burn-rate alerts are the scheduled query rules cb-<env>-slo-*-burn.')
-    fixedRangeChart('slo-availability', 'Availability SLO', 'union\n  (AppRequests | where AppRoleName == "bff" | project TimeGenerated, Total = ItemCount, Bad = iff(toint(ResultCode) >= 500, ItemCount, 0)),\n  (AppAvailabilityResults | project TimeGenerated, Total = ItemCount, Bad = iff(Success == true, 0, ItemCount))\n| where ${demoHoursFilter}\n| summarize Total = sum(Total), Bad = sum(Bad)\n| extend Availability = round(100.0 * (Total - Bad) / Total, 3), Target = 99.5, BudgetRemaining = round(100.0 * (1.0 - todouble(Bad) / Total / 0.005), 1)\n| project Availability, Target, BudgetRemaining, Bad, Total', 'table', '50', thirtyDaysMs)
+    fixedRangeChart('slo-availability', 'Availability SLO', 'union\n  (AppRequests | where AppRoleName == "bff" and isnotempty(Url) | project TimeGenerated, Total = ItemCount, Bad = iff(toint(ResultCode) >= 500, ItemCount, 0)),\n  (AppAvailabilityResults | project TimeGenerated, Total = ItemCount, Bad = iff(Success == true, 0, ItemCount))\n| where ${demoHoursFilter}\n| summarize Total = sum(Total), Bad = sum(Bad)\n| extend Availability = round(100.0 * (Total - Bad) / Total, 3), Target = 99.5, BudgetRemaining = round(100.0 * (1.0 - todouble(Bad) / Total / 0.005), 1)\n| project Availability, Target, BudgetRemaining, Bad, Total', 'table', '50', thirtyDaysMs)
     fixedRangeChart('slo-latency', 'BFF latency SLO', 'AppRequests\n| where AppRoleName == "bff"\n| where tostring(parse_url(Url).Path) startswith "/api/"\n| where ${demoHoursFilter}\n| summarize Total = sum(ItemCount), Slow = sumif(ItemCount, DurationMs >= 500), P95 = percentile(DurationMs, 95)\n| extend FastShare = round(100.0 * (Total - Slow) / Total, 2), Target = 95.0, BudgetRemaining = round(100.0 * (1.0 - todouble(Slow) / Total / 0.05), 1)\n| project P95, FastShare, Target, BudgetRemaining, Slow, Total', 'table', '50', thirtyDaysMs)
     chart('slo-availability-test', 'Availability test: success per location', 'AppAvailabilityResults\n| summarize Availability = 100.0 * sumif(ItemCount, Success == true) / sum(ItemCount) by Location, bin(TimeGenerated, {TimeRange:grain})\n| render timechart', 'timechart', '50')
     chart('slo-bff-latency', 'BFF API latency p95 (ms) against the 500 ms objective', 'AppRequests\n| where AppRoleName == "bff"\n| where tostring(parse_url(Url).Path) startswith "/api/"\n| summarize P95 = percentile(DurationMs, 95), Objective = 500.0 by bin(TimeGenerated, {TimeRange:grain})\n| render timechart', 'timechart', '50')

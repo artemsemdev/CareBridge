@@ -42,6 +42,29 @@ public static class LiveGroups
         return $"role:{role}";
     }
 
+    /// <summary>
+    /// A group as a span may name it (#301): a role group as it is, a user's group only by its kind, <c>user</c> or
+    /// <c>user-id</c>, never the subject or the id.
+    /// </summary>
+    /// <param name="group">A group name from this class.</param>
+    /// <returns>The group without its user; <c>other</c> for a name this class does not make.</returns>
+    public static string Audience(string group)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(group);
+
+        if (group.StartsWith("role:", StringComparison.Ordinal))
+        {
+            return group;
+        }
+
+        if (group.StartsWith("user-id:", StringComparison.Ordinal))
+        {
+            return "user-id";
+        }
+
+        return group.StartsWith("user:", StringComparison.Ordinal) ? "user" : "other";
+    }
+
     /// <summary>The role groups of every role that grants <paramref name="permission"/>.</summary>
     /// <param name="permission">A permission from <see cref="Permissions"/>.</param>
     /// <returns>The groups, in the order of <see cref="Roles.All"/>.</returns>

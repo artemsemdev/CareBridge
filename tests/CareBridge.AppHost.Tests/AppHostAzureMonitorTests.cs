@@ -74,6 +74,11 @@ public sealed partial class AppHostAzureMonitorTests
         Assert.Contains("param latencyTarget string = '0.95'", slo, StringComparison.Ordinal);
         Assert.Contains("param latencyThresholdMs string = '500'", slo, StringComparison.Ordinal);
 
+        // The availability SLI counts the BFF's HTTP requests: its live relay's consumer spans (#301) are AppRequests rows
+        // too, without a URL, and in the workbook's availability tile as well.
+        Assert.Contains("where AppRoleName == \"bff\" and isnotempty(Url)", slo, StringComparison.Ordinal);
+        Assert.Contains("AppRequests | where AppRoleName == \"bff\" and isnotempty(Url)", ReadBicep("workbook", "workbook.bicep"), StringComparison.Ordinal);
+
         // Multi-window, multi-burn-rate: 14.4x over 1 h and 5 min, 6x over 6 h and 30 min, 3x over 1 day and 2 h.
         Assert.Matches(BurnRateWindow("1h", "5m", "14.4"), slo);
         Assert.Matches(BurnRateWindow("6h", "30m", "6"), slo);
