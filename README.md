@@ -197,8 +197,9 @@ Each claim links to its evidence.
   [Conformance statement](docs/accessibility.md#conformance-statement)
 - **Security is self-assessed, not certified.** No active ZAP scan and no external penetration test.
 - **Performance is measured on one machine under load from the same machine.** Cross-context latencies under load
-  measure the local Service Bus emulator, which throttles well below 200 messages a second per subscription
-  ([#287](https://github.com/artemsemdev/CareBridge/issues/287)). The emulator can also hang at start-up; the AppHost
+  measure the local Service Bus emulator, which throttles its whole namespace at about 60 to 80 messages a second,
+  sent plus received, while the k6 ingestion alone publishes 200 events a second
+  ([measured in #287](docs/architecture/05-quality-attributes.md#the-service-bus-emulators-ceiling)). The emulator can also hang at start-up; the AppHost
   restarts it once ([#276](https://github.com/artemsemdev/CareBridge/issues/276)).
 - **Single replicas where it matters.** Live updates (SignalR) and the case-read audit buffer live in one BFF replica;
   a BFF crash can lose access-audit events, which are counted and logged.

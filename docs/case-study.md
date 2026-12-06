@@ -261,9 +261,10 @@ The alert-latency waterfall behind the "one reading" row:
   probe measured an older alert of its case: 13 of 19 probes had negative latencies that were clamped to 0 ms. Every
   alert number before the fix was biased, and the probe now fails on a negative value.
 - **Find the local broker's limits early.** The Service Bus emulator allows 10 AMQP connections, which cost lost
-  subscriptions until each context held exactly one; and it delivers far below 200 messages a second per subscription,
-  so cross-context latency under load measures the emulator, not CareBridge
-  ([#287](https://github.com/artemsemdev/CareBridge/issues/287), open).
+  subscriptions until each context held exactly one; and it throttles its whole namespace at about 60 to 80 messages a
+  second, an undocumented limit that had to be measured, so cross-context latency under load measures the emulator, not
+  CareBridge ([#287](https://github.com/artemsemdev/CareBridge/issues/287),
+  [measurements](architecture/05-quality-attributes.md#the-service-bus-emulators-ceiling)).
 - **Re-baseline the forecast.** The plan said to re-baseline after M1 and I did not; the milestone due dates in 2027 no
   longer say anything about the work.
 

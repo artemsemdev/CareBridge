@@ -86,6 +86,17 @@ server-side number. `otel.ts` reads the server spans of the measured requests (t
 where the time goes. The dashboard keeps a bounded number of traces, so the cross-check is a sample of the measured
 phase, and its size is in the table.
 
+**Cross-context latencies measure the Service Bus emulator.** The budgets end before the broker, but the probe's second
+number, its alert on the insights timeline, crosses Service Bus, and so does every consumer's work. Locally and on the
+runner that is the Service Bus emulator, which (measured on Apple Silicon) throttles its whole namespace somewhere
+between 60 and 80 messages a second, sent plus received, while ingestion alone publishes 200 `observation-recorded`
+events a second. Above that the
+emulator answers `50002 ... is being throttled` (counted in `error-logs.md`), and each throttled client waits 10 s, so
+under this load deliveries take tens of seconds and vary from run to run. Read those numbers as the emulator's, not
+CareBridge's: the measurements and what they rule out are in
+[Quality attributes](../../docs/architecture/05-quality-attributes.md#the-service-bus-emulators-ceiling)
+([#287](https://github.com/artemsemdev/CareBridge/issues/287)).
+
 ## Environment variables
 
 | Variable | Default | Meaning |
