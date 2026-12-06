@@ -31,10 +31,10 @@ runs on **synthetic data** only. A blurb that implies a live Azure system, a tea
 | Frontend | React 19, Tailwind 3, 6 pages, no tests | React 19, TypeScript, Tailwind 4, TanStack Router and Query, clients generated from OpenAPI, Storybook |
 | Tests | 140 unit tests | 18 test types defined, 16 of them running in CI ([test strategy](testing/test-strategy.md#3-test-type-matrix)) |
 | CI/CD and hosting | None; Docker Compose | GitHub Actions with security gates (CodeQL, dependency review, gitleaks, Trivy), signed images with SBOMs; Azure Container Apps Bicep generated from the AppHost, **never deployed** |
-| Process | 12 ADRs, PRD, personas, NFRs | GitHub issues with acceptance criteria, ADR-013 to ADR-021, a ruleset on `master`, Conventional Commits, a pre-release per milestone, Archify diagrams, a documentation site |
+| Process | 12 ADRs, PRD, personas, NFRs | GitHub issues with acceptance criteria, ADR-013 to ADR-022, a ruleset on `master`, Conventional Commits, a pre-release per milestone, Archify diagrams, a documentation site |
 
 **Not built, so never claim it:** a hosted demo or any Azure deployment; AKS or Kubernetes (planned in M9, on kind);
-FHIR (planned in M9); Cosmos DB and Azure Health Data Services (descoped); real patient data, certification,
+a FHIR export or FHIR server (only the FHIR R4 intake facade of #114 exists; the export is planned in M9); Cosmos DB and Azure Health Data Services (descoped); real patient data, certification,
 multi-tenancy (not planned).
 
 ---

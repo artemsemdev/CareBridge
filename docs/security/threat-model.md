@@ -3,15 +3,16 @@
 **Document type:** Security record
 **Status:** Living document. Review it in every pull request that adds an element, a trust boundary or a data flow, and
 before each release.
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 **Related:** [#93](https://github.com/artemsemdev/CareBridge/issues/93), [ASVS 5.0 Level 2 checklist](asvs-l2.md),
 [Security and Compliance](../architecture/security-and-compliance.md), [Identity](../architecture/identity.md),
 [Audit log](../architecture/audit-log.md), [ADR-016](../decisions/016-messaging-wolverine-outbox.md),
 [ADR-018](../decisions/018-identity-oidc-bff.md), [ADR-020](../decisions/020-live-updates-signalr-in-the-bff.md),
+[ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md),
 [Secret scan 2026-12](secret-scan-2026-12.md)
 
 This is the threat model of CareBridge v2 as built: the BFF, the six bounded contexts, Service Bus, PostgreSQL, the
-identity provider, the device ingestion path and the audit chain. It uses STRIDE per element: for each element of the
+identity provider, the device ingestion path, the FHIR R4 intake facade and the audit chain. It uses STRIDE per element: for each element of the
 data-flow diagram, the threats of the categories that apply to it, the mitigation with evidence (code, tests,
 configuration), the residual risk and the status. Every claim of "mitigated" points at the code or the test that
 shows it; where there is no such evidence the threat is "partial" or "accepted", not "mitigated".
@@ -84,9 +85,10 @@ flowchart LR
 
     user --> browser
     browser -- "DF1 HTTPS: cookie + X-CSRF" --> bff
+    browser -- "DF13 HTTPS: FHIR Bundle, cookie + X-CSRF" --> bff
     browser -- "DF2 HTTPS: sign-in form (navigation)" --> idp
     bff -- "DF3 code + PKCE, token exchange / refresh" --> idp
-    bff -- "DF4 HTTP(S): Bearer token per audience" --> apis
+    bff -- "DF4 HTTP(S): Bearer token per audience (/api and /fhir/r4)" --> apis
     bff --- bffdb
     apis -- "DF5 SQL (own DB only)" --> dbs
     apis -- "DF6 AMQP: integration events (outbox / inbox)" --> sb
@@ -101,7 +103,7 @@ flowchart LR
 
 | Boundary | Crosses it | Trust rule |
 |---|---|---|
-| TB0 → TB1 | DF1 | Nothing from the browser is trusted: a session cookie (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`) plus `X-CSRF: 1` on every `/api` and `/bff` request; deny by default; security headers on every response |
+| TB0 → TB1 | DF1, DF13 | Nothing from the browser is trusted: a session cookie (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`) plus `X-CSRF: 1` on every `/api`, `/fhir` and `/bff` request; deny by default; security headers on every response |
 | TB0 → TB2 | DF2 | The user authenticates at the identity provider only; the BFF never sees a password typed by a user |
 | TB1 → TB2 | DF12 | The demo sign-in (#100), local demo runs only: the BFF posts a synthetic persona's password, from an Aspire secret parameter, to the identity provider's login form, on the authority's origin only. Off by default; the BFF refuses it outside `Development` and with any provider but Keycloak; the Azure model never sets it |
 | TB1 → TB2 | DF3 | Confidential client (secret from an Aspire parameter / Key Vault), PKCE S256, exact redirect URIs |
@@ -125,6 +127,7 @@ flowchart LR
 | E9 | Audit chain | Data store / process | [`Audit.Domain/Chain`][audit-chain], [audit-log.md](../architecture/audit-log.md) |
 | E10 | E-mail notifications | Data flow | [`NotificationTemplates`][templates], [`SmtpEmailSender`][smtp] |
 | E11 | Build and release pipeline | External process | [`.github/workflows`][workflows] |
+| E12 | FHIR R4 intake facade | Data flow / process | [`Proxy/FhirRoutes`][fhir-routes] (BFF), [`Features/Fhir`][fhir-facade] and [`Features/FhirIntake`][fhir-intake] (care-management) |
 
 ---
 
@@ -137,10 +140,10 @@ Status: **Mitigated** (controls in place with evidence, residual risk low), **Pa
 
 | ID | STRIDE | Threat | Mitigation and evidence | Residual risk | Status |
 |---|---|---|---|---|---|
-| T-E1-1 | S | Cross-site request forgery: another site makes the browser call `/api` with the session | `SameSite=Strict` cookie; `X-CSRF: 1` required on every `/api` and `/bff` request, which a cross-site page cannot send without a CORS preflight the BFF never grants ([`CsrfHeaderMiddleware`][csrf]; [`CsrfTests`][csrf-tests]) | None known | Mitigated |
+| T-E1-1 | S | Cross-site request forgery: another site makes the browser call `/api` with the session | `SameSite=Strict` cookie; `X-CSRF: 1` required on every `/api`, `/fhir` and `/bff` request, which a cross-site page cannot send without a CORS preflight the BFF never grants ([`CsrfHeaderMiddleware`][csrf]; [`CsrfTests`][csrf-tests]) | None known | Mitigated |
 | T-E1-2 | T, E | Cross-site scripting runs script in the app's origin | React escapes output; no `dangerouslySetInnerHTML`, `eval`, `innerHTML` in `src/Frontend/src`; strict CSP without inline or third-party script (`script-src 'self'`, `object-src 'none'`, `base-uri 'none'`) ([`SecurityHeadersMiddleware`][headers]; [`SpaHostingTests`][spa-tests]); tokens are not reachable from JavaScript (`HttpOnly`, server-side tokens) | `style-src 'unsafe-inline'` (Radix, Sonner): CSS injection could restyle the page but run no script (section 5, R5) | Mitigated |
 | T-E1-3 | I | Clickjacking / framing | `frame-ancestors 'none'`, `X-Frame-Options: DENY` ([`SpaHostingTests`][spa-tests]) | None known | Mitigated |
-| T-E1-4 | I | Sensitive API responses kept in the browser cache or a shared cache | `Cache-Control: no-store` on every `/api` and `/bff` response without its own policy (#93, [`SecurityHeadersMiddleware`][headers], test `ProxiedApiResponses_CarryTheSecurityHeaders_AndLoseTheDownstreamStackAndCookies`); `index.html` `no-cache` | None known | Mitigated |
+| T-E1-4 | I | Sensitive API responses kept in the browser cache or a shared cache | `Cache-Control: no-store` on every `/api`, `/fhir` and `/bff` response without its own policy (#93, [`SecurityHeadersMiddleware`][headers], test `ProxiedApiResponses_CarryTheSecurityHeaders_AndLoseTheDownstreamStackAndCookies`); `index.html` `no-cache` | None known | Mitigated |
 | T-E1-5 | I | Cross-origin leaks (Spectre-class, opener, referrer) | COOP `same-origin`, CORP `same-origin`, COEP `require-corp` (#93), `Referrer-Policy: no-referrer`, restrictive `Permissions-Policy` ([`SpaHostingTests`][spa-tests]) | None known | Mitigated |
 | T-E1-6 | S | Open redirect after sign-in or from a notification link | `returnUrl` and notification links must be local (`BffPaths.IsLocalUrl`; [`session.ts`][spa-session]; `Login_IgnoresANonLocalReturnUrl_AndReturnsToTheRoot` in [`SessionTests`][session-tests]) | None known | Mitigated |
 | T-E1-7 | I | Data left on a shared device after sign-out | Only the theme preference is in `localStorage`, and in a demo two non-secret flags in `sessionStorage` (the tour to start, the persona to switch to; [`demo-session.ts`][spa-demo-session]); sign-out is a full-page navigation, which drops the in-memory React Query cache; `no-store` on API responses | No `Clear-Site-Data` header on logout | Mitigated |
@@ -242,6 +245,22 @@ Status: **Mitigated** (controls in place with evidence, residual risk low), **Pa
 | T-E11-1 | T | A compromised action or dependency | Actions pinned to commit SHAs; Dependabot with a cool-down; dependency review, CodeQL, Trivy (fs and images), gitleaks, Scorecard; SBOM and provenance attestations for images ([`workflows`][workflows]) | A malicious release that passes review | Mitigated |
 | T-E11-2 | I | Secrets committed | gitleaks pre-commit and on every PR; GitHub push protection ([secret-scan-2026-12.md](secret-scan-2026-12.md)) | Historical findings are local development values, triaged | Mitigated |
 | T-E11-3 | E | Workflow privilege abuse | Least-privilege `permissions`, `persist-credentials: false`, no `pull_request_target`; zizmor reports no finding in the workflows beyond the repository-wide `./.github/actions` style hint and one `github-env` write of a fixed path in the `prepare-e2e` action | A compromised maintainer account | Mitigated |
+
+### E12 FHIR R4 intake facade
+
+A second way in to case intake ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #114): the browser
+posts a FHIR R4 `transaction` Bundle to `/fhir/r4/Bundle` (or `/fhir/r4`) on the BFF (DF13), which forwards it with a
+care-management token (DF4); the facade parses it with the Firely SDK, checks the intake rules and runs the REST
+intake's use case. There is no machine client: the caller is a signed-in user.
+
+| ID | STRIDE | Threat | Mitigation and evidence | Residual risk | Status |
+|---|---|---|---|---|---|
+| T-E12-1 | S | Cross-site request forgery: another site makes the browser post a Bundle with the session | `/fhir` is an API path for the BFF: `X-CSRF: 1`, `SameSite=Strict`, `401` instead of a redirect ([`BffPaths.IsApiOrBff`][bff-paths]; `AFhirRequestWithoutTheCsrfHeader_Gets401_AndIsNotForwarded`, `AFhirRequestWithoutASession_Gets401_NotARedirect` in [`FhirRouteTests`][fhir-route-tests]) | None known | Mitigated |
+| T-E12-2 | E | Intake without the right, or a FHIR path that bypasses the BFF's routing | `cases.write` on both intake endpoints, `cases.read` on the CapabilityStatement, with rows in the [`AuthorizationMatrixTests`][matrix-tests]; the API validates its token as on `/api` (T-E5-1); the BFF forwards only the paths in its table and answers `404` for any other `/fhir` path (`AFhirPathNoRouteClaims_Gets404ProblemDetails_NotTheSpa` in [`FhirRouteTests`][fhir-route-tests]; `/fhir/{**rest}` needs a session in [`EndpointAuthorizationTests`][bff-endpoint-tests]) | None known | Mitigated |
+| T-E12-3 | T, D | Hostile FHIR input: malformed or deeply nested JSON, unknown elements, XML (entity expansion), oversized Bundles | JSON only (`415` for anything else, so no XML parser runs); a syntax check with `System.Text.Json` (depth limit 64), then the SDK's strict R4 deserializer (`400` with the element at fault); 1 MiB at the BFF and in the facade (`413`), at most 50 entries; the BFF's rate limit ([`FhirJson`][fhir-json]; [`FhirFacadeTests`][fhir-facade-tests], [`OperationOutcomesTests`][fhir-outcome-tests]) | Parsing a 1 MiB Bundle costs CPU on every request within the rate limit | Mitigated |
+| T-E12-4 | T | A Bundle that is valid R4 but makes an inconsistent or wrong case: an unknown diagnosis, a future discharge, references to other resources, two primary diagnoses | The intake rules (`DischargeBundleReader`: transaction type, entries, references, a finished Encounter, one rank-1 diagnosis, ICD-10-CM codes from a curated value set), then the REST intake's domain rules and transaction (`OpenCaseHandler`); `422` or `409`, nothing stored ([`DischargeBundleReaderTests`][fhir-reader-tests]; `AnInvalidSample_IsRefused_AndStoresNothing` in [`FhirIntakeTests`][fhir-intake-tests]) | Clinically wrong but well-formed data, such as a plausible wrong diagnosis | Mitigated |
+| T-E12-5 | I | Patient data in error responses or logs: an outcome that repeats submitted values, a Bundle written to the log | Diagnostics name elements but replace quoted values with `(value withheld)` (`OperationOutcomes.WithoutValues`, [`OperationOutcomesTests`][fhir-outcome-tests]); the facade logs nothing of the Bundle; only the patient reference, primary diagnosis and discharge date are kept, and no FHIR resource is stored; `no-store` on the responses | None known | Mitigated |
+| T-E12-6 | R | A user denies a FHIR intake | The same use case and integration events as `POST /api/v1/cases` (`Intake_PublishesTheSameEventsAsTheRestApi` in [`FhirIntakeTests`][fhir-intake-tests]), so Audit records it as T-E5-7 describes (E9) | As T-E5-7 | Partial (F1) |
 
 ---
 
@@ -393,3 +412,13 @@ calls (such as a context's version prefix without a resource).
 [phi-guard]: ../../tests/Contracts.Tests/Phi/PhiGuard.cs
 [tamper-tests]: ../../tests/Audit.Integration.Tests/Chain/TamperDetectionTests.cs
 [csv-tests]: ../../tests/Audit.Api.Tests/Features/AuditCsvTests.cs
+[bff-paths]: ../../src/Bff/CareBridge.Bff/BffPaths.cs
+[fhir-routes]: ../../src/Bff/CareBridge.Bff/Proxy/FhirRoutes.cs
+[fhir-facade]: ../../src/Contexts/CareManagement/CareManagement.Api/Features/Fhir
+[fhir-intake]: ../../src/Contexts/CareManagement/CareManagement.Api/Features/FhirIntake
+[fhir-json]: ../../src/Contexts/CareManagement/CareManagement.Api/Features/Fhir/FhirJson.cs
+[fhir-route-tests]: ../../tests/Bff.Tests/FhirRouteTests.cs
+[fhir-facade-tests]: ../../tests/CareManagement.Api.Tests/Fhir/FhirFacadeTests.cs
+[fhir-outcome-tests]: ../../tests/CareManagement.Api.Tests/Fhir/OperationOutcomesTests.cs
+[fhir-reader-tests]: ../../tests/CareManagement.Api.Tests/Fhir/DischargeBundleReaderTests.cs
+[fhir-intake-tests]: ../../tests/CareManagement.Api.Tests/Fhir/FhirIntakeTests.cs

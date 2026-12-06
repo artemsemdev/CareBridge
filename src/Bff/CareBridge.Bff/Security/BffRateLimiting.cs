@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace CareBridge.Bff.Security;
 
 /// <summary>
-/// The per-user rate limit of the <c>/api</c> and <c>/bff</c> endpoints (#49): a fixed window per subject
+/// The per-user rate limit of the <c>/api</c>, <c>/fhir</c> and <c>/bff</c> endpoints (#49, #114): a fixed window per subject
 /// (<c>sub</c>), or per client IP address for anonymous callers. A rejected request gets <c>429</c> with
 /// ProblemDetails and <c>Retry-After</c>. Static files and the dev server are not limited.
 /// </summary>

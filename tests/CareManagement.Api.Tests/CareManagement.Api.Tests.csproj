@@ -3,7 +3,7 @@
   <!--
     Component and API tests for CareManagement.Api through WebApplicationFactory (ADR-019, layer 3): the real host,
     the real DbContext on PostgreSQL 18 (migrated by the real migrator), Wolverine with its external transports
-    stubbed. Docker-dependent tests are [IntegrationFact] (Category=Integration): skipped without Docker, unless
+    stubbed. Fhir/ tests the FHIR R4 facade (ADR-022) with the Bundles of samples/fhir. Docker-dependent tests are [IntegrationFact] (Category=Integration): skipped without Docker, unless
     CAREBRIDGE_REQUIRE_DOCKER=true. The rest need no Docker.
   -->
 
@@ -16,6 +16,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
+    <!-- The snapshot of the FHIR CapabilityStatement (Fhir/Snapshots, #114). -->
+    <PackageReference Include="Verify.XunitV3" />
     <PackageReference Include="xunit.v3.mtp-off" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <!-- Lift EF Core Design and Roslyn as CareManagement.Api does (docs/developer/messaging.md, section 10). -->

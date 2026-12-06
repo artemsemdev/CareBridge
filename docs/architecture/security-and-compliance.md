@@ -70,25 +70,25 @@ Implemented in #49 (`src/Bff/CareBridge.Bff`, [README](../../src/Bff/CareBridge.
   session.
 - **Logout** (`POST /bff/logout`) deletes the session, revokes the refresh token and ends the session at the identity
   provider (RP-initiated logout, `id_token_hint` kept server-side behind a single-use handle).
-- **One token per context.** For `/api/{context}/...` the BFF exchanges the session's access token for one with the
+- **One token per context.** For `/api/{context}/...` and the FHIR paths under `/fhir/r4` the BFF exchanges the session's access token for one with the
   context's audience (RFC 8693, sending `scope` and `audience`), caches it per session and audience until shortly
   before it expires, and forwards the request with `Authorization: Bearer`. The browser's `Cookie`, `Authorization`
   and `X-CSRF` headers never reach a service; `Set-Cookie` from a service never reaches the browser.
-- **CSRF.** Besides `SameSite=Strict`, every request to `/api` and `/bff` must carry `X-CSRF: 1`, which a cross-site
+- **CSRF.** Besides `SameSite=Strict`, every request to `/api`, `/fhir` and `/bff` must carry `X-CSRF: 1`, which a cross-site
   form or image cannot send and a cross-site `fetch` cannot send without a CORS preflight the BFF never grants. Only the
   top-level navigations (`/bff/login`, the end-session redirect) and the OIDC callbacks are exempt. A missing header is
   `401` (ADR-018 §1).
-- **API calls never redirect.** An unauthenticated or expired call to `/api` or `/bff` gets `401` ProblemDetails; only
+- **API calls never redirect.** An unauthenticated or expired call to `/api`, `/fhir` or `/bff` gets `401` ProblemDetails; only
   page navigations are redirected to the sign-in.
 - **Security headers** on every response: a strict Content Security Policy (`default-src 'self'`, no inline script or
   style, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`), `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`,
   `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`, `Cross-Origin-Embedder-Policy:
-  require-corp`, `Cache-Control: no-store` on `/api` and `/bff` responses, and HSTS for a year with subdomains outside
+  require-corp`, `Cache-Control: no-store` on `/api`, `/fhir` and `/bff` responses, and HSTS for a year with subdomains outside
   Development (the last three since #93). While
   the BFF proxies the Vite dev server (local only), the CSP allows the inline script and styles that HMR needs.
 - **Abuse limits.** Request bodies over 1 MiB are refused (`413`). A fixed-window rate limit per user (`sub`, or the
-  IP address before sign-in) of 300 requests a minute on `/api` and `/bff` answers `429` ProblemDetails with
+  IP address before sign-in) of 300 requests a minute on `/api`, `/fhir` and `/bff` answers `429` ProblemDetails with
   `Retry-After`.
 - **Deny by default.** The BFF's fallback policy requires a session. Anonymous endpoints are an explicit allow-list
   (health probes, `/bff/login`, `/bff/logout`, the end-session redirect, the SPA's static files and, when the demo sign-in is on, `/bff/demo/personas` and
@@ -371,8 +371,8 @@ graph TB
 | Vector | Mitigation |
 |---|---|
 | Brute-force authentication | The identity provider: Keycloak's brute-force detection and password policy locally (#93), Entra External ID's smart lockout in Azure. The BFF holds no user passwords, except the synthetic personas' generated passwords in a local demo run with the one-click sign-in on (#100; never in Azure). |
-| API abuse / high request rate | The BFF limits each user (or IP before sign-in) to 300 requests a minute on `/api` and `/bff` and refuses bodies over 1 MiB. |
-| Cross-site request forgery | `SameSite=Strict` session cookie plus the `X-CSRF: 1` header on every `/api` and `/bff` request (#49). |
+| API abuse / high request rate | The BFF limits each user (or IP before sign-in) to 300 requests a minute on `/api`, `/fhir` and `/bff` and refuses bodies over 1 MiB. |
+| Cross-site request forgery | `SameSite=Strict` session cookie plus the `X-CSRF: 1` header on every `/api`, `/fhir` and `/bff` request (#49, #114). |
 | Malformed observation data | Validation of every field and of each type's unit and plausible range; invalid payloads rejected with 400 ProblemDetails. |
 | Notification spam | At most one notification per event, recipient and channel (a unique index); routing rules decide who gets what; e-mail only for High and Critical alerts and escalations. |
 | Direct backend service access | The context APIs have internal ingress only in the Azure templates. A direct call still needs a valid token for the context's audience. |
@@ -386,7 +386,7 @@ graph TB
 
 ### What This Project Demonstrates
 - **HIPAA-aware design patterns:** audit trail, access control, encryption, minimum necessary principle, logging hygiene.
-- **Standard codes:** observations are LOINC-coded and diagnoses ICD-10-CM; there is no FHIR interface (stretch scope, M9 of the [rewrite plan](../v2/rewrite-plan.md)).
+- **Standard codes:** observations are LOINC-coded and diagnoses ICD-10-CM. A FHIR R4 facade accepts a discharge Bundle at `/fhir/r4` ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)): strict R4 parsing, a curated ICD-10-CM value set, `OperationOutcome` errors that never echo submitted values, and the same permission (`cases.write`) and BFF session as the REST intake. It stores no FHIR resource.
 - **Azure security practices in the templates:** managed identities with scoped RBAC, Entra-only PostgreSQL, Service Bus without SAS keys, Key Vault references.
 - **NIST 800-66 awareness:** security controls informed by the HIPAA Security Rule implementation guide.
 

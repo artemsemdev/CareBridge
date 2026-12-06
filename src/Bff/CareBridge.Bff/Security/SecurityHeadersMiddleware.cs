@@ -6,7 +6,7 @@ namespace CareBridge.Bff.Security;
 /// Adds the browser security headers to every response, the SPA's and the proxied APIs' alike (#49): a strict
 /// Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, X-Frame-Options, Permissions-Policy and the
 /// cross-origin isolation headers (COOP, CORP and, since the threat model of #93, COEP). HSTS is added by
-/// <c>UseHsts</c> outside Development. Responses of <c>/api</c> and <c>/bff</c>, which carry patient data and session
+/// <c>UseHsts</c> outside Development. Responses of <c>/api</c>, <c>/fhir</c> and <c>/bff</c>, which carry patient data and session
 /// state, get <c>Cache-Control: no-store</c> unless the endpoint set its own policy (ASVS 5.0 14.3.2, #93).
 /// </summary>
 internal sealed class SecurityHeadersMiddleware(RequestDelegate next, string contentSecurityPolicy)

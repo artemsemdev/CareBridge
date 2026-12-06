@@ -30,8 +30,9 @@ internal static class BffEndpoints
         // Anonymous: the demo banner (#100) shows before sign-in. Synthetic flag, seed and last reset only (#99).
         endpoints.MapDemoStatus();
 
-        // Anything else under /api or /bff that no route claims is a 404, never the SPA's index.html.
+        // Anything else under /api, /fhir or /bff that no route claims is a 404, never the SPA's index.html.
         endpoints.Map($"{BffPaths.Api}/{{**rest}}", NotFound);
+        endpoints.Map($"{BffPaths.Fhir}/{{**rest}}", NotFound);
         endpoints.Map($"{BffPaths.Bff}/{{**rest}}", NotFound);
 
         return endpoints;
@@ -121,7 +122,7 @@ internal static class BffEndpoints
     }
 
     private static Task NotFound(HttpContext httpContext) =>
-        BffProblems.WriteAsync(httpContext, StatusCodes.Status404NotFound, "Not Found", "No API or BFF endpoint matches this path.");
+        BffProblems.WriteAsync(httpContext, StatusCodes.Status404NotFound, "Not Found", "No API, FHIR or BFF endpoint matches this path.");
 }
 
 /// <summary>The body of <c>GET /bff/user</c>.</summary>

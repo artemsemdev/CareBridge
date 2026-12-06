@@ -4,6 +4,7 @@ using CareBridge.BuildingBlocks.Api.Endpoints;
 using CareBridge.BuildingBlocks.Security;
 using CareManagement.Api.Features.AdvanceMilestones;
 using CareManagement.Api.Features.CompleteMilestone;
+using CareManagement.Api.Features.Fhir;
 using CareManagement.Api.Features.GetCarePlan;
 using CareManagement.Api.Features.GetCase;
 using CareManagement.Api.Features.ListCases;
@@ -19,7 +20,9 @@ namespace CareManagement.Api.Features;
 /// endpoint, handler and validator; <c>Features/Shared</c> holds the case and care-plan representations, the milestone
 /// command runner, the domain-error mapping and the OpenAPI examples that the slices share. <c>AdvanceMilestones</c> is the
 /// one slice without an endpoint: the milestone scheduler, a hosted service. Add a handler to <see cref="AddFeatures"/> and
-/// its endpoint to the resource's endpoint group.
+/// its endpoint to the resource's endpoint group. The FHIR R4 facade (ADR-022) sits next to the REST API: <c>Features/Fhir</c>
+/// holds what its endpoints share (FHIR JSON, OperationOutcome, the CapabilityStatement) and <c>Features/FhirIntake</c>
+/// the discharge Bundle intake, which runs the same intake use case as <c>POST /api/v1/cases</c>.
 /// </summary>
 internal static class FeatureRegistration
 {
@@ -39,6 +42,9 @@ internal static class FeatureRegistration
         services.AddScoped<MilestoneCommandRunner>();
         services.AddScoped<CompleteMilestoneHandler>();
         services.AddScoped<SkipMilestoneHandler>();
+
+        // The FHIR R4 facade (ADR-022): intake of a discharge Bundle and the capability statement, at /fhir/r4.
+        services.AddFhirFacade();
 
         // The milestone scheduler (CareManagement:MilestoneScheduler): Pending to Due on the due date, Due to Missed after
         // the grace period, on every replica, under optimistic concurrency. A setting out of range stops the host at start.
@@ -62,6 +68,9 @@ internal static class FeatureRegistration
         var v1 = app.MapApiVersion(1);
         v1.MapEndpointGroup<CasesEndpointGroup>();
         v1.MapEndpointGroup<CarePlanEndpointGroup>();
+
+        // /fhir/r4, outside the versioned REST API and its OpenAPI document.
+        app.MapFhirFacade();
         return app;
     }
 }

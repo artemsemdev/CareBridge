@@ -133,7 +133,7 @@ inventories), security event logging (F1) and session management features of a m
 
 | # | L | Requirement | Status | Evidence and notes |
 |---|---|---|---|---|
-| 2.4.1 | 2 | Anti-automation controls are in place to protect against excessive calls to application functions that could lead to data exfiltration, garbage-data creation, quota… | Partial | Per-user fixed-window limit on `/api` and `/bff` in the BFF ([rate-limit], [rate-tests]); no per-function limits in the contexts. |
+| 2.4.1 | 2 | Anti-automation controls are in place to protect against excessive calls to application functions that could lead to data exfiltration, garbage-data creation, quota… | Partial | Per-user fixed-window limit on `/api`, `/fhir` and `/bff` in the BFF ([rate-limit], [rate-tests]); no per-function limits in the contexts. |
 
 ## V3 Web Frontend Security
 
@@ -169,7 +169,7 @@ inventories), security event logging (F1) and session management features of a m
 | # | L | Requirement | Status | Evidence and notes |
 |---|---|---|---|---|
 | 3.5.1 | 1 | If the application does not rely on the CORS preflight mechanism to prevent disallowed cross-origin requests to use sensitive functionality, these requests are validated… | Met | The only request to sensitive functionality that cannot carry `X-CSRF`, the live hub's WebSocket upgrade, must come from the BFF's own `Origin` ([csrf], [livehub-tests]). |
-| 3.5.2 | 1 | If the application relies on the CORS preflight mechanism to prevent disallowed cross-origin use of sensitive functionality, it is not possible to call the functionality… | Met | Every `/api` and `/bff` request needs the custom `X-CSRF` header, which forces a preflight that the BFF never grants ([csrf], [csrf-tests]). |
+| 3.5.2 | 1 | If the application relies on the CORS preflight mechanism to prevent disallowed cross-origin use of sensitive functionality, it is not possible to call the functionality… | Met | Every `/api`, `/fhir` and `/bff` request needs the custom `X-CSRF` header, which forces a preflight that the BFF never grants ([csrf], [csrf-tests]). |
 | 3.5.3 | 1 | HTTP requests to sensitive functionality use appropriate HTTP methods such as POST, PUT, PATCH, or DELETE, and not methods defined by the HTTP specification as "safe"… | Met | Changes use POST, PUT, PATCH or DELETE; logout and the demo sign-in (#100) are POSTs; the GET navigations (`/bff/login`, the end-session redirect) act on no existing session. |
 | 3.5.4 | 2 | Separate applications are hosted on different hostnames to leverage the restrictions provided by same-origin policy, including how documents or scripts loaded by one… | Met | The BFF's origin serves only CareBridge; Keycloak and the Aspire dashboard have their own origins. |
 | 3.5.5 | 2 | Messages received by the postMessage interface are discarded if the origin of the message is not trusted, or if the syntax of the message is invalid. | N/A | No `postMessage` listeners. |
@@ -568,7 +568,7 @@ inventories), security event logging (F1) and session management features of a m
 | 13.2.2 | 2 | Communications between backend application components, including local or operating system services, APIs, middleware, and data layers, are performed with accounts… | Partial | Service Bus Data Sender/Receiver only (no Manage); the audit API's login is append-only locally; but each app's identity is a PostgreSQL Entra administrator in Azure (threat model R3). |
 | 13.2.3 | 2 | If a credential has to be used for service authentication, the credential being used by the consumer is not a default credential (e.g., root/root or admin/admin). | Risk-accepted | Every credential is generated, except the Service Bus emulator's fixed development key, which only the local emulator accepts. |
 | 13.2.4 | 2 | An allowlist is used to define the external resources or systems with which the application is permitted to communicate (e.g., for outbound requests, data loads, or file… | Met | Outbound destinations are configuration only: the authority, the contexts (service discovery), SMTP; the demo sign-in stays on the authority's origin ([demo-agent]). |
-| 13.2.5 | 2 | The web or application server is configured with an allowlist of resources or systems to which the server can send requests or load data or files from. | Met | The proxy routes only `/api/{context}/...` to configured contexts ([proxy-routes]). |
+| 13.2.5 | 2 | The web or application server is configured with an allowlist of resources or systems to which the server can send requests or load data or files from. | Met | The proxy routes only `/api/{context}/...` and the FHIR paths listed in `FhirRoutes` to configured contexts ([proxy-routes]). |
 
 ### V13.3 Secret Management
 
@@ -584,7 +584,7 @@ inventories), security event logging (F1) and session management features of a m
 | 13.4.1 | 1 | The application is deployed either without any source control metadata, including the .git or .svn folders, or in a way that these folders are inaccessible both… | Met | The BFF serves only the Vite build output; images contain publish output only. |
 | 13.4.2 | 2 | Debug modes are disabled for all components in production environments to prevent exposure of debugging features and information leakage. | Met | Azure apps run as Production (no `ASPNETCORE_ENVIRONMENT`); exception details and API documents only in Development ([problem-tests], [openapi-tests]). |
 | 13.4.3 | 2 | Web servers do not expose directory listings to clients unless explicitly intended. | Met | No directory browsing is enabled. |
-| 13.4.4 | 2 | Using the HTTP TRACE method is not supported in production environments, to avoid potential information leakage. | Met | No endpoint answers TRACE: the SPA fallback answers 405, unknown `/api` and `/bff` paths 404. |
+| 13.4.4 | 2 | Using the HTTP TRACE method is not supported in production environments, to avoid potential information leakage. | Met | No endpoint answers TRACE: the SPA fallback answers 405, unknown `/api`, `/fhir` and `/bff` paths 404. |
 | 13.4.5 | 2 | Documentation (such as for internal APIs) and monitoring endpoints are not exposed unless explicitly intended. | Met | OpenAPI and Scalar only in Development and never routed by the BFF ([openapi-tests]); health probes return only an aggregate status. |
 
 ## V14 Data Protection
@@ -610,7 +610,7 @@ inventories), security event logging (F1) and session management features of a m
 | # | L | Requirement | Status | Evidence and notes |
 |---|---|---|---|---|
 | 14.3.1 | 1 | Authenticated data is cleared from client storage, such as the browser DOM, after the client or session is terminated. The 'Clear-Site-Data' HTTP response header field… | Met | Sign-out is a full-page navigation that drops the in-memory cache; nothing else is stored client-side. |
-| 14.3.2 | 2 | The application sets sufficient anti-caching HTTP response header fields (i.e., Cache-Control: no-store) so that sensitive data is not cached in browsers. | Met | `no-store` on every `/api` and `/bff` response (#93, [spa-tests]). |
+| 14.3.2 | 2 | The application sets sufficient anti-caching HTTP response header fields (i.e., Cache-Control: no-store) so that sensitive data is not cached in browsers. | Met | `no-store` on every `/api`, `/fhir` and `/bff` response (#93, [spa-tests]). |
 | 14.3.3 | 2 | Data stored in browser storage (such as localStorage, sessionStorage, IndexedDB, or cookies) does not contain sensitive data, with the exception of session tokens. | Met | `localStorage` holds only the theme preference. |
 
 ## V15 Secure Coding and Architecture

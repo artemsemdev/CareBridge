@@ -3,7 +3,7 @@
 **Document type:** Contract reference
 **Status:** Living document. The [event catalog](#event-catalog) and the [event payloads](#event-payloads) are
 generated from the committed contracts; the rest is written by hand.
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 The two kinds of contract between CareBridge's deployables: the HTTP APIs that the BFF calls on the SPA's behalf, and
 the integration events that the contexts exchange through Azure Service Bus. No context calls another context's API
@@ -37,6 +37,24 @@ document differ, and the SPA generates its typed clients from the committed docu
 [`src/Frontend/openapi.config.ts`](../../src/Frontend/openapi.config.ts); `pnpm api:check` in CI). Through the BFF a
 context's `/api/v1/...` is `/api/<context>/v1/...`, and a `Location` header is rewritten to match
 ([BFF README](../../src/Bff/CareBridge.Bff/README.md#csrf-redirects-and-headers)).
+
+### FHIR R4 facade
+
+Care-management also accepts a discharge as FHIR R4 ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md),
+[#114](https://github.com/artemsemdev/CareBridge/issues/114)). Its contract is FHIR's, not the OpenAPI document's:
+
+| Endpoint | Permission | Contract |
+|---|---|---|
+| `GET /fhir/r4/metadata` | `cases.read` | The CapabilityStatement (FHIR 4.0.1, JSON): the `transaction` interaction and what is read from Patient, Encounter and Condition. Pinned by `tests/CareManagement.Api.Tests/Fhir/Snapshots/CapabilityStatement.verified.json`. |
+| `POST /fhir/r4`, `POST /fhir/r4/Bundle` | `cases.write` | A `transaction` Bundle of one Patient, one finished Encounter and one or more Conditions, `application/fhir+json`; `200` with a `transaction-response` Bundle. Diagnoses must be in the ICD-10-CM value set `https://carebridge.example/fhir/ValueSet/discharge-diagnoses`. |
+
+Errors are `OperationOutcome`s: `400` for a body that is not valid R4 or not a Bundle, `413` above 1 MiB, `415` for
+another media type, `422` for a Bundle that breaks an intake rule, `409` for a domain conflict. The facade runs the REST
+intake's use case, so a FHIR intake publishes the same integration events as `POST /api/v1/cases`; the event contracts
+do not change. The browser reaches the facade through the BFF at the same path (`/fhir/r4/...`,
+[FHIR routes](../../src/Bff/CareBridge.Bff/README.md#fhir-routes)). Synthetic sample Bundles are in
+[`samples/fhir`](../../samples/fhir/README.md); the rules are in the
+[care-management README](../../src/Contexts/CareManagement/README.md#fhir-r4-facade).
 
 ---
 

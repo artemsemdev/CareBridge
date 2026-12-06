@@ -1,7 +1,7 @@
 # API Conventions
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-06
 
 This guide describes the HTTP API conventions every v2 context follows and the building block that implements
 them, `CareBridge.BuildingBlocks.Api` ([#41](https://github.com/artemsemdev/CareBridge/issues/41)). It covers
@@ -137,6 +137,21 @@ Every problem carries:
 Outside Development a `500` has the title "An unexpected error occurred." and no `detail`, exception type or stack
 trace. In Development it adds `detail` (the exception message) and an `exception` member with the type and stack
 trace. A client that only accepts `text/html` still gets `application/problem+json`.
+
+### The FHIR facade: OperationOutcome instead
+
+A FHIR endpoint answers errors in FHIR's format, not RFC 9457
+([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)). Care-management maps its FHIR R4 facade at
+`/fhir/r4`, outside the `/api/v{n}` groups, and registers `FhirProblemDetailsWriter` ahead of ASP.NET Core's
+ProblemDetails writer: every problem of a request under `/fhir/r4`, from the table above or from the facade, is written
+as an `OperationOutcome` in `application/fhir+json`, with the status's FHIR issue type (`400` invalid, `401` login,
+`403` forbidden, `404` not-found, `409` conflict, `413` too-costly, `415` not-supported, `422` processing, `500`
+exception), validation errors as one issue each, and the trace id in the extension
+`https://carebridge.example/fhir/StructureDefinition/trace-id`. The facade's own refusals add the FHIRPath of the
+element at fault in `expression`. Requests outside `/fhir/r4` are unaffected. The FHIR endpoints use
+`WithIdempotency()` and `RequirePermission(...)` like any other endpoint, and are excluded from the OpenAPI document
+(`ExcludeFromDescription()`): a FHIR client reads `GET /fhir/r4/metadata`, the CapabilityStatement. See the
+[care-management README](../../src/Contexts/CareManagement/README.md#fhir-r4-facade).
 
 ## 6. OpenAPI and Scalar
 
