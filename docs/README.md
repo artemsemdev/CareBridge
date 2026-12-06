@@ -26,7 +26,7 @@ read on GitHub too. The [source code](https://github.com/artemsemdev/CareBridge)
 | Know why it is built this way | [Architecture decision records](decisions/README.md) |
 | Explore the diagrams | [Diagram gallery](diagrams/gallery.md): interactive Archify diagrams of the architecture, runtime flows, lifecycles and databases |
 | Review security | [Threat model](security/threat-model.md), [OWASP ASVS 5.0 Level 2 checklist](security/asvs-l2.md) |
-| Operate it | [Runbooks](runbooks/README.md), [CI/CD pipeline](deployment/ci-cd.md), [Azure landing zone](deployment/azure.md) (a reference, not deployed) |
+| Operate it | [Runbooks](runbooks/README.md), [CI/CD pipeline](deployment/ci-cd.md), [Azure landing zone](deployment/azure.md) (a reference, not deployed), [Kubernetes](deployment/kubernetes.md) (a Helm chart, smoke-tested on kind) |
 | Run it and change it | [Local development](developer/local-development.md), [solution structure](developer/solution-structure.md), [test strategy](testing/test-strategy.md) |
 | See where it came from | The [v2 rewrite plan](v2/rewrite-plan.md) and the [v0.6 archive](archive/v0.6/README.md) (historical, not maintained) |
 
@@ -47,7 +47,8 @@ read on GitHub too. The [source code](https://github.com/artemsemdev/CareBridge)
 - **Security**: the [threat model](security/threat-model.md), the [ASVS checklist](security/asvs-l2.md) and the
   [secret scan report](security/secret-scan-2026-12.md).
 - **Operations**: the [runbooks](runbooks/README.md) and game days, the [CI/CD pipeline](deployment/ci-cd.md),
-  the [Azure landing zone](deployment/azure.md) and the [container images](deployment/container-images.md).
+  the [Azure landing zone](deployment/azure.md), the [Kubernetes chart](deployment/kubernetes.md) and the
+  [container images](deployment/container-images.md).
 - **Developer**: [local development](developer/local-development.md), conventions for
   [APIs](developer/api-conventions.md), [data access](developer/data-access.md) and
   [messaging](developer/messaging.md), [releasing](developer/releasing.md).

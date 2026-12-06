@@ -35,6 +35,10 @@ namespace CareBridge.AppHost;
 /// data and populates the synthetic demo dataset. Default <see langword="false"/>: it waits in the dashboard for its
 /// <b>Reset demo data</b> command (tools/SyntheticData/README.md). Run mode only.
 /// </param>
+/// <param name="PublishTarget">
+/// What <c>aspire publish</c> generates (#116): <see cref="AppHostPublishTarget.Azure"/>, the Bicep in infra/azure
+/// (default), or <see cref="AppHostPublishTarget.Kubernetes"/>, the Helm chart in deploy/kubernetes. Publish mode only.
+/// </param>
 internal sealed record AppHostOptions(
     bool IncludeWeb,
     bool PersistData,
@@ -43,7 +47,8 @@ internal sealed record AppHostOptions(
     bool StartDeviceSimulator,
     bool DemoSignIn,
     TimeSpan ServiceBusEmulatorRestartAfter,
-    bool GenerateDemoData)
+    bool GenerateDemoData,
+    AppHostPublishTarget PublishTarget)
 {
     public const string SectionName = "AppHost";
 
@@ -63,6 +68,17 @@ internal sealed record AppHostOptions(
             ServiceBusEmulatorRestartAfter: section.GetValue(
                 nameof(ServiceBusEmulatorRestartAfter),
                 CareBridgeServiceBusEmulatorWatchdog.DefaultRestartAfter),
-            GenerateDemoData: section.GetValue(nameof(GenerateDemoData), false));
+            GenerateDemoData: section.GetValue(nameof(GenerateDemoData), false),
+            PublishTarget: section.GetValue(nameof(PublishTarget), AppHostPublishTarget.Azure));
     }
+}
+
+/// <summary>What <c>aspire publish</c> generates from the AppHost (<c>AppHost:PublishTarget</c>, #116).</summary>
+internal enum AppHostPublishTarget
+{
+    /// <summary>Azure Container Apps and the managed services, as Bicep (infra/azure, ADR-017).</summary>
+    Azure,
+
+    /// <summary>A Helm chart of CareBridge's workloads for any Kubernetes cluster (deploy/kubernetes, docs/deployment/kubernetes.md).</summary>
+    Kubernetes,
 }

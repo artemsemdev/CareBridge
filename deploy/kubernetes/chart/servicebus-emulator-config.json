@@ -1,0 +1,421 @@
+{
+  "UserConfig": {
+    "Namespaces": [
+      {
+        "Name": "sbemulatorns",
+        "Queues": [],
+        "Topics": [
+          {
+            "Name": "carebridge.care-management.case-opened.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.care-management.case-status-changed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.care-management.care-plan-activated.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.care-management.milestone-completed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.care-management.milestone-skipped.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.care-management.milestone-missed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "monitoring",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.coordination.task-completed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "care-management",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.coordination.appointment-completed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "care-management",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.monitoring.observation-recorded.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.monitoring.alert-raised.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "coordination",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "notifications",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "bff",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.monitoring.alert-acknowledged.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "bff",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.monitoring.alert-resolved.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "bff",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.monitoring.alert-escalated.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "notifications",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "bff",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.coordination.task-created.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "bff",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.coordination.task-assigned.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "bff",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.coordination.task-status-changed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "bff",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.coordination.appointment-booked.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.coordination.appointment-status-changed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.coordination.appointment-missed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "notifications",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.notifications.notification-sent.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "bff",
+                "Properties": {},
+                "Rules": []
+              },
+              {
+                "Name": "insights",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          },
+          {
+            "Name": "carebridge.audit.patient-record-accessed.v1",
+            "Properties": {},
+            "Subscriptions": [
+              {
+                "Name": "audit",
+                "Properties": {},
+                "Rules": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "Logging": {
+      "Type": "File"
+    }
+  }
+}

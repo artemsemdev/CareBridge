@@ -1,0 +1,122 @@
+# The TLS edge of the BFF on kind (#116, docs/deployment/kubernetes.md): what Container Apps' ingress, or an ingress
+# controller on AKS, does in front of the BFF. The BFF serves plain HTTP in the cluster (bff-service:8080, from the
+# chart); its session cookie is a __Host- cookie and its CSP upgrades insecure requests, so the browser has to reach it
+# over HTTPS. nginx terminates TLS with the ASP.NET Core development certificate (the Secret edge-tls, which
+# scripts/ci/kind-deploy.sh exports from `dotnet dev-certs https`; the browser trusts it as with `aspire run`) and
+# proxies to the BFF with X-Forwarded-Proto, which the BFF honors (ASPNETCORE_FORWARDEDHEADERS_ENABLED), the browser's
+# Host and the WebSocket upgrade of the live-update hub. The NodePort is https://localhost:7100 on the host
+# (cluster.yaml). Applied after the chart.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: edge
+  labels:
+    app.kubernetes.io/name: edge
+    app.kubernetes.io/part-of: carebridge-dependencies
+data:
+  default.conf: |
+    map $http_upgrade $connection_upgrade {
+      default upgrade;
+      ''      close;
+    }
+
+    server {
+      listen 8443 ssl;
+      http2 on;
+      server_name localhost;
+
+      ssl_certificate     /etc/nginx/tls/tls.crt;
+      ssl_certificate_key /etc/nginx/tls/tls.key;
+      ssl_protocols       TLSv1.2 TLSv1.3;
+
+      # The BFF enforces its own request size limit.
+      client_max_body_size 0;
+
+      location / {
+        proxy_pass http://bff-service:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        # The live-update hub keeps its connection open (#81).
+        proxy_read_timeout 1h;
+        proxy_buffering off;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edge
+  labels:
+    app.kubernetes.io/name: edge
+    app.kubernetes.io/part-of: carebridge-dependencies
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: edge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: edge
+        app.kubernetes.io/part-of: carebridge-dependencies
+    spec:
+      # The image runs as the nginx user (101) and keeps its PID file and temporary files in /tmp.
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: docker.io/nginxinc/nginx-unprivileged:1.31-alpine
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: tls
+              mountPath: /etc/nginx/tls
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: edge
+        - name: tls
+          secret:
+            secretName: edge-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: edge
+  labels:
+    app.kubernetes.io/name: edge
+    app.kubernetes.io/part-of: carebridge-dependencies
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: edge
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+      nodePort: 30100

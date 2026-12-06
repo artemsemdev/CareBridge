@@ -42,3 +42,14 @@ misconfigurations:
     paths:
       - infra/azure/keyvault/keyvault.json
     statement: Throwaway environments; teardown purges the vault, and its secrets are regenerated.
+
+  # deploy/kubernetes/kind (#116): the throwaway dependencies the kind smoke test runs the Helm chart against
+  # (PostgreSQL, Keycloak, SQL Server, the Service Bus emulator, Mailpit); not part of the chart, which has no ignores.
+  # Every container in the file runs as a non-root user with no privilege escalation and the default seccomp profile,
+  # and all but two with a read-only root filesystem. Keycloak's development server rebuilds itself into
+  # /opt/keycloak/lib when it starts, and SQL Server (and Azure SQL Edge) stops with a fatal error on a read-only root
+  # filesystem, even with emptyDir volumes for /var/opt/mssql and /tmp.
+  - id: KSV-0014
+    paths:
+      - deploy/kubernetes/kind/dependencies.yaml
+    statement: kind smoke-test dependencies only, not part of the chart; Keycloak (start-dev) and SQL Server write to their root filesystem.

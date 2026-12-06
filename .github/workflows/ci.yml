@@ -537,6 +537,35 @@ jobs:
       - name: Test the Entra setup script (fake Microsoft Graph and Key Vault)
         run: pwsh -NoProfile -File scripts/ci/verify-entra-setup.ps1 -Check Fake
 
+  # The Helm chart in deploy/kubernetes/chart is generated from the AppHost's Kubernetes target (#116,
+  # docs/deployment/kubernetes.md), like infra/azure above. This job regenerates it with 'aspire publish' and
+  # AppHost:PublishTarget=Kubernetes, fails on any difference with the committed chart, lints it with Helm and validates
+  # the rendered chart and the kind manifests against the Kubernetes schemas with kubeconform (Helm and kubeconform are
+  # pinned and checksum-verified, scripts/ci/kubernetes-tools.sh). No cluster: the deployment to kind and the smoke
+  # tests against it are the Kubernetes workflow (kubernetes.yml).
+  kubernetes-chart:
+    name: kubernetes-chart
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Aspire CLI runs 'aspire publish'.
+      - name: Prepare .NET and the Aspire CLI
+        uses: ./.github/actions/prepare-dotnet
+
+      - name: Verify deploy/kubernetes against the AppHost (drift, helm lint, kubeconform)
+        run: scripts/ci/verify-kubernetes-manifests.sh
+
+      # The kind scripts, which only the Kubernetes workflow runs. ShellCheck is preinstalled on the runner.
+      - name: Check the Kubernetes scripts (ShellCheck)
+        run: shellcheck scripts/ci/kubernetes-tools.sh scripts/ci/kind-deploy.sh scripts/ci/verify-kubernetes-manifests.sh
+
   unit-tests:
     name: unit-tests
     runs-on: ubuntu-latest

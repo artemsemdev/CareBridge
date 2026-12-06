@@ -81,6 +81,30 @@ public static class CareBridgeBffHostingExtensions
         Uri bffUrl,
         IResourceBuilder<AzurePostgresFlexibleServerResource> postgres)
     {
+        ArgumentNullException.ThrowIfNull(postgres);
+        return builder.AddCareBridgeBff(projectPath, migratorProjectPath, bffUrl, new CareBridgeFlexibleServer(postgres));
+    }
+
+    /// <summary>
+    /// Adds the BFF on the PostgreSQL server of the AppHost's target, as
+    /// <see cref="AddCareBridgeBff(IDistributedApplicationBuilder, string, string, Uri, IResourceBuilder{AzurePostgresFlexibleServerResource})"/>
+    /// describes. On the Kubernetes target (#116) its migrator is a Job that Helm runs before the BFF is installed or
+    /// upgraded, the BFF has readiness and liveness probes, and it trusts the forwarded headers of the proxy that terminates
+    /// TLS in front of it.
+    /// </summary>
+    /// <param name="builder">The AppHost builder.</param>
+    /// <param name="projectPath">Path of <c>CareBridge.Bff.csproj</c>, relative to the AppHost directory.</param>
+    /// <param name="migratorProjectPath">Path of <c>CareBridge.Bff.Migrator.csproj</c>, relative to the AppHost directory.</param>
+    /// <param name="bffUrl">The browser-facing base URL, <c>AppHost:BffUrl</c>.</param>
+    /// <param name="postgres">The shared PostgreSQL server.</param>
+    /// <returns>The BFF's resources.</returns>
+    public static CareBridgeBffResources AddCareBridgeBff(
+        this IDistributedApplicationBuilder builder,
+        string projectPath,
+        string migratorProjectPath,
+        Uri bffUrl,
+        ICareBridgeDatabaseServer postgres)
+    {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(migratorProjectPath);
@@ -120,7 +144,7 @@ public static class CareBridgeBffHostingExtensions
         else
         {
             // Container Apps terminates TLS at its ingress and forwards X-Forwarded-Proto, which the cookie's Secure
-            // flag and the OIDC redirect URI depend on.
+            // flag and the OIDC redirect URI depend on; on Kubernetes the proxy in front of the BFF does (#116).
             bff.WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true");
         }
 
@@ -147,6 +171,28 @@ public static class CareBridgeBffHostingExtensions
             .WithEnvironment("Bff__ClientSecret", identity.BffClientSecret)
             .WithEnvironment("Bff__RequireHttpsMetadata", "false")
             .WaitFor(identity.Keycloak);
+    }
+
+    /// <summary>
+    /// Points the BFF at a Keycloak realm outside the application (the Kubernetes target, #116): the authority parameter,
+    /// the confidential client's ID and its secret parameter, and HTTP metadata, because the cluster's Keycloak listens on
+    /// plain HTTP inside the cluster.
+    /// </summary>
+    /// <param name="bff">The BFF.</param>
+    /// <param name="identity">The resources returned by <see cref="CareBridgeIdentityHostingExtensions.AddCareBridgeExternalKeycloak"/>.</param>
+    /// <returns>The BFF.</returns>
+    public static IResourceBuilder<DotnetProjectResource> WithExternalKeycloak(
+        this IResourceBuilder<DotnetProjectResource> bff,
+        CareBridgeExternalKeycloakResources identity)
+    {
+        ArgumentNullException.ThrowIfNull(bff);
+        ArgumentNullException.ThrowIfNull(identity);
+
+        return bff
+            .WithEnvironment("Bff__Authority", identity.Authority)
+            .WithEnvironment("Bff__ClientId", CareBridgeIdentityHostingExtensions.BffClientId)
+            .WithEnvironment("Bff__ClientSecret", identity.BffClientSecret)
+            .WithEnvironment("Bff__RequireHttpsMetadata", "false");
     }
 
     /// <summary>
@@ -307,14 +353,28 @@ public static class CareBridgeBffHostingExtensions
         this IResourceBuilder<DotnetProjectResource> bff,
         IResourceBuilder<AzureServiceBusResource> serviceBus)
     {
-        ArgumentNullException.ThrowIfNull(bff);
         ArgumentNullException.ThrowIfNull(serviceBus);
+        return bff.WithLiveUpdates(new CareBridgeServiceBus(serviceBus));
+    }
 
-        bff.WithReference(serviceBus)
-            .WaitFor(serviceBus)
-            .WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataReceiver);
+    /// <summary>
+    /// Feeds the BFF's live hub from the namespace of the AppHost's target (#81, #116), as
+    /// <see cref="WithLiveUpdates(IResourceBuilder{DotnetProjectResource}, IResourceBuilder{AzureServiceBusResource})"/>
+    /// describes. On Kubernetes the BFF's Deployment has one replica, the publisher's default, for the same reason.
+    /// </summary>
+    /// <param name="bff">The BFF.</param>
+    /// <param name="broker">The namespace.</param>
+    /// <returns>The BFF.</returns>
+    public static IResourceBuilder<DotnetProjectResource> WithLiveUpdates(
+        this IResourceBuilder<DotnetProjectResource> bff,
+        ICareBridgeMessageBroker broker)
+    {
+        ArgumentNullException.ThrowIfNull(bff);
+        ArgumentNullException.ThrowIfNull(broker);
 
-        if (bff.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        broker.Connect(bff, ServiceBusBuiltInRole.AzureServiceBusDataReceiver);
+
+        if (bff.ApplicationBuilder.ExecutionContext.IsPublishMode && broker is CareBridgeServiceBus)
         {
             bff.PublishAsAzureContainerApp((_, app) => app.Template.Scale.MaxReplicas = 1);
         }
@@ -341,17 +401,26 @@ public static class CareBridgeBffHostingExtensions
         this IResourceBuilder<DotnetProjectResource> bff,
         IResourceBuilder<AzureServiceBusResource> serviceBus)
     {
-        ArgumentNullException.ThrowIfNull(bff);
         ArgumentNullException.ThrowIfNull(serviceBus);
+        return bff.WithAccessAuditing(new CareBridgeServiceBus(serviceBus));
+    }
 
-        var referenced = bff.Resource.Annotations.OfType<ResourceRelationshipAnnotation>()
-            .Any(relationship => relationship.Resource == serviceBus.Resource && relationship.Type == "Reference");
-        if (!referenced)
-        {
-            bff.WithReference(serviceBus).WaitFor(serviceBus);
-        }
+    /// <summary>
+    /// Lets the BFF publish the access events of case-scoped reads (#85) on the namespace of the AppHost's target (#116), as
+    /// <see cref="WithAccessAuditing(IResourceBuilder{DotnetProjectResource}, IResourceBuilder{AzureServiceBusResource})"/>
+    /// describes.
+    /// </summary>
+    /// <param name="bff">The BFF.</param>
+    /// <param name="broker">The namespace.</param>
+    /// <returns>The BFF.</returns>
+    public static IResourceBuilder<DotnetProjectResource> WithAccessAuditing(
+        this IResourceBuilder<DotnetProjectResource> bff,
+        ICareBridgeMessageBroker broker)
+    {
+        ArgumentNullException.ThrowIfNull(bff);
+        ArgumentNullException.ThrowIfNull(broker);
 
-        return bff.WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataSender);
+        return broker.Connect(bff, ServiceBusBuiltInRole.AzureServiceBusDataSender);
     }
 
     /// <summary>
@@ -377,10 +446,10 @@ public static class CareBridgeBffHostingExtensions
 }
 
 /// <summary>The AppHost resources of the BFF, as added by <see cref="CareBridgeBffHostingExtensions.AddCareBridgeBff"/>.</summary>
-/// <param name="Database">The BFF's database, resource <c>bff-db</c>.</param>
+/// <param name="Database">The BFF's database, resource <c>bff-db</c>, on the PostgreSQL server of the AppHost's target.</param>
 /// <param name="Migrator">The run-to-completion migrator, resource <c>bff-migrator</c>.</param>
 /// <param name="Bff">The BFF, resource <c>bff</c>.</param>
 public sealed record CareBridgeBffResources(
-    IResourceBuilder<AzurePostgresFlexibleServerDatabaseResource> Database,
+    IResourceBuilder<IResourceWithConnectionString> Database,
     IResourceBuilder<DotnetProjectResource> Migrator,
     IResourceBuilder<DotnetProjectResource> Bff);

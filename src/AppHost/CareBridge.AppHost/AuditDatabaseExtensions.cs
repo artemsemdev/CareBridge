@@ -1,4 +1,3 @@
-using Aspire.Hosting.Azure;
 using CareBridge.Hosting;
 
 namespace CareBridge.AppHost;
@@ -22,7 +21,9 @@ internal static class AuditDatabaseExtensions
     /// generated on first run and persisted in the AppHost's user secrets: never a value in a tracked file.
     /// </summary>
     /// <remarks>
-    /// Publish mode is unchanged: Aspire makes each API's managed identity a Microsoft Entra administrator of the
+    /// The Kubernetes target (#116) does the same as run mode, with the password a secret value of the Helm chart that
+    /// the deployment provides (a plain secret parameter, not a generated one, so no value is ever published).
+    /// Publishing to Azure is unchanged: Aspire makes each API's managed identity a Microsoft Entra administrator of the
     /// server, so in Azure the audit API could still change records, and the hash chain is what detects it. The Azure
     /// equivalent of the runtime login is a non-administrator Entra principal for the API
     /// (<c>pgaadauth_create_principal_with_oid</c>) granted the writer role; see audit-log.md, section 2.
@@ -32,34 +33,35 @@ internal static class AuditDatabaseExtensions
     /// <returns>The audit context.</returns>
     public static CareBridgeContextResources WithAppendOnlyRuntimeLogin(
         this CareBridgeContextResources audit,
-        IResourceBuilder<AzurePostgresFlexibleServerResource> postgres)
+        ICareBridgeDatabaseServer postgres)
     {
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(postgres);
 
         var builder = audit.Api.ApplicationBuilder;
-        if (builder.ExecutionContext.IsPublishMode)
+        if (builder.ExecutionContext.IsPublishMode && !builder.IsKubernetesTarget())
         {
             return audit;
         }
 
         // Letters and digits only, 24 characters: it goes into a connection string unquoted.
-        var password = builder.AddParameter(
-            RuntimePasswordParameterName,
-            new GenerateParameterDefault { MinLength = 24, Special = false },
-            secret: true,
-            persist: true);
+        var password = builder.IsKubernetesTarget()
+            ? builder.AddParameter(RuntimePasswordParameterName, secret: true)
+            : builder.AddParameter(
+                RuntimePasswordParameterName,
+                new GenerateParameterDefault { MinLength = 24, Special = false },
+                secret: true,
+                persist: true);
 
         audit.Migrator
             .WithEnvironment("Audit__Database__RuntimeLogin", RuntimeLogin)
             .WithEnvironment("Audit__Database__RuntimePassword", password);
 
         // Replaces the owner's connection string that AddCareBridgeContext's WithReference set: a later callback wins.
-        var server = postgres.Resource;
+        // The database is named after the context (AddCareBridgeContext): audit.
         audit.Api.WithEnvironment(
             $"ConnectionStrings__{audit.Database.Resource.Name}",
-            ReferenceExpression.Create(
-                $"Host={server.Host};Port={server.Port};Username={RuntimeLogin};Password={password};Database={audit.Database.Resource.DatabaseName}"));
+            postgres.ConnectionStringFor(audit.Api.Resource.Name.Replace('-', '_'), RuntimeLogin, password));
 
         return audit;
     }

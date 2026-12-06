@@ -1,0 +1,20 @@
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "audit-config"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "audit"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+data:
+  OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: {{ tpl "{{ .Values.config.audit.OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY }}" . | quote }}
+  ASPNETCORE_FORWARDEDHEADERS_ENABLED: {{ tpl "{{ .Values.config.audit.ASPNETCORE_FORWARDEDHEADERS_ENABLED }}" . | quote }}
+  HTTP_PORTS: {{ tpl "{{ .Values.parameters.audit.port_http | int | toString }}" . | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ tpl "{{ .Values.config.audit.OTEL_EXPORTER_OTLP_ENDPOINT }}" . | quote }}
+  CareBridge__Security__Authority: {{ tpl "{{ .Values.config.audit.keycloak_authority }}" . | quote }}
+  CareBridge__Security__Audience: {{ tpl "{{ .Values.config.audit.CareBridge__Security__Audience }}" . | quote }}
+  CareBridge__Security__AuthorizedParty: {{ tpl "{{ .Values.config.audit.CareBridge__Security__AuthorizedParty }}" . | quote }}
+  CareBridge__Security__AllowHttpMetadata: {{ tpl "{{ .Values.config.audit.CareBridge__Security__AllowHttpMetadata }}" . | quote }}
+  OTEL_EXPORTER_OTLP_PROTOCOL: {{ tpl "{{ .Values.config.audit.OTEL_EXPORTER_OTLP_PROTOCOL }}" . | quote }}
+  OTEL_SERVICE_NAME: {{ tpl "{{ .Values.config.audit.OTEL_SERVICE_NAME }}" . | quote }}

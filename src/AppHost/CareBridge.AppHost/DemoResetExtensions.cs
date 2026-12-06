@@ -68,7 +68,7 @@ internal static class DemoResetExtensions
     public static IResourceBuilder<DotnetProjectResource> AddDemoReset(
         this IDistributedApplicationBuilder builder,
         IReadOnlyDictionary<string, CareBridgeContextResources> contexts,
-        IResourceBuilder<AzurePostgresFlexibleServerDatabaseResource> bffDatabase,
+        IResourceBuilder<IResourceWithConnectionString> bffDatabase,
         ICareBridgeIdentityProvider identity,
         IResourceBuilder<AzureKeyVaultResource>? keyVault,
         bool startWithAppHost)

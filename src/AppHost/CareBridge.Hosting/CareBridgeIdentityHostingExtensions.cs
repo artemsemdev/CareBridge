@@ -153,6 +153,25 @@ public static class CareBridgeIdentityHostingExtensions
     }
 
     /// <summary>
+    /// Adds the identity provider of the Kubernetes target (#116): the CareBridge realm on a Keycloak outside the
+    /// application, which the cluster provides with infra/keycloak/carebridge-realm.json imported (on kind, the CI job
+    /// installs it; docs/deployment/kubernetes.md). The BFF and the context APIs reach it at the authority in the parameter
+    /// <see cref="CareBridgeKubernetesHostingExtensions.IdentityAuthorityParameterName"/>, and the BFF signs in with the
+    /// client secret in the secret parameter <see cref="BffClientSecretParameterName"/>, the same one the realm import
+    /// reads. Both are values of the Helm chart; nothing is generated or stored by the AppHost.
+    /// </summary>
+    /// <param name="builder">The AppHost builder.</param>
+    /// <returns>The authority and the BFF's client secret.</returns>
+    public static CareBridgeExternalKeycloakResources AddCareBridgeExternalKeycloak(this IDistributedApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        return new CareBridgeExternalKeycloakResources(
+            builder.AddParameter(CareBridgeKubernetesHostingExtensions.IdentityAuthorityParameterName),
+            builder.AddParameter(BffClientSecretParameterName, secret: true));
+    }
+
+    /// <summary>
     /// Gives a machine client its client credentials for the local realm (#73), as environment variables for the
     /// <see cref="ClientCredentialsSection"/> section: the realm's authority, the client ID, the generated client secret
     /// (a secret parameter, never a value in a tracked file) and <c>AllowHttpMetadata</c>, because Keycloak runs over plain
@@ -384,6 +403,42 @@ public interface ICareBridgeIdentityProvider
     /// <returns>The same resource builder.</returns>
     IResourceBuilder<TResource> ConfigureContextApi<TResource>(IResourceBuilder<TResource> service, string contextName)
         where TResource : IResourceWithEnvironment, IResourceWithWaitSupport;
+}
+
+/// <summary>
+/// The identity provider of the Kubernetes target (#116), added by
+/// <see cref="CareBridgeIdentityHostingExtensions.AddCareBridgeExternalKeycloak"/>: the CareBridge realm on a Keycloak that
+/// the cluster provides.
+/// </summary>
+/// <param name="Authority">The realm's authority as the pods reach it, parameter <c>keycloak-authority</c>.</param>
+/// <param name="BffClientSecret">The client secret of <see cref="CareBridgeIdentityHostingExtensions.BffClientId"/>, secret parameter <c>keycloak-bff-secret</c>.</param>
+public sealed record CareBridgeExternalKeycloakResources(
+    IResourceBuilder<ParameterResource> Authority,
+    IResourceBuilder<ParameterResource> BffClientSecret) : ICareBridgeIdentityProvider
+{
+    /// <summary>
+    /// Makes a context API trust the realm for the audience <c>carebridge-{context}</c>: the authority (the issuer comes
+    /// from its discovery document, so the browser-facing host name Keycloak puts in <c>iss</c> is accepted), the audience,
+    /// the BFF as the only authorized party, and HTTP metadata, because the cluster's Keycloak listens on plain HTTP.
+    /// </summary>
+    /// <typeparam name="TResource">The service resource.</typeparam>
+    /// <param name="service">The context API.</param>
+    /// <param name="contextName">The context name in kebab case.</param>
+    /// <returns>The same resource builder.</returns>
+    public IResourceBuilder<TResource> ConfigureContextApi<TResource>(IResourceBuilder<TResource> service, string contextName)
+        where TResource : IResourceWithEnvironment, IResourceWithWaitSupport
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        var audience = CareBridgeIdentityHostingExtensions.AudienceFor(contextName);
+        CareBridgeIdentityHostingExtensions.EnsureKnownAudience(audience);
+        const string section = CareBridgeIdentityHostingExtensions.SecuritySection;
+
+        return service
+            .WithEnvironment($"{section}__Authority", Authority)
+            .WithEnvironment($"{section}__Audience", audience)
+            .WithEnvironment($"{section}__AuthorizedParty", CareBridgeIdentityHostingExtensions.BffClientId)
+            .WithEnvironment($"{section}__AllowHttpMetadata", "true");
+    }
 }
 
 /// <summary>The identity resources added by <see cref="CareBridgeIdentityHostingExtensions.AddCareBridgeKeycloak"/>.</summary>

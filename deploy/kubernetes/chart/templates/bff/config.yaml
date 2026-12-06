@@ -1,0 +1,37 @@
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "bff-config"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "bff"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+data:
+  OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: {{ tpl "{{ .Values.config.bff.OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY }}" . | quote }}
+  ASPNETCORE_FORWARDEDHEADERS_ENABLED: {{ tpl "{{ .Values.config.bff.ASPNETCORE_FORWARDEDHEADERS_ENABLED }}" . | quote }}
+  HTTP_PORTS: {{ tpl "{{ .Values.parameters.bff.port_http | int | toString }}" . | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ tpl "{{ .Values.config.bff.OTEL_EXPORTER_OTLP_ENDPOINT }}" . | quote }}
+  Bff__Authority: {{ tpl "{{ .Values.config.bff.keycloak_authority }}" . | quote }}
+  Bff__ClientId: {{ tpl "{{ .Values.config.bff.Bff__ClientId }}" . | quote }}
+  Bff__RequireHttpsMetadata: {{ tpl "{{ .Values.config.bff.Bff__RequireHttpsMetadata }}" . | quote }}
+  CARE_MANAGEMENT_HTTP: {{ tpl "http://care-management-service:{{ .Values.parameters.care_management.port_http }}" . | quote }}
+  services__care-management__http__0: {{ tpl "http://care-management-service:{{ .Values.parameters.care_management.port_http }}" . | quote }}
+  Bff__Contexts__care-management__Audience: {{ tpl "{{ .Values.config.bff.Bff__Contexts__care_management__Audience }}" . | quote }}
+  MONITORING_HTTP: {{ tpl "http://monitoring-service:{{ .Values.parameters.monitoring.port_http }}" . | quote }}
+  services__monitoring__http__0: {{ tpl "http://monitoring-service:{{ .Values.parameters.monitoring.port_http }}" . | quote }}
+  Bff__Contexts__monitoring__Audience: {{ tpl "{{ .Values.config.bff.Bff__Contexts__monitoring__Audience }}" . | quote }}
+  COORDINATION_HTTP: {{ tpl "http://coordination-service:{{ .Values.parameters.coordination.port_http }}" . | quote }}
+  services__coordination__http__0: {{ tpl "http://coordination-service:{{ .Values.parameters.coordination.port_http }}" . | quote }}
+  Bff__Contexts__coordination__Audience: {{ tpl "{{ .Values.config.bff.Bff__Contexts__coordination__Audience }}" . | quote }}
+  NOTIFICATIONS_HTTP: {{ tpl "http://notifications-service:{{ .Values.parameters.notifications.port_http }}" . | quote }}
+  services__notifications__http__0: {{ tpl "http://notifications-service:{{ .Values.parameters.notifications.port_http }}" . | quote }}
+  Bff__Contexts__notifications__Audience: {{ tpl "{{ .Values.config.bff.Bff__Contexts__notifications__Audience }}" . | quote }}
+  AUDIT_HTTP: {{ tpl "http://audit-service:{{ .Values.parameters.audit.port_http }}" . | quote }}
+  services__audit__http__0: {{ tpl "http://audit-service:{{ .Values.parameters.audit.port_http }}" . | quote }}
+  Bff__Contexts__audit__Audience: {{ tpl "{{ .Values.config.bff.Bff__Contexts__audit__Audience }}" . | quote }}
+  INSIGHTS_HTTP: {{ tpl "http://insights-service:{{ .Values.parameters.insights.port_http }}" . | quote }}
+  services__insights__http__0: {{ tpl "http://insights-service:{{ .Values.parameters.insights.port_http }}" . | quote }}
+  Bff__Contexts__insights__Audience: {{ tpl "{{ .Values.config.bff.Bff__Contexts__insights__Audience }}" . | quote }}
+  OTEL_EXPORTER_OTLP_PROTOCOL: {{ tpl "{{ .Values.config.bff.OTEL_EXPORTER_OTLP_PROTOCOL }}" . | quote }}
+  OTEL_SERVICE_NAME: {{ tpl "{{ .Values.config.bff.OTEL_SERVICE_NAME }}" . | quote }}

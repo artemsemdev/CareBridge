@@ -9,6 +9,16 @@ var builder = DistributedApplication.CreateBuilder(args);
 // AppHost's user secrets (UserSecretsId "carebridge-apphost"), so no credential is ever written to a tracked file.
 var options = AppHostOptions.From(builder.Configuration);
 
+// The Kubernetes target (#116, docs/deployment/kubernetes.md): `aspire publish` with AppHost:PublishTarget=Kubernetes
+// writes a Helm chart of CareBridge's workloads (deploy/kubernetes) instead of the Azure Bicep. PostgreSQL, the identity
+// provider, the Service Bus namespace and the SMTP server are then dependencies the cluster provides, reached through the
+// chart's values. Added first: the CareBridge.Hosting helpers check for it as the resources are added.
+var kubernetes = builder.ExecutionContext.IsPublishMode && options.PublishTarget == AppHostPublishTarget.Kubernetes;
+if (kubernetes)
+{
+    builder.AddCareBridgeKubernetesEnvironment();
+}
+
 // ------------------------------------------------------------------------------------------------
 // v2 infrastructure (rewrite plan §3.2). The v2 bounded contexts reference these as they are built.
 // ------------------------------------------------------------------------------------------------
@@ -16,28 +26,46 @@ var options = AppHostOptions.From(builder.Configuration);
 // PostgreSQL 18: one server, one database per bounded context (ADR-015). Each context is added with
 // builder.AddCareBridgeContext("<name>", "<api.csproj>", "<migrator.csproj>") (CareBridge.Hosting), which creates
 // its database here, runs its migrator and starts its API only after the migrator has succeeded (#38).
-// A container locally, an Azure PostgreSQL Flexible Server when published (#57).
-var postgres = builder.AddCareBridgePostgres(options.PersistData);
-
-// Azure Service Bus: the emulator locally, a real namespace when deployed (ADR-016, ADR-017).
-// Topics and subscriptions are declared here as the contexts that publish and consume them are built.
-// The emulator image is the one Aspire pins (servicebus-emulator 2.0.1); its SQL Server's is pinned too.
-var messaging = builder.AddAzureServiceBus("messaging")
-    .RunAsEmulator(emulator => emulator
-        // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (SqlServerImageExtensions).
-        .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)))
-    // An emulator that is not healthy 3 minutes after its container started is restarted, once (#276).
-    .WithEmulatorRestartWhenStuck(options.ServiceBusEmulatorRestartAfter);
-
-// Mailpit: local SMTP server with a web inbox, for notification e-mails (#80). Azure Communication Services in Azure.
-var mailpit = builder.AddMailPit("mailpit");
+// A container locally, an Azure PostgreSQL Flexible Server when published (#57), the cluster's server on Kubernetes.
+// Azure Service Bus: the emulator locally, a real namespace when deployed (ADR-016, ADR-017), the cluster's namespace
+// (the emulator, on kind) on Kubernetes. Topics and subscriptions are declared here as the contexts that publish and
+// consume them are built. The emulator image is the one Aspire pins (servicebus-emulator 2.0.1); its SQL Server's is
+// pinned too.
+// Mailpit: local SMTP server with a web inbox, for notification e-mails (#80). Azure Communication Services in Azure,
+// the cluster's SMTP server on Kubernetes.
+ICareBridgeDatabaseServer postgres;
+ICareBridgeMessageBroker messaging;
+IResourceBuilder<IResourceWithConnectionString> mailpit;
+IResourceBuilder<AzurePostgresFlexibleServerResource>? azurePostgres = null;
+IResourceBuilder<AzureServiceBusResource>? serviceBus = null;
+if (kubernetes)
+{
+    postgres = builder.AddCareBridgeExternalPostgres();
+    messaging = builder.AddCareBridgeExternalMessageBroker();
+    mailpit = builder.AddConnectionString("mailpit");
+}
+else
+{
+    azurePostgres = builder.AddCareBridgePostgres(options.PersistData);
+    serviceBus = builder.AddAzureServiceBus("messaging")
+        .RunAsEmulator(emulator => emulator
+            // The emulator stores its state in SQL Server; on arm64 that has to be Azure SQL Edge (SqlServerImageExtensions).
+            .WithSqlServer(sql => sql.WithPlatformCompatibleImage(options.UseAzureSqlEdge)))
+        // An emulator that is not healthy 3 minutes after its container started is restarted, once (#276).
+        .WithEmulatorRestartWhenStuck(options.ServiceBusEmulatorRestartAfter);
+    mailpit = builder.AddMailPit("mailpit");
+    postgres = new CareBridgeFlexibleServer(azurePostgres);
+    messaging = new CareBridgeServiceBus(serviceBus);
+}
 
 // v2 React SPA (src/Frontend, #51) on the Vite dev server, with the pnpm version pinned in its package.json. The
 // installer resource ("web-installer") runs `pnpm install --frozen-lockfile` first, so it never rewrites the lockfile.
 // The BFF (#49, ADR-018) serves the SPA from its own origin: this dev server behind the BFF in run mode (open
-// AppHost:BffUrl, https://localhost:7100), and the `pnpm build` output inside the BFF's image when published.
+// AppHost:BffUrl, https://localhost:7100), and the `pnpm build` output inside the BFF's image when published. The
+// Kubernetes chart only names the images, so there the BFF's image is built with the SPA beforehand
+// (scripts/ci/container-images.sh) and "web" is not in the model.
 IResourceBuilder<ViteAppResource>? web = null;
-if (options.IncludeWeb)
+if (options.IncludeWeb && !kubernetes)
 {
     web = builder.AddViteApp("web", "../../Frontend")
         .WithPnpm(install: true, installArgs: ["--frozen-lockfile"]);
@@ -80,6 +108,14 @@ if (builder.ExecutionContext.IsRunMode)
     }
 
     identity = keycloak;
+}
+else if (kubernetes)
+{
+    // The CareBridge realm on the cluster's Keycloak (#116): its authority and the BFF's client secret are values of the
+    // chart. The demo sign-in needs the Development environment, so a published BFF never has it.
+    var clusterKeycloak = builder.AddCareBridgeExternalKeycloak();
+    bff.WithExternalKeycloak(clusterKeycloak);
+    identity = clusterKeycloak;
 }
 else
 {
@@ -252,7 +288,8 @@ if (keycloak is not null)
 // the care-management, monitoring and coordination APIs, with its own client credentials identity, which those three
 // trust besides the BFF. It records each run in the BFF's database for GET /bff/demo/status. Manual only: in run mode its
 // "Reset demo data" command (or Start button) runs it, unless AppHost:GenerateDemoData starts it with the AppHost; in
-// Azure it is a Container Apps job with a manual trigger (docs/deployment/azure.md, "Demo reset").
+// Azure it is a Container Apps job with a manual trigger (docs/deployment/azure.md, "Demo reset"). Not in the Kubernetes
+// chart: a Deployment would run it again every time it exits.
 var contexts = new Dictionary<string, CareBridgeContextResources>(StringComparer.Ordinal)
 {
     ["care-management"] = careManagement,
@@ -262,7 +299,10 @@ var contexts = new Dictionary<string, CareBridgeContextResources>(StringComparer
     ["audit"] = audit,
     ["insights"] = insights,
 };
-builder.AddDemoReset(contexts, bffResources.Database, identity, keyVault, options.GenerateDemoData);
+if (!kubernetes)
+{
+    builder.AddDemoReset(contexts, bffResources.Database, identity, keyVault, options.GenerateDemoData);
+}
 
 // Connection budget (#272): every pool on the shared PostgreSQL server gets a Maximum Pool Size in its connection string
 // (CareBridgePostgresConnectionBudget), in run mode as in Azure. Last, so that no later callback replaces a capped
@@ -277,8 +317,11 @@ builder.ApplyPostgresPoolCaps();
 // Local-only resources never go to Azure: Mailpit. Keycloak is not even in the publish model (Entra External ID replaces
 // it in Azure, ADR-018). The v2 SPA ("web") stays in the model because the BFF consumes it (PublishWithContainerFiles
 // above): Aspire builds it only to copy its output into the BFF's image and deploys no app for it.
-builder.ExcludeFromAzure(resource => resource.Name is "mailpit");
+if (azurePostgres is not null && serviceBus is not null)
+{
+    builder.ExcludeFromAzure(resource => resource.Name is "mailpit");
 
-builder.AddCareBridgeAzureLandingZone(postgres, messaging);
+    builder.AddCareBridgeAzureLandingZone(azurePostgres, serviceBus);
+}
 
 builder.Build().Run();

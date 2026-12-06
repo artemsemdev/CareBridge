@@ -121,13 +121,38 @@ public static class CareBridgeHostingExtensions
         IResourceBuilder<AzurePostgresFlexibleServerResource>? postgres = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(apiProjectPath);
-        ArgumentException.ThrowIfNullOrWhiteSpace(migratorProjectPath);
 
         postgres ??= FindSharedPostgres(builder)
             ?? throw new InvalidOperationException(
                 $"Add the shared PostgreSQL server with AddCareBridgePostgres() before adding the context '{name}'.");
+
+        return builder.AddCareBridgeContext(name, apiProjectPath, migratorProjectPath, new CareBridgeFlexibleServer(postgres));
+    }
+
+    /// <summary>
+    /// Adds a bounded context on the PostgreSQL server of the AppHost's target: its database, its migrator and its API, as
+    /// <see cref="AddCareBridgeContext(IDistributedApplicationBuilder, string, string, string, IResourceBuilder{AzurePostgresFlexibleServerResource})"/>
+    /// describes. On the Kubernetes target (#116) the migrator is a Job that Helm runs before the API is installed or
+    /// upgraded, and the API has readiness and liveness probes.
+    /// </summary>
+    /// <param name="builder">The AppHost builder.</param>
+    /// <param name="name">The context name in kebab case, for example <c>care-management</c>.</param>
+    /// <param name="apiProjectPath">Path of the context's API project, relative to the AppHost directory.</param>
+    /// <param name="migratorProjectPath">Path of the context's migrator project, relative to the AppHost directory.</param>
+    /// <param name="postgres">The shared PostgreSQL server.</param>
+    /// <returns>The three resources, for further configuration such as messaging references.</returns>
+    public static CareBridgeContextResources AddCareBridgeContext(
+        this IDistributedApplicationBuilder builder,
+        string name,
+        string apiProjectPath,
+        string migratorProjectPath,
+        ICareBridgeDatabaseServer postgres)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiProjectPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(migratorProjectPath);
+        ArgumentNullException.ThrowIfNull(postgres);
 
         var database = postgres.AddDatabase($"{name}-db", name.Replace('-', '_'));
 
@@ -155,7 +180,11 @@ public static class CareBridgeHostingExtensions
     /// nothing waits for a migrator to complete (<c>WaitForCompletion</c> exists in run mode only), so the deployment
     /// starts the job itself and waits for it before the apps get their new revisions
     /// (<c>scripts/azure/cd/run-migration-jobs.sh</c>, docs/deployment/ci-cd.md). One attempt per execution: a failed
-    /// migration fails the deployment instead of being retried. Does nothing in run mode.
+    /// migration fails the deployment instead of being retried. On the Kubernetes target (#116) it is a Job that Helm runs
+    /// before the apps are installed or upgraded instead
+    /// (<see cref="CareBridgeKubernetesHostingExtensions.PublishAsKubernetesJob{T}"/>), with the restricted security
+    /// context (<see cref="CareBridgeKubernetesHostingExtensions.WithKubernetesRestrictedSecurity{T}"/>). Does nothing in
+    /// run mode.
     /// </summary>
     /// <param name="migrator">The migrator project.</param>
     /// <returns>The migrator.</returns>
@@ -165,6 +194,11 @@ public static class CareBridgeHostingExtensions
         if (!migrator.ApplicationBuilder.ExecutionContext.IsPublishMode)
         {
             return migrator;
+        }
+
+        if (migrator.ApplicationBuilder.IsKubernetesTarget())
+        {
+            return migrator.PublishAsKubernetesJob(MigrationJobTimeoutSeconds).WithKubernetesRestrictedSecurity();
         }
 
         return migrator.PublishAsAzureContainerAppJob((_, job) =>
@@ -180,7 +214,11 @@ public static class CareBridgeHostingExtensions
     /// Publishes an app as a container app in multiple-revision mode (#59): a deployment still sends all traffic to the
     /// newest revision, but the previous revision stays active, so a failed post-deployment smoke test moves the traffic
     /// back to it at once (<c>scripts/azure/cd/rollback.sh</c>) instead of redeploying the old image. The deployment
-    /// deactivates older revisions once the new one has passed. Does nothing in run mode.
+    /// deactivates older revisions once the new one has passed. On the Kubernetes target (#116) the app is a Deployment, whose
+    /// rolling update keeps the previous ReplicaSet for <c>kubectl rollout undo</c>, and it gets readiness and liveness
+    /// probes on its <see cref="HttpEndpointName"/> endpoint instead
+    /// (<see cref="CareBridgeKubernetesHostingExtensions.WithKubernetesProbes{T}"/>) and the restricted security context
+    /// (<see cref="CareBridgeKubernetesHostingExtensions.WithKubernetesRestrictedSecurity{T}"/>). Does nothing in run mode.
     /// </summary>
     /// <param name="app">The app (a context API or the BFF).</param>
     /// <returns>The app.</returns>
@@ -190,6 +228,11 @@ public static class CareBridgeHostingExtensions
         if (!app.ApplicationBuilder.ExecutionContext.IsPublishMode)
         {
             return app;
+        }
+
+        if (app.ApplicationBuilder.IsKubernetesTarget())
+        {
+            return app.WithKubernetesProbes(HttpEndpointName).WithKubernetesRestrictedSecurity();
         }
 
         return app.PublishAsAzureContainerApp((_, containerApp) =>

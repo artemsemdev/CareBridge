@@ -25,6 +25,8 @@
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.0" />
     <!-- Aspire ships the Keycloak integration as preview only; ADR-018 names it for local identity. -->
     <PackageVersion Include="Aspire.Hosting.Keycloak" Version="17.0.0-preview.1.26567.5" />
+    <!-- The Kubernetes publisher (#116): the Helm chart in deploy/kubernetes, generated with AppHost:PublishTarget=Kubernetes. -->
+    <PackageVersion Include="Aspire.Hosting.Kubernetes" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
     <PackageVersion Include="CommunityToolkit.Aspire.Hosting.MailPit" Version="17.0.0" />
