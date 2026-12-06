@@ -17,12 +17,13 @@ namespace Insights.Api.Features.ProjectEvents;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Concurrent events.</b> Two events that change the same projection row at once (a task's assignment and its status
-/// change, say) are serialized by the row's <c>xmin</c> token or, when both create it, its primary key: the loser fails
-/// with a concurrency conflict or a unique violation and <see cref="Configure"/> retries it within milliseconds, on the
-/// winner's committed row. The merges are order-independent, so the result is the one either order gives. The daily
-/// alert counts, which every alert event of a day and severity shares, never race: they are added atomically, and a
-/// concurrent writer waits for the row instead of failing (<c>ProjectionWriter</c>, #280).
+/// <b>Concurrent events.</b> Two events that change the same projection row at once (a case's <c>case-opened</c> and its
+/// move to Active at intake, a task's creation and its assignment) do not race for it: the second waits for the first's
+/// lock on the row and merges into the committed row (<c>ProjectionRowLocks</c>, #318). The daily alert counts, which
+/// every alert event of a day and severity shares, are added atomically, and a concurrent writer waits for the row
+/// (<c>ProjectionWriter</c>, #280). The merges are order-independent, so the result is the one either order gives. Should
+/// a projection still fail with a concurrency conflict or a unique violation, <see cref="Configure"/> retries it within
+/// milliseconds.
 /// </para>
 /// <para>
 /// <b>Refused events.</b> An event that breaks its contract can never be projected and is dead-lettered at once

@@ -16,10 +16,13 @@ namespace Insights.Api.Infrastructure.Projections;
 /// <remarks>
 /// <para>
 /// <b>State rows</b> (a case, an alert, a task...) are read by key, merged with the change and written back only when the
-/// merge changed them. Two events that change the same row at once are serialized by the row's <c>xmin</c> token: the
-/// second <c>SaveChanges</c> fails with a concurrency conflict (or a unique violation, when both insert it), and the
-/// handler's retry projects it again on the committed row. Because the merges are order-independent, the retried result
-/// is the one a serial order would have given. Such races are rare: they need two events about one entity at once.
+/// merge changed them. Events about one entity often arrive at once, on different topics: intake opens a case and
+/// activates its plan in one transaction, so <c>case-opened</c> and <c>case-status-changed</c> leave care management's
+/// outbox together. Each found no row and inserted it, and all but the first failed on the primary key, to be retried by
+/// the handler (#318); any two events about one task, alert, milestone or appointment could do the same. The writer locks
+/// the rows the event changes (<see cref="ProjectionRowLocks"/>): a second writer of a row waits until the first commits,
+/// then reads the committed row and merges into it, while writers of different rows never wait for each other. The merges
+/// are order-independent, so the result is the one either order gives; the <c>xmin</c> token still guards every update.
 /// </para>
 /// <para>
 /// <b>The daily alert counts</b> are different: every alert event of a day and severity adds to the same row, so a burst
@@ -47,6 +50,7 @@ internal static class ProjectionWriter
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(changes);
 
+        await ProjectionRowLocks.EnterAsync(context.Database, changes, cancellationToken);
         if (changes.Timeline is { } entry && await context.Timeline.FindAsync([entry.EventId], cancellationToken) is null)
         {
             context.Timeline.Add(entry);
