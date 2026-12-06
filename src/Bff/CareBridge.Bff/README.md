@@ -252,6 +252,11 @@ severity or priority, never PHI. The hub has no hub methods: clients cannot invo
   not reference a context's Contracts project, so it reads only the fields it pushes, and `tests/Bff.Tests` checks the
   topics and fields against the real contracts. The counter `carebridge.bff.live.pushes` (meter `CareBridge.Bff.Live`)
   counts pushes by client method.
+- **Tracing** (`Live/LiveTracing.cs`, #301): each message is a consumer span `process <topic>` in the trace of the span
+  that published the event (Wolverine's `parent-id`, else `traceparent` or `Diagnostic-Id`), and each push a
+  `push <method>` span under it with the client method and the audience: role groups by name, a user's group only as
+  `user` or `user-id`. The source `CareBridge.Bff.Live` is exported by ServiceDefaults' `CareBridge.*` registration
+  ([developer guide](../../../docs/developer/observability.md#the-bffs-live-relay)).
 - **One replica in Azure** (`maxReplicas: 1`): connections and events must meet in one process until Azure SignalR
   Service replaces self-hosting (ADR-020 says when and how).
 

@@ -1,7 +1,7 @@
 # Observability
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 This guide describes the telemetry a CareBridge process emits and the rules for adding to it: logs, metrics and traces
 through OpenTelemetry, W3C trace context through messages, the `CareBridge.*` domain metrics, and what must never appear
@@ -94,6 +94,43 @@ details differ from the OpenTelemetry messaging conventions:
 
 The Azure SDK's own Service Bus spans are not enabled: they are experimental and need the
 `Azure.Experimental.EnableActivitySource` switch. Wolverine's spans already cover the send and the handling.
+
+### The BFF's live relay
+
+The BFF reads its `bff` subscriptions with a plain `ServiceBusProcessor`, not Wolverine
+([ADR-020](../decisions/020-live-updates-signalr-in-the-bff.md)), so it continues the trace itself (#301,
+[`LiveTracing`](../../src/Bff/CareBridge.Bff/Live/LiveTracing.cs)). Its source is `CareBridge.Bff.Live`, which the
+`CareBridge.*` registration already exports. For each message:
+
+```text
+Monitoring.Api.Features.EvaluateRules.EvaluateObservationRules
+                                                Internal  Wolverine              (monitoring: raises the alert)
+├── send                                        Producer  Wolverine              (monitoring: outbox → Service Bus)
+├── carebridge.monitoring.alert-raised.v1       Internal  Wolverine              (coordination, notifications, ...)
+└── process carebridge.monitoring.alert-raised.v1
+                                                Consumer  CareBridge.Bff.Live    (bff)
+    └── push alertChanged                       Producer  CareBridge.Bff.Live    (bff: SignalR send to the groups)
+```
+
+The tree is from a local `aspire run` (2026-12-06): one heart rate of 135 /min posted with a `traceparent`. The BFF's
+spans for `task-created` and `notification-sent` hang the same way under coordination's and notifications' handlers, so
+all three pushes (`alertChanged`, `taskChanged`, `notificationReceived`) are spans of the reading's trace.
+
+- **The parent** is the first W3C trace context the message carries: Wolverine's `parent-id`, then `traceparent` (with
+  `tracestate`), then the Azure SDK's `Diagnostic-Id`. Wolverine's comes first because it is the span that published
+  the event, the one the contexts' handlers continue; the Azure SDK writes `Diagnostic-Id` from whatever span is current
+  when Wolverine's background sender batches the message. A message without one starts a new trace, never the span
+  that happens to be current in the processor's receive loop.
+- **The consumer span** `process <topic>` carries `messaging.system` (`servicebus`), `messaging.operation.type`
+  (`process`), `messaging.destination.name` (the topic), `messaging.destination.subscription.name` (`bff`),
+  `messaging.message.id`, `messaging.servicebus.message.delivery_count` and `carebridge.live.pushes`. A malformed body
+  (dead-lettered) or a failed push ends it with status `Error` and `error.type`.
+- **Each push** `push <method>` (`alertChanged`, `taskChanged`, `notificationReceived`) carries `carebridge.live.method`,
+  `carebridge.live.audience` and `carebridge.live.group_count`. The audience names role groups (`role:CareCoordinator`)
+  and a user's group only by its kind (`user`, `user-id`): no subject, no user id, no payload.
+
+`LiveTracingTests` in `tests/Bff.Tests` hands messages to the listener in the real BFF host and reads the spans from the
+tracer provider ServiceDefaults builds.
 
 ---
 

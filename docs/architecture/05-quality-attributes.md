@@ -2,7 +2,7 @@
 
 **Document type:** Architecture: quality attributes
 **Status:** Living document, checked against the code of v2.0.0
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 How CareBridge v2 states and checks its quality attributes. Each section is self-contained:
 
@@ -265,7 +265,9 @@ are Bicep that whoever applies `infra/azure` gets, compiled, linted and tested o
 Every container app (the BFF and the six context APIs) exports its OpenTelemetry logs, metrics and traces with the
 Azure Monitor exporter in ServiceDefaults when the AppHost has given it `APPLICATIONINSIGHTS_CONNECTION_STRING`, which
 it does only when published. The BFF's server spans become `AppRequests` rows with `AppRoleName == "bff"` in the Log
-Analytics workspace behind Application Insights; the standard availability test writes `AppAvailabilityResults`.
+Analytics workspace behind Application Insights; the standard availability test writes `AppAvailabilityResults`. The
+consumer spans of the BFF's live relay (#301) are `AppRequests` rows of `bff` as well, without a `Url` and with result
+code `0`, so the availability SLI keeps only the rows with a `Url` (`isnotempty(Url)`), the HTTP requests.
 Locally nothing goes to Azure: `aspire run` exports to the Aspire dashboard only.
 
 The **availability test** (`cb-<env>-webtest-bff`, a standard test) calls `GET https://bff.<environment domain>/health/ready`
@@ -427,5 +429,8 @@ clock as the spans. The export is [`traces/abnormal-reading-to-live-push.trace.j
 | 753–756 ms | `notificationReceived` and `taskChanged` reach Cora's browser |
 | 874 ms | the last projection (`notification-sent` in insights and audit) ends |
 
-The BFF's Service Bus listener is a plain `ServiceBusProcessor` whose spans are not exported (ServiceDefaults registers
-Wolverine's and the `CareBridge.*` activity sources only), so the three push rows are client-observed times, not spans.
+When that trace was recorded, the BFF's Service Bus listener (a plain `ServiceBusProcessor`) emitted no spans, so the
+three push rows are client-observed times, not spans. Since #301 the BFF records a consumer span per event in the
+publisher's trace and a `push <method>` span per SignalR push under it
+([developer guide](../developer/observability.md#the-bffs-live-relay)), so a new capture shows the pushes as spans of
+the same trace; the diagram above still draws the client-observed times of the 2026-12-05 run.
