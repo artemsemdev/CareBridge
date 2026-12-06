@@ -177,7 +177,8 @@ any other event.
 
 A read is audited when all of these hold:
 
-- it is a `GET` of one of the routes below, with a valid case id (not the empty GUID) in its path or its `caseId` filter;
+- it is a `GET` of one of the routes below, with a valid case id (not the empty GUID) in its path, its `caseId`
+  filter, or for a FHIR search its `patient:identifier` (`https://carebridge.example/fhir/sid/case|{caseId}`);
 - the API answered `2xx`: a refused (`401`, `403`), missing (`404`) or failed (`5xx`) read showed nothing;
 - the user is signed in (the BFF's session; an anonymous request never reaches an API).
 
@@ -189,19 +190,23 @@ A read is audited when all of these hold:
 | `/api/monitoring/v1/alerts`, `/api/monitoring/v1/alerts:summarize` | `caseId` query |
 | `/api/coordination/v1/tasks`, `/api/coordination/v1/tasks:summarize`, `/api/coordination/v1/appointments` | `caseId` query |
 | `/api/insights/v1/insights/cases/{caseId}/timeline` | path |
+| `/fhir/r4/CarePlan`, `/fhir/r4/Task`, `/fhir/r4/Observation` (the FHIR export's searches, #115) | `patient:identifier` query |
 
 `tests/Bff.Tests` (`AuditedReadsTests`) checks the table against the committed OpenAPI documents in both directions:
 every route in it exists, and every `GET` of a context API with a case in its path or a `caseId` query parameter is in
 it, so a new case-scoped read fails the build until it is audited or deliberately excluded. A list filtered on several
 cases (`?caseId=a&caseId=b`) is an access to each of them. Matching follows ASP.NET Core routing, so the spelling of a
-URL (upper case, `//`, a trailing `/`, a GUID without hyphens, `CASEID=`) does not avoid it.
+URL (upper case, `//`, a trailing `/`, a GUID without hyphens, `CASEID=`) does not avoid it. The FHIR searches are
+not in the OpenAPI documents; the same tests check that every exported type of the BFF's FHIR route table is audited.
 
 **Not audited:**
 
 - Lists without a case: the case list, the work queue, the alert queue. They show many patients' summaries at once and
   are not audited per item; a user who opens one of the cases is audited then.
-- A read of one item by its own id (a task, an alert, an observation): the BFF does not know its case without reading
-  the response body, which it does not do.
+- A read of one item by its own id (a task, an alert, an observation, and the FHIR reads `CarePlan/{id}`, `Task/{id}`
+  and `Observation/{id}`): the BFF does not know its case without reading the response body, which it does not do.
+  For a care plan this is a gap the REST API does not have, since its only care-plan read is under the case's path
+  ([threat model](../security/threat-model.md), T-E12-9).
 - The audit API itself: its records carry ids and codes, and an auditor reading them is not reading a patient record.
 - Writes: the contexts' own events audit them (`case-opened`, `task-completed`, ...).
 
@@ -223,7 +228,7 @@ replicas within the window gets one record per replica, which is more records, n
 |---|---|
 | `caseId` | the case read |
 | `accessedByUserId` | the reader's user id: the token's `sub` through `SubjectUserIds.FromSubject`, the same id every other event carries for the user. Never a name or an e-mail. |
-| `routeKey` | the route template, `/api/care-management/v1/cases/{caseId}`, or for a filtered list the template and the filter, `/api/coordination/v1/tasks?caseId={caseId}`. Never the URL as sent: no ids, no other query parameters. |
+| `routeKey` | the route template, `/api/care-management/v1/cases/{caseId}`, or for a filtered list the template and the filter, `/api/coordination/v1/tasks?caseId={caseId}`, or for a FHIR search `/fhir/r4/CarePlan?patient:identifier={caseId}`. Never the URL as sent: no ids, no other query parameters. |
 | `purposeCode` | why the user reads, from the role (HL7 v3 PurposeOfUse): `treatment` (TREAT) for the care coordinator and the clinician, `operations` (HOPERAT) for the operations manager, otherwise `unspecified` |
 | `accessedAt` | when the BFF saw the read complete |
 

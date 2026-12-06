@@ -8,9 +8,9 @@ namespace CareBridge.Bff.Proxy;
 /// configured is left out, and an unclaimed <c>/fhir</c> path is a <c>404</c> from the BFF.
 /// </summary>
 /// <remarks>
-/// A context that serves more of the facade adds its rows here, for example <c>new("CarePlan/{**rest}",
-/// "care-management")</c> for a read-only export (#115). A path belongs to exactly one context, so a FHIR client sees one
-/// server.
+/// A context that serves more of the facade adds its rows here. A path belongs to exactly one context, so a FHIR client
+/// sees one server, and care-management's CapabilityStatement (<c>metadata</c>) describes the whole base: every exported
+/// type (<c>FhirExports</c> in CareBridge.BuildingBlocks.Fhir) has a row here to the context that serves it.
 /// </remarks>
 internal static class FhirRoutes
 {
@@ -28,6 +28,12 @@ internal static class FhirRoutes
 
         // POST [base]/Bundle: the same discharge intake under the resource type's name (#114).
         new("Bundle", "care-management"),
+
+        // The read-only export (#115): GET [base]/{Type}/{id} and GET [base]/{Type}?patient:identifier=..., each type to
+        // the context that owns its data. The catch-all also matches the type's own path, the search.
+        new("CarePlan/{**rest}", "care-management"),
+        new("Task/{**rest}", "coordination"),
+        new("Observation/{**rest}", "monitoring"),
     ];
 
     /// <summary>Returns the YARP path template of a route: <see cref="Base"/>, or <see cref="Base"/><c>/{path}</c>.</summary>

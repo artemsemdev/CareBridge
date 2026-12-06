@@ -9,10 +9,10 @@
   "experimental": true,
   "date": "2026-12-06",
   "publisher": "CareBridge",
-  "description": "A FHIR R4 facade over CareBridge's care-management context: a hospital discharge arrives as a transaction Bundle of one Patient, one Encounter and its Conditions and becomes a post-discharge case with an active care plan. The resources are read, validated and mapped, not stored as FHIR resources. Synthetic data only.",
+  "description": "A FHIR R4 facade over CareBridge: a hospital discharge arrives as a transaction Bundle of one Patient, one Encounter and its Conditions and becomes a post-discharge case with an active care plan (care-management), and the case's care plan, tasks and readings can be read back as CarePlan, Task and Observation resources (care-management, coordination and monitoring). No FHIR resource is stored: intake maps the resources onto the domain, and the export maps the domain's data. Synthetic data only.",
   "kind": "instance",
   "software": {
-    "name": "CareBridge care-management"
+    "name": "CareBridge"
   },
   "implementation": {
     "description": "CareBridge FHIR R4 facade, reached through the CareBridge BFF at /fhir/r4"
@@ -25,7 +25,7 @@
   "rest": [
     {
       "mode": "server",
-      "documentation": "Errors are OperationOutcome resources: 400 for a body that is not valid FHIR R4 JSON, 413 for a body above 1 MiB, 415 for another media type, 422 for a Bundle that breaks the intake rules, 409 for a conflict, 401 and 403 for authentication and authorization.",
+      "documentation": "Errors are OperationOutcome resources: 400 for a body that is not valid FHIR R4 JSON or a search the facade does not support, 404 for a resource that does not exist, 413 for a body above 1 MiB, 415 for another media type, 422 for a Bundle that breaks the intake rules, 409 for a conflict, 401 and 403 for authentication and authorization. The exported types (CarePlan, Task, Observation) are read-only: read by id and a search by patient. Every exported resource names its patient as the patient of a CareBridge case, a logical reference whose identifier has the system https://carebridge.example/fhir/sid/case and the case id as its value. A search takes exactly that identifier, patient:identifier=https://carebridge.example/fhir/sid/case|{case id}, and _count (1 to 100, default 25); it returns a searchset Bundle whose next link carries an opaque cursor. Other parameters are refused with 400.",
       "security": {
         "cors": false,
         "service": [
@@ -39,7 +39,7 @@
             "text": "OAuth"
           }
         ],
-        "description": "Reached only through the CareBridge BFF, with its session cookie and the X-CSRF: 1 header. The BFF calls this API with an OAuth 2.0 bearer token for the care-management audience. Reading this statement needs the cases.read permission; a transaction needs cases.write."
+        "description": "Reached only through the CareBridge BFF, with its session cookie and the X-CSRF: 1 header. The BFF calls the context that serves the path with an OAuth 2.0 bearer token for that context's audience. Reading this statement needs the cases.read permission; a transaction needs cases.write; each exported type needs the permission its documentation names. SMART on FHIR scopes are not supported."
       },
       "resource": [
         {
@@ -53,6 +53,75 @@
         {
           "type": "Condition",
           "documentation": "Accepted only inside a transaction Bundle. The code needs an ICD-10-CM coding (http://hl7.org/fhir/sid/icd-10-cm) from the value set https://carebridge.example/fhir/ValueSet/discharge-diagnoses|1. The primary diagnosis is the Condition that Encounter.diagnosis ranks 1, or the only one."
+        },
+        {
+          "type": "CarePlan",
+          "profile": "http://hl7.org/fhir/StructureDefinition/CarePlan",
+          "documentation": "A case's care plan from care-management, read-only: its template, status and period, and each milestone as an activity with its due date and status. Reads and searches need careplans.read. Served by the care-management context.",
+          "interaction": [
+            {
+              "code": "read"
+            },
+            {
+              "code": "search-type"
+            }
+          ],
+          "readHistory": false,
+          "updateCreate": false,
+          "searchParam": [
+            {
+              "name": "patient",
+              "definition": "http://hl7.org/fhir/SearchParameter/clinical-patient",
+              "type": "reference",
+              "documentation": "Only with the :identifier modifier and one identifier of the system https://carebridge.example/fhir/sid/case: the resources of that case."
+            }
+          ]
+        },
+        {
+          "type": "Task",
+          "profile": "http://hl7.org/fhir/StructureDefinition/Task",
+          "documentation": "A coordination task, read-only: why it exists, its status, priority, due date and assignee. Reads and searches need coordination.read. Served by the coordination context.",
+          "interaction": [
+            {
+              "code": "read"
+            },
+            {
+              "code": "search-type"
+            }
+          ],
+          "readHistory": false,
+          "updateCreate": false,
+          "searchParam": [
+            {
+              "name": "patient",
+              "definition": "http://hl7.org/fhir/SearchParameter/Task-patient",
+              "type": "reference",
+              "documentation": "Only with the :identifier modifier and one identifier of the system https://carebridge.example/fhir/sid/case: the resources of that case."
+            }
+          ]
+        },
+        {
+          "type": "Observation",
+          "profile": "http://hl7.org/fhir/StructureDefinition/Observation",
+          "documentation": "A reading from monitoring, read-only: a LOINC code, a value in a UCUM unit, when it was taken and whether a device or a person entered it. Reads and searches need observations.read. Served by the monitoring context.",
+          "interaction": [
+            {
+              "code": "read"
+            },
+            {
+              "code": "search-type"
+            }
+          ],
+          "readHistory": false,
+          "updateCreate": false,
+          "searchParam": [
+            {
+              "name": "patient",
+              "definition": "http://hl7.org/fhir/SearchParameter/clinical-patient",
+              "type": "reference",
+              "documentation": "Only with the :identifier modifier and one identifier of the system https://carebridge.example/fhir/sid/case: the resources of that case."
+            }
+          ]
         }
       ],
       "interaction": [

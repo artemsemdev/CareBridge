@@ -9,7 +9,7 @@ routes cases and care plans only here, under `/api/care-management`. The context
 | Project | What it holds | Status |
 |---------|---------------|--------|
 | `CareManagement.Domain` | The domain model: the `Case` and `CarePlan` aggregates, their state machines, value objects, domain events and the cross-aggregate policy; the care plan templates as data, with diagnosis-driven selection. No infrastructure. | Done ([#61](https://github.com/artemsemdev/CareBridge/issues/61), [#62](https://github.com/artemsemdev/CareBridge/issues/62)) |
-| `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | Done: intake and query API ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), care plan and milestone API and the milestone scheduler ([#64](https://github.com/artemsemdev/CareBridge/issues/64)), FHIR R4 intake ([#114](https://github.com/artemsemdev/CareBridge/issues/114), see [FHIR R4 facade](#fhir-r4-facade)) |
+| `CareManagement.Api` | The host: vertical-slice features, the `DbContext` and its migrations, messaging and telemetry. | Done: intake and query API ([#63](https://github.com/artemsemdev/CareBridge/issues/63)), care plan and milestone API and the milestone scheduler ([#64](https://github.com/artemsemdev/CareBridge/issues/64)), FHIR R4 intake ([#114](https://github.com/artemsemdev/CareBridge/issues/114), see [FHIR R4 facade](#fhir-r4-facade)), FHIR CarePlan export ([#115](https://github.com/artemsemdev/CareBridge/issues/115)) |
 | `CareManagement.Contracts` | The integration events other contexts consume (see [Integration events](#integration-events)). The only project they may reference. | Done ([#65](https://github.com/artemsemdev/CareBridge/issues/65)) |
 | `CareManagement.Migrator` | Applies the migrations, creates Wolverine's message store and seeds the demo caseload. Runs before the API. | Done ([#63](https://github.com/artemsemdev/CareBridge/issues/63)) |
 
@@ -435,14 +435,16 @@ Every command publishes its [integration events](#integration-events) in the tra
 
 A hospital system can send a discharge as FHIR R4 instead of the REST API's JSON
 ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #114). The facade lives in
-`Features/Fhir` (FHIR JSON, `OperationOutcome`s, the CapabilityStatement, its endpoints) and `Features/FhirIntake`
-(the Bundle rules and the intake), and parses and serializes with the Firely SDK (`Hl7.Fhir.R4`). It is mapped at
+`Features/Fhir` (the CapabilityStatement, its endpoints), `Features/FhirIntake` (the Bundle rules and the intake) and
+`Features/FhirExport` (the CarePlan export, below), and parses and serializes with the Firely SDK (`Hl7.Fhir.R4`)
+through the building block [`CareBridge.BuildingBlocks.Fhir`](../../BuildingBlocks/CareBridge.BuildingBlocks.Fhir/README.md) (FHIR JSON, `OperationOutcome`s,
+the export's search). It is mapped at
 `/fhir/r4`, outside `/api/v1` and its OpenAPI document; through the BFF the path is the same
 ([BFF, FHIR routes](../../Bff/CareBridge.Bff/README.md#fhir-routes)).
 
 | Endpoint | Permission | What it does |
 |---|---|---|
-| `GET /fhir/r4/metadata` | `cases.read` | The CapabilityStatement: FHIR 4.0.1, JSON only, the transaction interaction and what is read from Patient, Encounter and Condition. Snapshot: `tests/CareManagement.Api.Tests/Fhir/Snapshots/CapabilityStatement.verified.json`. |
+| `GET /fhir/r4/metadata` | `cases.read` | The CapabilityStatement of the whole `/fhir/r4` base: FHIR 4.0.1, JSON only, the transaction interaction, what is read from Patient, Encounter and Condition, and the read and search of each exported type (`CarePlan`, `Task`, `Observation`), whichever context serves it. Snapshot: `tests/CareManagement.Api.Tests/Fhir/Snapshots/CapabilityStatement.verified.json`. |
 | `POST /fhir/r4` | `cases.write` | The FHIR transaction interaction: a discharge Bundle. |
 | `POST /fhir/r4/Bundle` | `cases.write` | The same intake under the resource type's name. |
 
@@ -492,6 +494,36 @@ reused idempotency key, `500`) into an `OperationOutcome` too; the REST API keep
 **Samples.** [`samples/fhir`](../../../samples/fhir/README.md) has synthetic discharge Bundles that are accepted and,
 in `invalid/`, Bundles that are refused. `FhirSampleTests` runs every one through the parser and the rules;
 `FhirIntakeTests` posts every valid one to the API on PostgreSQL and checks the case and plan it opens.
+
+### FHIR export: CarePlan
+
+A case's care plan can be read as an R4 `CarePlan` ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #115), from
+`Features/FhirExport`: `CarePlanFhirSource` reads plans with their milestones and maps the REST API's
+`CarePlanResponse` with `CarePlanFhirMapper`, so the export shows what `GET /api/v1/cases/{id}/care-plan` shows, under
+the same permission, `careplans.read`. The search returns the case's plans newest first (one per case today), with a
+keyset cursor scoped to the case. Read by id is `GET /fhir/r4/{type}/{id}` (`404` `OperationOutcome` for an id that is not a GUID or names nothing); the
+search is `GET /fhir/r4/{type}?patient:identifier=https://carebridge.example/fhir/sid/case|{caseId}` with `_count`
+(1 to 100, default 25) and the `cursor` of the `next` link, a `searchset` Bundle. Any other parameter is a `400`. The
+endpoints come from `MapFhirExport<TSource>` in [`CareBridge.BuildingBlocks.Fhir`](../../BuildingBlocks/CareBridge.BuildingBlocks.Fhir/README.md), are not in
+the OpenAPI document, and are declared in the CapabilityStatement that care-management serves for the whole base.
+
+| R4 element | From |
+|---|---|
+| `id` | the plan id |
+| `instantiatesUri` | `https://carebridge.example/fhir/care-plan-template/{template code}/{version}` |
+| `status` | Draft `draft`, Active `active`, Completed `completed`, Canceled `revoked` |
+| `intent` | `plan` |
+| `title` | `Care plan {template code}, template version {version}` |
+| `subject` | the patient of the case: `{type: Patient, identifier: {system: https://carebridge.example/fhir/sid/case, value: case id}}`. Not the patient reference, which `careplans.read` does not show |
+| `created`, `period` | created; activated to completed or canceled |
+| `note` | `Canceled: {reason}` for a canceled plan |
+| `activity[]` | one per milestone, in template order |
+| `activity.detail.kind` | `Appointment` for an appointment milestone, `Task` for the others |
+| `activity.detail.code` | `https://carebridge.example/fhir/CodeSystem/care-plan-milestone`: the milestone code, its title as display |
+| `activity.detail.status` | Pending `scheduled`, Due `not-started`, Completed `completed`, Skipped `cancelled`, Missed `stopped` |
+| `activity.detail.statusReason` | CareBridge's own status (`https://carebridge.example/fhir/CodeSystem/milestone-status`); text `Skipped: {reason}` for a skipped one |
+| `activity.detail.scheduledTiming` | the due date |
+| `activity.outcomeReference` | the task that completed it, `Task/{id}` (served by coordination's export); an appointment by identifier (`https://carebridge.example/fhir/sid/appointment`), which is not exported |
 
 ## Milestone scheduler
 
@@ -661,7 +693,10 @@ dotnet test tests/CareManagement.Integration.Tests    # Docker: PostgreSQL and t
   value set, the parser's issues and their redaction, every sample of `samples/fhir` (`FhirSampleTests`), the
   CapabilityStatement snapshot and every error as an `OperationOutcome` over HTTP without a database
   (`FhirFacadeTests`), and, on PostgreSQL, every valid sample opening its case and plan, the events, idempotent replay
-  and refused samples storing nothing (`FhirIntakeTests`).
+  and refused samples storing nothing (`FhirIntakeTests`). The CarePlan export: every plan status, milestone status,
+  kind and source mapped and validated against R4 with the Firely validator (`CarePlanFhirMapperTests`), its `400`,
+  `401`, `403` and `404` outcomes and the served CapabilityStatement validated (`CarePlanFhirFacadeTests`), and, on
+  PostgreSQL, the read and search of an opened case's plan without its patient reference (`CarePlanFhirExportTests`).
 - **Integration tests** (`CareManagement.Integration.Tests`): the migrator on an empty database (migrations, message
   store, demo caseload) and again on a migrated one, and the API connected to the Service Bus emulator, with the
   AppHost's topics for the context and a test-only `test-tap` subscription on each, from which the tests read the

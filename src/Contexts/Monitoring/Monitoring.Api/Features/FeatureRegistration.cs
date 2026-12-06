@@ -1,11 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CareBridge.BuildingBlocks.Api.Endpoints;
+using CareBridge.BuildingBlocks.Fhir;
 using CareBridge.BuildingBlocks.Security;
 using Monitoring.Api.Features.AcknowledgeAlert;
 using Monitoring.Api.Features.BatchAcknowledgeAlerts;
 using Monitoring.Api.Features.EscalateAlerts;
 using Monitoring.Api.Features.EvaluateRules;
+using Monitoring.Api.Features.FhirExport;
 using Monitoring.Api.Features.GetAlert;
 using Monitoring.Api.Features.GetObservation;
 using Monitoring.Api.Features.ListAlerts;
@@ -28,7 +30,8 @@ namespace Monitoring.Api.Features;
 /// of care-management's <c>milestone-missed</c>, which Wolverine discovers); <c>Features/Shared</c> holds the observation
 /// and alert representations, the ingestion path that both record slices share (<see cref="ObservationIngestion"/>), the
 /// alert command runner (<see cref="AlertCommandRunner"/>), the domain-error mapping and the OpenAPI examples. Add a
-/// handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
+/// handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group. <c>FhirExport</c> is the
+/// read-only FHIR R4 export of observations at <c>/fhir/r4/Observation</c> (#115, ADR-022), outside the REST API.
 /// </summary>
 internal static class FeatureRegistration
 {
@@ -67,6 +70,10 @@ internal static class FeatureRegistration
         services.AddScoped<RecordObservationBatchHandler>();
         services.AddScoped<GetObservationHandler>();
         services.AddScoped<ListCaseObservationsHandler>();
+
+        // The FHIR R4 export of observations (#115): OperationOutcome errors under /fhir/r4, and the Observation source.
+        services.AddCareBridgeFhir();
+        services.AddScoped<ObservationFhirSource>();
         return services;
     }
 
@@ -82,6 +89,11 @@ internal static class FeatureRegistration
         v1.MapEndpointGroup<AlertsEndpointGroup>();
         v1.MapEndpointGroup<AlertBatchAcknowledgeEndpointGroup>();
         v1.MapEndpointGroup<AlertSummaryEndpointGroup>();
+
+        // /fhir/r4/Observation, outside the versioned REST API and its OpenAPI document (ADR-022). The read and the search
+        // need observations.read, as GET /api/v1/observations/{id} does; each has a row in
+        // tests/Monitoring.Api.Tests/Security/AuthorizationMatrixTests.cs.
+        app.MapCareBridgeFhir().MapFhirExport<ObservationFhirSource>();
         return app;
     }
 }

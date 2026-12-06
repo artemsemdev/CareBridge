@@ -251,6 +251,11 @@
         "resolved": "5.4.1",
         "contentHash": "nqMykMspK5cQd35Y8ulQzAujxCcCwZVUne32pC5xNpXqrbPCuKOPMWkKHJ3LveAZPm6dsVvump0TJ1SZ9RzfTQ=="
       },
+      "Fhir.Metrics": {
+        "type": "Transitive",
+        "resolved": "1.4.1",
+        "contentHash": "WM7OjV9WSY8K/qDRAt6ZyZOMMj/CWpw6LzvbsUA3NK5YDQ1nfh4TSKlzc1es5KWTUUVtylEtpYxnZ8/lkDRDJA=="
+      },
       "Fractions": {
         "type": "Transitive",
         "resolved": "7.3.0",
@@ -329,6 +334,24 @@
         "contentHash": "OFt0LpfwHb4ZTNuDQ7Sez9kHvcWk9R9TSo6/yQ7T86CfVYdlndw6HZAzHxXj099jXK5t0ukPDp+EGKazfRLFVg==",
         "dependencies": {
           "QRCoder": "1.8.0"
+        }
+      },
+      "Hl7.Fhir.Base": {
+        "type": "Transitive",
+        "resolved": "6.9.0",
+        "contentHash": "I98lYlkmmIOl/EHgHc5+agmgzJjBW6xfxDwV3if/PVseCIZJQT4ApDUMFFPUDq7HEGdwzHzrHKuRDJQsD2a45A==",
+        "dependencies": {
+          "Fhir.Metrics": "1.4.1",
+          "Microsoft.Extensions.Caching.Memory": "10.0.9",
+          "Newtonsoft.Json": "13.0.4"
+        }
+      },
+      "Hl7.Fhir.Conformance": {
+        "type": "Transitive",
+        "resolved": "6.9.0",
+        "contentHash": "91DWFkaen3iXifjaLHO1eYc+GK4+2A0+eyw7+13uKl9Kzi6SN02QRaFmWitk4bNBxA5d4Hx1PnsjcJ3HvvgYQg==",
+        "dependencies": {
+          "Hl7.Fhir.Base": "6.9.0"
         }
       },
       "Humanizer.Core": {
@@ -1469,6 +1492,14 @@
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )"
         }
       },
+      "carebridge.buildingblocks.fhir": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
+          "Hl7.Fhir.R4": "[6.9.0, )"
+        }
+      },
       "carebridge.buildingblocks.messaging": {
         "type": "Project",
         "dependencies": {
@@ -1541,6 +1572,7 @@
         "dependencies": {
           "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Fhir": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Messaging": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
@@ -1702,6 +1734,15 @@
         "dependencies": {
           "Microsoft.EntityFrameworkCore": "[11.0.0, 12.0.0)",
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)"
+        }
+      },
+      "Hl7.Fhir.R4": {
+        "type": "CentralTransitive",
+        "requested": "[6.9.0, )",
+        "resolved": "6.9.0",
+        "contentHash": "BaYIzWXP0cZb+5NGQsQDbTXf3c/jYI/S574HmtKzBpNT3QpvdYPpmIo4YgTo/oJ1MpHQuaKUUBEQCYz5XJmiBQ==",
+        "dependencies": {
+          "Hl7.Fhir.Conformance": "6.9.0"
         }
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {

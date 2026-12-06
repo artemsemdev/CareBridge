@@ -31,7 +31,7 @@ ServiceDefaults, never a context (`tests/Architecture.Tests`).
 | `POST /bff/demo/sign-in` | Anonymous, `X-CSRF: 1`; only with the demo sign-in on | `{ persona, returnUrl }` → `{ redirectUrl }`, the BFF's own `/signin-oidc?code=…&state=…` for the browser to navigate to. `400` for an unknown persona, `409` when already signed in, `502` when the identity provider did not sign the persona in. |
 | `/bff/hubs/live` (SignalR: `POST .../negotiate`, then the WebSocket or long polling) | Session; `X-CSRF: 1` on negotiate and long polling, the BFF's own `Origin` on the WebSocket upgrade | Server-to-client pushes of PHI-free ids; see [Live updates](#live-updates). |
 | `/api/{context}/{**rest}` | Session, `X-CSRF: 1` | Proxied to the context's `/api/{rest}` with `Authorization: Bearer <token for carebridge-{context}>`. |
-| `/fhir/r4`, `/fhir/r4/metadata`, `/fhir/r4/Bundle` | Session, `X-CSRF: 1` | The FHIR R4 facade ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md)): proxied at the same path to the context that serves it, today care-management, with a token for its audience. See [FHIR routes](#fhir-routes). |
+| `/fhir/r4`, `/fhir/r4/metadata`, `/fhir/r4/Bundle`, `/fhir/r4/CarePlan/...`, `/fhir/r4/Task/...`, `/fhir/r4/Observation/...` | Session, `X-CSRF: 1` | The FHIR R4 facade ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md)): proxied at the same path to the context that serves each path, with a token for its audience. See [FHIR routes](#fhir-routes). |
 | `/health/live`, `/health/ready` | Anonymous | ServiceDefaults probes. |
 | Anything else | Anonymous | The SPA: a file from `wwwroot`, `index.html` for a client-side route, or `404` for a missing file. In Aspire run mode, the Vite dev server. |
 
@@ -208,13 +208,15 @@ The threat model covers it as its own entry point
 
 The BFF records who read which patient case (#85, [audit-log.md](../../../docs/architecture/audit-log.md), section 7).
 `AccessAudit/PatientRecordAccessMiddleware` runs in the proxy pipeline, before the token exchange: when a `GET` matches
-one of the case-scoped routes in `AccessAudit/AuditedReads.cs` and the API answers `2xx`, it publishes
+one of the case-scoped routes in `AccessAudit/AuditedReads.cs` (the REST reads of one case, and the FHIR export's
+searches by `patient:identifier`, #115) and the API answers `2xx`, it publishes
 `PatientRecordAccessed` with the reader's user id (`SubjectUserIds.FromSubject(sub)`), the case id, the route template
 (never the URL as sent), a purpose code from the role (`AccessPurposes`) and the time.
 
 - **One per user and case per window** (`AccessWindow`, `Bff:AccessAudit:Window`, 5 minutes): a case page's many reads
   are one record. In memory, per replica.
-- **Not audited:** lists without a case, reads of one item by its own id, the audit API, writes.
+- **Not audited:** lists without a case, reads of one item by its own id (the FHIR reads by id included), the audit
+  API, writes.
 - **Delivery** (`AccessEventPublisher.cs`): the request only queues the event in a bounded channel
   (`Bff:AccessAudit:QueueCapacity`); a background service sends batches to the topic
   `carebridge.audit.patient-record-accessed.v1` in the wire format of the contexts' outboxes, retries with back-off and
@@ -294,8 +296,8 @@ accept the exchanged tokens (#50).
 
 ### FHIR routes
 
-The FHIR R4 facade ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #114) gives a FHIR
-client one base, `/fhir/r4`, whose paths different contexts may serve. `Proxy/FhirRoutes.cs` is the table: each row is
+The FHIR R4 facade ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #114, #115) gives a
+FHIR client one base, `/fhir/r4`, whose paths different contexts serve. `Proxy/FhirRoutes.cs` is the table: each row is
 a path template under the base and the context that serves it.
 
 | Path | Context | What |
@@ -303,18 +305,26 @@ a path template under the base and the context that serves it.
 | `/fhir/r4` | care-management | `POST`: the FHIR transaction interaction, a discharge Bundle |
 | `/fhir/r4/metadata` | care-management | `GET`: the CapabilityStatement |
 | `/fhir/r4/Bundle` | care-management | `POST`: the same discharge intake |
+| `/fhir/r4/CarePlan/{**rest}` | care-management | `GET`: a care plan by id, and the search (the catch-all also matches `/fhir/r4/CarePlan`) |
+| `/fhir/r4/Task/{**rest}` | coordination | `GET`: a task by id, and the search |
+| `/fhir/r4/Observation/{**rest}` | monitoring | `GET`: a reading by id, and the search |
 
 `ProxyRoutes.Build` adds a route per row whose context is in `Bff:Contexts`, to that context's cluster with its
 audience and circuit breaker, like its `/api` route. The path is forwarded unchanged: each context maps its part of
-the facade at `/fhir/r4` too (care-management: [FHIR facade](../../Contexts/CareManagement/README.md#fhir-r4-facade)).
+the facade at `/fhir/r4` too (care-management: [FHIR facade](../../Contexts/CareManagement/README.md#fhir-r4-facade);
+the export: [CarePlan](../../Contexts/CareManagement/README.md#fhir-export-careplan),
+[Task](../../Contexts/Coordination/README.md#fhir-export-task),
+[Observation](../../Contexts/Monitoring/README.md#fhir-export-observation)).
 `/fhir` is treated as an API path everywhere else: session, `X-CSRF: 1`, `401`/`403` instead of redirects, the rate
 limit, `no-store`, and a `404` ProblemDetails for a path no row claims. The BFF's own errors (`401`, `404`, `413`,
 `429`, `502` to `504`) stay ProblemDetails; the facade's are FHIR `OperationOutcome`s. No AppHost change is needed:
 the rows of a context appear with its `WithContextRoute`.
 
-A context that serves more of the facade, such as the read-only export of #115, adds its rows to the table, for example
-`new("CarePlan/{**rest}", "care-management")`; a path belongs to one context. `FhirRouteTests` covers the forwarding,
-the CSRF and session rules and the `404`.
+A context that serves more of the facade adds its rows to the table; a path belongs to one context, so a FHIR client
+sees one server. Care-management's CapabilityStatement (`metadata`) describes the whole base, every exported type
+included. `FhirRouteTests` covers the forwarding to each context, the CSRF and session rules and the `404` (also for a
+type whose context is not configured). The export's searches are audited case reads (see
+[Access auditing](#access-auditing)).
 
 ## Running and testing
 
@@ -330,7 +340,8 @@ see [local development](../../../docs/developer/local-development.md#signing-in-
   the real contracts (`LiveEventRouterTests`) and the hub with the .NET SignalR client over long polling and WebSockets
   (`LiveHubTests`: session, `X-CSRF`, `Origin`, groups, no client invocations). Access auditing: which proxied reads
   publish what (`AccessAuditTests`), the window (`AccessWindowTests`), the wire format against the contract
-  (`AccessEventWireFormatTests`) and the route table against the OpenAPI contracts (`AuditedReadsTests`).
+  (`AccessEventWireFormatTests`) and the route table against the OpenAPI contracts and the FHIR routes
+(`AuditedReadsTests`).
 - `tests/Bff.Tests/DemoSignInTests.cs` (no Docker): the demo sign-in against the fake provider's Keycloak-like login
   form: the personas listed, the form filled in on the server with `login_hint`, the callback creating the session,
   `X-CSRF` required, unknown personas, non-local return URLs, a wrong password (`502`, no session) and `409` while

@@ -1,4 +1,4 @@
-using CareManagement.Api.Features.Fhir;
+using CareBridge.BuildingBlocks.Fhir;
 using CareManagement.Api.Features.FhirIntake;
 using Hl7.Fhir.Model;
 using IssueType = Hl7.Fhir.Model.OperationOutcome.IssueType;

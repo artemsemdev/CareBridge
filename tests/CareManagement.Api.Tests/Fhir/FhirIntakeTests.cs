@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using CareBridge.BuildingBlocks.Api.Pagination;
+using CareBridge.BuildingBlocks.Fhir;
 using CareBridge.BuildingBlocks.Testing.Auth;
 using CareBridge.BuildingBlocks.Testing.Categories;
-using CareManagement.Api.Features.Fhir;
 using CareManagement.Api.Features.FhirIntake;
 using CareManagement.Api.Features.ListCases;
 using CareManagement.Api.Tests.Features;

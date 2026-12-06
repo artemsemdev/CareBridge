@@ -123,10 +123,23 @@
     <!--
       Verified on nuget.org on 2026-12-06. Hl7.Fhir.R4 is the Firely .NET SDK for FHIR R4 (BSD-3-Clause, as are its
       dependencies Hl7.Fhir.Base, Hl7.Fhir.Conformance and Fhir.Metrics); 6.9.0 targets net10.0 and runs on .NET 11.
-      CareManagement.Api parses, validates and writes FHIR JSON with it (POCO model and the strict deserializer); the
-      profile validator (Firely.Fhir.Validation) and the specification package are not used.
+      CareBridge.BuildingBlocks.Fhir parses, validates and writes FHIR JSON with it (POCO model and the strict
+      deserializer) for the facades of care-management, coordination and monitoring (#115).
     -->
     <PackageVersion Include="Hl7.Fhir.R4" Version="6.9.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="FHIR R4 validation, tests only (v2, #115, ADR-022)">
+    <!--
+      Verified on nuget.org on 2026-12-06. Firely.Fhir.Validation.R4 3.7.0 is Firely's profile validator for R4
+      (BSD-3-Clause, as are Firely.Fhir.Validation and Firely.Fhir.Validation.Compilation; MessagePack.Annotations is MIT),
+      built on Hl7.Fhir.R4 6.9.0. Hl7.Fhir.Specification.Data.R4 6.9.0 (BSD-3-Clause) is the R4 core specification
+      (specification.zip, the HL7 FHIR 4.0.1 definitions), copied next to the test assembly, so validation runs offline.
+      Referenced only by test projects: the export tests validate every exported resource against the R4
+      StructureDefinitions.
+    -->
+    <PackageVersion Include="Firely.Fhir.Validation.R4" Version="3.7.0" />
+    <PackageVersion Include="Hl7.Fhir.Specification.Data.R4" Version="6.9.0" />
   </ItemGroup>
 
   <ItemGroup Label="Notifications (v2, #80)">

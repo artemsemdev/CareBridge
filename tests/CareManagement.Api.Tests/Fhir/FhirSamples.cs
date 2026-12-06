@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
-using CareManagement.Api.Features.Fhir;
+using CareBridge.BuildingBlocks.Fhir;
 using Hl7.Fhir.Model;
 
 namespace CareManagement.Api.Tests.Fhir;

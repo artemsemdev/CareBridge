@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CareBridge.BuildingBlocks.Api.Endpoints;
+using CareBridge.BuildingBlocks.Fhir;
 using CareBridge.BuildingBlocks.Security;
 using Coordination.Api.Features.AppointmentSettings;
 using Coordination.Api.Features.AssignTask;
@@ -8,6 +9,7 @@ using Coordination.Api.Features.CreateAlertTasks;
 using Coordination.Api.Features.CreateAppointment;
 using Coordination.Api.Features.CreateTask;
 using Coordination.Api.Features.DetectMissedAppointments;
+using Coordination.Api.Features.FhirExport;
 using Coordination.Api.Features.GetAppointment;
 using Coordination.Api.Features.GetTask;
 using Coordination.Api.Features.ListAppointments;
@@ -28,6 +30,7 @@ namespace Coordination.Api.Features;
 /// <c>Features/Shared</c> holds the task and appointment representations, their command runners
 /// (<see cref="TaskCommandRunner"/>, <see cref="AppointmentCommandRunner"/>), the event mapping, the domain-error mapping
 /// and the OpenAPI examples. Add a handler to <see cref="AddFeatures"/> and its endpoint to the resource's endpoint group.
+/// <c>FhirExport</c> is the read-only FHIR R4 export of tasks at <c>/fhir/r4/Task</c> (#115, ADR-022), outside the REST API.
 /// </summary>
 internal static class FeatureRegistration
 {
@@ -64,6 +67,10 @@ internal static class FeatureRegistration
         services.AddScoped<CreateAppointmentHandler>();
         services.AddScoped<GetAppointmentHandler>();
         services.AddScoped<ListAppointmentsHandler>();
+
+        // The FHIR R4 export of tasks (#115): OperationOutcome errors under /fhir/r4, and the Task source.
+        services.AddCareBridgeFhir();
+        services.AddScoped<TaskFhirSource>();
         return services;
     }
 
@@ -75,6 +82,11 @@ internal static class FeatureRegistration
         v1.MapEndpointGroup<TasksEndpointGroup>();
         v1.MapEndpointGroup<TaskSummaryEndpointGroup>();
         v1.MapEndpointGroup<AppointmentsEndpointGroup>();
+
+        // /fhir/r4/Task, outside the versioned REST API and its OpenAPI document (ADR-022). The read and the search need
+        // coordination.read, as GET /api/v1/tasks does; each has a row in
+        // tests/Coordination.Api.Tests/Security/AuthorizationMatrixTests.cs.
+        app.MapCareBridgeFhir().MapFhirExport<TaskFhirSource>();
         return app;
     }
 }

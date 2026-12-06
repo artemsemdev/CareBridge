@@ -1,5 +1,5 @@
 using System.Globalization;
-using CareManagement.Api.Features.Fhir;
+using CareBridge.BuildingBlocks.Fhir;
 using CareManagement.Domain.Cases;
 using CareManagement.Domain.Common;
 using Hl7.Fhir.Model;

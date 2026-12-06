@@ -1,5 +1,5 @@
 using System.Collections.Frozen;
-using CareManagement.Api.Features.Fhir;
+using CareBridge.BuildingBlocks.Fhir;
 using Hl7.Fhir.Model;
 
 namespace CareManagement.Api.Features.FhirIntake;

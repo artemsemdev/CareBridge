@@ -42,6 +42,11 @@ public sealed class AuthorizationMatrixTests(MonitoringAuthorizationFactory fact
         { "POST", "/api/v1/alerts/{id:guid}:acknowledge", Permissions.Alerts.Triage },
         { "POST", "/api/v1/alerts/{id:guid}:resolve", Permissions.Alerts.Triage },
         { "POST", "/api/v1/alerts:batchAcknowledge", Permissions.Alerts.Triage },
+
+        // The FHIR R4 export (#115, ADR-022): a reading as an Observation, and a case's readings, under the REST read's
+        // permission.
+        { "GET", "/fhir/r4/Observation/{id}", Permissions.Observations.Read },
+        { "GET", "/fhir/r4/Observation", Permissions.Observations.Read },
     };
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();

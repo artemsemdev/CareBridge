@@ -76,10 +76,12 @@ contexts' integration events ([02 · Containers](02-containers.md)).
 
 The v0.6 documents described capabilities that v2 does not have, and these are deliberately absent:
 
-- **No EHR or HL7 v2 integration, and FHIR only for intake.** A discharge is entered at intake by a coordinator, or
-  posted as a FHIR R4 transaction Bundle to the care-management facade at `/fhir/r4` through the BFF, with the same
-  signed-in session and permission ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)), which opens
-  the same case. There is no machine client for it. Nothing is pulled
+- **No EHR or HL7 v2 integration, and FHIR for intake and a read-only export.** A discharge is entered at intake by a
+  coordinator, or posted as a FHIR R4 transaction Bundle to the care-management facade at `/fhir/r4` through the BFF,
+  with the same signed-in session and permission ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)),
+  which opens the same case. A case's care plan, tasks and readings can be read back as R4 `CarePlan`, `Task` and
+  `Observation` resources at the same base, under the REST reads' permissions. There is no machine client for either.
+  Nothing is pulled
   from or written to a hospital system, and no FHIR resource is stored. [ADR-003](../decisions/003-azure-health-data-services-fhir.md)
   (Azure Health Data Services) records a v0.6 design that was never built and is superseded.
 - **No patient-facing channel.** No patient portal, SMS or push to patients; notifications go to staff only.

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The FHIR R4 building block (#115, ADR-022): what every context's FHIR R4 facade at /fhir/r4 shares. FHIR JSON in and
+    out with the Firely SDK (strict parsing), OperationOutcome errors in application/fhir+json for every problem of a
+    /fhir/r4 request, the identifiers and code systems CareBridge defines, the read-only export (read by id and a search
+    by patient that returns a paged searchset Bundle) and the table of what the FHIR base serves, for the
+    CapabilityStatement. See README.md in this folder.
+    Like every building block, it must never reference a context project (tests/Architecture.Tests).
+  -->
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The Firely SDK's R4 model and JSON (de)serializer (ADR-022). -->
+    <PackageReference Include="Hl7.Fhir.R4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Cursor pagination (the searchset's next link) and the permissions of the export. -->
+    <ProjectReference Include="..\CareBridge.BuildingBlocks.Api\CareBridge.BuildingBlocks.Api.csproj" />
+    <ProjectReference Include="..\CareBridge.BuildingBlocks.Security\CareBridge.BuildingBlocks.Security.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BuildingBlocks.Fhir.Tests" />
+  </ItemGroup>
+
+</Project>

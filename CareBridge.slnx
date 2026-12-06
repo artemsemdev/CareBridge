@@ -32,6 +32,7 @@
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Contracts/CareBridge.BuildingBlocks.Contracts.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Testing/CareBridge.BuildingBlocks.Testing.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Data/CareBridge.BuildingBlocks.Data.csproj" />
+    <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Fhir/CareBridge.BuildingBlocks.Fhir.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Messaging/CareBridge.BuildingBlocks.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Observability/CareBridge.BuildingBlocks.Observability.csproj" />
     <Project Path="src/BuildingBlocks/CareBridge.BuildingBlocks.Security/CareBridge.BuildingBlocks.Security.csproj" />
@@ -103,6 +104,7 @@
     <Project Path="tests/Bff.Integration.Tests/Bff.Integration.Tests.csproj" />
     <Project Path="tests/Bff.Tests/Bff.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Data.Tests/BuildingBlocks.Data.Tests.csproj" />
+    <Project Path="tests/BuildingBlocks.Fhir.Tests/BuildingBlocks.Fhir.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Messaging.Tests/BuildingBlocks.Messaging.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Observability.Tests/BuildingBlocks.Observability.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Security.Tests/BuildingBlocks.Security.Tests.csproj" />

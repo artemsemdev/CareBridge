@@ -1,10 +1,10 @@
 using System.Text;
-using CareManagement.Api.Features.Fhir;
+using CareBridge.BuildingBlocks.Fhir;
 using Hl7.Fhir.Model;
 using Microsoft.AspNetCore.Http;
 using IssueType = Hl7.Fhir.Model.OperationOutcome.IssueType;
 
-namespace CareManagement.Api.Tests.Fhir;
+namespace BuildingBlocks.Fhir.Tests;
 
 /// <summary>How the facade turns the Firely SDK's issues and ASP.NET Core's problems into <c>OperationOutcome</c> issues.</summary>
 public sealed class OperationOutcomesTests
