@@ -1,13 +1,19 @@
 # The dependencies of the Helm chart on kind (#116, docs/deployment/kubernetes.md): what the cluster provides and the
 # chart's values point at. They mirror the containers of `aspire run`, at the same images: PostgreSQL 18, Keycloak with
 # the CareBridge realm, the Service Bus emulator and its SQL Server, and Mailpit. Throwaway, for the smoke test only:
-# no volumes (every start is empty), the Keycloak development server, the emulator's documented default key. On AKS
-# these are managed services instead (docs/deployment/kubernetes.md, "What changes on AKS").
+# no persistent volumes (every start is empty), the Keycloak development server, the emulator's documented default
+# key. On AKS these are managed services instead (docs/deployment/kubernetes.md, "What changes on AKS").
 #
 # scripts/ci/kind-deploy.sh applies this file to the namespace carebridge after it has created, with generated values,
 # the Secrets it references (postgres, keycloak, keycloak-realm, servicebus-sql) and the ConfigMaps of the realm file
 # (keycloak-realm-file, from infra/keycloak/carebridge-realm.json) and of the emulator's topology
 # (servicebus-emulator-config, from the chart's servicebus-emulator-config.json). No credential is in this file.
+#
+# Every container runs as a non-root user without privilege escalation, with the runtime's default seccomp profile, and
+# as far as its image allows with no Linux capabilities and a read-only root filesystem (emptyDir volumes where it
+# writes). The exceptions, which .trivyignore.yaml accepts for this file only: Keycloak's development server rebuilds
+# itself into /opt/keycloak/lib on start, and SQL Server neither starts on a read-only root filesystem nor without
+# NET_BIND_SERVICE, the file capability of its sqlservr binary.
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -27,11 +33,25 @@ spec:
         app.kubernetes.io/name: postgres
         app.kubernetes.io/part-of: carebridge-dependencies
     spec:
+      # The image starts as root to hand its directories to the postgres user (999); started as that user, it runs
+      # PostgreSQL directly.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: docker.io/library/postgres:18
           # The connection budget of the AppHost's server (CareBridgePostgresConnectionBudget).
           args: ["-c", "max_connections=400"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: POSTGRES_USER
               value: postgres
@@ -50,8 +70,16 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: data
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
 ---
 apiVersion: v1
@@ -87,11 +115,21 @@ spec:
         app.kubernetes.io/name: keycloak
         app.kubernetes.io/part-of: carebridge-dependencies
     spec:
+      # The image runs as the keycloak user (1000).
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.8
           # The development server imports the realm on every start, as the AppHost's Keycloak does.
           args: ["start-dev", "--import-realm"]
+          # Not a read-only root filesystem: the development server rebuilds itself into /opt/keycloak/lib on start.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           env:
             # The browser reaches Keycloak on http://localhost:7180 (cluster.yaml), which is the issuer of the realm's
             # tokens. The BFF and the APIs call it inside the cluster (http://keycloak:8080, the chart's
@@ -174,11 +212,24 @@ spec:
         app.kubernetes.io/name: servicebus-sql
         app.kubernetes.io/part-of: carebridge-dependencies
     spec:
+      # Both images run as the mssql user (10001), which Azure SQL Edge names rather than numbers.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: sql
           # The AppHost's pinned SQL Server (SqlServerImageExtensions). It is amd64 only: on an arm64 node
           # scripts/ci/kind-deploy.sh applies this file with Azure SQL Edge instead, as the AppHost does on Apple silicon.
           image: mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04
+          # Not a read-only root filesystem, which SQL Server does not start on. Its sqlservr binary carries the file
+          # capability NET_BIND_SERVICE and does not start without it.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["NET_BIND_SERVICE"]
           env:
             - name: ACCEPT_EULA
               value: "Y"
@@ -228,9 +279,19 @@ spec:
         app.kubernetes.io/name: servicebus-emulator
         app.kubernetes.io/part-of: carebridge-dependencies
     spec:
+      # The image runs as the numeric user 1654.
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: emulator
           image: mcr.microsoft.com/azure-messaging/servicebus-emulator:2.0.1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: ACCEPT_EULA
               value: "Y"
@@ -264,10 +325,14 @@ spec:
               mountPath: /ServiceBus_Emulator/ConfigFiles/Config.json
               subPath: Config.json
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: config
           configMap:
             name: servicebus-emulator-config
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -305,9 +370,21 @@ spec:
         app.kubernetes.io/name: mailpit
         app.kubernetes.io/part-of: carebridge-dependencies
     spec:
+      # The image runs as root; Mailpit needs no privilege, so it runs as nobody (65534).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: mailpit
           image: docker.io/axllent/mailpit:v1.31.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: smtp
               containerPort: 1025
@@ -318,6 +395,13 @@ spec:
               path: /livez
               port: http
             periodSeconds: 5
+          # Its message database is a temporary file.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

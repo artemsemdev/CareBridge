@@ -21,6 +21,7 @@ spec:
         app.kubernetes.io/component: "audit-migrator"
         app.kubernetes.io/instance: "{{ .Release.Name }}"
     spec:
+      automountServiceAccountToken: false
       containers:
         - image: "{{ .Values.parameters.audit_migrator.audit_migrator_image }}"
           name: "audit-migrator"
@@ -29,5 +30,24 @@ spec:
                 name: "audit-migrator-config"
             - secretRef:
                 name: "audit-migrator-secrets"
+          volumeMounts:
+            - name: "tmp"
+              mountPath: "/tmp"
+          securityContext:
+            seccompProfile:
+              type: "RuntimeDefault"
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - "ALL"
+            runAsNonRoot: true
           imagePullPolicy: "IfNotPresent"
+      volumes:
+        - name: "tmp"
+          emptyDir: {}
+      securityContext:
+        seccompProfile:
+          type: "RuntimeDefault"
+        runAsNonRoot: true
       restartPolicy: "Never"

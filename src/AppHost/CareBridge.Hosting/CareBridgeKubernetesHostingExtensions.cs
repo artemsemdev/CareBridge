@@ -153,6 +153,62 @@ public static class CareBridgeKubernetesHostingExtensions
     /// <summary>The liveness probe path that <c>MapDefaultEndpoints</c> in ServiceDefaults maps.</summary>
     public const string LivenessPath = "/health/live";
 
+    /// <summary>The writable directory of a workload with a read-only root filesystem: an <c>emptyDir</c> volume.</summary>
+    public const string TempPath = "/tmp";
+
+    /// <summary>
+    /// Runs a workload of the Kubernetes target under the restricted Pod Security Standard, the hardening the container
+    /// image smoke tests already run every image with (scripts/ci/container-images.sh): not as root
+    /// (<c>runAsNonRoot</c>; the images run as the numeric user 1654, <c>ContainerUser</c> in Directory.Build.targets, as
+    /// does the Aspire dashboard's), no privilege escalation, no Linux capabilities, the runtime's default seccomp
+    /// profile, and a read-only root filesystem with an <c>emptyDir</c> on <see cref="TempPath"/>, the only directory the
+    /// apps write to.
+    /// </summary>
+    /// <typeparam name="T">The resource type.</typeparam>
+    /// <param name="workload">A context API, the BFF, a migrator or the dashboard.</param>
+    /// <returns>The workload.</returns>
+    public static IResourceBuilder<T> WithKubernetesRestrictedSecurity<T>(this IResourceBuilder<T> workload)
+        where T : IComputeResource
+    {
+        ArgumentNullException.ThrowIfNull(workload);
+        return workload.PublishAsKubernetesService(ApplyRestrictedSecurity);
+    }
+
+    /// <summary>Applies <see cref="WithKubernetesRestrictedSecurity{T}"/> to a generated workload.</summary>
+    /// <param name="service">The workload's Kubernetes resources.</param>
+    public static void ApplyRestrictedSecurity(KubernetesResource service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        var spec = service.Workload?.PodTemplate.Spec
+            ?? throw new InvalidOperationException("The resource has no Kubernetes workload to secure.");
+
+        spec.SecurityContext ??= new PodSecurityContextV1();
+        spec.SecurityContext.RunAsNonRoot = true;
+        spec.SecurityContext.SeccompProfile = new SeccompProfileV1 { Type = "RuntimeDefault" };
+        spec.AutomountServiceAccountToken = false;
+
+        const string tempVolume = "tmp";
+        if (!spec.Volumes.Any(volume => volume.Name == tempVolume))
+        {
+            spec.Volumes.Add(new VolumeV1 { Name = tempVolume, EmptyDir = new EmptyDirVolumeSourceV1() });
+        }
+
+        foreach (var container in spec.Containers)
+        {
+            container.SecurityContext ??= new SecurityContextV1();
+            container.SecurityContext.RunAsNonRoot = true;
+            container.SecurityContext.AllowPrivilegeEscalation = false;
+            container.SecurityContext.ReadOnlyRootFilesystem = true;
+            container.SecurityContext.Capabilities = new CapabilitiesV1();
+            container.SecurityContext.Capabilities.Drop.Add("ALL");
+            container.SecurityContext.SeccompProfile = new SeccompProfileV1 { Type = "RuntimeDefault" };
+            if (!container.VolumeMounts.Any(mount => mount.MountPath == TempPath))
+            {
+                container.VolumeMounts.Add(new VolumeMountV1 { Name = tempVolume, MountPath = TempPath });
+            }
+        }
+    }
+
     private static void AddHelmHook(ObjectMetaV1 metadata, string weight)
     {
         metadata.Annotations["helm.sh/hook"] = "pre-install,pre-upgrade";

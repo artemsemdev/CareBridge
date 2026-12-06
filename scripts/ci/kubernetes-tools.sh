@@ -96,8 +96,9 @@ install_tool() {
     download "$url" "$work/$name" "$expected"
   else
     download "$url" "$work/archive.tar.gz" "$expected"
-    tar -xzf "$work/archive.tar.gz" -C "$work" "$member"
-    mv "$work/$member" "$work/$name"
+    mkdir "$work/extracted"
+    tar -xzf "$work/archive.tar.gz" -C "$work/extracted" "$member"
+    mv "$work/extracted/$member" "$work/$name"
   fi
   chmod +x "$work/$name"
   mv "$work/$name" "$binary"

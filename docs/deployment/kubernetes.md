@@ -46,11 +46,31 @@ The switch changes nothing for the Azure target: `infra/azure` is byte-identical
   startup probe on `/health/live` that allows five minutes before the liveness probe applies (`WithKubernetesProbes`),
   so a Service sends traffic only to a ready pod, `helm install --wait` waits for it, and a slow start on a busy node
   is not restarted;
+- run every app and migrator, and the Aspire dashboard, under the restricted security context
+  (`WithKubernetesRestrictedSecurity`, [security context](#security-context));
 - keep only the portable name of each database connection string (`ConnectionStrings__care_management_db`), which every
   service reads ([connection budget](../developer/data-access.md)); the pool caps stay as in the other targets;
 - write `servicebus-emulator-config.json` next to the chart: the topics and one subscription per consumer, from the
   same `AddCareBridgeIntegrationEvent` declarations the Azure target turns into Service Bus resources. The kind
   deployment mounts it into the emulator; it is not part of a Helm release.
+
+### Security context
+
+Every Deployment and Job of the chart meets the restricted
+[Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/), the hardening the image
+smoke tests already run each image with ([`container-images.sh`](../../scripts/ci/container-images.sh)):
+`runAsNonRoot` (the images run as the numeric user 1654, as does the Aspire dashboard's), no privilege escalation, every
+Linux capability dropped, the `RuntimeDefault` seccomp profile, no service account token, and a read-only root
+filesystem with an `emptyDir` on `/tmp`. The AppHost sets it through `PublishAsKubernetesService`, so the chart carries
+it without a hand edit, and Trivy's misconfiguration scan ([`trivy-fs`](ci-cd.md#trivy)) accepts no finding in it.
+
+The kind dependencies are hardened as far as their images allow: every container runs as a non-root user without
+privilege escalation and with the `RuntimeDefault` seccomp profile; PostgreSQL (as its `postgres` user, 999), Mailpit
+(as `nobody`), the Service Bus emulator and the TLS edge also drop every capability and run on a read-only root
+filesystem with `emptyDir` volumes where they write. Keycloak's development server rebuilds itself into
+`/opt/keycloak/lib` when it starts and SQL Server does not start on a read-only root filesystem, so those two keep a
+writable one, which `.trivyignore.yaml` accepts for `deploy/kubernetes/kind/dependencies.yaml` only; SQL Server also
+keeps `NET_BIND_SERVICE`, the file capability of its `sqlservr` binary, without which it does not start.
 
 ### What is in the chart
 
@@ -102,8 +122,8 @@ manifests, against the Kubernetes 1.37 schemas with `kubeconform -strict`. Helm 
 versions and checked against their SHA-256 by [`scripts/ci/kubernetes-tools.sh`](../../scripts/ci/kubernetes-tools.sh).
 No cluster and no credentials are needed. `AppHostKubernetesPublishTests` (CI job `unit-tests`) checks the publish
 model and the committed chart: no Azure resource and no dependency container in the model, no secret in the chart, every
-migrator a hook Job that runs once, every app with both probes, a subscription for every topic of the emulator's
-configuration.
+migrator a hook Job that runs once, every app with both probes, every workload under the restricted security context,
+a subscription for every topic of the emulator's configuration.
 
 ## Running it on kind
 
@@ -130,8 +150,9 @@ scripts/ci/kind-deploy.sh delete      # removes the cluster
 3. **Dependencies.** [`deploy/kubernetes/kind/dependencies.yaml`](../../deploy/kubernetes/kind/dependencies.yaml) runs
    the containers `aspire run` runs, at the same images: PostgreSQL 18, Keycloak 26.8 importing
    `infra/keycloak/carebridge-realm.json`, the Service Bus emulator with its SQL Server (Azure SQL Edge on an arm64
-   node, as in the AppHost) and Mailpit. They keep no volume, so every deployment starts empty. The emulator is
-   restarted by its startup probe when it is not healthy within five minutes, as the AppHost's watchdog does
+   node, as in the AppHost) and Mailpit, hardened as their images allow ([security context](#security-context)). They
+   keep no persistent volume, so every deployment starts empty. The emulator is restarted by its startup probe when it
+   is not healthy within five minutes, as the AppHost's watchdog does
    ([#276](https://github.com/artemsemdev/CareBridge/issues/276)).
 4. **Chart.** `helm upgrade --install --wait --timeout 20m`: the migrators run as hooks, then Helm waits until every API
    and the BFF are ready (their database and broker reachable).
@@ -201,8 +222,9 @@ are the changes, none of which exist in this repository:
 | Check | Where | What it proves |
 |---|---|---|
 | Drift, `helm lint`, kubeconform | `scripts/ci/verify-kubernetes-manifests.sh`, CI job `kubernetes-chart` | `deploy/kubernetes/chart` is exactly what the AppHost generates, lints, and renders valid Kubernetes 1.37 objects with the deployment's values; the kind manifests are valid too |
-| Publish model and chart | `AppHostKubernetesPublishTests`, CI job `unit-tests` | No Azure resource in the Kubernetes target, no secret in the chart, migrators as hook Jobs, probes on every app |
+| Publish model and chart | `AppHostKubernetesPublishTests`, CI job `unit-tests` | No Azure resource in the Kubernetes target, no secret in the chart, migrators as hook Jobs, probes on every app, the restricted security context on every workload |
 | Azure unchanged | `scripts/ci/verify-azure-infra.sh`, CI job `azure-infra` | The publish target switch leaves `infra/azure` byte-identical |
+| Misconfiguration scan | `trivy.yml`, job `trivy-fs` | No HIGH or CRITICAL Kubernetes misconfiguration in the chart; in the kind manifests, only the accepted writable root filesystems |
 | Deployment and `@smoke` | `kubernetes.yml`, job `kind-smoke` | The chart installs on a fresh cluster: every migrator completes, every API and the BFF become ready, and the personas sign in through Keycloak and use the app through the BFF over HTTPS |
 
 Not verified: AKS itself, and everything in [What changes on AKS](#what-changes-on-aks); more than one replica; an

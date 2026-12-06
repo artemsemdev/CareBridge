@@ -182,7 +182,9 @@ public static class CareBridgeHostingExtensions
     /// (<c>scripts/azure/cd/run-migration-jobs.sh</c>, docs/deployment/ci-cd.md). One attempt per execution: a failed
     /// migration fails the deployment instead of being retried. On the Kubernetes target (#116) it is a Job that Helm runs
     /// before the apps are installed or upgraded instead
-    /// (<see cref="CareBridgeKubernetesHostingExtensions.PublishAsKubernetesJob{T}"/>). Does nothing in run mode.
+    /// (<see cref="CareBridgeKubernetesHostingExtensions.PublishAsKubernetesJob{T}"/>), with the restricted security
+    /// context (<see cref="CareBridgeKubernetesHostingExtensions.WithKubernetesRestrictedSecurity{T}"/>). Does nothing in
+    /// run mode.
     /// </summary>
     /// <param name="migrator">The migrator project.</param>
     /// <returns>The migrator.</returns>
@@ -196,7 +198,7 @@ public static class CareBridgeHostingExtensions
 
         if (migrator.ApplicationBuilder.IsKubernetesTarget())
         {
-            return migrator.PublishAsKubernetesJob(MigrationJobTimeoutSeconds);
+            return migrator.PublishAsKubernetesJob(MigrationJobTimeoutSeconds).WithKubernetesRestrictedSecurity();
         }
 
         return migrator.PublishAsAzureContainerAppJob((_, job) =>
@@ -215,7 +217,8 @@ public static class CareBridgeHostingExtensions
     /// deactivates older revisions once the new one has passed. On the Kubernetes target (#116) the app is a Deployment, whose
     /// rolling update keeps the previous ReplicaSet for <c>kubectl rollout undo</c>, and it gets readiness and liveness
     /// probes on its <see cref="HttpEndpointName"/> endpoint instead
-    /// (<see cref="CareBridgeKubernetesHostingExtensions.WithKubernetesProbes{T}"/>). Does nothing in run mode.
+    /// (<see cref="CareBridgeKubernetesHostingExtensions.WithKubernetesProbes{T}"/>) and the restricted security context
+    /// (<see cref="CareBridgeKubernetesHostingExtensions.WithKubernetesRestrictedSecurity{T}"/>). Does nothing in run mode.
     /// </summary>
     /// <param name="app">The app (a context API or the BFF).</param>
     /// <returns>The app.</returns>
@@ -229,7 +232,7 @@ public static class CareBridgeHostingExtensions
 
         if (app.ApplicationBuilder.IsKubernetesTarget())
         {
-            return app.WithKubernetesProbes(HttpEndpointName);
+            return app.WithKubernetesProbes(HttpEndpointName).WithKubernetesRestrictedSecurity();
         }
 
         return app.PublishAsAzureContainerApp((_, containerApp) =>

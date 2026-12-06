@@ -9,7 +9,8 @@ namespace CareBridge.AppHost.Tests;
 /// The Kubernetes target (#116, docs/deployment/kubernetes.md), checked without a cluster: the AppHost's publish model
 /// with <c>AppHost:PublishTarget=Kubernetes</c>, and the Helm chart in deploy/kubernetes/chart that
 /// <c>scripts/ci/verify-kubernetes-manifests.sh</c> keeps identical to what the AppHost generates. The chart holds
-/// CareBridge's own workloads only, no credential, every migrator as a Helm hook Job and every app with probes.
+/// CareBridge's own workloads only, no credential, every migrator as a Helm hook Job, every app with probes and every
+/// workload under the restricted security context.
 /// </summary>
 public sealed partial class AppHostKubernetesPublishTests
 {
@@ -92,6 +93,35 @@ public sealed partial class AppHostKubernetesPublishTests
     }
 
     [Fact]
+    public void Chart_Workloads_RunUnderTheRestrictedSecurityContext()
+    {
+        var workloads = Directory.GetFiles(Path.Combine(ChartDirectory(), "templates"), "*.yaml", SearchOption.AllDirectories)
+            .Where(file => Path.GetFileName(file) is "deployment.yaml" or "job.yaml")
+            .ToList();
+
+        // The apps, the migrators and the Aspire dashboard.
+        Assert.Equal((Contexts.Length + 1) * 2 + 1, workloads.Count);
+        foreach (var file in workloads)
+        {
+            var workload = File.ReadAllText(file);
+            var name = Path.GetRelativePath(ChartDirectory(), file);
+
+            // The pod's and the container's.
+            Assert.True(RunAsNonRootPattern().Count(workload) == 2, $"{name} does not set runAsNonRoot on its pod and its container.");
+            Assert.True(SeccompPattern().Count(workload) == 2, $"{name} does not set the RuntimeDefault seccomp profile on its pod and its container.");
+            Assert.Contains("allowPrivilegeEscalation: false", workload, StringComparison.Ordinal);
+            Assert.Contains("readOnlyRootFilesystem: true", workload, StringComparison.Ordinal);
+            Assert.Contains("drop:\n                - \"ALL\"", workload, StringComparison.Ordinal);
+            Assert.DoesNotContain("add:", workload, StringComparison.Ordinal);
+            Assert.Contains("automountServiceAccountToken: false", workload, StringComparison.Ordinal);
+
+            // The only writable directory: an emptyDir on /tmp.
+            Assert.Contains("mountPath: \"/tmp\"", workload, StringComparison.Ordinal);
+            Assert.Contains("- name: \"tmp\"\n          emptyDir: {}", workload, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void Chart_ServiceBusEmulatorConfig_HasEveryConsumersSubscription()
     {
         using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(ChartDirectory(), "servicebus-emulator-config.json")));
@@ -111,6 +141,12 @@ public sealed partial class AppHostKubernetesPublishTests
     // A password or key written into the chart: a connection string's Password= followed by anything but a template.
     [GeneratedRegex(@"Password=(?!\{\{)|SharedAccessKey=|AccountKey=", RegexOptions.IgnoreCase)]
     private static partial Regex CredentialPattern();
+
+    [GeneratedRegex(@"^\s+runAsNonRoot: true$", RegexOptions.Multiline)]
+    private static partial Regex RunAsNonRootPattern();
+
+    [GeneratedRegex(@"^\s+seccompProfile:\n\s+type: ""RuntimeDefault""$", RegexOptions.Multiline)]
+    private static partial Regex SeccompPattern();
 
     private static Task<IDistributedApplicationTestingBuilder> CreatePublishModelAsync(CancellationToken cancellationToken) =>
         DistributedApplicationTestingBuilder.CreateAsync<Projects.CareBridge_AppHost>(

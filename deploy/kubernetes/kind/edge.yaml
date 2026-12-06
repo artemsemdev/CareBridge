@@ -65,8 +65,11 @@ spec:
         app.kubernetes.io/name: edge
         app.kubernetes.io/part-of: carebridge-dependencies
     spec:
+      # The image runs as the nginx user (101) and keeps its PID file and temporary files in /tmp.
       securityContext:
         runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: nginx
           image: docker.io/nginxinc/nginx-unprivileged:1.31-alpine
@@ -79,6 +82,7 @@ spec:
             periodSeconds: 5
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           volumeMounts:
@@ -88,7 +92,11 @@ spec:
             - name: tls
               mountPath: /etc/nginx/tls
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: config
           configMap:
             name: edge

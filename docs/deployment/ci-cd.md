@@ -603,13 +603,16 @@ graph of the pull request with its base:
 - **Filesystem scan** (`trivy-fs`): `trivy fs .` with [`trivy.yaml`](../../trivy.yaml), which enables the `vuln`,
   `secret` and `misconfig` scanners and loads [`.trivyignore.yaml`](../../.trivyignore.yaml). Today it covers
   `Directory.Packages.props` (the direct NuGet pins), the `packages.lock.json` files (the whole NuGet graph, transitive
-  packages included) and the dev container Dockerfile. Run the same scan locally with `trivy fs .` from the repository root.
+  packages included), the dev container Dockerfile, and the Helm chart and kind manifests in `deploy/kubernetes`
+  ([Kubernetes](kubernetes.md#security-context)). Run the same scan locally with `trivy fs .` from the repository root.
 - **One scan, three reports:** the JSON result is converted to SARIF (every severity, uploaded to the Security tab
   except on pull requests from forks, whose token cannot upload) and to a table of the HIGH and CRITICAL findings,
   which goes to the job summary and fails the job. Both reports are kept as the `trivy-fs` artifact.
-- **Accepted findings:** `.trivyignore.yaml` lists each accepted finding with its path and reason. Today it holds two
-  dev container Dockerfile checks (DS-0002, no `USER`; DS-0026, no `HEALTHCHECK`) that do not apply to a development
-  container. Vulnerabilities are only ever accepted with an `expired_at` date.
+- **Accepted findings:** `.trivyignore.yaml` lists each accepted finding with its path and reason. In this scan
+  they are two dev container Dockerfile checks (DS-0002, no `USER`; DS-0026, no `HEALTHCHECK`) that do not apply to a
+  development container, and KSV-0014 (a writable root filesystem) for the kind smoke test's dependencies
+  (`deploy/kubernetes/kind/dependencies.yaml`: Keycloak's development server and SQL Server), which are not part of the
+  chart. The chart has no accepted finding. Vulnerabilities are only ever accepted with an `expired_at` date.
 
 #### Trivy pin
 
