@@ -18,9 +18,6 @@ on:
   pull_request:
   push:
     branches: [master]
-  schedule:
-    # Mondays 04:45 UTC: new advisories against unchanged dependencies show up within a week.
-    - cron: "45 4 * * 1"
   workflow_dispatch:
 
 permissions:

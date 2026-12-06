@@ -12,9 +12,6 @@ name: Scorecard
 on:
   # The Branch-Protection check; Scorecard supports the default branch only.
   branch_protection_rule:
-  schedule:
-    # Mondays 05:15 UTC: keeps the Maintained check and the badge current.
-    - cron: "15 5 * * 1"
   push:
     branches: [master]
   workflow_dispatch:

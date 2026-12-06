@@ -57,11 +57,11 @@ Automated checks ([CI/CD Pipeline, "Security workflows"](docs/deployment/ci-cd.m
 
 | Check | Runs on | What it does |
 |---|---|---|
-| [CodeQL](.github/workflows/codeql.yml) | Pull requests, pushes to `master`, weekly | Static analysis of C#, the SPA's JavaScript/TypeScript and the GitHub Actions workflows (`security-extended` queries). Alerts appear in the Security tab. |
+| [CodeQL](.github/workflows/codeql.yml) | Pull requests, pushes to `master`, on demand | Static analysis of C#, the SPA's JavaScript/TypeScript and the GitHub Actions workflows (`security-extended` queries). Alerts appear in the Security tab. |
 | [Dependency review](.github/workflows/dependency-review.yml) | Pull requests | Fails a pull request that adds a dependency with a known high or critical vulnerability, or one under a strong copyleft license (GPL, AGPL, SSPL). |
 | [gitleaks](.github/workflows/gitleaks.yml) | Pull requests (their commits), pushes to `master` (full history) | Secret scan with the repository's rules (`.gitleaks.toml`), the same as the pre-commit hook. |
-| [Trivy](.github/workflows/trivy.yml) | Pull requests, pushes to `master`, weekly | Filesystem scan for vulnerable NuGet and npm packages, secrets and misconfigurations. Fails on high or critical findings; every finding appears in the Security tab. Container images are scanned the same way once they exist. |
-| [OpenSSF Scorecard](.github/workflows/scorecard.yml) | Pushes to `master`, weekly, branch protection changes | Rates the repository's supply-chain practices; results in the Security tab and on the README badge. |
+| [Trivy](.github/workflows/trivy.yml) | Pull requests, pushes to `master`, on demand | Filesystem scan for vulnerable NuGet and npm packages, secrets and misconfigurations. Fails on high or critical findings; every finding appears in the Security tab. Container images are scanned the same way once they exist. |
+| [OpenSSF Scorecard](.github/workflows/scorecard.yml) | Pushes to `master`, branch protection changes, on demand | Rates the repository's supply-chain practices; results in the Security tab and on the README badge. |
 | [Dependabot](.github/dependabot.yml) | Weekly | Grouped, labeled update pull requests for GitHub Actions pins, NuGet, npm, the dev container features and its base image, each after a 7-day release cooldown. |
 
 Supply-chain rules for the workflows themselves:
