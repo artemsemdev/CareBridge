@@ -2,7 +2,7 @@
 
 **Document type:** Pipeline reference
 **Status:** Living document
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 ---
 
@@ -17,9 +17,10 @@ is not run against Azure by this project ([deploy workflow](#deploy-workflow)).
 
 | Workflow | Trigger | Purpose | Issue |
 |---|---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; the Playwright E2E smoke tests; test and coverage summaries; release configuration check; Azure Bicep drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#56](https://github.com/artemsemdev/CareBridge/issues/56), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, every push to `master`, manual dispatch | Build, format, migration bundles and all backend test suites; the v2 SPA's lint, tests with coverage gates and build; the Playwright E2E smoke tests; test and coverage summaries; release configuration check; Azure Bicep drift check; Kubernetes chart drift check | [#44](https://github.com/artemsemdev/CareBridge/issues/44), [#46](https://github.com/artemsemdev/CareBridge/issues/46), [#55](https://github.com/artemsemdev/CareBridge/issues/55), [#56](https://github.com/artemsemdev/CareBridge/issues/56), [#57](https://github.com/artemsemdev/CareBridge/issues/57) |
 | [`images.yml`](../../.github/workflows/images.yml) | Every pull request, every push to `master`, manual dispatch | Container images with SDK container publishing (chiseled, non-root, linux/amd64): size, user and label gates, a smoke test on a read-only root filesystem, Trivy image scan, SPDX SBOM. On `master`: push to GHCR with build provenance and SBOM attestations ([container images](container-images.md)) | [#58](https://github.com/artemsemdev/CareBridge/issues/58) |
 | [`deploy.yml`](../../.github/workflows/deploy.yml) | Every push to `master` (→ `dev`), manual dispatch (`dev` or `demo`); no scheduled runs | Continuous deployment to Azure Container Apps: GitHub OIDC sign-in, migration jobs, `aspire deploy`, health probes, Playwright `@smoke` against the environment, automatic rollback. Skipped (green) until the Azure repository variables exist ([Deploy workflow](#deploy-workflow)) | [#59](https://github.com/artemsemdev/CareBridge/issues/59) |
+| [`kubernetes.yml`](../../.github/workflows/kubernetes.yml) | Pull requests that change `deploy/kubernetes/**`, `src/AppHost/**`, `infra/keycloak/**`, its scripts or the workflow; manual dispatch (no scheduled runs) | `kind-smoke`: builds the chart's images from source, installs the AppHost-generated Helm chart and its dependencies on a kind cluster, and runs the Playwright `@smoke` tests against the BFF in it ([Kubernetes workflow](#kubernetes-workflow)). Not a required check. | [#116](https://github.com/artemsemdev/CareBridge/issues/116) |
 | [`e2e-full.yml`](../../.github/workflows/e2e-full.yml) | Manual dispatch only (no scheduled runs) | `e2e-full`: the whole Playwright suite in `tests/e2e`, the five core journeys included, against the whole AppHost, before each release; the flaky tests and the run's flake rate in the job summary; report and failure artifacts as `e2e-full` ([E2E tests](#end-to-end-tests)) | [#56](https://github.com/artemsemdev/CareBridge/issues/56) |
 | [`performance.yml`](../../.github/workflows/performance.yml) | Manual dispatch; pull requests that change `tests/performance/**`, its AppHost runner or the workflow (no scheduled runs) | `performance`: the k6 scenarios in `tests/performance` against the whole AppHost on the runner; a missed budget ([quality attributes](../architecture/05-quality-attributes.md#performance-budgets)) fails the run; the budget table in the job summary; k6's summary, server spans, a probe trace and the AppHost logs as an artifact for 90 days. Not a required check. | [#91](https://github.com/artemsemdev/CareBridge/issues/91) |
 | [`mutation.yml`](../../.github/workflows/mutation.yml) | Manual dispatch (before each release); pull requests that change the mutation set-up; no scheduled runs | Mutation testing: Stryker.NET on each `*.Domain` project (fails below 60 %), StrykerJS on each feature of `src/features` (trend); HTML reports as `mutation-*` artifacts, the scores and the README badge line in the summary ([test strategy §4.5](../testing/test-strategy.md#45-mutation-testing)) | [#95](https://github.com/artemsemdev/CareBridge/issues/95) |
@@ -64,6 +65,7 @@ graph LR
     T --> WV[web-visual]
     T --> R[release-config]
     T --> Z[azure-infra]
+    T --> K[kubernetes-chart]
     U --> V[coverage]
     A --> V
     C --> V
@@ -97,6 +99,7 @@ the test jobs, and `web-coverage-comment` for `web`. The workflow targets **unde
 | `contract-tests` | `scripts/ci/run-tests.sh contract` (`tests/Contracts.Tests`) | 15 min |
 | `context-template` | `scripts/ci/verify-context-template.sh`: generates a context from `templates/carebridge-context` into a throwaway copy of the repository, then in that copy builds it with `-warnaserror`, checks its formatting, runs its tests with `CAREBRIDGE_REQUIRE_DOCKER=true`, the architecture tests with the skip policy and the contract tests ([solution structure §4](../developer/solution-structure.md#4-scaffolding-a-context)) | 20 min |
 | `azure-infra` | `scripts/ci/verify-azure-infra.sh`: regenerates the Azure Bicep with `aspire publish --environment dev` into a temporary folder, fails with a diff if it differs from the committed `infra/azure`, then runs `bicep build` and `bicep lint` with the pinned, checksum-verified Bicep CLI and scans every module, compiled to ARM, with the pinned Trivy's Azure checks (exceptions in `.trivyignore.yaml`); then ShellCheck and the tests of the deploy and teardown scripts against a fake Azure CLI (`scripts/azure/tests/cd-scripts.test.sh`, [testing the deployment scripts](#testing-the-deployment-scripts)); then `scripts/ci/verify-entra-setup.ps1`: PSScriptAnalyzer, `-PlanOnly` and input validation, and the fake Microsoft Graph test of `infra/entra/setup-entra.ps1`. No Azure credentials; the templates and scripts are a reference that this project does not deploy ([how it is verified locally](azure.md#how-it-is-verified-locally)) | 15 min |
+| `kubernetes-chart` (not required yet) | `scripts/ci/verify-kubernetes-manifests.sh`: regenerates the Helm chart with `aspire publish` and `AppHost__PublishTarget=Kubernetes` into a temporary folder, fails with a diff if it differs from the committed `deploy/kubernetes/chart`, runs `helm lint --strict`, renders the chart with the kind deployment's values and validates it and the kind manifests with `kubeconform -strict` against the Kubernetes 1.37 schemas (Helm and kubeconform pinned and checksum-verified by `scripts/ci/kubernetes-tools.sh`); then ShellCheck on the Kubernetes scripts. No cluster ([Kubernetes](kubernetes.md#drift-check)) | 15 min |
 | `integration-tests` | `scripts/ci/run-tests.sh integration`: `Category=Integration` tests and `*.Integration.Tests` projects, with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 20 min |
 | `resilience-tests` (not required yet) | `scripts/ci/run-tests.sh resilience`: the resilience and chaos scenarios of `tests/Resilience.Tests` (#92: broker outage, PostgreSQL restart, poison message and dead-letter replay), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true`; builds only that project ([test strategy](../testing/test-strategy.md), row 15) | 20 min |
 | `apphost-smoke` | `scripts/ci/run-tests.sh apphost` (`tests/CareBridge.AppHost.Tests`), with Docker and `CAREBRIDGE_REQUIRE_DOCKER=true` | 25 min |
@@ -212,7 +215,7 @@ workflows, `images` from `images.yml`, plus `dependency-review`, `gitleaks` and 
 ([Security workflows](#security-workflows)); CodeQL gates through the ruleset's code scanning rule. `images` is the one
 stable check of the images workflow: it fails unless every `image (<name>)` job passed, so adding an image does not
 change the ruleset ([container images](container-images.md#the-images-workflow)). `web-coverage-comment` only reports
-and is not required; `resilience-tests` runs on every pull request but is not in the ruleset yet.
+and is not required; `resilience-tests` and `kubernetes-chart` run on every pull request but are not in the ruleset yet.
 The workflow has no path filters, so every pull request reports every required check. How to reproduce each check
 locally: [CONTRIBUTING.md](../../CONTRIBUTING.md#continuous-integration).
 
@@ -414,6 +417,26 @@ and whether the Azure CLI's token from `azure/login` lasts the whole job; `az co
 statuses, `ingress traffic set` and revision activation on real apps, and how ARM treats traffic of a
 multiple-revision app on a redeployment; Entra External ID's sign-in pages as the page object expects them and the
 personas signing in through them.
+
+## Kubernetes workflow
+
+[`kubernetes.yml`](../../.github/workflows/kubernetes.yml) ([#116](https://github.com/artemsemdev/CareBridge/issues/116))
+deploys the Helm chart that the AppHost generates ([Kubernetes](kubernetes.md)) to a throwaway
+[kind](https://kind.sigs.k8s.io/) cluster on `ubuntu-latest` and runs the end-to-end `@smoke` tests against it. It runs
+on pull requests that change `deploy/kubernetes/**`, `src/AppHost/**`, `infra/keycloak/**`,
+`scripts/ci/kind-deploy.sh`, `scripts/ci/kubernetes-tools.sh` or the workflow, and on manual dispatch; never on a
+schedule. It is not a required check, because it does not run on every pull request; the chart's drift, lint and
+schema checks are the `kubernetes-chart` job of `ci.yml`, which does. The token is read-only and the job needs no
+secret: every password is generated during the run.
+
+| Step | What it does | Reproduce locally |
+|---|---|---|
+| Prepare | `prepare-dotnet` (no Aspire CLI: the AppHost does not run), `prepare-e2e` (pnpm, Chromium, the development certificate trusted by Chromium), `pnpm build` of the SPA, then kind, Helm and kubectl at pinned versions, checked against their SHA-256 (`scripts/ci/kubernetes-tools.sh`) | `(cd src/Frontend && pnpm build)` |
+| Cluster | `kind-deploy.sh cluster`: one node, the pinned node image by digest, ports 7100 and 7180 on the loopback interface | `scripts/ci/kind-deploy.sh cluster` |
+| Images | `kind-deploy.sh images`: every image of the chart built with `scripts/ci/container-images.sh build` (with its user, size and label checks) and loaded into the node with `kind load`; nothing is pulled from GHCR | `scripts/ci/kind-deploy.sh images` |
+| Deploy | `kind-deploy.sh deploy`: generated secrets (masked in the log), PostgreSQL, Keycloak with the realm, the Service Bus emulator and its SQL Server, Mailpit; then `helm upgrade --install --wait` (the migrators as hook Jobs) and the nginx TLS edge in front of the BFF | `scripts/ci/kind-deploy.sh deploy` |
+| Smoke tests | `pnpm test:smoke` in `tests/e2e` with `E2E_BASE_URL=https://localhost:7100` and the generated persona passwords | `cd tests/e2e && set -a && . ../../artifacts/kind/e2e.env && set +a && pnpm test:smoke` |
+| Evidence | The test summary, then the `kind-smoke` artifact: the Playwright report and failure artifacts, every pod's log, the events and the Helm release status (`kind-deploy.sh logs`), never the generated passwords; finally `kind-deploy.sh delete` | `scripts/ci/kind-deploy.sh logs`, `scripts/ci/kind-deploy.sh delete` |
 
 ## Diagrams workflow
 

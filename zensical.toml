@@ -98,6 +98,7 @@ nav = [
     { "Deployment" = [
       { "CI/CD pipeline" = "deployment/ci-cd.md" },
       { "Azure landing zone" = "deployment/azure.md" },
+      { "Kubernetes (kind)" = "deployment/kubernetes.md" },
       { "Container images" = "deployment/container-images.md" },
     ] },
   ] },

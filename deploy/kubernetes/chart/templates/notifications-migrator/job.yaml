@@ -1,0 +1,33 @@
+---
+apiVersion: "batch/v1"
+kind: "Job"
+metadata:
+  name: "notifications-migrator-job"
+  annotations:
+    helm.sh/hook: "pre-install,pre-upgrade"
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: "before-hook-creation"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "notifications-migrator"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: "{{ .Chart.Name }}"
+        app.kubernetes.io/component: "notifications-migrator"
+        app.kubernetes.io/instance: "{{ .Release.Name }}"
+    spec:
+      containers:
+        - image: "{{ .Values.parameters.notifications_migrator.notifications_migrator_image }}"
+          name: "notifications-migrator"
+          envFrom:
+            - configMapRef:
+                name: "notifications-migrator-config"
+            - secretRef:
+                name: "notifications-migrator-secrets"
+          imagePullPolicy: "IfNotPresent"
+      restartPolicy: "Never"

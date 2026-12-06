@@ -1,0 +1,33 @@
+---
+apiVersion: "batch/v1"
+kind: "Job"
+metadata:
+  name: "audit-migrator-job"
+  annotations:
+    helm.sh/hook: "pre-install,pre-upgrade"
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: "before-hook-creation"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "audit-migrator"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: "{{ .Chart.Name }}"
+        app.kubernetes.io/component: "audit-migrator"
+        app.kubernetes.io/instance: "{{ .Release.Name }}"
+    spec:
+      containers:
+        - image: "{{ .Values.parameters.audit_migrator.audit_migrator_image }}"
+          name: "audit-migrator"
+          envFrom:
+            - configMapRef:
+                name: "audit-migrator-config"
+            - secretRef:
+                name: "audit-migrator-secrets"
+          imagePullPolicy: "IfNotPresent"
+      restartPolicy: "Never"

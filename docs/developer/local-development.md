@@ -282,6 +282,7 @@ The `AppHost` section of `src/AppHost/CareBridge.AppHost/appsettings.json` can b
 | `AppHost:StartDeviceSimulator` | `false` | Start `device-simulator` with everything else instead of from its Start button (#73). |
 | `AppHost:DemoSignIn` | `true` | Turn on the BFF's one-click demo sign-in (#100): the persona landing page and the persona switcher. Run mode only; `false` leaves the BFF without it. See [Running the demo](#running-the-demo). |
 | `AppHost:GenerateDemoData` | `false` | Run `demo-reset` as soon as the APIs are up, which empties the demo data and populates the synthetic dataset, instead of from its **Reset demo data** command (#99). |
+| `AppHost:PublishTarget` | `Azure` | What `aspire publish` writes: `Azure`, the Bicep in `infra/azure` ([Azure landing zone](../deployment/azure.md)), or `Kubernetes`, the Helm chart in `deploy/kubernetes/chart` ([Kubernetes](../deployment/kubernetes.md)). Publish mode only; `aspire run` ignores it. |
 | `AppHost:ServiceBusEmulatorRestartAfter` | `00:03:00` | Restart the Service Bus emulator, once, when it is not healthy this long after its container started; `00:00:00` turns it off. See [the emulator does not become healthy](#the-service-bus-emulator-does-not-become-healthy). |
 
 ---

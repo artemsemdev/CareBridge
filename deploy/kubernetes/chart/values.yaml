@@ -1,0 +1,251 @@
+parameters:
+  bff_migrator:
+    bff_migrator_image: "bff-migrator:latest"
+  bff:
+    port_http: 8080
+    bff_image: "bff:latest"
+  care_management_migrator:
+    care_management_migrator_image: "care-management-migrator:latest"
+  care_management:
+    port_http: 8080
+    care_management_image: "care-management:latest"
+  monitoring_migrator:
+    monitoring_migrator_image: "monitoring-migrator:latest"
+  monitoring:
+    port_http: 8080
+    monitoring_image: "monitoring:latest"
+  coordination_migrator:
+    coordination_migrator_image: "coordination-migrator:latest"
+  coordination:
+    port_http: 8080
+    coordination_image: "coordination:latest"
+  notifications_migrator:
+    notifications_migrator_image: "notifications-migrator:latest"
+  notifications:
+    port_http: 8080
+    notifications_image: "notifications:latest"
+  audit_migrator:
+    audit_migrator_image: "audit-migrator:latest"
+  audit:
+    port_http: 8080
+    audit_image: "audit:latest"
+  insights_migrator:
+    insights_migrator_image: "insights-migrator:latest"
+  insights:
+    port_http: 8080
+    insights_image: "insights:latest"
+secrets:
+  bff_migrator:
+    ConnectionStrings__bff_db: ""
+    postgres_password: ""
+  bff:
+    ConnectionStrings__bff_db: ""
+    keycloak_bff_secret: ""
+    messaging: ""
+    postgres_password: ""
+  care_management_migrator:
+    ConnectionStrings__care_management_db: ""
+    postgres_password: ""
+  care_management:
+    ConnectionStrings__care_management_db: ""
+    messaging: ""
+    postgres_password: ""
+  monitoring_migrator:
+    ConnectionStrings__monitoring_db: ""
+    postgres_password: ""
+  monitoring:
+    ConnectionStrings__monitoring_db: ""
+    messaging: ""
+    postgres_password: ""
+  coordination_migrator:
+    ConnectionStrings__coordination_db: ""
+    postgres_password: ""
+  coordination:
+    ConnectionStrings__coordination_db: ""
+    messaging: ""
+    postgres_password: ""
+  notifications_migrator:
+    ConnectionStrings__notifications_db: ""
+    postgres_password: ""
+  notifications:
+    ConnectionStrings__notifications_db: ""
+    messaging: ""
+    mailpit: ""
+    postgres_password: ""
+  audit_migrator:
+    ConnectionStrings__audit_db: ""
+    audit_db_runtime_password: ""
+    postgres_password: ""
+  audit:
+    ConnectionStrings__audit_db: ""
+    messaging: ""
+    audit_db_runtime_password: ""
+  insights_migrator:
+    ConnectionStrings__insights_db: ""
+    postgres_password: ""
+  insights:
+    ConnectionStrings__insights_db: ""
+    messaging: ""
+    postgres_password: ""
+config:
+  k8s_dashboard:
+    ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: "true"
+  bff_migrator:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "bff-migrator"
+    postgres_host: ""
+    postgres_username: ""
+  bff:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    HTTP_PORTS: ""
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    keycloak_authority: ""
+    Bff__ClientId: "carebridge-bff"
+    Bff__RequireHttpsMetadata: "false"
+    CARE_MANAGEMENT_HTTP: ""
+    services__care_management__http__0: ""
+    Bff__Contexts__care_management__Audience: "carebridge-care-management"
+    MONITORING_HTTP: ""
+    services__monitoring__http__0: ""
+    Bff__Contexts__monitoring__Audience: "carebridge-monitoring"
+    COORDINATION_HTTP: ""
+    services__coordination__http__0: ""
+    Bff__Contexts__coordination__Audience: "carebridge-coordination"
+    NOTIFICATIONS_HTTP: ""
+    services__notifications__http__0: ""
+    Bff__Contexts__notifications__Audience: "carebridge-notifications"
+    AUDIT_HTTP: ""
+    services__audit__http__0: ""
+    Bff__Contexts__audit__Audience: "carebridge-audit"
+    INSIGHTS_HTTP: ""
+    services__insights__http__0: ""
+    Bff__Contexts__insights__Audience: "carebridge-insights"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "bff"
+    postgres_host: ""
+    postgres_username: ""
+  care_management_migrator:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "care-management-migrator"
+    postgres_host: ""
+    postgres_username: ""
+  care_management:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    HTTP_PORTS: ""
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    keycloak_authority: ""
+    CareBridge__Security__Audience: "carebridge-care-management"
+    CareBridge__Security__AuthorizedParty: "carebridge-bff"
+    CareBridge__Security__AllowHttpMetadata: "true"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "care-management"
+    postgres_host: ""
+    postgres_username: ""
+  monitoring_migrator:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "monitoring-migrator"
+    postgres_host: ""
+    postgres_username: ""
+  monitoring:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    HTTP_PORTS: ""
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    keycloak_authority: ""
+    CareBridge__Security__Audience: "carebridge-monitoring"
+    CareBridge__Security__AuthorizedParty: "carebridge-bff"
+    CareBridge__Security__AllowHttpMetadata: "true"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "monitoring"
+    postgres_host: ""
+    postgres_username: ""
+  coordination_migrator:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "coordination-migrator"
+    postgres_host: ""
+    postgres_username: ""
+  coordination:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    HTTP_PORTS: ""
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    keycloak_authority: ""
+    CareBridge__Security__Audience: "carebridge-coordination"
+    CareBridge__Security__AuthorizedParty: "carebridge-bff"
+    CareBridge__Security__AllowHttpMetadata: "true"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "coordination"
+    postgres_host: ""
+    postgres_username: ""
+  notifications_migrator:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "notifications-migrator"
+    postgres_host: ""
+    postgres_username: ""
+  notifications:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    HTTP_PORTS: ""
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    keycloak_authority: ""
+    CareBridge__Security__Audience: "carebridge-notifications"
+    CareBridge__Security__AuthorizedParty: "carebridge-bff"
+    CareBridge__Security__AllowHttpMetadata: "true"
+    Notifications__Email__Provider: "Smtp"
+    bff_url: ""
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "notifications"
+    postgres_host: ""
+    postgres_username: ""
+  audit_migrator:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    Audit__Database__RuntimeLogin: "carebridge_audit_api"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "audit-migrator"
+    postgres_host: ""
+    postgres_username: ""
+  audit:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    HTTP_PORTS: ""
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    keycloak_authority: ""
+    CareBridge__Security__Audience: "carebridge-audit"
+    CareBridge__Security__AuthorizedParty: "carebridge-bff"
+    CareBridge__Security__AllowHttpMetadata: "true"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "audit"
+    postgres_host: ""
+  insights_migrator:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "insights-migrator"
+    postgres_host: ""
+    postgres_username: ""
+  insights:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    HTTP_PORTS: ""
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    keycloak_authority: ""
+    CareBridge__Security__Audience: "carebridge-insights"
+    CareBridge__Security__AuthorizedParty: "carebridge-bff"
+    CareBridge__Security__AllowHttpMetadata: "true"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "insights"
+    postgres_host: ""
+    postgres_username: ""

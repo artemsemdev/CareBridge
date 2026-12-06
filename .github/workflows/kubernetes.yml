@@ -1,0 +1,119 @@
+# The Kubernetes target on kind (#116, docs/deployment/kubernetes.md): deploys the Helm chart that the AppHost
+# generates (deploy/kubernetes/chart) to a throwaway kind cluster on the runner and runs the end-to-end @smoke tests
+# against it, through the BFF on https://localhost:7100.
+#
+#   1. builds every image of the chart from this checkout (scripts/ci/container-images.sh, the SPA first, for the BFF's
+#      image) and loads it into the cluster with `kind load`: nothing is pulled from GHCR;
+#   2. starts the dependencies the cluster provides (deploy/kubernetes/kind/dependencies.yaml: PostgreSQL, Keycloak with
+#      the realm, the Service Bus emulator, Mailpit) with passwords generated for the run, never stored;
+#   3. installs the chart with Helm (the migrators run first, as hooks; --wait waits for every API and the BFF to be
+#      ready) and the TLS edge in front of the BFF (deploy/kubernetes/kind/edge.yaml);
+#   4. runs `pnpm test:smoke` in tests/e2e with E2E_BASE_URL, as against any deployed environment.
+#
+# The chart's drift from the AppHost, its lint and its schema validation are a ci.yml job (kubernetes-chart), on every
+# pull request. This deployment takes longer, so it runs on pull requests that change what it deploys, and on demand
+# (Actions → "Kubernetes (kind)" → Run workflow); never on a schedule. kind, Helm and kubectl are release binaries
+# pinned by version and SHA-256 (scripts/ci/kubernetes-tools.sh); the kind node image is pinned by digest.
+#
+# Supply chain: every action is pinned to a full commit SHA with its release in a comment, as in ci.yml.
+name: Kubernetes (kind)
+
+on:
+  pull_request:
+    paths:
+      - deploy/kubernetes/**
+      - src/AppHost/**
+      - infra/keycloak/**
+      - scripts/ci/kind-deploy.sh
+      - scripts/ci/kubernetes-tools.sh
+      - .github/workflows/kubernetes.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: true
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_XMLDOC_MODE: skip
+
+jobs:
+  kind-smoke:
+    name: kind-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The images are built with the SDK (dotnet publish -t:PublishContainer); the AppHost does not run here.
+      - name: Prepare .NET
+        uses: ./.github/actions/prepare-dotnet
+        with:
+          aspire-cli: "false"
+
+      # pnpm, Node.js, Chromium and the development certificate, which the TLS edge serves and the browser trusts.
+      - name: Prepare the end-to-end tests (pnpm, Chromium, development certificate)
+        uses: ./.github/actions/prepare-e2e
+
+      - name: Build the SPA (pnpm build, for the BFF's image)
+        working-directory: src/Frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install kind, Helm and kubectl (pinned, checksum-verified)
+        run: scripts/ci/kubernetes-tools.sh >> "$GITHUB_PATH"
+
+      - name: Create the kind cluster
+        run: scripts/ci/kind-deploy.sh cluster
+
+      - name: Build the chart's images and load them into the cluster
+        run: scripts/ci/kind-deploy.sh images
+
+      - name: Deploy the dependencies, the chart and the TLS edge
+        run: scripts/ci/kind-deploy.sh deploy
+
+      # --no-deps: the smoke tests sign in on their own (package.json, "test:smoke"). The personas' passwords are the
+      # ones the deploy step generated for the realm.
+      - name: Run the E2E smoke tests (@smoke) against the cluster
+        working-directory: tests/e2e
+        run: |
+          set -a
+          . ../../artifacts/kind/e2e.env
+          set +a
+          pnpm test:smoke
+
+      - name: Write the test summary
+        if: ${{ !cancelled() }}
+        working-directory: tests/e2e
+        run: node scripts/summary.ts "E2E smoke tests on kind" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect the cluster's state and logs
+        if: ${{ !cancelled() }}
+        run: scripts/ci/kind-deploy.sh logs artifacts/kind/logs
+
+      # Only the logs and the test results: artifacts/kind also holds the run's generated passwords.
+      - name: Upload the report, the failure artifacts and the cluster logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kind-smoke
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+            tests/e2e/results
+            artifacts/kind/logs
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Delete the kind cluster
+        if: ${{ always() }}
+        run: scripts/ci/kind-deploy.sh delete

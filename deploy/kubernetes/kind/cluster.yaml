@@ -1,0 +1,20 @@
+# The kind cluster of the Kubernetes smoke test (#116, docs/deployment/kubernetes.md), created by
+# scripts/ci/kind-deploy.sh: one node, at a pinned Kubernetes version (the node image of kind's release, by digest).
+# Two NodePorts are published on the host's loopback interface only, at the addresses the browser uses: the BFF behind
+# the TLS edge (edge.yaml) on https://localhost:7100, as with `aspire run`, and Keycloak on http://localhost:7180, the
+# realm's front-end URL (dependencies.yaml).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: carebridge
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    extraPortMappings:
+      - containerPort: 30100
+        hostPort: 7100
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30180
+        hostPort: 7180
+        listenAddress: "127.0.0.1"
+        protocol: TCP

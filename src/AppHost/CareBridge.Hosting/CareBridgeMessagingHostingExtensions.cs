@@ -68,16 +68,55 @@ public static class CareBridgeMessagingHostingExtensions
         ArgumentNullException.ThrowIfNull(serviceBus);
         ArgumentNullException.ThrowIfNull(consumingContexts);
 
-        // A topic without a subscription would drop every event, and the Service Bus emulator refuses to start with
-        // one ("At least one subscription required per topic"). Fail here, while the AppHost is being built.
-        if (consumingContexts.Length == 0)
-        {
-            throw new ArgumentException(
-                $"Integration event {typeof(TEvent).Name} needs at least one consuming context: a topic without a subscription drops every event.",
-                nameof(consumingContexts));
-        }
+        return AddIntegrationEventTopic(serviceBus, typeof(TEvent), consumingContexts);
+    }
 
-        var topicName = TopicNameFor(typeof(TEvent));
+    /// <summary>
+    /// Declares the topic of <typeparamref name="TEvent"/> and one subscription per consuming context on the namespace of
+    /// the AppHost's target (#116): the Azure resource, or the topology of a namespace outside the Helm chart.
+    /// </summary>
+    /// <typeparam name="TEvent">The integration event type, from the producing context's Contracts project.</typeparam>
+    /// <param name="broker">The namespace.</param>
+    /// <param name="consumingContexts">The names of the contexts that consume the event; at least one.</param>
+    /// <returns>The same namespace.</returns>
+    public static ICareBridgeMessageBroker AddCareBridgeIntegrationEvent<TEvent>(
+        this ICareBridgeMessageBroker broker,
+        params string[] consumingContexts)
+        where TEvent : class, IIntegrationEvent
+    {
+        ArgumentNullException.ThrowIfNull(broker);
+        ArgumentNullException.ThrowIfNull(consumingContexts);
+
+        broker.AddIntegrationEvent(typeof(TEvent), consumingContexts);
+        return broker;
+    }
+
+    /// <summary>
+    /// Adds the Service Bus namespace of the Kubernetes target (#116): a connection string resource
+    /// <see cref="ServiceBusName"/>, whose value is the secret parameter <c>ConnectionStrings:messaging</c> (a value of the
+    /// Helm chart). When the AppHost is published, the topology declared on it is written next to the chart as the Service
+    /// Bus emulator's configuration, <see cref="CareBridgeExternalMessageBroker.EmulatorConfigFileName"/>.
+    /// </summary>
+    /// <param name="builder">The AppHost builder.</param>
+    /// <returns>The namespace.</returns>
+    public static CareBridgeExternalMessageBroker AddCareBridgeExternalMessageBroker(this IDistributedApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        var broker = new CareBridgeExternalMessageBroker(builder.AddConnectionString(ServiceBusName));
+        broker.AddPublishStep(builder);
+        return broker;
+    }
+
+    /// <summary>Declares a topic and its subscriptions on the Azure resource.</summary>
+    internal static IResourceBuilder<AzureServiceBusTopicResource> AddIntegrationEventTopic(
+        IResourceBuilder<AzureServiceBusResource> serviceBus,
+        Type eventType,
+        IReadOnlyList<string> consumingContexts)
+    {
+        EnsureConsumers(eventType, consumingContexts);
+
+        var topicName = TopicNameFor(eventType);
         var topicResourceName = ResourceNameFor(topicName["carebridge.".Length..]);
         var topic = serviceBus.AddServiceBusTopic(topicResourceName, topicName);
 
@@ -88,6 +127,21 @@ public static class CareBridgeMessagingHostingExtensions
         }
 
         return topic;
+    }
+
+    /// <summary>
+    /// Throws unless the event has a consuming context. A topic without a subscription would drop every event, and the
+    /// Service Bus emulator refuses to start with one ("At least one subscription required per topic"). Fails while the
+    /// AppHost is being built.
+    /// </summary>
+    internal static void EnsureConsumers(Type eventType, IReadOnlyList<string> consumingContexts)
+    {
+        if (consumingContexts.Count == 0)
+        {
+            throw new ArgumentException(
+                $"Integration event {eventType.Name} needs at least one consuming context: a topic without a subscription drops every event.",
+                nameof(consumingContexts));
+        }
     }
 
     /// <summary>
@@ -108,13 +162,26 @@ public static class CareBridgeMessagingHostingExtensions
         this CareBridgeContextResources context,
         IResourceBuilder<AzureServiceBusResource> serviceBus)
     {
-        ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(serviceBus);
+        return context.WithCareBridgeMessaging(new CareBridgeServiceBus(serviceBus));
+    }
 
-        context.Api
-            .WithReference(serviceBus)
-            .WaitFor(serviceBus)
-            .WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataSender, ServiceBusBuiltInRole.AzureServiceBusDataReceiver);
+    /// <summary>
+    /// Connects a context's API to the namespace of the AppHost's target (#116): <c>ConnectionStrings:messaging</c> and, in
+    /// Azure, Azure Service Bus Data Sender and Data Receiver for its managed identity
+    /// (see <see cref="WithCareBridgeMessaging(CareBridgeContextResources, IResourceBuilder{AzureServiceBusResource})"/>).
+    /// </summary>
+    /// <param name="context">The context's resources from <see cref="CareBridgeHostingExtensions.AddCareBridgeContext(IDistributedApplicationBuilder, string, string, string, ICareBridgeDatabaseServer)"/>.</param>
+    /// <param name="broker">The namespace.</param>
+    /// <returns>The same resources, for chaining.</returns>
+    public static CareBridgeContextResources WithCareBridgeMessaging(
+        this CareBridgeContextResources context,
+        ICareBridgeMessageBroker broker)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(broker);
+
+        broker.Connect(context.Api, ServiceBusBuiltInRole.AzureServiceBusDataSender, ServiceBusBuiltInRole.AzureServiceBusDataReceiver);
         return context;
     }
 

@@ -1,6 +1,5 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
-using Aspire.Hosting.Azure;
 
 namespace CareBridge.Hosting;
 
@@ -78,7 +77,7 @@ public static class CareBridgePostgresConnectionBudget
     /// <returns>The app.</returns>
     public static IResourceBuilder<TResource> WithPostgresPoolCap<TResource>(
         this IResourceBuilder<TResource> app,
-        IResourceBuilder<AzurePostgresFlexibleServerDatabaseResource> database,
+        IResourceBuilder<IResourceWithConnectionString> database,
         int maxPoolSize)
         where TResource : IResourceWithEnvironment
     {
@@ -99,7 +98,9 @@ public static class CareBridgePostgresConnectionBudget
     /// <summary>
     /// Adds <c>Maximum Pool Size</c> to the connection strings of every app with a <see cref="WithPostgresPoolCap"/>:
     /// <c>ConnectionStrings__{database}</c> and its portable alias (<c>_</c> for <c>-</c>), whatever set them, in run and
-    /// publish mode. Call it once, after every resource has been added and configured: an environment callback added
+    /// publish mode. On the Kubernetes target (#116) only the portable alias is kept, with the value of the original name,
+    /// as Aspire's Kubernetes publisher does for an unchanged reference: both would map to the same Helm value, and the
+    /// services read either (CareBridgeDataExtensions, BffConnectionPool). Call it once, after every resource has been added and configured: an environment callback added
     /// later would replace the capped connection string.
     /// </summary>
     /// <param name="builder">The AppHost builder.</param>
@@ -122,7 +123,10 @@ public static class CareBridgePostgresConnectionBudget
     /// <summary>Adds the cap to the app's connection strings of one database, both names, after every other change to them.</summary>
     private static void ApplyPoolCap(IDistributedApplicationBuilder builder, IResourceWithEnvironment app, PostgresPoolCapAnnotation cap)
     {
-        string[] names = [$"ConnectionStrings__{cap.DatabaseResourceName}", $"ConnectionStrings__{cap.DatabaseResourceName.Replace('-', '_')}"];
+        var original = $"ConnectionStrings__{cap.DatabaseResourceName}";
+        var portable = $"ConnectionStrings__{cap.DatabaseResourceName.Replace('-', '_')}";
+        string[] names = [original, portable];
+        var keepPortableOnly = builder.IsKubernetesTarget();
         builder.CreateResourceBuilder(app).WithEnvironment(context =>
         {
             foreach (var name in names.Distinct(StringComparer.Ordinal))
@@ -131,6 +135,11 @@ public static class CareBridgePostgresConnectionBudget
                 {
                     context.EnvironmentVariables[name] = WithMaxPoolSize(connectionString, cap.MaxPoolSize);
                 }
+            }
+
+            if (keepPortableOnly && original != portable && context.EnvironmentVariables.Remove(original, out var value))
+            {
+                context.EnvironmentVariables[portable] = value;
             }
         });
     }
