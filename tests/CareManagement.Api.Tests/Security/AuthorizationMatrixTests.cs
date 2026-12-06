@@ -35,6 +35,10 @@ public sealed class AuthorizationMatrixTests(CareManagementAuthorizationFactory 
         { "GET", "/fhir/r4/metadata", Permissions.Cases.Read },
         { "POST", "/fhir/r4", Permissions.Cases.Write },
         { "POST", "/fhir/r4/Bundle", Permissions.Cases.Write },
+
+        // The FHIR R4 export (#115): a care plan as a CarePlan, and a case's plans, under the REST read's permission.
+        { "GET", "/fhir/r4/CarePlan/{id}", Permissions.CarePlans.Read },
+        { "GET", "/fhir/r4/CarePlan", Permissions.CarePlans.Read },
     };
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();

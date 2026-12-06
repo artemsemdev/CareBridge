@@ -14,7 +14,7 @@ in coordination's own Contracts project from the start. #77 added the Domain, Ap
 | Project | What it holds | Status |
 |---------|---------------|--------|
 | `Coordination.Domain` | The `CareTask` aggregate, its state machine, the SLA policy and the alert-to-task policy; the `Appointment` aggregate, its state machine and the missed-appointment policy. No infrastructure. | Done (#77, #78) |
-| `Coordination.Api` | The host: the task and appointment APIs, the consumer of monitoring's `alert-raised`, the scheduled missed-appointment check, `CoordinationDbContext` and its migrations, messaging and telemetry. | Done (#77, #78) |
+| `Coordination.Api` | The host: the task and appointment APIs, the consumer of monitoring's `alert-raised`, the scheduled missed-appointment check, `CoordinationDbContext` and its migrations, messaging and telemetry. | Done (#77, #78; FHIR Task export #115) |
 | `Coordination.Contracts` | The task events, the appointment events (`AppointmentBooked`, `AppointmentStatusChanged`, `AppointmentCompleted`, `AppointmentMissed`) and their enums (see [Integration events](#integration-events)). The only project other contexts may reference. | Done (#65, #77, #78) |
 | `Coordination.Migrator` | Applies the migrations and creates Wolverine's message store. Seeds nothing: tasks come from alerts and coordinators, appointments from coordinators. Runs before the API. | Done (#77) |
 
@@ -177,6 +177,39 @@ Through the BFF at `/api/coordination/v1/...`; the OpenAPI document is
   `durationMinutes`?, `location`? and `milestoneId`?; it returns `201` Proposed. **Get** returns the appointment with its
   `ETag`, with `overdue` computed on read. The **commands** `:book`, `:complete`, `:cancel` and `:markNoShow` take no
   body and answer like the task commands: `428`, `412`, `404`, or `409` (also for `appointment.start-in-the-past`).
+
+### FHIR export: Task
+
+A task can be read as an R4 `Task` ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #115), from `Features/FhirExport`:
+`TaskFhirSource` runs the REST API's own reads (`GetTaskHandler`, and `ListTasksHandler` filtered to the case) and maps
+their `TaskResponse` with `TaskFhirMapper`, so the export shows what `GET /api/v1/tasks` shows, under the same
+permission, `coordination.read`, in the list's order (due date, then rank). Read by id is `GET /fhir/r4/{type}/{id}` (`404` `OperationOutcome` for an id that is not a GUID or names nothing); the
+search is `GET /fhir/r4/{type}?patient:identifier=https://carebridge.example/fhir/sid/case|{caseId}` with `_count`
+(1 to 100, default 25) and the `cursor` of the `next` link, a `searchset` Bundle. Any other parameter is a `400`. The
+endpoints come from `MapFhirExport<TSource>` in [`CareBridge.BuildingBlocks.Fhir`](../../BuildingBlocks/CareBridge.BuildingBlocks.Fhir/README.md), are not in
+the OpenAPI document, and are declared in the CapabilityStatement that care-management serves for the whole base.
+
+| R4 element | From |
+|---|---|
+| `id` | the task id |
+| `status` | Open `ready`, InProgress `in-progress`, Completed `completed`, Deferred `on-hold`, Canceled `cancelled` |
+| `intent` | `order` |
+| `priority` | Low `routine`, Medium `urgent`, High `asap`, Urgent `stat` (R4's request priorities, in the same order) |
+| `code` | `https://carebridge.example/fhir/CodeSystem/task-type`: `alert-follow-up`, `missed-milestone-follow-up` or `manual` |
+| `description` | the title |
+| `note` | the description, when there is one |
+| `for` | the patient of the case: `{type: Patient, identifier: {system: https://carebridge.example/fhir/sid/case, value: case id}}`. Coordination knows a task's case, never its patient |
+| `authoredOn`, `lastModified` | opened; the latest of opened, assigned, started, deferred, completed and canceled |
+| `restriction.period.end` | the SLA due time |
+| `businessStatus` | text `Overdue` while the task is overdue |
+| `executionPeriod` | started to completed |
+| `owner` | the assignee as a `Practitioner` by identifier (`https://carebridge.example/fhir/sid/user`, the subject) |
+| `reasonReference` | the alert it follows up, by identifier (`https://carebridge.example/fhir/sid/alert`) |
+| `basedOn` | the care-plan milestone it follows up, by identifier (`https://carebridge.example/fhir/sid/care-plan-milestone`) |
+
+Appointments are not exported. Tests: `TaskFhirMapperTests` (every status, priority and type, validated against R4
+with the Firely validator), `TaskFhirFacadeTests` (the `400`, `401`, `403` and `404` outcomes without a database) and
+`TaskFhirExportTests` (read, search and paging on PostgreSQL), in `tests/Coordination.Api.Tests/Fhir`.
 
 ## Persistence
 

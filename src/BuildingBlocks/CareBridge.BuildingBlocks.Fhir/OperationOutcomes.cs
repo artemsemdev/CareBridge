@@ -3,16 +3,17 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Hl7.Fhir.Model;
 using Hl7.Fhir.Utility;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace CareManagement.Api.Features.Fhir;
+namespace CareBridge.BuildingBlocks.Fhir;
 
 /// <summary>
 /// Builds the <c>OperationOutcome</c> resources the facade answers errors with (ADR-022). Like the REST API's
 /// ProblemDetails, an outcome never echoes a value the client sent (a quoted value in a parser message is withheld), and
 /// it carries the request's W3C trace id in the <see cref="FhirConventions.TraceIdExtension"/> extension.
 /// </summary>
-internal static partial class OperationOutcomes
+public static partial class OperationOutcomes
 {
     /// <summary>What replaces a quoted value of the request in a parser message.</summary>
     public const string WithheldValue = "'(value withheld)'";

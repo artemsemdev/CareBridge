@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests for CareBridge.BuildingBlocks.Fhir (#114, #115, ADR-022, ADR-019). No Docker:
+    - OperationOutcome issues from the Firely SDK's issues and from ASP.NET Core's problems, without the values sent;
+    - the search of the export (patient:identifier, _count, cursor) and the searchset Bundle with its links;
+    - the CapabilityStatement entries of the exported types;
+    - R4 validation: Validation/R4Validator.cs validates FHIR JSON against the R4 core StructureDefinitions with the
+      Firely validator (Firely.Fhir.Validation.R4) and the R4 specification package (Hl7.Fhir.Specification.Data.R4,
+      copied next to the assembly, so it runs offline). The API test projects of care-management, coordination and
+      monitoring link the same file to validate every resource they export.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Firely.Fhir.Validation.R4" />
+    <PackageReference Include="Hl7.Fhir.Specification.Data.R4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\CareBridge.BuildingBlocks.Fhir\CareBridge.BuildingBlocks.Fhir.csproj" />
+  </ItemGroup>
+
+</Project>

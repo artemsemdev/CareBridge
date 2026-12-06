@@ -1,4 +1,4 @@
-using CareManagement.Api.Features.Fhir;
+using CareBridge.BuildingBlocks.Fhir;
 using CareManagement.Api.Features.FhirIntake;
 using CareManagement.Domain.Cases;
 using CareManagement.Domain.Templates;

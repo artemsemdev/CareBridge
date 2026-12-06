@@ -12,7 +12,7 @@ before each release.
 [Secret scan 2026-12](secret-scan-2026-12.md)
 
 This is the threat model of CareBridge v2 as built: the BFF, the six bounded contexts, Service Bus, PostgreSQL, the
-identity provider, the device ingestion path, the FHIR R4 intake facade and the audit chain. It uses STRIDE per element: for each element of the
+identity provider, the device ingestion path, the FHIR R4 facade (intake and export) and the audit chain. It uses STRIDE per element: for each element of the
 data-flow diagram, the threats of the categories that apply to it, the mitigation with evidence (code, tests,
 configuration), the residual risk and the status. Every claim of "mitigated" points at the code or the test that
 shows it; where there is no such evidence the threat is "partial" or "accepted", not "mitigated".
@@ -85,7 +85,7 @@ flowchart LR
 
     user --> browser
     browser -- "DF1 HTTPS: cookie + X-CSRF" --> bff
-    browser -- "DF13 HTTPS: FHIR Bundle, cookie + X-CSRF" --> bff
+    browser -- "DF13 HTTPS: FHIR Bundle and reads, cookie + X-CSRF" --> bff
     browser -- "DF2 HTTPS: sign-in form (navigation)" --> idp
     bff -- "DF3 code + PKCE, token exchange / refresh" --> idp
     bff -- "DF4 HTTP(S): Bearer token per audience (/api and /fhir/r4)" --> apis
@@ -127,7 +127,7 @@ flowchart LR
 | E9 | Audit chain | Data store / process | [`Audit.Domain/Chain`][audit-chain], [audit-log.md](../architecture/audit-log.md) |
 | E10 | E-mail notifications | Data flow | [`NotificationTemplates`][templates], [`SmtpEmailSender`][smtp] |
 | E11 | Build and release pipeline | External process | [`.github/workflows`][workflows] |
-| E12 | FHIR R4 intake facade | Data flow / process | [`Proxy/FhirRoutes`][fhir-routes] (BFF), [`Features/Fhir`][fhir-facade] and [`Features/FhirIntake`][fhir-intake] (care-management) |
+| E12 | FHIR R4 facade: intake and read-only export | Data flow / process | [`Proxy/FhirRoutes`][fhir-routes] (BFF), [`CareBridge.BuildingBlocks.Fhir`][fhir-block], [`Features/Fhir`][fhir-facade] and [`Features/FhirIntake`][fhir-intake] (care-management), `Features/FhirExport` (care-management, coordination, monitoring) |
 
 ---
 
@@ -246,21 +246,27 @@ Status: **Mitigated** (controls in place with evidence, residual risk low), **Pa
 | T-E11-2 | I | Secrets committed | gitleaks pre-commit and on every PR; GitHub push protection ([secret-scan-2026-12.md](secret-scan-2026-12.md)) | Historical findings are local development values, triaged | Mitigated |
 | T-E11-3 | E | Workflow privilege abuse | Least-privilege `permissions`, `persist-credentials: false`, no `pull_request_target`; zizmor reports no finding in the workflows beyond the repository-wide `./.github/actions` style hint and one `github-env` write of a fixed path in the `prepare-e2e` action | A compromised maintainer account | Mitigated |
 
-### E12 FHIR R4 intake facade
+### E12 FHIR R4 facade: intake and read-only export
 
 A second way in to case intake ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #114): the browser
 posts a FHIR R4 `transaction` Bundle to `/fhir/r4/Bundle` (or `/fhir/r4`) on the BFF (DF13), which forwards it with a
 care-management token (DF4); the facade parses it with the Firely SDK, checks the intake rules and runs the REST
-intake's use case. There is no machine client: the caller is a signed-in user.
+intake's use case. And a second way out for care plans, tasks and readings (#115): `GET /fhir/r4/CarePlan`, `Task` and
+`Observation`, by id or searched by the patient of a case, forwarded to care-management, coordination and monitoring
+with each context's token, which map their REST reads' responses to R4. There is no machine client: the caller is a
+signed-in user.
 
 | ID | STRIDE | Threat | Mitigation and evidence | Residual risk | Status |
 |---|---|---|---|---|---|
 | T-E12-1 | S | Cross-site request forgery: another site makes the browser post a Bundle with the session | `/fhir` is an API path for the BFF: `X-CSRF: 1`, `SameSite=Strict`, `401` instead of a redirect ([`BffPaths.IsApiOrBff`][bff-paths]; `AFhirRequestWithoutTheCsrfHeader_Gets401_AndIsNotForwarded`, `AFhirRequestWithoutASession_Gets401_NotARedirect` in [`FhirRouteTests`][fhir-route-tests]) | None known | Mitigated |
-| T-E12-2 | E | Intake without the right, or a FHIR path that bypasses the BFF's routing | `cases.write` on both intake endpoints, `cases.read` on the CapabilityStatement, with rows in the [`AuthorizationMatrixTests`][matrix-tests]; the API validates its token as on `/api` (T-E5-1); the BFF forwards only the paths in its table and answers `404` for any other `/fhir` path (`AFhirPathNoRouteClaims_Gets404ProblemDetails_NotTheSpa` in [`FhirRouteTests`][fhir-route-tests]; `/fhir/{**rest}` needs a session in [`EndpointAuthorizationTests`][bff-endpoint-tests]) | None known | Mitigated |
+| T-E12-2 | E | Intake or an export read without the right, or a FHIR path that bypasses the BFF's routing | `cases.write` on both intake endpoints, `cases.read` on the CapabilityStatement, and the REST read's permission on each exported type (`careplans.read`, `coordination.read`, `observations.read`), with rows in each context's `AuthorizationMatrixTests` ([care-management][matrix-tests], [coordination][fhir-coordination-matrix], [monitoring][fhir-monitoring-matrix]) and the outcomes in the `*FhirFacadeTests`; the API validates its token as on `/api` (T-E5-1); the BFF forwards only the paths in its table and answers `404` for any other `/fhir` path (`AFhirPathNoConfiguredContextClaims_Gets404ProblemDetails_NotTheSpa` in [`FhirRouteTests`][fhir-route-tests]; `/fhir/{**rest}` needs a session in [`EndpointAuthorizationTests`][bff-endpoint-tests]) | None known | Mitigated |
 | T-E12-3 | T, D | Hostile FHIR input: malformed or deeply nested JSON, unknown elements, XML (entity expansion), oversized Bundles | JSON only (`415` for anything else, so no XML parser runs); a syntax check with `System.Text.Json` (depth limit 64), then the SDK's strict R4 deserializer (`400` with the element at fault); 1 MiB at the BFF and in the facade (`413`), at most 50 entries; the BFF's rate limit ([`FhirJson`][fhir-json]; [`FhirFacadeTests`][fhir-facade-tests], [`OperationOutcomesTests`][fhir-outcome-tests]) | Parsing a 1 MiB Bundle costs CPU on every request within the rate limit | Mitigated |
 | T-E12-4 | T | A Bundle that is valid R4 but makes an inconsistent or wrong case: an unknown diagnosis, a future discharge, references to other resources, two primary diagnoses | The intake rules (`DischargeBundleReader`: transaction type, entries, references, a finished Encounter, one rank-1 diagnosis, ICD-10-CM codes from a curated value set), then the REST intake's domain rules and transaction (`OpenCaseHandler`); `422` or `409`, nothing stored ([`DischargeBundleReaderTests`][fhir-reader-tests]; `AnInvalidSample_IsRefused_AndStoresNothing` in [`FhirIntakeTests`][fhir-intake-tests]) | Clinically wrong but well-formed data, such as a plausible wrong diagnosis | Mitigated |
-| T-E12-5 | I | Patient data in error responses or logs: an outcome that repeats submitted values, a Bundle written to the log | Diagnostics name elements but replace quoted values with `(value withheld)` (`OperationOutcomes.WithoutValues`, [`OperationOutcomesTests`][fhir-outcome-tests]); the facade logs nothing of the Bundle; only the patient reference, primary diagnosis and discharge date are kept, and no FHIR resource is stored; `no-store` on the responses | None known | Mitigated |
+| T-E12-5 | I | Patient data in error responses or logs: an outcome that repeats submitted values, a Bundle written to the log | Diagnostics name elements but replace quoted values with `(value withheld)` (`OperationOutcomes.WithoutValues`, [`OperationOutcomesTests`][fhir-outcome-tests]); the export's `400` and `404` name the parameter, never the value or id sent (`TheIssues_DoNotEchoTheValuesSent` in [`FhirSearchTests`][fhir-search-tests]); the facade logs nothing of the Bundle; only the patient reference, primary diagnosis and discharge date are kept, and no FHIR resource is stored; `no-store` on the responses | None known | Mitigated |
 | T-E12-6 | R | A user denies a FHIR intake | The same use case and integration events as `POST /api/v1/cases` (`Intake_PublishesTheSameEventsAsTheRestApi` in [`FhirIntakeTests`][fhir-intake-tests]), so Audit records it as T-E5-7 describes (E9) | As T-E5-7 | Partial (F1) |
+| T-E12-7 | I | The export discloses more than the caller may see: patient data the REST API withholds from the same permission, or a patient identifier copied into contexts that do not hold one | Each export maps its REST read's own response (`CarePlanResponse`, `TaskResponse`, `ObservationResponse`) under the same permission; the patient is named only by the case id (`https://carebridge.example/fhir/sid/case`), never the patient reference, which needs `cases.read` (`ACasesPlan_IsReadAsAnR4CarePlan_OfThePatientOfTheCase_WithoutThePatientReference` in [`CarePlanFhirExportTests`][fhir-careplan-export-tests]); every exported resource validated as R4 ([`R4Validator`][fhir-validator]) | As the REST API: any holder of a permission reads every case's data of that kind (no per-case access control) | Mitigated |
+| T-E12-8 | I, D | A search that returns more than was asked, or costs more than a page: an ignored filter, a list of cases, an unbounded page | The search takes exactly one case (`patient:identifier`, one value, the case system), `_count` 1 to 100 and the REST cursor; any other parameter, a second value or a comma list is a `400`, never ignored ([`FhirSearchTests`][fhir-search-tests]); the REST API's keyset pagination, a cursor scoped to its listing; the BFF's rate limit | None known | Mitigated |
+| T-E12-9 | R | A user denies reading a patient's care plan, tasks or readings through FHIR | A search is a case-scoped read: the BFF publishes `PatientRecordAccessed` with the route key `/fhir/r4/{Type}?patient:identifier={caseId}` ([`AuditedReads`][fhir-audited-reads]; the FHIR rows of [`AccessAuditTests`][fhir-access-audit-tests]) | A read by id (`/fhir/r4/CarePlan/{id}`, `Task/{id}`, `Observation/{id}`) is not audited, as the REST reads of one item by its id are not: the BFF does not know its case. For a care plan this is weaker than REST, whose only read is under the case's path and audited. Best effort as R6 | Partial (R6) |
 
 ---
 
@@ -416,9 +422,17 @@ calls (such as a context's version prefix without a resource).
 [fhir-routes]: ../../src/Bff/CareBridge.Bff/Proxy/FhirRoutes.cs
 [fhir-facade]: ../../src/Contexts/CareManagement/CareManagement.Api/Features/Fhir
 [fhir-intake]: ../../src/Contexts/CareManagement/CareManagement.Api/Features/FhirIntake
-[fhir-json]: ../../src/Contexts/CareManagement/CareManagement.Api/Features/Fhir/FhirJson.cs
+[fhir-json]: ../../src/BuildingBlocks/CareBridge.BuildingBlocks.Fhir/FhirJson.cs
+[fhir-block]: ../../src/BuildingBlocks/CareBridge.BuildingBlocks.Fhir
+[fhir-search-tests]: ../../tests/BuildingBlocks.Fhir.Tests/FhirSearchTests.cs
+[fhir-validator]: ../../tests/BuildingBlocks.Fhir.Tests/Validation/R4Validator.cs
+[fhir-careplan-export-tests]: ../../tests/CareManagement.Api.Tests/Fhir/CarePlanFhirExportTests.cs
+[fhir-coordination-matrix]: ../../tests/Coordination.Api.Tests/Security/AuthorizationMatrixTests.cs
+[fhir-monitoring-matrix]: ../../tests/Monitoring.Api.Tests/Security/AuthorizationMatrixTests.cs
+[fhir-audited-reads]: ../../src/Bff/CareBridge.Bff/AccessAudit/AuditedReads.cs
+[fhir-access-audit-tests]: ../../tests/Bff.Tests/AccessAuditTests.cs
 [fhir-route-tests]: ../../tests/Bff.Tests/FhirRouteTests.cs
 [fhir-facade-tests]: ../../tests/CareManagement.Api.Tests/Fhir/FhirFacadeTests.cs
-[fhir-outcome-tests]: ../../tests/CareManagement.Api.Tests/Fhir/OperationOutcomesTests.cs
+[fhir-outcome-tests]: ../../tests/BuildingBlocks.Fhir.Tests/OperationOutcomesTests.cs
 [fhir-reader-tests]: ../../tests/CareManagement.Api.Tests/Fhir/DischargeBundleReaderTests.cs
 [fhir-intake-tests]: ../../tests/CareManagement.Api.Tests/Fhir/FhirIntakeTests.cs

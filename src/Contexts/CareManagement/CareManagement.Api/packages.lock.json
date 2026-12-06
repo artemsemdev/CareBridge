@@ -2,15 +2,6 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
-      "Hl7.Fhir.R4": {
-        "type": "Direct",
-        "requested": "[6.9.0, )",
-        "resolved": "6.9.0",
-        "contentHash": "BaYIzWXP0cZb+5NGQsQDbTXf3c/jYI/S574HmtKzBpNT3QpvdYPpmIo4YgTo/oJ1MpHQuaKUUBEQCYz5XJmiBQ==",
-        "dependencies": {
-          "Hl7.Fhir.Conformance": "6.9.0"
-        }
-      },
       "Microsoft.CodeAnalysis": {
         "type": "Direct",
         "requested": "[5.9.0, )",
@@ -759,6 +750,14 @@
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )"
         }
       },
+      "carebridge.buildingblocks.fhir": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
+          "Hl7.Fhir.R4": "[6.9.0, )"
+        }
+      },
       "carebridge.buildingblocks.messaging": {
         "type": "Project",
         "dependencies": {
@@ -865,6 +864,15 @@
         "dependencies": {
           "Microsoft.EntityFrameworkCore": "[11.0.0, 12.0.0)",
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)"
+        }
+      },
+      "Hl7.Fhir.R4": {
+        "type": "CentralTransitive",
+        "requested": "[6.9.0, )",
+        "resolved": "6.9.0",
+        "contentHash": "BaYIzWXP0cZb+5NGQsQDbTXf3c/jYI/S574HmtKzBpNT3QpvdYPpmIo4YgTo/oJ1MpHQuaKUUBEQCYz5XJmiBQ==",
+        "dependencies": {
+          "Hl7.Fhir.Conformance": "6.9.0"
         }
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {

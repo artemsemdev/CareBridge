@@ -44,6 +44,9 @@ public sealed class AccessAuditTests(AccessAuditHost host) : IClassFixture<Acces
     [InlineData("/api/coordination/v1/tasks:summarize?caseId={0}", "/api/coordination/v1/tasks:summarize?caseId={caseId}")]
     [InlineData("/api/coordination/v1/appointments?caseId={0}", "/api/coordination/v1/appointments?caseId={caseId}")]
     [InlineData("/api/insights/v1/insights/cases/{0}/timeline", "/api/insights/v1/insights/cases/{caseId}/timeline")]
+    [InlineData("/fhir/r4/CarePlan?patient:identifier=https%3A%2F%2Fcarebridge.example%2Ffhir%2Fsid%2Fcase%7C{0}", "/fhir/r4/CarePlan?patient:identifier={caseId}")]
+    [InlineData("/fhir/r4/Task?_count=10&patient:identifier=https%3A%2F%2Fcarebridge.example%2Ffhir%2Fsid%2Fcase%7C{0}", "/fhir/r4/Task?patient:identifier={caseId}")]
+    [InlineData("/fhir/r4/Observation?patient:identifier=https%3A%2F%2Fcarebridge.example%2Ffhir%2Fsid%2Fcase%7C{0}&cursor=abc", "/fhir/r4/Observation?patient:identifier={caseId}")]
     public async Task EveryAuditedRoute_PublishesItsTemplate_NeverTheUrlAsSent(string path, string routeKey)
     {
         using var session = await host.Factory.SignInAsync(Personas.Cora);
@@ -57,6 +60,9 @@ public sealed class AccessAuditTests(AccessAuditHost host) : IClassFixture<Acces
         published.Body.RouteKey.ShouldNotContain(caseId.ToString());
         published.Body.RouteKey.ShouldNotContain("status");
         published.Body.RouteKey.ShouldNotContain("pageSize");
+        published.Body.RouteKey.ShouldNotContain("_count");
+        published.Body.RouteKey.ShouldNotContain("cursor");
+        published.Body.RouteKey.ShouldNotContain("carebridge.example");
     }
 
     [Fact]
@@ -127,6 +133,10 @@ public sealed class AccessAuditTests(AccessAuditHost host) : IClassFixture<Acces
     [InlineData("GET", "/api/audit/v1/audit-records:export?caseId={0}")]
     [InlineData("POST", "/api/care-management/v1/cases/{0}:transition")]
     [InlineData("POST", "/api/coordination/v1/tasks?caseId={0}")]
+    [InlineData("GET", "/fhir/r4/CarePlan/{0}")]
+    [InlineData("GET", "/fhir/r4/Task/{0}")]
+    [InlineData("GET", "/fhir/r4/Observation/{0}")]
+    [InlineData("GET", "/fhir/r4/Observation?caseId={0}")]
     public async Task ListsWithoutACase_ItemReads_TheAuditLog_AndWrites_AreNotAudited(string method, string path)
     {
         using var session = await host.Factory.SignInAsync(Personas.Omar);

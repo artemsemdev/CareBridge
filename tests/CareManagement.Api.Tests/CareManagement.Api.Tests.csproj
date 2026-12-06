@@ -13,6 +13,9 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <!-- R4 validation of the exported resources (#115): Fhir/R4Validator.cs and Fhir/FhirHttp.cs, linked from BuildingBlocks.Fhir.Tests. -->
+    <PackageReference Include="Firely.Fhir.Validation.R4" />
+    <PackageReference Include="Hl7.Fhir.Specification.Data.R4" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
@@ -24,6 +27,11 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis" />
     <PackageReference Include="Microsoft.CodeAnalysis.Scripting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\BuildingBlocks.Fhir.Tests\Validation\R4Validator.cs" Link="Fhir\R4Validator.cs" />
+    <Compile Include="..\BuildingBlocks.Fhir.Tests\Validation\FhirHttp.cs" Link="Fhir\FhirHttp.cs" />
   </ItemGroup>
 
   <ItemGroup>

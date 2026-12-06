@@ -89,13 +89,16 @@ UCUM validation service (`ucum.nlm.nih.gov/ucum-service`).
 - **UCUM.** `/min`, `mm[Hg]`, `%`, `kg`, `mg/dL` and `Cel` are valid UCUM codes; the display units the context refuses
   (`mmHg`, `bpm`, `cel`) are not. The units are the ones the FHIR R4 vital-signs profiles use.
 
-Three codings are correct but would need care in a FHIR export (there is none today):
+Three codings are correct but need care in the FHIR export (#115,
+[monitoring README](../../src/Contexts/Monitoring/README.md#fhir-export-observation)):
 
 - **Oxygen saturation, `59408-5`.** The context codes SpO2 as pulse oximetry, which every reading is. The FHIR R4
   base vital-signs profile requires `2708-6` (oxygen saturation in arterial blood); US Core's pulse-oximetry profile
-  carries both codings. An export adds `2708-6` as a second coding.
+  carries both codings. The export adds `2708-6` as a second coding.
 - **Blood glucose, `2339-0`.** "Glucose [Mass/volume] in Blood" does not name the specimen or method. Home meters
   measure capillary blood, for which LOINC has the more specific `41653-7` (Glucose [Mass/volume] in Capillary blood
   by Glucometer). Changing the code would change the stored code of every reading and the rule files' `observationCode`.
+  The export keeps `2339-0`, with the category `laboratory`.
 - **Blood pressure, `8480-6` and `8462-4`.** The context stores systolic and diastolic pressure as two observations.
-  FHIR models them as two components of one blood-pressure panel (`85354-9`).
+  FHIR models them as two components of one blood-pressure panel (`85354-9`). The export keeps two observations and
+  declares no profile.

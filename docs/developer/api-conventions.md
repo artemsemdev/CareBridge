@@ -141,8 +141,9 @@ trace. A client that only accepts `text/html` still gets `application/problem+js
 ### The FHIR facade: OperationOutcome instead
 
 A FHIR endpoint answers errors in FHIR's format, not RFC 9457
-([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)). Care-management maps its FHIR R4 facade at
-`/fhir/r4`, outside the `/api/v{n}` groups, and registers `FhirProblemDetailsWriter` ahead of ASP.NET Core's
+([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)). A context that serves FHIR (care-management,
+coordination, monitoring) maps its FHIR R4 facade at `/fhir/r4` with `app.MapCareBridgeFhir()`, outside the
+`/api/v{n}` groups, and `services.AddCareBridgeFhir()` registers `FhirProblemDetailsWriter` ahead of ASP.NET Core's
 ProblemDetails writer: every problem of a request under `/fhir/r4`, from the table above or from the facade, is written
 as an `OperationOutcome` in `application/fhir+json`, with the status's FHIR issue type (`400` invalid, `401` login,
 `403` forbidden, `404` not-found, `409` conflict, `413` too-costly, `415` not-supported, `422` processing, `500`
@@ -151,7 +152,16 @@ exception), validation errors as one issue each, and the trace id in the extensi
 element at fault in `expression`. Requests outside `/fhir/r4` are unaffected. The FHIR endpoints use
 `WithIdempotency()` and `RequirePermission(...)` like any other endpoint, and are excluded from the OpenAPI document
 (`ExcludeFromDescription()`): a FHIR client reads `GET /fhir/r4/metadata`, the CapabilityStatement. See the
-[care-management README](../../src/Contexts/CareManagement/README.md#fhir-r4-facade).
+[care-management README](../../src/Contexts/CareManagement/README.md#fhir-r4-facade). The plumbing is the building
+block [`CareBridge.BuildingBlocks.Fhir`](../../src/BuildingBlocks/CareBridge.BuildingBlocks.Fhir/README.md).
+
+**The read-only export (#115)** follows the REST API's rules in FHIR's terms. `fhir.MapFhirExport<TSource>()` maps
+`GET /fhir/r4/{Type}/{id}` and `GET /fhir/r4/{Type}`, each with the one permission of the type's REST read, over an
+`IFhirExportSource` that maps the REST read's own response. The search's only criterion is the patient of a case,
+`patient:identifier=https://carebridge.example/fhir/sid/case|{caseId}`; paging is the REST API's cursor pagination
+(section 7) in FHIR's parameters, `_count` for the page size and the opaque `cursor` in the `searchset` Bundle's `next`
+link (which is fetched as is). Every other parameter is a `400` `OperationOutcome`, never ignored, so a client is never
+handed more than it asked for. An id that is not a GUID, or names nothing, is a `404`.
 
 ## 6. OpenAPI and Scalar
 

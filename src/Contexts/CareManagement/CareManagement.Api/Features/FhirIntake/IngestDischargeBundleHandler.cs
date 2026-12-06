@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
-using CareManagement.Api.Features.Fhir;
+using CareBridge.BuildingBlocks.Fhir;
 using CareManagement.Api.Features.OpenCase;
 using CareManagement.Api.Features.Shared;
 using CareManagement.Domain.Common;

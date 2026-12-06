@@ -1,5 +1,7 @@
 using CareBridge.BuildingBlocks.Api.Idempotency;
+using CareBridge.BuildingBlocks.Fhir;
 using CareBridge.BuildingBlocks.Security;
+using CareManagement.Api.Features.FhirExport;
 using CareManagement.Api.Features.FhirIntake;
 
 namespace CareManagement.Api.Features.Fhir;
@@ -8,9 +10,9 @@ namespace CareManagement.Api.Features.Fhir;
 internal static class FhirFacadeRegistration
 {
     /// <summary>
-    /// Registers the facade's services: the <c>OperationOutcome</c> writer for the problems of <c>/fhir/r4</c> requests,
-    /// ahead of ASP.NET Core's ProblemDetails writer, the value set intake checks diagnoses against (loaded here, so a
-    /// broken value set stops the host at start), and the intake handler.
+    /// Registers the facade's services: the <c>OperationOutcome</c> writer for the problems of <c>/fhir/r4</c> requests
+    /// (CareBridge.BuildingBlocks.Fhir), the value set intake checks diagnoses against (loaded here, so a broken value set
+    /// stops the host at start), the intake handler and the care-plan export.
     /// </summary>
     /// <param name="services">The services.</param>
     /// <returns>The same services.</returns>
@@ -18,9 +20,10 @@ internal static class FhirFacadeRegistration
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.Insert(0, ServiceDescriptor.Singleton<IProblemDetailsWriter, FhirProblemDetailsWriter>());
+        services.AddCareBridgeFhir();
         services.AddSingleton(DischargeDiagnosisValueSet.Load());
         services.AddScoped<IngestDischargeBundleHandler>();
+        services.AddScoped<CarePlanFhirSource>();
         return services;
     }
 
@@ -29,7 +32,8 @@ internal static class FhirFacadeRegistration
     /// document: a FHIR client learns the facade from <c>GET /fhir/r4/metadata</c>. Every endpoint requires exactly one
     /// permission (ADR-018 §3 and §4), declared here, and has a row in
     /// tests/CareManagement.Api.Tests/Security/AuthorizationMatrixTests.cs. Intake needs cases.write, as
-    /// <c>POST /api/v1/cases</c> does; the capability statement needs cases.read.
+    /// <c>POST /api/v1/cases</c> does; the capability statement needs cases.read; the care-plan export (#115) careplans.read,
+    /// as <c>GET /api/v1/cases/{id}/care-plan</c> does.
     /// </summary>
     /// <param name="app">The endpoints.</param>
     /// <returns>The same endpoints.</returns>
@@ -37,7 +41,7 @@ internal static class FhirFacadeRegistration
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        var fhir = app.MapGroup(FhirConventions.BasePath).ExcludeFromDescription();
+        var fhir = app.MapCareBridgeFhir();
 
         fhir.MapGet("/metadata", static (DischargeDiagnosisValueSet valueSet) => FhirResults.Resource(FhirCapabilities.Build(valueSet)))
             .WithName("FhirCapabilities")
@@ -53,6 +57,9 @@ internal static class FhirFacadeRegistration
             .WithName("FhirBundleIntake")
             .WithIdempotency()
             .RequirePermission(Permissions.Cases.Write);
+
+        // GET [base]/CarePlan/{id} and GET [base]/CarePlan?patient:identifier=...: the read-only export (#115).
+        fhir.MapFhirExport<CarePlanFhirSource>();
         return app;
     }
 

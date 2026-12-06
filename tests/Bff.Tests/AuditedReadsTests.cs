@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using CareBridge.Bff.AccessAudit;
+using CareBridge.Bff.Proxy;
 
 namespace Bff.Tests;
 
@@ -8,6 +9,8 @@ namespace Bff.Tests;
 /// The audited-route table (#85) against the context APIs' committed OpenAPI documents (contracts/openapi), both ways:
 /// every audited route is a <c>GET</c> the API serves, and every <c>GET</c> that reads one case (a case id in its path,
 /// or a <c>caseId</c> filter) is audited. A context that adds a case-scoped read fails here until the BFF audits it.
+/// The FHIR searches (#115) are not in the OpenAPI documents: every exported type's search is audited, against
+/// <see cref="FhirRoutes"/>.
 /// </summary>
 public sealed partial class AuditedReadsTests
 {
@@ -19,7 +22,7 @@ public sealed partial class AuditedReadsTests
     {
         var operations = AllGets().ToList();
 
-        foreach (var route in AuditedReads.Routes)
+        foreach (var route in RestRoutes)
         {
             var (context, apiPath) = ToApi(route.Template);
             var get = operations.FirstOrDefault(operation => operation.Context == context && Normalize(operation.Path) == Normalize(apiPath));
@@ -34,7 +37,7 @@ public sealed partial class AuditedReadsTests
     [Fact]
     public void EveryCaseScopedRead_OfEveryContextApi_IsAudited()
     {
-        var audited = AuditedReads.Routes.Select(route => ToApi(route.Template)).Select(api => (api.Context, Normalize(api.Path))).ToHashSet();
+        var audited = RestRoutes.Select(route => ToApi(route.Template)).Select(api => (api.Context, Normalize(api.Path))).ToHashSet();
 
         var unaudited = CaseScopedReads()
             .Where(read => !audited.Contains((read.Context, Normalize(read.Path))))
@@ -42,13 +45,13 @@ public sealed partial class AuditedReadsTests
             .ToList();
 
         unaudited.ShouldBeEmpty("a case-scoped read that AuditedReads.Routes does not audit (#85)");
-        CaseScopedReads().Count().ShouldBe(AuditedReads.Routes.Count);
+        CaseScopedReads().Count().ShouldBe(RestRoutes.Count());
     }
 
     [Fact]
     public void TheTemplates_AreBffPaths_WithOneCasePlaceholderForAPathRoute()
     {
-        foreach (var route in AuditedReads.Routes)
+        foreach (var route in RestRoutes)
         {
             route.Template.ShouldStartWith("/api/");
             route.Template.ShouldNotContain("?");
@@ -56,6 +59,22 @@ public sealed partial class AuditedReadsTests
             placeholders.ShouldBe(route.Source == CaseIdSource.Path ? 1 : 0, route.Template);
         }
     }
+
+    [Fact]
+    public void EveryExportedFhirType_IsAuditedOnItsSearch_ByThePatientOfTheCase()
+    {
+        var exported = FhirRoutes.All
+            .Where(route => route.Path.EndsWith("/{**rest}", StringComparison.Ordinal))
+            .Select(route => $"{FhirRoutes.Base}/{route.Path[..^"/{**rest}".Length]}")
+            .ToList();
+
+        exported.ShouldBe(["/fhir/r4/CarePlan", "/fhir/r4/Task", "/fhir/r4/Observation"]);
+        AuditedReads.Routes.Where(route => route.Source == CaseIdSource.FhirPatient).Select(route => route.Template).ShouldBe(exported);
+        AuditedReads.Routes.Where(route => route.Template.StartsWith(FhirRoutes.Base, StringComparison.Ordinal))
+            .ShouldAllBe(route => route.Source == CaseIdSource.FhirPatient && !route.Template.Contains('{'));
+    }
+
+    private static IEnumerable<AuditedRoute> RestRoutes => AuditedReads.Routes.Where(route => route.Source != CaseIdSource.FhirPatient);
 
     private static IEnumerable<ApiGet> CaseScopedReads() =>
         AllGets().Where(get => !NotPatientRecords.Contains(get.Context) && (CasePathPattern().IsMatch(get.Path) || get.HasCaseIdQuery));

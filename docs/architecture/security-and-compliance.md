@@ -235,15 +235,15 @@ status in the notifications context) and configuration changes (configuration is
 
 Reads change nothing, so no context publishes an event for them; the BFF reports them (#85, audit-log.md section 7).
 After it has proxied a case-scoped read that the API answered with `2xx` (the case, its care plan, observations,
-alerts, tasks, appointments or timeline), it publishes `PatientRecordAccessed`: the reader's user id, the case id, the
+alerts, tasks, appointments or timeline, and a FHIR search of a case's care plans, tasks or observations), it publishes `PatientRecordAccessed`: the reader's user id, the case id, the
 route template (never the URL as sent) and a purpose code from the role (`treatment`, `operations`, `unspecified`).
 No names, no e-mail addresses, no clinical values.
 
 - **Aggregated:** one record per user and case per 5 minutes (`Bff:AccessAudit:Window`), so a case page's dozen reads
   are one access, not a dozen records.
 - **Not audited:** lists without a case (the case list, the work queue, the alert queue: many patients' summaries at
-  once, not audited per item), reads of one item by its own id, the audit API itself, and writes (audited by the
-  contexts' events). Denied, missing and failed reads are not accesses.
+  once, not audited per item), reads of one item by its own id (including the FHIR reads `CarePlan/{id}`, `Task/{id}`
+  and `Observation/{id}`), the audit API itself, and writes (audited by the contexts' events). Denied, missing and failed reads are not accesses.
 - **Best-effort:** the BFF has no outbox; events queued in its memory are lost if it crashes, and dropped (counted and
   logged) when Service Bus has been down long enough to fill the queue. The read is never refused for it.
 - A test checks the audited routes against the OpenAPI contracts, so a new case-scoped read cannot go unaudited
@@ -386,7 +386,10 @@ graph TB
 
 ### What This Project Demonstrates
 - **HIPAA-aware design patterns:** audit trail, access control, encryption, minimum necessary principle, logging hygiene.
-- **Standard codes:** observations are LOINC-coded and diagnoses ICD-10-CM. A FHIR R4 facade accepts a discharge Bundle at `/fhir/r4` ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)): strict R4 parsing, a curated ICD-10-CM value set, `OperationOutcome` errors that never echo submitted values, and the same permission (`cases.write`) and BFF session as the REST intake. It stores no FHIR resource.
+- **Standard codes:** observations are LOINC-coded and diagnoses ICD-10-CM. A FHIR R4 facade accepts a discharge Bundle at `/fhir/r4` ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)): strict R4 parsing, a curated ICD-10-CM value set, `OperationOutcome` errors that never echo submitted values, and the same permission (`cases.write`) and BFF session as the REST intake. It stores no FHIR resource. Care plans,
+  tasks and readings can be read back as R4 `CarePlan`, `Task` and `Observation` resources (#115): the REST reads'
+  data under their permissions, the patient named only by the case id, searches audited as case reads. SMART on FHIR
+  scopes are not supported.
 - **Azure security practices in the templates:** managed identities with scoped RBAC, Entra-only PostgreSQL, Service Bus without SAS keys, Key Vault references.
 - **NIST 800-66 awareness:** security controls informed by the HIPAA Security Rule implementation guide.
 

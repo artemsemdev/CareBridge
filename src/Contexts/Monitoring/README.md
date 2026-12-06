@@ -12,7 +12,7 @@ ingestion ([#69](https://github.com/artemsemdev/CareBridge/issues/69)).
 | Project | What it holds | Status |
 |---------|---------------|--------|
 | `Monitoring.Domain` | The `Observation` aggregate and the coded observation catalog (`ObservationType`), with the unit, value and time rules; the rules engine (`Rules/`: the rule catalog, threshold and trend rules, rule hits) and its versioned JSON definitions; the `Alert` aggregate, its lifecycle and de-duplication (`Alerts/`). No infrastructure. | Ingestion (#69), rules (#70) and alerts (#72) done |
-| `Monitoring.Api` | The host: the ingestion and query slices, rule evaluation on a durable local queue, alert raising, escalation and the triage API, the consumer of care-management's `milestone-missed`, the observation-types endpoint, `MonitoringDbContext` and its migrations, messaging and telemetry. | Ingestion (#69), rule evaluation (#70), alerts (#72) and missed-milestone alerts (#71) done |
+| `Monitoring.Api` | The host: the ingestion and query slices, rule evaluation on a durable local queue, alert raising, escalation and the triage API, the consumer of care-management's `milestone-missed`, the observation-types endpoint, `MonitoringDbContext` and its migrations, messaging and telemetry. | Ingestion (#69), rule evaluation (#70), alerts (#72), missed-milestone alerts (#71) and the FHIR Observation export (#115) done |
 | `Monitoring.Contracts` | `ObservationRecorded` and the alert events `AlertRaised`, `AlertAcknowledged`, `AlertResolved`, `AlertEscalated` (see [Integration events](#integration-events)). The only project other contexts may reference. | Done (#69, #72) |
 | `Monitoring.Migrator` | Applies the migrations, creates Wolverine's message store and seeds a synthetic week of readings. Runs before the API. | Done (#69) |
 
@@ -484,6 +484,36 @@ on PostgreSQL in one transaction (checked through `xmin`) and asserts that the r
 Both record endpoints go through `Features/Shared/ObservationIngestion`: add the observations, map their domain events
 to `observation-recorded` in the outbox, stage their rule evaluation (see [Evaluation pipeline](#evaluation-pipeline)),
 commit, count them in the metric.
+
+### FHIR export: Observation
+
+A reading can be read as an R4 `Observation` ([ADR-022](../../../docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #115), from
+`Features/FhirExport`: `ObservationFhirSource` runs the REST API's own reads (`GetObservationHandler`, and
+`ListCaseObservationsHandler` without a filter) and maps their `ObservationResponse` with `ObservationFhirMapper`, so
+the export shows what `GET /api/v1/cases/{caseId}/observations` shows, under the same permission, `observations.read`,
+newest effective time first, with the list's cursor scoped to the case. Read by id is `GET /fhir/r4/{type}/{id}` (`404` `OperationOutcome` for an id that is not a GUID or names nothing); the
+search is `GET /fhir/r4/{type}?patient:identifier=https://carebridge.example/fhir/sid/case|{caseId}` with `_count`
+(1 to 100, default 25) and the `cursor` of the `next` link, a `searchset` Bundle. Any other parameter is a `400`. The
+endpoints come from `MapFhirExport<TSource>` in [`CareBridge.BuildingBlocks.Fhir`](../../BuildingBlocks/CareBridge.BuildingBlocks.Fhir/README.md), are not in
+the OpenAPI document, and are declared in the CapabilityStatement that care-management serves for the whole base.
+
+| R4 element | From |
+|---|---|
+| `id` | the observation id |
+| `status` | `final`: a reading never changes |
+| `category` | `vital-signs`, or `laboratory` for blood glucose (`http://terminology.hl7.org/CodeSystem/observation-category`) |
+| `code` | the LOINC code (`http://loinc.org`) with its display; pulse oximetry (`59408-5`) also carries `2708-6`, which the R4 vital-signs profile requires |
+| `subject` | the patient of the case: `{type: Patient, identifier: {system: https://carebridge.example/fhir/sid/case, value: case id}}`. Monitoring knows a reading's case, never its patient |
+| `effectiveDateTime`, `issued` | when it was taken; when monitoring recorded it |
+| `valueQuantity` | the value, with the UCUM unit (`http://unitsofmeasure.org`) as `code` and `unit` |
+| `method` | `https://carebridge.example/fhir/CodeSystem/observation-source`: `device` or `manual` |
+
+Blood pressure stays two observations (systolic `8480-6`, diastolic `8462-4`), as recorded, not one panel
+(`85354-9`) with two components ([observation reference](../../../docs/domain/observation-reference.md)). The export
+declares no profile (`meta.profile`); what it writes is validated against the R4 core resource only. Tests: `ObservationFhirMapperTests` (every
+type and source, validated against R4 with the Firely validator), `ObservationFhirFacadeTests` (the `400`, `401`, `403`
+and `404` outcomes without a database) and `ObservationFhirExportTests` (read, search, paging and a cursor of another
+case on PostgreSQL), in `tests/Monitoring.Api.Tests/Fhir`.
 
 ## Persistence
 

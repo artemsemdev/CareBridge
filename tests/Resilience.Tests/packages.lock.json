@@ -1486,6 +1486,14 @@
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )"
         }
       },
+      "carebridge.buildingblocks.fhir": {
+        "type": "Project",
+        "dependencies": {
+          "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
+          "Hl7.Fhir.R4": "[6.9.0, )"
+        }
+      },
       "carebridge.buildingblocks.messaging": {
         "type": "Project",
         "dependencies": {
@@ -1552,6 +1560,7 @@
         "dependencies": {
           "CareBridge.BuildingBlocks.Api": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Data": "[1.0.0, )",
+          "CareBridge.BuildingBlocks.Fhir": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Messaging": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Observability": "[1.0.0, )",
           "CareBridge.BuildingBlocks.Security": "[1.0.0, )",
@@ -1559,7 +1568,6 @@
           "CareManagement.Contracts": "[1.0.0, )",
           "CareManagement.Domain": "[1.0.0, )",
           "Coordination.Contracts": "[1.0.0, )",
-          "Hl7.Fhir.R4": "[6.9.0, )",
           "Microsoft.CodeAnalysis": "[5.9.0, )",
           "Microsoft.CodeAnalysis.Scripting": "[5.9.0, )",
           "WolverineFx.RuntimeCompilation": "[6.67.0, )"

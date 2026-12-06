@@ -41,20 +41,36 @@ context's `/api/v1/...` is `/api/<context>/v1/...`, and a `Location` header is r
 ### FHIR R4 facade
 
 Care-management also accepts a discharge as FHIR R4 ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md),
-[#114](https://github.com/artemsemdev/CareBridge/issues/114)). Its contract is FHIR's, not the OpenAPI document's:
+[#114](https://github.com/artemsemdev/CareBridge/issues/114)), and care-management, coordination and monitoring export
+their data as read-only R4 resources ([#115](https://github.com/artemsemdev/CareBridge/issues/115)). The contract is
+FHIR's, not the OpenAPI document's:
 
 | Endpoint | Permission | Contract |
 |---|---|---|
-| `GET /fhir/r4/metadata` | `cases.read` | The CapabilityStatement (FHIR 4.0.1, JSON): the `transaction` interaction and what is read from Patient, Encounter and Condition. Pinned by `tests/CareManagement.Api.Tests/Fhir/Snapshots/CapabilityStatement.verified.json`. |
+| `GET /fhir/r4/metadata` | `cases.read` | The CapabilityStatement of the whole base (FHIR 4.0.1, JSON): the `transaction` interaction, what is read from Patient, Encounter and Condition, and the read and search of each exported type. Served by care-management. Pinned by `tests/CareManagement.Api.Tests/Fhir/Snapshots/CapabilityStatement.verified.json`. |
 | `POST /fhir/r4`, `POST /fhir/r4/Bundle` | `cases.write` | A `transaction` Bundle of one Patient, one finished Encounter and one or more Conditions, `application/fhir+json`; `200` with a `transaction-response` Bundle. Diagnoses must be in the ICD-10-CM value set `https://carebridge.example/fhir/ValueSet/discharge-diagnoses`. |
+| `GET /fhir/r4/CarePlan/{id}`, `GET /fhir/r4/CarePlan?patient:identifier=...` | `careplans.read` | care-management: a case's care plan, each milestone an `activity`. |
+| `GET /fhir/r4/Task/{id}`, `GET /fhir/r4/Task?patient:identifier=...` | `coordination.read` | coordination: a task. |
+| `GET /fhir/r4/Observation/{id}`, `GET /fhir/r4/Observation?patient:identifier=...` | `observations.read` | monitoring: a reading, LOINC-coded, its value a UCUM `valueQuantity`. |
 
-Errors are `OperationOutcome`s: `400` for a body that is not valid R4 or not a Bundle, `413` above 1 MiB, `415` for
-another media type, `422` for a Bundle that breaks an intake rule, `409` for a domain conflict. The facade runs the REST
+An exported resource names its patient as the patient of a case: the logical reference
+`{"type": "Patient", "identifier": {"system": "https://carebridge.example/fhir/sid/case", "value": "<case id>"}}`.
+A search takes exactly that identifier once, `patient:identifier=https://carebridge.example/fhir/sid/case|<case id>`,
+and optionally `_count` (1 to 100, default 25), the `cursor` of a `next` link and `_format=json`; it returns a
+`searchset` Bundle whose `next` link carries the REST API's opaque cursor. Links and `fullUrl`s are relative to the
+server root (`/fhir/r4/...`). Each export maps what the REST read of the same data returns, under the same permission.
+
+Errors are `OperationOutcome`s: `400` for a body that is not valid R4 or not a Bundle, or a search the facade does not
+support (any other parameter is refused, never ignored), `404` for an id that names nothing, `413` above 1 MiB, `415`
+for another media type, `422` for a Bundle that breaks an intake rule, `409` for a domain conflict. The facade runs the REST
 intake's use case, so a FHIR intake publishes the same integration events as `POST /api/v1/cases`; the event contracts
 do not change. The browser reaches the facade through the BFF at the same path (`/fhir/r4/...`,
 [FHIR routes](../../src/Bff/CareBridge.Bff/README.md#fhir-routes)). Synthetic sample Bundles are in
 [`samples/fhir`](../../samples/fhir/README.md); the rules are in the
-[care-management README](../../src/Contexts/CareManagement/README.md#fhir-r4-facade).
+[care-management README](../../src/Contexts/CareManagement/README.md#fhir-r4-facade), and each export's mapping in
+its context's README ([CarePlan](../../src/Contexts/CareManagement/README.md#fhir-export-careplan),
+[Task](../../src/Contexts/Coordination/README.md#fhir-export-task),
+[Observation](../../src/Contexts/Monitoring/README.md#fhir-export-observation)).
 
 ---
 

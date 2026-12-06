@@ -4,7 +4,7 @@ using Hl7.Fhir.Serialization;
 using Hl7.Fhir.Utility;
 using Microsoft.Net.Http.Headers;
 
-namespace CareManagement.Api.Features.Fhir;
+namespace CareBridge.BuildingBlocks.Fhir;
 
 /// <summary>
 /// FHIR JSON in and out, with the Firely SDK (ADR-022). Reading uses the SDK's strict deserializer, which is also the
@@ -13,7 +13,7 @@ namespace CareManagement.Api.Features.Fhir;
 /// model. Profile validation against StructureDefinitions and a terminology server is out of scope; the facade's own
 /// rules, such as the ICD-10-CM value set, run after it.
 /// </summary>
-internal static class FhirJson
+public static class FhirJson
 {
     private static readonly FhirJsonDeserializer Deserializer = new(new DeserializerSettings().UsingMode(DeserializationMode.Strict));
 
@@ -87,7 +87,7 @@ internal static class FhirJson
 /// <summary>The outcome of <see cref="FhirJson.Read"/>: a resource, or the issues that make the body invalid R4.</summary>
 /// <param name="Resource">The resource, when the body is valid.</param>
 /// <param name="Issues">The issues; empty when the body is valid.</param>
-internal sealed record FhirReadResult(Resource? Resource, IReadOnlyList<OperationOutcome.IssueComponent> Issues)
+public sealed record FhirReadResult(Resource? Resource, IReadOnlyList<OperationOutcome.IssueComponent> Issues)
 {
     /// <summary>A valid resource.</summary>
     /// <param name="resource">The resource.</param>

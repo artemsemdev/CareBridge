@@ -46,6 +46,10 @@ public sealed class AuthorizationMatrixTests(CoordinationAuthorizationFactory fa
         { "POST", "/api/v1/appointments/{id:guid}:complete", Permissions.Coordination.Write },
         { "POST", "/api/v1/appointments/{id:guid}:cancel", Permissions.Coordination.Write },
         { "POST", "/api/v1/appointments/{id:guid}:markNoShow", Permissions.Coordination.Write },
+
+        // The FHIR R4 export (#115, ADR-022): a task as a Task, and a case's tasks, under the REST read's permission.
+        { "GET", "/fhir/r4/Task/{id}", Permissions.Coordination.Read },
+        { "GET", "/fhir/r4/Task", Permissions.Coordination.Read },
     };
 
     public static TheoryData<string, string, string> PersonaCases => Matrix.PersonaCases();

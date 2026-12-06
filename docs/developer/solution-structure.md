@@ -38,6 +38,7 @@ CareBridge/
 │   ├── BuildingBlocks/               v2  Shared libraries, one folder per block (see README.md there)
 │   │   ├── CareBridge.BuildingBlocks.Contracts/
 │   │   ├── CareBridge.BuildingBlocks.Data/   PostgreSQL + EF Core conventions, migration worker (#38)
+│   │   ├── CareBridge.BuildingBlocks.Fhir/   FHIR R4 facade plumbing: OperationOutcomes, the read-only export (#114, #115)
 │   │   ├── CareBridge.BuildingBlocks.Observability/   Telemetry names and metric conventions (#42)
 │   │   ├── CareBridge.BuildingBlocks.Security/   Zero-trust JWT validation, ADR-018 permissions, deny by default (#50)
 │   │   └── CareBridge.BuildingBlocks.Testing/      Test harness, referenced by test projects only (#43)
@@ -67,6 +68,7 @@ CareBridge/
 │   ├── Contracts.Tests/              v2  Event schema snapshots, compatibility check and PHI guard (#40)
 │   ├── Contracts.Fixtures/           v2  Breaking-change and PHI-leaking events for the contract self-tests
 │   ├── BuildingBlocks.Data.Tests/    v2  Data block: migration, convention and Aspire tests (#38)
+│   ├── BuildingBlocks.Fhir.Tests/    v2  FHIR block: outcomes, the export's search, R4 validation with the Firely validator (#115)
 │   ├── BuildingBlocks.Observability.Tests/  v2  Metric conventions and export (#42)
 │   ├── BuildingBlocks.Security.Tests/  v2  Role matrix against ADR-018, startup validation, tokens over HTTP, matrix kit (#50)
 │   ├── Data.Sample/                  v2  Test-only sample context, migrator, API and AppHost (#38)
@@ -307,7 +309,7 @@ installed from, as listed by `dotnet new uninstall`).
 
 | Test | Rule | Checked for |
 |---|---|---|
-| `Domain_DoesNotDependOnInfrastructure` | A Domain project does not use types from ASP.NET Core, EF Core, `Microsoft.Extensions.*`, `Microsoft.Data.*`, `System.Data.*`, `System.Net.Http`, Npgsql, Wolverine, JasperFx, Azure SDKs, RabbitMQ, MassTransit, Dapper, gRPC, YARP, OpenTelemetry, Serilog, or the Api, Data, Messaging, Observability and Security building blocks. | Each context |
+| `Domain_DoesNotDependOnInfrastructure` | A Domain project does not use types from ASP.NET Core, EF Core, `Microsoft.Extensions.*`, `Microsoft.Data.*`, `System.Data.*`, `System.Net.Http`, Npgsql, Wolverine, JasperFx, Azure SDKs, RabbitMQ, MassTransit, Dapper, gRPC, YARP, OpenTelemetry, Serilog, the Firely SDK (`Hl7.Fhir`), or the Api, Data, Fhir, Messaging, Observability and Security building blocks. | Each context |
 | `Domain_DoesNotDependOnApi` | A Domain project does not use types from any `*.Api` project, its own included. | Each context |
 | `Context_DoesNotReachIntoOtherContexts` | No project of a context, its Migrator included, uses types from another context's `*.Domain` or `*.Api`. Other contexts' `*.Contracts` are allowed. | Each context |
 | `Migrator_IsNotUsedByOtherProjects` | No v2 assembly other than the Migrator itself uses types from a context's `*.Migrator`. | Each context that has a Migrator |

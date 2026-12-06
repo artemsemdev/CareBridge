@@ -1,4 +1,6 @@
-namespace CareManagement.Api.Features.Fhir;
+using Microsoft.AspNetCore.Http;
+
+namespace CareBridge.BuildingBlocks.Fhir;
 
 /// <summary>
 /// Writes every problem of a request under <see cref="FhirConventions.BasePath"/> as an <c>OperationOutcome</c>
@@ -9,7 +11,7 @@ namespace CareManagement.Api.Features.Fhir;
 /// </summary>
 /// <remarks>
 /// <see cref="IProblemDetailsService"/> asks its writers in registration order, and ASP.NET Core's default writer accepts
-/// almost any request, so this writer is registered first (<see cref="FhirFacadeRegistration.AddFhirFacade"/>).
+/// almost any request, so this writer is registered first (<see cref="FhirHostingExtensions.AddCareBridgeFhir"/>).
 /// </remarks>
 internal sealed class FhirProblemDetailsWriter : IProblemDetailsWriter
 {

@@ -78,9 +78,11 @@ From [`contracts/openapi/care-management.v1.json`](../../contracts/openapi/care-
 <!-- END GENERATED: endpoints:care-management -->
 
 The FHIR R4 facade ([ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md)) is not in the OpenAPI
-document: `GET /fhir/r4/metadata` (`cases.read`, the CapabilityStatement) and `POST /fhir/r4` or `POST /fhir/r4/Bundle`
-(`cases.write`, a discharge `transaction` Bundle that opens a case through the same intake). The BFF routes them at the
-same path. See [API and event contracts](api-and-event-contracts.md#fhir-r4-facade).
+document: `GET /fhir/r4/metadata` (`cases.read`, the CapabilityStatement of the whole FHIR base), `POST /fhir/r4` or
+`POST /fhir/r4/Bundle` (`cases.write`, a discharge `transaction` Bundle that opens a case through the same intake),
+and the read-only export of care plans, `GET /fhir/r4/CarePlan/{id}` and `GET /fhir/r4/CarePlan?patient:identifier=...`
+(`careplans.read`, #115). The BFF routes them at the same path. See
+[API and event contracts](api-and-event-contracts.md#fhir-r4-facade).
 
 ### Events
 
@@ -134,6 +136,11 @@ From [`contracts/openapi/monitoring.v1.json`](../../contracts/openapi/monitoring
 | `GET` | `/api/v1/alerts:summarize` | `SummarizeAlerts` | Count the alerts that need attention |  | 200, 400, 500 |
 
 <!-- END GENERATED: endpoints:monitoring -->
+
+Not in the OpenAPI document: the FHIR R4 export of readings, `GET /fhir/r4/Observation/{id}` and
+`GET /fhir/r4/Observation?patient:identifier=...` (`observations.read`;
+[ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #115). See
+[API and event contracts](api-and-event-contracts.md#fhir-r4-facade).
 
 ### Events
 
@@ -189,6 +196,11 @@ From [`contracts/openapi/coordination.v1.json`](../../contracts/openapi/coordina
 | `POST` | `/api/v1/appointments/{id}:markNoShow` | `MarkNoShowAppointment` | Mark an appointment a no-show | `If-Match` (required) | 200, 400, 404, 409, 412, 428, 500 |
 
 <!-- END GENERATED: endpoints:coordination -->
+
+Not in the OpenAPI document: the FHIR R4 export of tasks, `GET /fhir/r4/Task/{id}` and
+`GET /fhir/r4/Task?patient:identifier=...` (`coordination.read`;
+[ADR-022](../decisions/022-fhir-r4-facade-with-the-firely-sdk.md), #115). See
+[API and event contracts](api-and-event-contracts.md#fhir-r4-facade).
 
 ### Events
 
@@ -383,7 +395,7 @@ reports case reads to audit. It has no OpenAPI document: its own endpoints are l
 | `GET /bff/demo/personas`, `POST /bff/demo/sign-in` | The one-click demo sign-in (#100): mapped only when the AppHost turns it on in run mode; the same authorization code flow as `/bff/login`, with the BFF filling in Keycloak's login form for the persona ([BFF README](../../src/Bff/CareBridge.Bff/README.md#demo-sign-in)) |
 | `/bff/hubs/live` | The SignalR hub: PHI-free change notices (`alertChanged`, `taskChanged`, `notificationReceived`) |
 | `/api/{context}/{**rest}` | The context APIs above, with the session's token exchanged for the context's audience |
-| `/fhir/r4`, `/fhir/r4/metadata`, `/fhir/r4/Bundle` | The FHIR R4 facade, at the same path in the context that serves it (care-management), with that context's token ([BFF README](../../src/Bff/CareBridge.Bff/README.md#fhir-routes)) |
+| `/fhir/r4`, `/fhir/r4/metadata`, `/fhir/r4/Bundle`, `/fhir/r4/CarePlan/...`, `/fhir/r4/Task/...`, `/fhir/r4/Observation/...` | The FHIR R4 facade, at the same path in the context that serves each (care-management, and coordination for `Task`, monitoring for `Observation`), with that context's token ([BFF README](../../src/Bff/CareBridge.Bff/README.md#fhir-routes)) |
 | `/health/live`, `/health/ready` | Probes |
 | anything else | The SPA |
 

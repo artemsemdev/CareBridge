@@ -1,10 +1,11 @@
 using Hl7.Fhir.Model;
+using Microsoft.AspNetCore.Http;
 using Task = System.Threading.Tasks.Task;
 
-namespace CareManagement.Api.Features.Fhir;
+namespace CareBridge.BuildingBlocks.Fhir;
 
 /// <summary>The results of the facade's endpoints: a FHIR resource as <c>application/fhir+json</c>.</summary>
-internal static class FhirResults
+public static class FhirResults
 {
     /// <summary>A resource with a status code.</summary>
     /// <param name="resource">The resource.</param>
@@ -31,7 +32,7 @@ internal static class FhirResults
 /// <summary>Writes a FHIR resource as <c>application/fhir+json</c>; an <c>OperationOutcome</c> gets the trace id.</summary>
 /// <param name="resource">The resource.</param>
 /// <param name="statusCode">The status code.</param>
-internal sealed class FhirResourceResult(Resource resource, int statusCode) : IResult, IStatusCodeHttpResult
+public sealed class FhirResourceResult(Resource resource, int statusCode) : IResult, IStatusCodeHttpResult
 {
     /// <inheritdoc />
     public int? StatusCode => statusCode;
