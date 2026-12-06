@@ -41,8 +41,9 @@ and every rule hit or missed milestone becomes an alert, a task and a notificati
 | **Ava** | Auditor | Reads the tamper-evident audit log, with no access to case data; checks the hash chain; exports a case's trail as CSV |
 
 Behind the screens: LOINC/UCUM-validated observations, versioned rule definitions (thresholds and a weight-gain trend),
-alert de-duplication and escalation, task SLAs by priority, missed-appointment detection, a per-case timeline and an
-append-only audit log of every integration event and every case read.
+alert de-duplication and escalation, task SLAs by priority, missed-appointment detection, a per-case timeline, an
+append-only audit log of every integration event and every case read, and a FHIR R4 facade: a discharge can arrive as a
+FHIR Bundle, and care plans, tasks and readings can be read as FHIR resources.
 
 ## Demo
 
@@ -93,6 +94,7 @@ Details: [Running the demo](docs/developer/local-development.md#running-the-demo
 | Edge and identity | YARP backend-for-frontend with a cookie session; OpenID Connect with Keycloak locally and Microsoft Entra External ID in the Azure templates; SignalR live updates |
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, TanStack Router and Query, typed clients generated from each context's OpenAPI document, Storybook |
 | Local runtime | Aspire 17 AppHost: one `aspire run` for PostgreSQL, the Service Bus emulator, Keycloak, Mailpit, the BFF, the SPA and the six contexts |
+| Interoperability | FHIR R4 with the Firely SDK: discharge intake as a `transaction` Bundle, read-only `CarePlan`, `Task` and `Observation` ([ADR-022](docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md)) |
 | Observability | OpenTelemetry traces, metrics and logs in every process, W3C trace context across HTTP and messages; the Aspire dashboard locally, Azure Monitor in the templates |
 | Tests | xUnit v3, CsCheck, Testcontainers, ArchUnitNET, Verify, Vitest, Playwright, axe-core, k6, Stryker.NET and StrykerJS |
 | Target cloud (templates only) | Azure Container Apps, PostgreSQL Flexible Server, Service Bus, Key Vault, Azure Monitor: Bicep generated from the AppHost ([ADR-017](docs/decisions/017-azure-container-apps-hosting.md)) |
@@ -109,7 +111,7 @@ talk only through integration events; the browser talks only to the BFF. Read on
   [runtime sequences](docs/architecture/04-runtime-sequences.md), [quality attributes](docs/architecture/05-quality-attributes.md)
 - [Diagram gallery](docs/diagrams/gallery.md): interactive Archify diagrams of the architecture, runtime flows,
   domain lifecycles, ERDs, the repository and the rewrite ([how they are made](docs/diagrams/README.md))
-- [Architecture decision records](docs/decisions/README.md): 21 ADRs, including what was rejected and why
+- [Architecture decision records](docs/decisions/README.md): 22 ADRs, including what was rejected and why
 
 ## Getting started
 
@@ -183,6 +185,10 @@ Each claim links to its evidence.
   [How it is verified](docs/deployment/azure.md#how-it-is-verified-locally). The same AppHost also publishes a Helm
   chart, checked for drift the same way and installed on a kind cluster in CI, where the `@smoke` tests run against it.
   [Kubernetes](docs/deployment/kubernetes.md)
+- **FHIR R4 without a FHIR store.** A discharge Bundle goes through the same intake use case, permission and outbox
+  events as the REST API; three contexts export their own data as R4 resources behind one FHIR base in the BFF, and the
+  tests validate what the export writes against the R4 core definitions.
+  [ADR-022](docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md), [sample Bundles](samples/fhir/README.md)
 - **Signed supply chain.** 16 chiseled, non-root container images on GHCR, each with an SBOM and SLSA build provenance
   attestation that `gh attestation verify` checks. [Container images](docs/deployment/container-images.md#verifying-an-image)
 - **A real rewrite, not a greenfield.** v2 replaced a 10-service .NET 9 system one bounded context at a time
@@ -193,8 +199,9 @@ Each claim links to its evidence.
 
 - **Not deployed, by design.** The Azure templates, the CD workflow and the scripts are a reference anyone can apply;
   this project never deploys them, so there is no hosted demo. They are verified locally and in CI, not against a real
-  subscription, and the SLO alerts and workbook queries have not run against real telemetry.
-  [Azure](docs/deployment/azure.md#not-verified-against-real-azure)
+  subscription, and the SLO alerts and workbook queries have not run against real telemetry. The Helm chart is installed
+  only on a throwaway kind cluster in CI, not on AKS. [Azure](docs/deployment/azure.md#not-verified-against-real-azure),
+  [Kubernetes](docs/deployment/kubernetes.md#what-is-verified-and-what-is-not)
 - **WCAG 2.2 AA conformance is partial** until the manual screen-reader checklist is run.
   [Conformance statement](docs/accessibility.md#conformance-statement)
 - **Security is self-assessed, not certified.** No active ZAP scan and no external penetration test.
@@ -203,6 +210,9 @@ Each claim links to its evidence.
   sent plus received, while the k6 ingestion alone publishes 200 events a second
   ([measured in #287](docs/architecture/05-quality-attributes.md#the-service-bus-emulators-ceiling)). The emulator can also hang at start-up; the AppHost
   restarts it once ([#276](https://github.com/artemsemdev/CareBridge/issues/276)).
+- **FHIR is a facade, not a FHIR server:** a discharge Bundle in, read and one search by case out, a curated ICD-10-CM
+  value set, no SMART on FHIR scopes, and reachable only with a BFF session.
+  [ADR-022](docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md#consequences)
 - **Single replicas where it matters.** Live updates (SignalR) and the case-read audit buffer live in one BFF replica;
   a BFF crash can lose access-audit events, which are counted and logged.
   [Audit log, "Delivery, and its limits"](docs/architecture/audit-log.md#delivery-and-its-limits)
@@ -217,9 +227,9 @@ Each release lists its known limitations in its notes ([template](.github/releas
 
 ## Roadmap
 
-Done: M0 to **M8 · Portfolio Launch**, released as `v2.0.0`. Now: follow-ups found during M8 (alert times in the
-generated demo history, tracing of the live-update relay). Next: **M9 · Stretch**: FHIR R4 intake and export, and a
-Kubernetes deployment validated on kind. Not planned: real patient data, multi-tenancy, certification. See
+Done: M0 to **M9 · Stretch**. The rewrite was released as `v2.0.0` (M8), and FHIR R4 intake and export with the Helm
+chart validated on kind as `v2.1.0` (M9). No work is planned; the future work the docs name (SMART on FHIR, an AKS
+deployment) is listed under "Later". Out of scope: real patient data, multi-tenancy, certification. See
 [ROADMAP.md](ROADMAP.md).
 
 ## Documentation map
@@ -229,11 +239,11 @@ Kubernetes deployment validated on kind. Not planned: real patient data, multi-t
 | Need | Document |
 |---|---|
 | Product intent and scope | [Domain Overview](docs/product/domain-overview.md), [System Context](docs/architecture/01-system-context.md), [Observation Reference](docs/domain/observation-reference.md) (LOINC codes, UCUM units, ranges and alert thresholds); v0.6 (historical): [PRD](docs/archive/v0.6/product/prd.md), [Core Workflows](docs/archive/v0.6/product/core-workflows.md) |
-| Architecture | [Architecture (C4 01–05)](docs/architecture/README.md), [Diagrams](docs/diagrams/README.md), [Service Catalog](docs/architecture/service-catalog.md), [API and Event Contracts](docs/architecture/api-and-event-contracts.md), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md), [Quality Attributes](docs/architecture/05-quality-attributes.md) (performance budgets, SLOs) |
+| Architecture | [Architecture (C4 01–05)](docs/architecture/README.md), [Diagrams](docs/diagrams/README.md), [Service Catalog](docs/architecture/service-catalog.md), [API and Event Contracts](docs/architecture/api-and-event-contracts.md) (REST, FHIR R4 and events; [FHIR samples](samples/fhir/README.md)), [Security and Compliance](docs/architecture/security-and-compliance.md), [Observability](docs/architecture/observability.md), [Quality Attributes](docs/architecture/05-quality-attributes.md) (performance budgets, SLOs) |
 | Security | [Threat Model (STRIDE)](docs/security/threat-model.md), [OWASP ASVS 5.0 Level 2 Checklist](docs/security/asvs-l2.md), the authenticated [ZAP baseline scan](docs/security/threat-model.md#7-zap-baseline-scan), [Security Policy](SECURITY.md) |
 | Accessibility | [WCAG 2.2 AA audit of the SPA](docs/accessibility.md): scope, method, results per criterion and screen, the manual screen-reader checklist and the conformance statement |
 | Testing | [Test strategy](docs/testing/test-strategy.md) (the 18 test types, gates, coverage and mutation), [How to write tests](docs/testing/how-to-write-tests.md) |
-| Case study | [v0.6 → v2](docs/case-study.md): the 23 findings, the nine v2 decisions, the strangler-fig delivery, before/after diagrams and metrics |
+| Case study | [v0.6 → v2](docs/case-study.md): the 23 findings, the ten v2 decisions, the strangler-fig delivery, before/after diagrams and metrics |
 | Delivery status | [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [Releases](https://github.com/artemsemdev/CareBridge/releases), [Rewrite plan](docs/v2/rewrite-plan.md), [v2 Rewrite Program](https://github.com/artemsemdev/CareBridge/issues/10), [v0.6 archive](docs/archive/v0.6/) |
 | Developer onboarding | [Local Development Guide](docs/developer/local-development.md), [Demo data](docs/developer/demo-data.md), [Releasing](docs/developer/releasing.md), [Solution Structure](docs/developer/solution-structure.md), [Components](docs/architecture/03-components.md), [API Conventions](docs/developer/api-conventions.md), [Messaging](docs/developer/messaging.md) |
 | Deployment design | [Azure Landing Zone](docs/deployment/azure.md) (a reference; this project is not deployed to Azure), [Kubernetes](docs/deployment/kubernetes.md) (a Helm chart generated by the AppHost, smoke-tested on kind), [CI/CD Pipeline](docs/deployment/ci-cd.md), [Container Images](docs/deployment/container-images.md); v0.6 (historical): [Deployment Strategy](docs/archive/v0.6/deployment/deployment-strategy.md), [Environment Strategy](docs/archive/v0.6/deployment/environments.md) |

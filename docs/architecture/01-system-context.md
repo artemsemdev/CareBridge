@@ -2,7 +2,7 @@
 
 **Document type:** Architecture: C4 level 1
 **Status:** Living document, checked against the code of v2.0.0
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 Who uses CareBridge, what it does for them, and which systems outside it it depends on. The containers inside the box
 are in [02 · Containers](02-containers.md).
@@ -87,6 +87,8 @@ The v0.6 documents described capabilities that v2 does not have, and these are d
 - **No patient-facing channel.** No patient portal, SMS or push to patients; notifications go to staff only.
 - **No platform administrator persona.** Health, dead letters and traces are operator concerns in the Aspire
   dashboard and Azure Monitor ([ADR-018](../decisions/018-identity-oidc-bff.md)).
-- **No Kubernetes, Cosmos DB or Azure SQL.** v2 runs on Azure Container Apps, PostgreSQL and Service Bus
+- **No Kubernetes cluster, Cosmos DB or Azure SQL.** v2 runs on Azure Container Apps, PostgreSQL and Service Bus
   ([ADR-015](../decisions/015-technology-stack-and-version-policy.md), [ADR-017](../decisions/017-azure-container-apps-hosting.md)).
+  The AppHost also publishes a Helm chart, which CI installs only on a throwaway kind cluster
+  ([Kubernetes](../deployment/kubernetes.md)).
   The v0.6 architecture is [archived](../archive/v0.6/README.md).

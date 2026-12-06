@@ -1,10 +1,10 @@
 # Releasing
 
 **Document type:** Developer guide
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 Every v2 milestone ended with a GitHub release: the pre-releases `v2.0.0-alpha.1` to `v2.0.0-alpha.7` for M1 to M7,
-and `v2.0.0` for M8 ([#46](https://github.com/artemsemdev/CareBridge/issues/46)). The
+`v2.0.0` for M8 ([#46](https://github.com/artemsemdev/CareBridge/issues/46)), and `v2.1.0` for M9. The
 [rewrite plan](../v2/rewrite-plan.md) also foresaw `-beta.N` for M7 and `-rc.N` for M8; neither phase was used. Since
 `v2.0.0`, releases are normal SemVer releases.
 [release-please](https://github.com/googleapis/release-please) computes the version and writes
@@ -52,7 +52,8 @@ release-please configuration ([CI checks](#ci-checks)).
 | M1 · Platform Foundation | `v2.0.0-alpha.1` | `initial-version: 2.0.0-alpha.1` in [`release-please-config.json`](../../release-please-config.json), used once because no release existed yet |
 | M2 to M7 | `v2.0.0-alpha.2` to `v2.0.0-alpha.7` | Automatic: release-please's `prerelease` versioning bumped the pre-release number at every release |
 | M8 · Portfolio Launch | `v2.0.0` | A `Release-As: 2.0.0` footer, and in the same pull request the switch to normal versioning ([switching](#switching-to-200)) |
-| After M8 | `v2.0.1`, `v2.1.0`, … | Automatic, from the commit types (below) |
+| M9 · Stretch: Interoperability & Kubernetes | `v2.1.0` | Automatic: the `feat` commits since `v2.0.0` give the next minor version |
+| After M9 | `v2.1.1`, `v2.2.0`, … | Automatic, from the commit types (below) |
 
 There was one release per milestone, so the alpha number is the milestone number; the milestone is also in the
 release title (`--title`).

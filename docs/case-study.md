@@ -3,13 +3,13 @@
 | | |
 |---|---|
 | **Document type** | Case study |
-| **Status** | Written during M8 · Portfolio Launch, before `v2.0.0` ([#109](https://github.com/artemsemdev/CareBridge/issues/109)) |
-| **Last updated** | 2026-12-05 |
+| **Status** | Written during M8 · Portfolio Launch, before `v2.0.0` ([#109](https://github.com/artemsemdev/CareBridge/issues/109)); delivery and what is left updated for M9 and `v2.1.0` |
+| **Last updated** | 2026-12-06 |
 | **Numbers as of** | `master` at `05761c4`–`175a726`, 2026-12-05; each number names its source |
 
 **In short.** I reviewed my own portfolio project and found that its documentation described a system that did not
 exist: AKS, Cosmos DB, FHIR, Key Vault and CI/CD on paper, while the code had no authentication, an in-memory "immutable"
-audit log, best-effort messaging that lost events, and a runtime out of support. I wrote down 23 findings, made nine
+audit log, best-effort messaging that lost events, and a runtime out of support. I wrote down 23 findings, made ten
 architecture decisions as ADRs, and rewrote the system as a strangler fig on trunk: one bounded context at a time,
 each cutover deleting the legacy code it replaced, a pre-release per milestone. The result is six event-driven bounded
 contexts and a BFF on .NET 11 and Aspire, where each claim in the docs points to the code or the test that backs it.
@@ -117,17 +117,18 @@ Each v2 decision is an ADR with the alternatives it rejected. One line each on t
 | [014](decisions/014-right-sized-service-decomposition.md) | 9 services and a gateway become 6 bounded contexts and a BFF | Fewer, larger services: Case and Care Plan, Observation and Care-Gap, Task and Appointment change together, so they merged. That removes the synchronous coupling of F9 and about 40 % of the per-deployable overhead; the rule is that only the BFF calls a context synchronously. |
 | [015](decisions/015-technology-stack-and-version-policy.md) | .NET 11, PostgreSQL, React; no commercially licensed core libraries | .NET 11 (STS) ends support on the same day as .NET 10 LTS, so LTS bought nothing; .NET 10 stays the fallback. PostgreSQL replaces both SQL Server and Cosmos DB. MediatR and MassTransit v9 are out because of their license changes. |
 | [016](decisions/016-messaging-wolverine-outbox.md) | Wolverine with a transactional outbox and inbox over Azure Service Bus | A dependency on Wolverine's runtime model, limited by a thin `IIntegrationEventPublisher` seam and contract tests, instead of owning a hand-rolled outbox: exactly the kind of code that failed in v0.6. |
-| [017](decisions/017-azure-container-apps-hosting.md) | Azure Container Apps through `aspire deploy`; AKS deferred | v0.6's AKS design was estimated at $240–300 a month plus cluster operations for one maintainer. Container Apps scale to zero: ≈ $63–116 a month for the demo, budget $120. Kubernetes depth moves to the stretch milestone, validated on kind. |
+| [017](decisions/017-azure-container-apps-hosting.md) | Azure Container Apps through `aspire deploy`; AKS deferred | v0.6's AKS design was estimated at $240–300 a month plus cluster operations for one maintainer. Container Apps scale to zero: ≈ $63–116 a month for the demo, budget $120. Kubernetes depth moved to the stretch milestone M9: a Helm chart generated from the AppHost and smoke-tested on kind in CI. |
 | [018](decisions/018-identity-oidc-bff.md) | OIDC BFF with cookie sessions; Keycloak locally, Entra External ID in Azure; JWT validation in every context | No token ever reaches the browser, at the cost of a stateful BFF. Duende BFF was rejected for its license, tokens in the SPA for their exposure to script, mTLS-only trust because it proves the workload, not the user. |
 | [019](decisions/019-test-strategy-and-quality-gates.md) | 18 test types, each with a tool and a gate; 80 % line coverage on the domain plus a mutation score | "Useful coverage plus mutation score" instead of a 100 % mandate, which mostly buys tests of trivial code. |
 | [020](decisions/020-live-updates-signalr-in-the-bff.md) | SignalR self-hosted in the BFF, fed by a non-durable subscription | Pushes carry ids only and may be lost (the SPA re-reads through the APIs), and the BFF is capped at one replica. Azure SignalR Service would lift the cap but costs a Standard unit and changes nothing a reviewer can see. |
 | [021](decisions/021-documentation-site-zensical.md) | Zensical on GitHub Pages | Material for MkDocs is in maintenance mode; Zensical keeps its theme with an active upstream, at the cost of a staging script that rewrites GitHub-only links before the build. |
+| [022](decisions/022-fhir-r4-facade-with-the-firely-sdk.md) | A FHIR R4 facade in each context with the Firely SDK, no FHIR store (supersedes ADR-003's Azure Health Data Services) | A discharge Bundle reuses the REST intake's use case and three contexts export their own data, so there is no second copy of patient data and nothing to deploy; the price is a facade, not a FHIR server: one search, no `Patient` resource, no SMART on FHIR. |
 
 ---
 
 ## 4. How it was delivered
 
-![Rewrite roadmap v0.6 to v2.0: the v0.6-legacy tag, M0 to M7 with their alpha releases, the four strangler-fig cutovers, M8 in progress and M9 planned](images/delivery/rewrite-roadmap.png)
+![Rewrite roadmap v0.6 to v2.1: the v0.6-legacy tag, M0 to M7 with their alpha releases, the four strangler-fig cutovers, M8 released as v2.0.0 and M9 as v2.1.0](images/delivery/rewrite-roadmap.png)
 
 *Observed from git tags, commits and GitHub milestones ([interactive timeline](diagrams/delivery/rewrite-roadmap.timeline.html),
 [dark theme](images/delivery/rewrite-roadmap-dark.png)).*
@@ -156,9 +157,10 @@ BFF to the new context and deleted the legacy services, tests, databases and pag
 | M5 · Coordination & Notifications | 8 | [`v2.0.0-alpha.5`](https://github.com/artemsemdev/CareBridge/releases/tag/v2.0.0-alpha.5) | [#83](https://github.com/artemsemdev/CareBridge/issues/83): Task, Appointment and Notification services and SQL Server deleted |
 | M6 · Audit & Insights | 7 | [`v2.0.0-alpha.6`](https://github.com/artemsemdev/CareBridge/releases/tag/v2.0.0-alpha.6) | [#89](https://github.com/artemsemdev/CareBridge/issues/89): Audit and Reporting services, the gateway, the shared libraries, the legacy SPA, RabbitMQ and Compose deleted |
 | M7 · Production Hardening | 17 | [`v2.0.0-alpha.7`](https://github.com/artemsemdev/CareBridge/releases/tag/v2.0.0-alpha.7) | — |
-| M8 · Portfolio Launch | 11 (6 open) | `v2.0.0`, not yet cut ([#110](https://github.com/artemsemdev/CareBridge/issues/110)) | — |
+| M8 · Portfolio Launch | 17 | [`v2.0.0`](https://github.com/artemsemdev/CareBridge/releases/tag/v2.0.0) | — |
+| M9 · Stretch: Interoperability & Kubernetes | 4 | [`v2.1.0`](https://github.com/artemsemdev/CareBridge/releases/tag/v2.1.0) | — |
 
-*Issue counts from the [GitHub milestones](https://github.com/artemsemdev/CareBridge/milestones) on 2026-12-05, epics
+*Issue counts from the [GitHub milestones](https://github.com/artemsemdev/CareBridge/milestones) on 2026-12-06, epics
 included.* After #89 the solution holds only v2 projects, and an architecture test fails if a legacy project comes back.
 
 **Small changes, checked on every pull request.** One issue, one short-lived branch, one squash-merged pull request with
@@ -169,9 +171,9 @@ dependency review, gitleaks and Trivy. Releases are cut by release-please with k
 ([template](https://github.com/artemsemdev/CareBridge/blob/master/.github/release-notes-template.md)).
 
 **Forecast against actual.** The plan sized the work at about 144 ideal days and forecast `v2.0.0` for 2027-08-20 at
-about 4 focused days a week ([rewrite plan §5](v2/rewrite-plan.md#5-delivery-plan)). The milestones actually closed
-between 2026-12-02 and 2026-12-05. The forecast was never re-baselined because the work outran it; the milestone due
-dates on GitHub are still the original ones.
+about 4 focused days a week ([rewrite plan §5](v2/rewrite-plan.md#5-delivery-plan)). M0 to M8 actually closed
+between 2026-12-02 and 2026-12-05, and the stretch milestone M9 on 2026-12-06. The forecast was never re-baselined
+because the work outran it; the milestone due dates on GitHub are still the original ones.
 
 ---
 
@@ -278,11 +280,14 @@ The alert-latency waterfall behind the "one reading" row:
 - **Security is self-assessed**: no active ZAP scan, no external penetration test; 32 ASVS requirements are partially met.
 - **One BFF replica** carries the live updates and the case-read audit buffer, so a BFF crash can lose access-audit
   events ([ADR-020](decisions/020-live-updates-signalr-in-the-bff.md), [audit log](architecture/audit-log.md)).
-- **M8** ends with the `v2.0.0` release ([#110](https://github.com/artemsemdev/CareBridge/issues/110)).
-- **M9 · Stretch** has started: FHIR R4 intake with the Firely SDK ([#114](https://github.com/artemsemdev/CareBridge/issues/114),
-  [ADR-022](decisions/022-fhir-r4-facade-with-the-firely-sdk.md)) is in; the FHIR R4 export
-  ([#115](https://github.com/artemsemdev/CareBridge/issues/115)) and a Kubernetes deployment validated on kind
-  ([#116](https://github.com/artemsemdev/CareBridge/issues/116)) are planned.
+- **FHIR is a facade, not a FHIR server.** M9 (`v2.1.0`) added FHIR R4 intake of a discharge Bundle and a read-only
+  export of care plans, tasks and readings ([#114](https://github.com/artemsemdev/CareBridge/issues/114),
+  [#115](https://github.com/artemsemdev/CareBridge/issues/115), [ADR-022](decisions/022-fhir-r4-facade-with-the-firely-sdk.md)):
+  one search, by the patient of a case, a curated ICD-10-CM value set, and no SMART on FHIR scopes.
+- **Kubernetes on kind only.** The Helm chart the AppHost publishes is smoke-tested on a kind cluster in CI
+  ([#116](https://github.com/artemsemdev/CareBridge/issues/116)), not deployed to AKS; what AKS would change is a design
+  note ([Kubernetes](deployment/kubernetes.md#what-changes-on-aks)).
+- **No planned work.** M0 to M9 are closed ([ROADMAP.md](../ROADMAP.md)).
 
 ---
 

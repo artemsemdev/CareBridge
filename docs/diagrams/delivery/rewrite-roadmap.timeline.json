@@ -2,8 +2,8 @@
   "schema_version": 1,
   "diagram_type": "timeline",
   "meta": {
-    "title": "CareBridge rewrite roadmap: v0.6 to v2.0",
-    "subtitle": "Observed from git tags, commits and GitHub milestones (UTC). M0 to M8 are done: M1 to M7 released as alphas, M8 as v2.0.0 on 2026-12-05. M9 is planned.",
+    "title": "CareBridge rewrite roadmap: v0.6 to v2.1",
+    "subtitle": "Observed from git tags, commits and GitHub milestones (UTC). M0 to M9 are done: M1 to M7 released as alphas, M8 as v2.0.0 on 2026-12-05 and M9 as v2.1.0 on 2026-12-06.",
     "output": "docs/diagrams/delivery/rewrite-roadmap.timeline.html",
     "locale": "en",
     "quality_profile": "showcase",
@@ -13,7 +13,7 @@
       "url": "https://github.com/artemsemdev/CareBridge.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "6feed9bd14eb5b08ec0d1c00141635d9d5485d38"
+      "revision": "402889e57b1785a2fed4ae3b390918d699af7c2d"
     },
     "legend": {
       "mode": "hidden"
@@ -79,8 +79,8 @@
       "sources": [
         {
           "path": "CHANGELOG.md",
-          "line": 269,
-          "end_line": 273,
+          "line": 307,
+          "end_line": 311,
           "label": "0.6-legacy"
         },
         {
@@ -123,7 +123,7 @@
       "sources": [
         {
           "path": "ROADMAP.md",
-          "line": 24,
+          "line": 29,
           "label": "M0"
         },
         {
@@ -158,12 +158,12 @@
       "sources": [
         {
           "path": "CHANGELOG.md",
-          "line": 211,
+          "line": 249,
           "label": "2.0.0-alpha.1"
         },
         {
           "path": "ROADMAP.md",
-          "line": 23,
+          "line": 28,
           "label": "M1"
         }
       ]
@@ -178,12 +178,12 @@
       "sources": [
         {
           "path": "CHANGELOG.md",
-          "line": 179,
+          "line": 217,
           "label": "2.0.0-alpha.2"
         },
         {
           "path": "ROADMAP.md",
-          "line": 22,
+          "line": 27,
           "label": "M2"
         }
       ]
@@ -213,12 +213,12 @@
       "sources": [
         {
           "path": "CHANGELOG.md",
-          "line": 147,
+          "line": 185,
           "label": "2.0.0-alpha.3"
         },
         {
           "path": "ROADMAP.md",
-          "line": 21,
+          "line": 26,
           "label": "M3"
         }
       ]
@@ -248,12 +248,12 @@
       "sources": [
         {
           "path": "CHANGELOG.md",
-          "line": 112,
+          "line": 150,
           "label": "2.0.0-alpha.4"
         },
         {
           "path": "ROADMAP.md",
-          "line": 20,
+          "line": 25,
           "label": "M4"
         }
       ]
@@ -283,12 +283,12 @@
       "sources": [
         {
           "path": "CHANGELOG.md",
-          "line": 82,
+          "line": 120,
           "label": "2.0.0-alpha.5"
         },
         {
           "path": "ROADMAP.md",
-          "line": 19,
+          "line": 24,
           "label": "M5"
         }
       ]
@@ -318,12 +318,12 @@
       "sources": [
         {
           "path": "CHANGELOG.md",
-          "line": 47,
+          "line": 85,
           "label": "2.0.0-alpha.6"
         },
         {
           "path": "ROADMAP.md",
-          "line": 18,
+          "line": 23,
           "label": "M6"
         }
       ]
@@ -338,27 +338,32 @@
       "sources": [
         {
           "path": "CHANGELOG.md",
-          "line": 12,
+          "line": 50,
           "label": "2.0.0-alpha.7"
         },
         {
           "path": "ROADMAP.md",
-          "line": 17,
+          "line": 22,
           "label": "M7"
         }
       ]
     },
     {
       "id": "m8",
-      "at": "2026-12-05T18:00:00Z",
+      "at": "2026-12-05T18:42:47Z",
       "title": "M8 Portfolio Launch: v2.0.0",
-      "detail": "The final release of the rewrite, set with Release-As: 2.0.0, without a beta or release-candidate phase: synthetic demo data with an on-demand reset, one-click persona sign-in and a product tour, Archify diagrams with a guided story, the C4 docs rewritten and v0.6 archived, the README, a case study and the documentation site. The milestone closed and v2.0.0 was released on 2026-12-05, after the pinned commit (6feed9b).",
+      "detail": "The final release of the rewrite, set with Release-As: 2.0.0, without a beta or release-candidate phase: synthetic demo data with an on-demand reset, one-click persona sign-in and a product tour, Archify diagrams with a guided story, the C4 docs rewritten and v0.6 archived, the README, a case study and the documentation site. The v2.0.0 release was published at this time; the milestone closed three minutes later.",
       "lane": "release",
       "sources": [
         {
           "path": "ROADMAP.md",
-          "line": 9,
+          "line": 21,
           "label": "M8 scope"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "line": 12,
+          "label": "2.0.0"
         },
         {
           "path": "docs/v2/rewrite-plan.md",
@@ -370,25 +375,28 @@
     },
     {
       "id": "m9",
-      "at": "2026-12-05T18:00:00Z",
-      "title": "M9 Stretch planned, not started",
-      "detail": "Open after v2.0.0: FHIR R4 intake (#114) and export (#115), and a Kubernetes deployment validated on kind (#116). First to be cut if the schedule slips.",
-      "lane": "plan",
+      "at": "2026-12-06T03:37:37Z",
+      "title": "M9 Stretch: v2.1.0",
+      "detail": "4 issues: FHIR R4 intake of a discharge Bundle (#114) and a read-only export of CarePlan, Task and Observation (#115) with the Firely SDK (ADR-022), and a Helm chart published from the AppHost and smoke-tested on kind in CI (#116). Its last issue closed at this time; v2.1.0 was released on 2026-12-06, after the pinned commit. The program's last milestone.",
+      "lane": "release",
+      "kind": "recovery",
       "sources": [
         {
-          "path": "ROADMAP.md",
-          "line": 13,
-          "label": "Next: M9"
+          "path": "docs/decisions/022-fhir-r4-facade-with-the-firely-sdk.md",
+          "line": 36,
+          "end_line": 116,
+          "label": "ADR-022: intake and export"
+        },
+        {
+          "path": "docs/deployment/kubernetes.md",
+          "line": 1,
+          "end_line": 15,
+          "label": "Helm chart on kind"
         },
         {
           "path": "docs/v2/rewrite-plan.md",
           "line": 213,
           "label": "M9 plan"
-        },
-        {
-          "path": "docs/v2/rewrite-plan.md",
-          "line": 218,
-          "label": "Scope cut line"
         }
       ]
     }
@@ -401,16 +409,15 @@
         "Releases M1 to M7: the creation time of each git tag v2.0.0-alpha.N; the GitHub release and the milestone closed within two minutes of it.",
         "M0: the time its GitHub milestone closed. Cutovers: the merge commit of each cutover PR on master.",
         "v0.6: the commit the v0.6-legacy tag points to, and the time the tag was created.",
-        "M8 and v2.0.0: released on 2026-12-05 after the pinned commit (17:26 UTC). This diagram was rendered before the tag existed, so the event marks the day at 18:00 UTC, not the tag's time. M9: its state at the release."
+        "M8 and v2.0.0: the time the v2.0.0 release was published. M9: the time its last issue (#116) closed; v2.1.0 was released later the same day."
       ]
     },
     {
       "dot": "amber",
       "title": "Plan against actual",
       "items": [
-        "The rewrite plan forecast M0 for 2026-12-18, M7 for 2027-07-16 and M8 for 2027-08-20, at about four focused days a week.",
-        "M0 to M8 closed between 2026-12-02 and 2026-12-05.",
-        "The plan's due date for M9 (2027-09-10) is unchanged."
+        "The rewrite plan forecast M0 for 2026-12-18, M7 for 2027-07-16, M8 for 2027-08-20 and M9 for 2027-09-10, at about four focused days a week.",
+        "M0 to M8 closed between 2026-12-02 and 2026-12-05, and M9 on 2026-12-06."
       ]
     },
     {
@@ -418,7 +425,7 @@
       "title": "Reading the axis",
       "items": [
         "One clock in UTC for every lane. The hatched band compresses the quiet months between v0.6 and the rewrite; inside each segment distances are proportional.",
-        "Colours: green, a released milestone; orange, a step of the strangler fig; blue, a decision or a tag; grey, v0.6 work or a milestone not finished."
+        "Colours: green, a released milestone; orange, a step of the strangler fig; blue, a decision or a tag; grey, v0.6 work."
       ]
     }
   ]

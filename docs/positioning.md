@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Current for v2 (M8 · Portfolio Launch, before `v2.0.0`); first drafted in M0 ([#23](https://github.com/artemsemdev/CareBridge/issues/23)), refreshed for v2 in [#109](https://github.com/artemsemdev/CareBridge/issues/109) |
-| **Last updated** | 2026-12-05 |
+| **Status** | Current for `v2.1.0` (M9 · Stretch done); first drafted in M0 ([#23](https://github.com/artemsemdev/CareBridge/issues/23)), refreshed for v2 in [#109](https://github.com/artemsemdev/CareBridge/issues/109) and for M9 at `v2.1.0` |
+| **Last updated** | 2026-12-06 |
 | **Applies to** | `master`: the v2 code. The v0.6 code was deleted at the last cutover ([#89](https://github.com/artemsemdev/CareBridge/issues/89)); the tag `v0.6-legacy` keeps it |
 | **Reused in** | GitHub "About" card, README, LinkedIn, CV, recruiter messages |
 
@@ -30,12 +30,14 @@ runs on **synthetic data** only. A blurb that implies a live Azure system, a tea
 | Observability | OpenTelemetry to the console, a correlation id | OpenTelemetry logs, metrics and traces, W3C trace context across HTTP and messages, the Aspire dashboard; Azure Monitor in the templates |
 | Frontend | React 19, Tailwind 3, 6 pages, no tests | React 19, TypeScript, Tailwind 4, TanStack Router and Query, clients generated from OpenAPI, Storybook |
 | Tests | 140 unit tests | 18 test types defined, 16 of them running in CI ([test strategy](testing/test-strategy.md#3-test-type-matrix)) |
-| CI/CD and hosting | None; Docker Compose | GitHub Actions with security gates (CodeQL, dependency review, gitleaks, Trivy), signed images with SBOMs; Azure Container Apps Bicep generated from the AppHost, **never deployed** |
+| CI/CD and hosting | None; Docker Compose | GitHub Actions with security gates (CodeQL, dependency review, gitleaks, Trivy), signed images with SBOMs; Azure Container Apps Bicep generated from the AppHost, **never deployed**; a Helm chart generated from the same AppHost, smoke-tested on kind in CI only |
+| Interoperability | FHIR described in the docs (Azure Health Data Services), never built | A FHIR R4 facade with the Firely SDK: intake of a discharge Bundle and a read-only export of care plans, tasks and readings, with no FHIR store ([ADR-022](decisions/022-fhir-r4-facade-with-the-firely-sdk.md)) |
 | Process | 12 ADRs, PRD, personas, NFRs | GitHub issues with acceptance criteria, ADR-013 to ADR-022, a ruleset on `master`, Conventional Commits, a pre-release per milestone, Archify diagrams, a documentation site |
 
-**Not built, so never claim it:** a hosted demo or any Azure deployment; AKS or Kubernetes (planned in M9, on kind);
-a FHIR export or FHIR server (only the FHIR R4 intake facade of #114 exists; the export is planned in M9); Cosmos DB and Azure Health Data Services (descoped); real patient data, certification,
-multi-tenancy (not planned).
+**Not built, so never claim it:** a hosted demo or any Azure deployment; AKS or any hosted Kubernetes cluster (the Helm
+chart runs only on a throwaway kind cluster in CI); a FHIR server or store, SMART on FHIR or a machine FHIR client (the
+FHIR R4 facade does discharge intake and a read-only export through the BFF, with a signed-in session); Cosmos DB and
+Azure Health Data Services (descoped); real patient data, certification, multi-tenancy (not planned).
 
 ---
 
@@ -133,8 +135,9 @@ wolverine  postgresql  azure-service-bus  azure-container-apps  bicep
 react  typescript  opentelemetry  healthcare  care-coordination  synthetic-data  portfolio
 ```
 
-**Left out on purpose:** `fhir` and `kubernetes` until M9 delivers them ([#114](https://github.com/artemsemdev/CareBridge/issues/114),
-[#116](https://github.com/artemsemdev/CareBridge/issues/116)); `aks`, `cosmos-db` and `rabbitmq` (not in the code);
+**Left out on purpose:** `fhir` and `kubernetes`, held back until M9 delivered them ([#114](https://github.com/artemsemdev/CareBridge/issues/114),
+[#116](https://github.com/artemsemdev/CareBridge/issues/116)); adding them now means dropping two of the 20 above.
+Also left out: `aks`, `cosmos-db` and `rabbitmq` (not in the code);
 `azure` alone (it would suggest a deployment; `azure-container-apps` and `bicep` say what exists).
 
 ---
@@ -149,7 +152,7 @@ needs them. Every number is backed by the evidence listed under the blurbs; upda
 > CareBridge is an open-source care coordination platform for the first 30 days after a hospital discharge, built on
 > synthetic data. I found that its first version's documentation described a system that didn't exist: no
 > authentication, an in-memory audit trail, messaging that lost events, an unsupported runtime. So I wrote a 23-finding
-> assessment and nine ADRs, and rewrote it incrementally as a strangler fig: ten .NET 9 deployables became six
+> assessment and ten ADRs, and rewrote it incrementally as a strangler fig: ten .NET 9 deployables became six
 > event-driven bounded contexts and a backend-for-frontend on .NET 11 and Aspire, one context at a time, each cutover
 > deleting the code it replaced. Today it has a transactional outbox, OIDC with no tokens in the browser, a hash-chained
 > audit log, 18 kinds of tests with an 83 % mutation score, and docs where every claim links to the code that backs it.
@@ -171,8 +174,8 @@ needs them. Every number is backed by the evidence listed under the blurbs; upda
 **Leadership** (technical leadership of a solo project; no team is implied):
 
 > Led the v0.6 → v2 rewrite of CareBridge end to end: wrote the technical assessment (23 findings across security,
-> reliability and docs accuracy), recorded nine ADRs with rejected alternatives, planned 10 milestones as GitHub issues
-> with acceptance criteria, and delivered the first eight as a strangler fig on trunk, with a pre-release per milestone
+> reliability and docs accuracy), recorded ten ADRs with rejected alternatives, planned 10 milestones as GitHub issues
+> with acceptance criteria, and delivered all ten as a strangler fig on trunk, with a release per milestone
 > and the legacy code deleted at each of four cutovers.
 
 ### 6.3 LinkedIn project blurb
@@ -206,15 +209,15 @@ needs them. Every number is backed by the evidence listed under the blurbs; upda
 |---|---|
 | 10 deployables → 6 bounded contexts and a BFF | [Case study §7](case-study.md#7-metrics), [ADR-014](decisions/014-right-sized-service-decomposition.md) |
 | 23 findings | [Rewrite plan §2.3](v2/rewrite-plan.md#23-findings) |
-| Nine ADRs (ADR-013 to ADR-021) | [Decisions](decisions/README.md) |
-| 10 milestones planned, the first eight (M0–M7) delivered, a pre-release per milestone, four cutovers | [Case study §4](case-study.md#4-how-it-was-delivered), [releases](https://github.com/artemsemdev/CareBridge/releases) (M0 had no release; `v2.0.0` closes M8) |
+| Ten ADRs (ADR-013 to ADR-022) | [Decisions](decisions/README.md) |
+| 10 milestones planned and all ten (M0–M9) delivered, a release per milestone, four cutovers | [Case study §4](case-study.md#4-how-it-was-delivered), [releases](https://github.com/artemsemdev/CareBridge/releases) (M0 had no release; `v2.0.0` closes M8, `v2.1.0` M9) |
 | 140 unit tests → 18 test types | [Rewrite plan §2.1](v2/rewrite-plan.md#21-inventory), [test strategy §3](testing/test-strategy.md#3-test-type-matrix) (16 of the 18 run in CI) |
 | Domain line coverage 99 % | 98.7–99.8 % per domain project in CI ([case study §7](case-study.md#7-metrics)) |
 | Mutation score 83 % | 83.2 % of 1,924 mutants ([test strategy §4.5](testing/test-strategy.md#45-mutation-testing)) |
 | 200 readings/s; ingestion, dashboard and case-list p95 under 50 ms | Ingestion p95 41 ms, dashboard p95 23 ms, case list p95 13 ms on a GitHub runner ([quality attributes](architecture/05-quality-attributes.md#measured)) |
 | No tokens in the browser | [ADR-018](decisions/018-identity-oidc-bff.md), [`SessionTests`](../tests/Bff.Tests/SessionTests.cs) |
 
-When `v2.0.0` ships, add "released as v2.0.0" where it helps, and keep "not deployed" until the project is.
+Add the current release ("released as v2.1.0") where it helps, and keep "not deployed" until the project is.
 
 ---
 
