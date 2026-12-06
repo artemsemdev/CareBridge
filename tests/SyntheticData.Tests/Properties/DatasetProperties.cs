@@ -15,6 +15,9 @@ public sealed class DatasetProperties
 {
     private const long Iterations = 200;
 
+    /// <summary>The days insights' charts show by default (<c>QueryParameters.DefaultRangeDays</c> in Insights.Api).</summary>
+    private const int InsightsDefaultRangeDays = 30;
+
     private static readonly RuleCatalog Rules = RuleCatalog.LoadEmbedded();
 
     /// <summary>Any seed, a day from 2026 to 2035, and 0 to 120 generated patients.</summary>
@@ -82,6 +85,27 @@ public sealed class DatasetProperties
                     reading.EffectiveAt.ShouldBeGreaterThanOrEqualTo(discharged, $"{patient.PatientRef} {reading}");
                     reading.EffectiveAt.ShouldBeLessThan(today, $"{patient.PatientRef} {reading}");
                     reading.EffectiveAt.Offset.ShouldBe(TimeSpan.Zero);
+                }
+            }
+        }, iter: Iterations);
+
+    [Fact]
+    public void EveryReading_AndSoEveryAlert_LandsOnADayOfInsightsDefaultChart() =>
+        Datasets.Sample(dataset =>
+        {
+            // Insights counts an alert on the day of the reading that raised it (#306), and its charts show the last 30 UTC
+            // days, today included, by default (QueryParameters.DefaultRangeDays). So the whole history is on the chart.
+            var firstChartDay = dataset.Today.AddDays(-(InsightsDefaultRangeDays - 1));
+            foreach (var patient in dataset.Patients)
+            {
+                foreach (var reading in patient.Readings)
+                {
+                    DateOnly.FromDateTime(reading.EffectiveAt.UtcDateTime).ShouldBeGreaterThanOrEqualTo(firstChartDay, $"{patient.PatientRef} {reading}");
+                }
+
+                foreach (var episode in patient.Episodes)
+                {
+                    episode.Start.ShouldBeGreaterThanOrEqualTo(firstChartDay, $"{patient.PatientRef} {episode}");
                 }
             }
         }, iter: Iterations);

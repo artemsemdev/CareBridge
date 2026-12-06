@@ -76,7 +76,10 @@ internal static class ContractScenario
                 var alertId = NewId();
                 var severity = (Mo.AlertSeverity)random.Next(4);
                 var raisedAt = opened.AddHours(random.Next(3, 400));
-                Add(raisedAt, new Mo.AlertRaised(alertId, caseId, Mo.AlertType.Threshold, severity, raisedAt, "threshold.oxygen-saturation", 1));
+                // A reading from a few minutes before the alert, or one that arrived days late (counted on its own day).
+                var effectiveAt = random.Next(3) == 0 ? raisedAt.AddDays(-random.Next(1, 10)) : raisedAt.AddMinutes(-2);
+                Add(raisedAt, new Mo.AlertRaised(
+                    alertId, caseId, Mo.AlertType.Threshold, severity, raisedAt, "threshold.oxygen-saturation", 1, EffectiveAt: effectiveAt));
                 if (random.Next(2) == 0)
                 {
                     Add(raisedAt.AddMinutes(20), new Mo.AlertEscalated(alertId, caseId, Mo.AlertType.Threshold, severity, raisedAt, raisedAt.AddMinutes(20), "threshold.oxygen-saturation"));

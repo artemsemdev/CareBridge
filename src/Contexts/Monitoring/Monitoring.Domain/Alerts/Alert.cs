@@ -22,6 +22,12 @@ namespace Monitoring.Domain.Alerts;
 /// way afterwards.
 /// </para>
 /// <para>
+/// <b>Two times.</b> <see cref="RaisedAt"/> is when monitoring raised the alert, by its own clock: the SLA, escalation,
+/// the de-duplication window and the latency budgets count from it, because nobody can act on an alert before it exists.
+/// <see cref="EffectiveAt"/> is when the reading that raised a rule alert was taken. The two differ when readings arrive
+/// late (a device's batch, or the demo's back-dated history, #306); insights counts an alert on the day of its reading.
+/// </para>
+/// <para>
 /// <b>Repeats.</b> A rule alert absorbs later hits of the same rule for the same case while it is the case's
 /// de-duplication target for that rule (<see cref="DeduplicationKey"/>, see <see cref="AlertDeduplication"/>): each new
 /// anchor observation is added to <see cref="ObservationIds"/> and counted in <see cref="RepeatCount"/>. The evidence
@@ -98,8 +104,21 @@ public sealed class Alert : AggregateRoot
     /// <summary>Gets the missed milestone of a <see cref="AlertType.MissedMilestone"/> alert, from care-management.</summary>
     public Guid? MilestoneId { get; private init; }
 
-    /// <summary>Gets when the alert was raised.</summary>
+    /// <summary>
+    /// Gets when the alert was raised: when the rules evaluated the hit (or the missed milestone arrived), by monitoring's
+    /// clock. The acknowledgement SLA, escalation and the de-duplication window count from it.
+    /// </summary>
     public DateTimeOffset RaisedAt { get; }
+
+    /// <summary>
+    /// Gets when the reading that raised a rule alert was taken: the effective time of <see cref="ObservationId"/> (the
+    /// threshold hit's reading, the trend's anchor), as the <see cref="Evidence"/> records it. Usually earlier than
+    /// <see cref="RaisedAt"/> by however long the reading took to arrive and be evaluated (a fast device clock can put it
+    /// up to <see cref="Observations.EffectiveTime.ClockSkew"/> later). <see langword="null"/> for a missed milestone,
+    /// which has no reading.
+    /// </summary>
+    public DateTimeOffset? EffectiveAt =>
+        Evidence?.Readings.FirstOrDefault(reading => reading.ObservationId == ObservationId)?.EffectiveAt;
 
     /// <summary>Gets when its latest hit was evaluated: <see cref="RaisedAt"/> until a repeat.</summary>
     public DateTimeOffset LastOccurredAt { get; private set; }
@@ -156,9 +175,10 @@ public sealed class Alert : AggregateRoot
     };
 
     /// <summary>
-    /// Raises an alert from a rule hit, at the hit's evaluation time, and records <see cref="AlertRaised"/>. The alert
-    /// becomes its case's de-duplication target for the rule. Whether the hit should raise a new alert at all is
-    /// <see cref="AlertDeduplication.Decide"/>'s question.
+    /// Raises an alert from a rule hit, at the hit's evaluation time (<see cref="RaisedAt"/>; the reading's own time is
+    /// <see cref="EffectiveAt"/>), and records <see cref="AlertRaised"/>. The alert becomes its case's de-duplication
+    /// target for the rule. Whether the hit should raise a new alert at all is <see cref="AlertDeduplication.Decide"/>'s
+    /// question.
     /// </summary>
     /// <param name="hit">The hit.</param>
     /// <returns>The new alert.</returns>

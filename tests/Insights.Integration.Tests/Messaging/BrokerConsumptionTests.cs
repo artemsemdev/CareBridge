@@ -80,6 +80,40 @@ public sealed class BrokerConsumptionTests(InsightsIntegrationFixture fixture)
     }
 
     [IntegrationFact]
+    public async Task AlertRaised_FromABackDatedReading_OverTheBroker_CountsOnTheReadingsDay()
+    {
+        // The demo generator's history (#306): monitoring raises the alert now, from a reading taken 12 days ago.
+        var now = DateTimeOffset.UtcNow;
+        var takenAt = now.AddDays(-12);
+        var raised = new Monitoring.Contracts.AlertRaised(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Monitoring.Contracts.AlertType.Threshold,
+            Monitoring.Contracts.AlertSeverity.Low,
+            now,
+            "threshold.heart-rate",
+            1,
+            Guid.CreateVersion7(),
+            EffectiveAt: takenAt);
+        var readingDayBefore = await RaisedLowOnAsync(takenAt);
+        var todayBefore = await RaisedLowOnAsync(now);
+
+        await fixture.SendAsync(raised, Guid.CreateVersion7());
+
+        await Eventually.UntilAsync(
+            async _ => await InsightsIntegrationFixture.ScalarAsync(fixture.Database, "select count(*) from alert_state where case_id = @id", raised.CaseId) == 1,
+            Timeout,
+            "the alert is projected",
+            cancellationToken: CancellationToken);
+        (await RaisedLowOnAsync(takenAt)).ShouldBe(readingDayBefore + 1, "the alert counts on the day of its reading");
+        (await RaisedLowOnAsync(now)).ShouldBe(todayBefore, "not on the day monitoring raised it");
+        (await InsightsIntegrationFixture.ScalarAsync(
+            fixture.Database,
+            "select count(*) from event_archive where case_id = @id and (payload ->> 'effectiveAt')::timestamptz < (payload ->> 'raisedAt')::timestamptz",
+            raised.CaseId)).ShouldBe(1, "the archive keeps the reading's time, so a rebuild counts the alert on the same day");
+    }
+
+    [IntegrationFact]
     public async Task Dashboard_OverTheBroker_IsWhatTheArchiveSays()
     {
         var events = ContractScenario.Generate(seed: 99, cases: 3, DateTimeOffset.UtcNow);
@@ -100,6 +134,11 @@ public sealed class BrokerConsumptionTests(InsightsIntegrationFixture fixture)
         var dashboard = (await cora.GetFromJsonAsync<DashboardSummary>("/api/v1/insights/dashboard", Json, CancellationToken)).ShouldNotBeNull();
         dashboard.ShouldBe(InsightsReadModels.Dashboard(await OracleAsync(), dashboard.AsOf));
     }
+
+    private Task<long> RaisedLowOnAsync(DateTimeOffset instant) =>
+        InsightsIntegrationFixture.ScalarAsync(
+            fixture.Database,
+            $"select coalesce(sum(raised), 0) from alert_stats_daily where day = '{AlertDayStats.DayOf(instant):yyyy-MM-dd}' and severity = 'Low'");
 
     private async Task<ProjectionState> OracleAsync()
     {

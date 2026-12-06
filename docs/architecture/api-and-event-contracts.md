@@ -223,6 +223,7 @@ Published by monitoring; subscriptions `audit`, `coordination`, `notifications`,
 | `ruleVersion` | integer or null | no |
 | `observationId` | uuid or null | no |
 | `milestoneId` | uuid or null | no |
+| `effectiveAt` | date-time or null | no |
 
 #### `carebridge.monitoring.alert-resolved.v1`
 

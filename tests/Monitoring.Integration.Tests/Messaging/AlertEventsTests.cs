@@ -13,7 +13,8 @@ namespace Monitoring.Integration.Tests.Messaging;
 
 /// <summary>
 /// The alert lifecycle end to end, on PostgreSQL and the Service Bus emulator: an abnormal reading raises an alert within
-/// a bounded wait and <c>alert-raised</c> reaches the broker through the outbox; a Critical alert nobody acknowledges is
+/// a bounded wait and <c>alert-raised</c> reaches the broker through the outbox, with the reading's effective time next to
+/// the raise time, also for a back-dated reading; a Critical alert nobody acknowledges is
 /// escalated by its scheduled message on the durable local queue (the SLA is a few seconds here); acknowledging and
 /// resolving publish their events. No event carries the reading, the title or the note. Every reading is synthetic.
 /// </summary>
@@ -49,13 +50,33 @@ public sealed class AlertEventsTests(MonitoringIntegrationFixture fixture, ITest
             alert.GetProperty("raisedAt").GetDateTimeOffset(),
             "threshold.heart-rate",
             1,
-            observationId));
+            observationId,
+            EffectiveAt: ReadingTime(alert)));
         JsonElement.Parse(json).EnumerateObject().Select(property => property.Name).ShouldBe(
-            ["alertId", "caseId", "alertType", "severity", "raisedAt", "ruleCode", "ruleVersion", "observationId", "milestoneId"],
+            ["alertId", "caseId", "alertType", "severity", "raisedAt", "ruleCode", "ruleVersion", "observationId", "milestoneId", "effectiveAt"],
             "ids, codes and instants only: never the reading, its unit or the title");
         json.ShouldNotContain("/min");
         json.ShouldNotContain("High heart rate");
         output.WriteLine($"Alert {alertId}: {message.Subject} delivered as message {message.MessageId}.");
+    }
+
+    [IntegrationFact]
+    public async Task BackDatedReading_PublishesAlertRaised_WithTheReadingsTime_AndTheRaiseTime()
+    {
+        using var client = fixture.CreateClient(Personas.Cora);
+        var caseId = Guid.CreateVersion7();
+        var takenAt = DateTimeOffset.UtcNow.AddDays(-9);
+        var before = DateTimeOffset.UtcNow;
+        await RecordAsync(client, caseId, code: "8867-4", value: 134m, unit: "/min", effectiveAt: takenAt);
+
+        var alert = await WaitForAlertAsync(client, caseId, element => true, "a back-dated 134 /min raises an alert");
+
+        var message = await fixture.ReadTapAsync(MonitoringIntegrationFixture.AlertRaisedTopic, alert.GetProperty("id").GetGuid(), Timeout);
+        var raised = JsonSerializer.Deserialize<AlertRaised>(message.Body.ToString(), IntegrationEventJson.Options).ShouldNotBeNull();
+        raised.EffectiveAt.ShouldBe(ReadingTime(alert));
+        raised.EffectiveAt!.Value.ShouldBe(takenAt, TimeSpan.FromMilliseconds(1), "the reading's own time: insights counts the alert on its day");
+        raised.RaisedAt.ShouldBe(alert.GetProperty("raisedAt").GetDateTimeOffset());
+        raised.RaisedAt.ShouldBeGreaterThanOrEqualTo(before.AddSeconds(-1), "monitoring raises it when the reading arrives");
     }
 
     [IntegrationFact]
@@ -107,17 +128,30 @@ public sealed class AlertEventsTests(MonitoringIntegrationFixture fixture, ITest
         json.ShouldNotContain(Personas.DrLee.Subject);
     }
 
-    private static async Task<Guid> RecordAsync(HttpClient client, Guid caseId, string code, decimal value, string unit)
+    private static async Task<Guid> RecordAsync(
+        HttpClient client, Guid caseId, string code, decimal value, string unit, DateTimeOffset? effectiveAt = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/observations")
         {
-            Content = JsonContent.Create(new { caseId, code, value, unit, effectiveAt = DateTimeOffset.UtcNow.AddMinutes(-5), source = "device" }),
+            Content = JsonContent.Create(new
+            {
+                caseId,
+                code,
+                value,
+                unit,
+                effectiveAt = effectiveAt ?? DateTimeOffset.UtcNow.AddMinutes(-5),
+                source = "device",
+            }),
         };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
         using var response = await client.SendAsync(request, CancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(CancellationToken));
         return JsonElement.Parse(await response.Content.ReadAsStringAsync(CancellationToken)).GetProperty("id").GetGuid();
     }
+
+    // The effective time of the reading that raised the alert, as monitoring stored it: its evidence's only reading.
+    private static DateTimeOffset ReadingTime(JsonElement alert) =>
+        alert.GetProperty("evidence").GetProperty("readings")[0].GetProperty("effectiveAt").GetDateTimeOffset();
 
     private static Task<JsonElement> WaitForAlertAsync(HttpClient client, Guid caseId, Func<JsonElement, bool> until, string because) =>
         Eventually.ReturnsAsync(

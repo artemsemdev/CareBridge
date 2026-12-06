@@ -107,6 +107,7 @@ internal sealed class AlertConfiguration : IEntityTypeConfiguration<Alert>
         builder.Property(alert => alert.DeduplicationKey).HasMaxLength(RuleIdMaxLength);
         builder.Ignore(alert => alert.DomainEvents);
         builder.Ignore(alert => alert.IsResolved);
+        builder.Ignore(alert => alert.EffectiveAt);
 
         builder.Property<int>(SeverityRankProperty)
             .HasComputedColumnSql(SeverityRankSql, stored: true);

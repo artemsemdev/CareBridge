@@ -106,7 +106,7 @@ public static class Projector
                     ObservationId: e.ObservationId,
                     AlertId: e.AlertId),
                 alert: new AlertState(e.AlertId, e.CaseId, e.AlertType, e.Severity, e.RaisedAt, e.RuleCode, e.MilestoneId, null, null, null),
-                alertDay: new AlertDayStats(AlertDayStats.DayOf(e.RaisedAt), e.Severity, 1, 0, 0, 0)),
+                alertDay: new AlertDayStats(AlertDayStats.RaisedDayOf(e), e.Severity, 1, 0, 0, 0)),
             AlertAcknowledged e => Changes(
                 AlertEntry(id, name, e.CaseId, e.AlertId, e.Severity, e.AcknowledgedAt, "acknowledged", e.MilestoneId),
                 alert: new AlertState(e.AlertId, e.CaseId, e.AlertType, e.Severity, e.RaisedAt, e.RuleCode, e.MilestoneId, e.AcknowledgedAt, e.EscalatedAt, null),

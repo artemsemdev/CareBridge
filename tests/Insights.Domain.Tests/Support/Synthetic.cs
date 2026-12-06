@@ -132,7 +132,14 @@ internal static class Synthetic
                 var alertId = NewId();
                 var severity = (AlertSeverity)random.Next(4);
                 var raisedAt = At(t + random.Next(0, 3_000));
-                Add(new AlertRaised(alertId, caseId, AlertType.Threshold, severity, raisedAt, "threshold.oxygen-saturation"));
+                // Most readings are a few minutes old when their alert is raised, some days old (a late batch), some unknown.
+                DateTimeOffset? effectiveAt = random.Next(4) switch
+                {
+                    0 => null,
+                    1 => raisedAt.AddMinutes(-random.Next(60, 14_400)),
+                    _ => raisedAt.AddMinutes(-random.Next(0, 10)),
+                };
+                Add(new AlertRaised(alertId, caseId, AlertType.Threshold, severity, raisedAt, "threshold.oxygen-saturation", EffectiveAt: effectiveAt));
                 DateTimeOffset? acknowledgedAt = random.Next(2) == 0 ? raisedAt.AddMinutes(random.Next(1, 60)) : null;
                 DateTimeOffset? escalatedAt = random.Next(3) == 0 ? raisedAt.AddMinutes(random.Next(15, 90)) : null;
                 if (escalatedAt is { } escalated)

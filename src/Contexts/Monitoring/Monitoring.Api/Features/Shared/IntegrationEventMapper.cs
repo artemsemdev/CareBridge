@@ -19,7 +19,8 @@ namespace Monitoring.Api.Features.Shared;
 /// <remarks>
 /// <see cref="ObservationRecorded"/> becomes <see cref="Published.ObservationRecorded"/> without the value and the unit:
 /// the reading stays in monitoring. The alert events (<see cref="MapAlert"/>) carry the alert's identity, type, severity,
-/// rule and milestone and the lifecycle's instants; never its title, description, evidence, resolution note or the user.
+/// rule and milestone, the lifecycle's instants and, on <c>alert-raised</c>, the raising reading's effective time; never
+/// its title, description, evidence, resolution note or the user.
 /// </remarks>
 internal static class IntegrationEventMapper
 {
@@ -57,7 +58,16 @@ internal static class IntegrationEventMapper
             .. domainEvents.Select(domainEvent => domainEvent switch
             {
                 AlertRaised raised => (IIntegrationEvent)new Published.AlertRaised(
-                    alert.Id, alert.CaseId, type, severity, raised.OccurredAt, alert.RuleId, alert.RuleVersion, alert.ObservationId, alert.MilestoneId),
+                    alert.Id,
+                    alert.CaseId,
+                    type,
+                    severity,
+                    raised.OccurredAt,
+                    alert.RuleId,
+                    alert.RuleVersion,
+                    alert.ObservationId,
+                    alert.MilestoneId,
+                    alert.EffectiveAt),
                 AlertAcknowledged acknowledged => new Published.AlertAcknowledged(
                     alert.Id, alert.CaseId, type, severity, alert.RaisedAt, acknowledged.OccurredAt, alert.RuleId, alert.MilestoneId, alert.EscalatedAt),
                 AlertResolved resolved => new Published.AlertResolved(

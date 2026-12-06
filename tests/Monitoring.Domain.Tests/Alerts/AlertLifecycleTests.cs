@@ -1,5 +1,6 @@
 using Monitoring.Domain.Alerts;
 using Monitoring.Domain.Common;
+using Monitoring.Domain.Observations;
 using Monitoring.Domain.Rules;
 using Monitoring.Domain.Tests.Support;
 using AlertAcknowledgedEvent = Monitoring.Domain.Alerts.AlertAcknowledged;
@@ -63,6 +64,7 @@ public sealed class AlertLifecycleTests
         alert.ObservationIds.ShouldBe([hit.ObservationId]);
         alert.MilestoneId.ShouldBeNull();
         alert.RaisedAt.ShouldBe(hit.EvaluatedAt);
+        alert.EffectiveAt.ShouldBe(hit.Evidence.Readings.Single().EffectiveAt);
         alert.LastOccurredAt.ShouldBe(hit.EvaluatedAt);
         alert.RepeatCount.ShouldBe(0);
         alert.DeduplicationKey.ShouldBe(hit.Rule.Id);
@@ -86,6 +88,49 @@ public sealed class AlertLifecycleTests
         evidence.WindowStart.ShouldBe(hit.Evidence.Window!.Start);
         evidence.WindowEnd.ShouldBe(hit.Evidence.Window.End);
         evidence.Readings.Count.ShouldBe(hit.Evidence.Readings.Count);
+        alert.EffectiveAt.ShouldBe(hit.Evidence.Window.End, "a trend alert's reading is the window's anchor, its latest reading");
+        alert.EffectiveAt.ShouldBe(hit.Evidence.Readings.Single(reading => reading.ObservationId == hit.ObservationId).EffectiveAt);
+    }
+
+    [Fact]
+    public void Raise_FromABackDatedReading_RaisesNowAndKeepsTheReadingsTime()
+    {
+        // A reading taken ten days ago that only arrives now, like the demo generator's history or a late device batch.
+        var takenAt = Synthetic.Now.AddDays(-10);
+        var reading = Readings.Of(ObservationType.OxygenSaturation, 86m, takenAt);
+        var hit = Hits.OxygenRule.Evaluate(reading, Synthetic.Now).ShouldNotBeNull();
+
+        var alert = Alert.Raise(hit);
+
+        alert.EffectiveAt.ShouldBe(takenAt);
+        alert.RaisedAt.ShouldBe(Synthetic.Now, "the lifecycle runs on monitoring's clock");
+        alert.LastOccurredAt.ShouldBe(Synthetic.Now);
+        alert.DomainEvents.ShouldBe([new AlertRaisedEvent(alert.Id, Synthetic.Now)]);
+    }
+
+    [Fact]
+    public void Escalation_OfABackDatedReading_CountsFromTheRaiseNotTheReading()
+    {
+        var reading = Readings.Of(ObservationType.OxygenSaturation, 86m, Synthetic.Now.AddDays(-10));
+        var alert = Alert.Raise(Hits.OxygenRule.Evaluate(reading, Synthetic.Now).ShouldNotBeNull());
+        alert.DequeueDomainEvents();
+
+        alert.EscalationDueAt(Sla).ShouldBe(Synthetic.Now + Sla);
+        alert.Escalate(Sla, Synthetic.Now.AddMinutes(1)).Value.ShouldBe(new EscalationNotDue(Synthetic.Now + Sla));
+        alert.EscalatedAt.ShouldBeNull("nobody could acknowledge the alert before it was raised");
+    }
+
+    [Fact]
+    public void RecordRepeat_KeepsTheRaisingReadingsTime()
+    {
+        var alert = Hits.HighAlert();
+        var raisedFrom = alert.EffectiveAt;
+        var later = Hits.HighOxygen(Synthetic.Now.AddHours(2));
+
+        alert.RecordRepeat(later).ShouldSucceed();
+
+        alert.EffectiveAt.ShouldBe(raisedFrom);
+        alert.EffectiveAt.ShouldNotBe(later.Evidence.Readings.Single().EffectiveAt);
     }
 
     [Fact]
@@ -105,6 +150,7 @@ public sealed class AlertLifecycleTests
         alert.ObservationIds.ShouldBeEmpty();
         alert.DeduplicationKey.ShouldBeNull();
         alert.RaisedAt.ShouldBe(Synthetic.Now);
+        alert.EffectiveAt.ShouldBeNull("a missed milestone has no reading");
         alert.DomainEvents.ShouldBe([new AlertRaisedEvent(alert.Id, Synthetic.Now)]);
     }
 
