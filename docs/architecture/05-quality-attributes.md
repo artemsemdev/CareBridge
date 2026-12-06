@@ -99,9 +99,9 @@ same machine; [run 47485744007](https://github.com/artemsemdev/CareBridge/action
 | Abnormal observation → its alert on the insights timeline (reported, no budget) | 19 of 19 within 60 s: median 16.1 s, p95 46.2 s | — |
 
 The runner's emulator (SQL Server 2022 on amd64) delivered every probe's `alert-raised` within the minute, where the
-local runs below lost most of them to the emulator's throttling
-([#287](https://github.com/artemsemdev/CareBridge/issues/287)); the timeline latency is the broker's delivery, not
-insights' projection.
+local runs below lost most of them to the emulator's throttling; the timeline latency is the broker's delivery, not
+insights' projection. The emulator throttles far below the k6 event rate: see
+[The Service Bus emulator's ceiling](#the-service-bus-emulators-ceiling) ([#287](https://github.com/artemsemdev/CareBridge/issues/287)).
 
 **Local reference run** (2026-12-05, 3 minutes after the 30-second warm-up, every scenario at once): an Apple Silicon
 laptop with Docker Desktop (8 GB VM) running the whole AppHost and k6. Faster than the runner, so it shows the headroom,
@@ -149,9 +149,9 @@ broker, so a probe's own alert is raised in tens of milliseconds, and the correc
 **The timeline numbers were the misleading ones:** the old probe often found an older alert's entry that was already
 there, and so hid that most probes' own `alert-raised` does not reach insights within a minute under this load. Insights
 logged no concurrency failure in either run (only the `pk_case_state` noise below), while the emulator's namespace
-answered `50002 ... is being throttled` to the contexts: the delay is the Service Bus emulator's delivery rate, tracked
-in [#287](https://github.com/artemsemdev/CareBridge/issues/287). It does not touch the alert budget, which ends at
-monitoring.
+answered `50002 ... is being throttled` to the contexts: the delay is the Service Bus emulator's throttling, measured in
+[#287](https://github.com/artemsemdev/CareBridge/issues/287) ([below](#the-service-bus-emulators-ceiling)). It does not
+touch the alert budget, which ends at monitoring.
 
 **Bottleneck found and fixed.** The first full-rate runs failed the ingestion budgets: two thirds of the batches
 answered 500 and the reads had multi-second tails. The services' error logs showed
@@ -211,7 +211,8 @@ at the first attempt in 46 ms; in the second, the other consumers got it after 6
 trace. Sampled every 5 s during the third run, insights' inbox never held more than 40 messages and its sessions were
 idle, yet it archived only about 3,000 events while 36,000 observations were recorded: the emulator delivers well below
 200 messages a second to a subscription under this load. Two follow-ups remained, outside #280: the broker's delivery
-rate under load ([#287](https://github.com/artemsemdev/CareBridge/issues/287)), and the probe itself, which took the
+rate under load ([#287](https://github.com/artemsemdev/CareBridge/issues/287), measured in
+[The Service Bus emulator's ceiling](#the-service-bus-emulators-ceiling)), and the probe itself, which took the
 first alert of its case, so 10 or 11 of the 18 or 19 probes of each run above measured an older missed-milestone alert
 and its timeline entry instead of their own (the negative "alert raised after" values in the k6 log). The probe rows of
 this table are biased by it; [#286](https://github.com/artemsemdev/CareBridge/issues/286) fixed the probe, and its runs
@@ -222,6 +223,86 @@ are in the corrected table above.
 retried within milliseconds by design ([`InsightsEventsHandler`](../../src/Contexts/Insights/Insights.Api/Features/ProjectEvents/InsightsEventsHandler.cs)),
 but EF Core logs each attempt as an error. The BFF's `IOException: The encryption operation failed` lines are k6
 closing its TLS connections at the end of the run.
+
+### The Service Bus emulator's ceiling
+
+**Cross-context latencies measured under the k6 load are a measure of the local Service Bus emulator, not of
+CareBridge.** The emulator throttles its namespace at a few dozen messages a second, while the ingestion budget alone
+publishes 200 `observation-recorded` events a second. Measured in
+[#287](https://github.com/artemsemdev/CareBridge/issues/287) (2026-12-06).
+
+**What Microsoft documents.** The [emulator overview](https://learn.microsoft.com/azure/service-bus-messaging/overview-emulator)
+lists quotas for entity counts, 10 concurrent connections, 200 concurrent receive requests per entity, the message size
+(256 KB) and the time to live (1 hour), and says the emulator "is intended for development and test scenarios,
+specifically for sequential testing use cases", with no SLA. It names no throughput limit, and the emulator's
+`Config.json` has no setting for one. The emulator answers the excess with error 50002, `The request was terminated
+because the namespace sbemulatorns is being throttled ... Please wait 10 seconds and try again`. The client, Azure.Messaging.ServiceBus 7.21, then holds every operation of the throttled sender or
+receiver for 10 seconds (its retry policy's server-busy wait) and retries, three times by default
+(`Messaging:BrokerMaxRetries`); a send that is still throttled fails, and the event stays in Wolverine's outbox to be
+sent again. So the limit below is measured, not documented.
+
+**How it was measured.** A throwaway harness (not in the repository) against the same images as the AppHost on Apple
+Silicon: `servicebus-emulator` 2.0.1 on Azure SQL Edge (`azure-sql-edge:latest`, 15.0.2000.1574, arm64), an Apple M1
+Max with Docker Desktop (8 GB VM), nothing else running in the stack. It receives the way Wolverine 6.67's listener does
+(`ReceiveMessagesAsync` of up to 20 messages, prefetch 0, a 250 ms pause after an empty receive, each message completed
+one at a time behind the receive loop), with one client, so one AMQP connection, per simulated context. A `load` topic
+with two subscriptions stands for `observation-recorded` (insights and audit), and a `probe` topic with four for
+`alert-raised`, with one probe message every 2 s.
+
+| Load on the emulator | Result |
+|---|---|
+| No load: a probe message to four subscriptions | delivered to all four after p50 38–52 ms |
+| Drain 1,000 messages from one subscription, Wolverine's pattern | received at 110/s; completed at 37/s (each complete about 21 ms, one at a time) |
+| The same, completes in parallel; with prefetch 100 | 83/s; 88/s |
+| Sending only, 20/s and 40/s (a batch every 100 ms, or 40 at once every second), 20 s each | every message accepted, batches in 10–20 ms, no throttling |
+| Sending only, 80/s | throttled after 8.6 s; 39/s accepted on average, a batch took p50 10 s |
+| Sending only, 200/s (the k6 rate), 20 s | throttled after 3.8 s; 45/s accepted over 84 s, batch p50 20.6 s and p95 49.5 s, 10 of 200 batches failed after the client's retries |
+| Sending as fast as possible for 15 s, to topics with 1, 2 and 4 subscriptions; to all three at once | 36, 39 and 39/s; 41/s together (throttle pauses included) |
+| 20/s to the `load` topic, received by both subscriptions | 20/s delivered to each, p50 36 ms, p95 43 ms; no throttling |
+| 40/s, received by both subscriptions | throttled after 10 s; 22/s accepted; `load` p95 28 s, probes p50 10 s and p95 37 s |
+| 200/s, received by both subscriptions, 30 s | 49/s accepted, 68 of 300 batches failed; during the run each `load` subscription got 5.9 messages a second; deliveries p50 128–136 s; probes p50 36–104 s |
+
+What this shows:
+
+- **The limit is the namespace's, and it counts every message.** Throttling starts somewhere between 60 and 80 messages
+  a second, counting the messages sent and the messages received: sending 40/s alone is fine, 40/s plus its 80
+  deliveries is not, nor is sending 80/s alone (whether completes count as well could not be separated). It does not
+  grow with the number of subscriptions or topics (36 to 41/s sent in every combination), and the CPU of the emulator
+  and of SQL Edge stayed far from saturated (`docker stats`: mostly under 30 % of one core, peaks under 80 %), so it is
+  a rate limit, not exhausted hardware (inferred: the emulator's source is not public).
+- **A throttle stops everything for 10 seconds at a time.** Each throttled sender and receiver waits 10 s, so deliveries
+  come in bursts and a single message sent during a throttle (a probe's `alert-raised`) waits tens of seconds behind
+  them, on every subscription. This is the 45–70 s delay seen in #280 and the probes that did not reach the insights
+  timeline within a minute.
+- **Wolverine's settings are not the cause.** Prefetch and parallel completes change a drain by a few messages a
+  second, and they cannot lift a namespace limit that the sends alone reach. Wolverine 6.67 completes the messages of a
+  listener one at a time (about 37/s against the emulator's 21 ms per complete); that is not configurable in Wolverine
+  6.67, and it is still well above what the emulator delivers to a subscription under this load (5.9 a second at
+  200/s). The listeners keep their
+  defaults (batches of 20, prefetch 0, one connection per context, the durable inbox), and the Bicep for Azure is
+  unchanged.
+
+**In the real stack.** A shortened k6 run (2026-12-06, the machine above, AppHost alone on it, 60 s measured after the
+30 s warm-up) met every budget: 12,020 observations in 60 s, acknowledgment p95 17 ms, dashboard p95 24 ms, case list
+p95 12 ms, alert raised p95 44 ms for 7 of 7 probes. Monitoring's outbox and the consumers' inboxes, sampled every
+10 s, show where the events waited:
+
+- When the load stopped, monitoring had stored 15,425 observations (warm-up included), and 14,207 of their
+  `observation-recorded` events were still unsent in its outbox; insights had received 20 of them and audit 200. In the
+  73 s after the load the outbox shrank by 32 events a second.
+- Of the 468 `alert-raised` events (setup's missed-milestone alerts and the probes), insights had received 20 when the
+  load stopped. None of the 7 probes' alerts reached the insights timeline within 60 s.
+- No consumer's inbox ever held more than 37 messages waiting: the listeners waited for the broker, not the other way
+  round.
+
+**Reading the numbers.** The budgets do not depend on the broker: ingestion, the reads and the alert budget (monitoring
+raises the alert from its durable local queue) end before Service Bus. Any latency that crosses a context, such as
+"Abnormal observation → its alert on the insights timeline", reports the emulator's throttle cycles under the k6 load,
+and so differs between machines and runs. The runner's emulator (amd64, SQL Server 2022) was not measured with the
+harness; its run in [Measured](#measured) (median 16.1 s, p95 46.2 s) is consistent with the same 10-second cycles.
+Without load, a hop through the emulator takes about 350 ms in the [recorded trace](#trace-waterfall). Measuring
+cross-context latency at this rate needs a real Service Bus namespace, which this demo never deploys, or a total event
+rate below the emulator's limit.
 
 ### Changing a budget
 
