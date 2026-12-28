@@ -174,7 +174,7 @@ jobs:
       # OpenID Connect: the job's GitHub token, with the subject repo:<owner>/<repo>:environment:<name>, is exchanged for
       # a token of the app registration whose federated credential trusts that subject. No client secret exists.
       - name: Sign in to Azure (OpenID Connect)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
